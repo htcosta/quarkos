@@ -280,6 +280,7 @@ jobs:
       - uses: ./.github/actions/stage
         with:
           stage: release
+          upload-sarif: 'false'
       - name: Publish the release page
         env:
           MISE_DATA_DIR: /opt/mise
