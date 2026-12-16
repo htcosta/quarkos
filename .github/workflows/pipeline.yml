@@ -78,7 +78,7 @@ jobs:
           apk add --no-cache libstdc++ jq
           osv-scanner scan source --lockfile control/go.mod --lockfile installer/go.mod --lockfile docs/pnpm-lock.yaml || true
           osv-scanner scan source --lockfile control/go.mod --lockfile installer/go.mod --lockfile docs/pnpm-lock.yaml --format json > osv.json || true
-          jq -e '[.results[]?.packages[]?.groups[]? | select(((.max_severity // "0") | tonumber) >= 7)] | length == 0' osv.json > /dev/null || { echo "a high or critical vulnerability is in the dependencies"; exit 1; }
+          jq -e '[.results[]?.packages[]?.groups[]? | select(((.max_severity | tonumber?) // 0) >= 7)] | length == 0' osv.json > /dev/null || { echo "a high or critical vulnerability is in the dependencies (or osv.json could not be read)"; exit 1; }
 
   test-scripts:
     name: test-scripts
