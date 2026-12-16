@@ -60,6 +60,9 @@ cp -avf --no-preserve=ownership /ctx/system_files/. /
 find /ctx/system_files -mindepth 1 -type d -printf '%P\0' | xargs -0 -r -I{} chmod 0755 "/{}"
 find /ctx/system_files -type f -perm -u+x -printf '%P\0' | xargs -0 -r -I{} chmod 0755 "/{}"
 find /ctx/system_files -type f ! -perm -u+x -printf '%P\0' | xargs -0 -r -I{} chmod 0644 "/{}"
+# Empty directories are not kept by git, so a clean checkout (the GitHub build) does not have them: the folders a new account starts with, and the ones Brave
+# is confined to (quarkos-brave.cil, quarkos.fc), are made here.
+mkdir -p -m 0755 /etc/skel/data /etc/skel/downloads/screenshots /etc/skel/.cache/BraveSoftware /etc/skel/.config/BraveSoftware /etc/skel/.local/share/pki
 
 # Sway desktop: compositor, bar, launcher, notifications, lock and idle, screenshots, clipboard, and the login screen (greetd runs
 # quarkos-greeter, a small GTK program, inside cage). Nothing else: no file manager, no keyring, no tray applets, no polkit agent,
