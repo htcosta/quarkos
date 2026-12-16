@@ -90,5 +90,5 @@ jobs:
 
       - name: Verify what a machine will verify
         run: |
-          cosign verify --key etc/pki/containers/quarkos-cosign.pub --insecure-ignore-tlog=true "$IMAGE@$(cat /tmp/digest)" > /dev/null
-          echo "signature checked against etc/pki/containers/quarkos-cosign.pub"
+          cosign verify --key system_files/etc/pki/containers/quarkos-cosign.pub --insecure-ignore-tlog=true "$IMAGE@$(cat /tmp/digest)" > /dev/null
+          echo "signature checked against system_files/etc/pki/containers/quarkos-cosign.pub"
