@@ -14,6 +14,8 @@ base="${QUARKOS_CI_TMP:-${XDG_CACHE_HOME:-$HOME/.cache}/quarkos-ci}"
 mkdir -p "$base"
 tmp=$(mktemp -d "$base/image.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
+# the scanners unpack the image's layers into TMPDIR: 4 GB, which /tmp often cannot hold
+export TMPDIR="$tmp"
 echo "==> a clean checkout of the tracked files"
 git clone -q --local --no-hardlinks "$here" "$tmp/work"
 (cd "$here" && git ls-files -z --cached | tar --null -T - -cf - --ignore-failed-read 2> /dev/null) | tar -xf - -C "$tmp/work"
