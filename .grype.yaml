@@ -1,0 +1,59 @@
+# Vulnerabilities that the image scan (grype, in the pipeline's image-gate stage) reports and that the project accepts for now. The gate stops the release on any
+# OTHER critical vulnerability that has a fix; every line here is a known finding with a reason and a way out.
+#
+# All of these are Go libraries inside the binaries of three Fedora packages (grype, betterleaks, restic). Fedora builds them with older library versions than
+# the fixes need (Fedora has grype 0.105.0 while the upstream release is 0.122), and the fix arrives with a Fedora update of the package, which the weekly pipeline
+# run picks up. They are tools that read files you point them at (a scan, a backup); none is a service that listens. When Fedora updates a package its lines
+# here stop matching and should be deleted. Review: every line, when the pipeline's weekly run finds the package updated, and no later than 2027-01-15.
+# The alternative to waiting is the upstream release of the tool, pinned with a checksum (as starship and yazi are): see the pipeline page of the Admin guide.
+ignore:
+  - vulnerability: GO-2026-6888
+    package:
+      location: /usr/bin/betterleaks
+      name: github.com/andybalholm/brotli
+      version: v1.2.1   # fixed in 1.2.7
+  - vulnerability: GHSA-5cgq-3rg8-m6cv
+    package:
+      location: /usr/bin/grype
+      name: golang.org/x/crypto
+      version: v0.47.0   # fixed in 0.52.0
+  - vulnerability: GHSA-89gr-r52h-f8rx
+    package:
+      location: /usr/bin/grype
+      name: golang.org/x/crypto
+      version: v0.47.0   # fixed in 0.52.0
+  - vulnerability: GHSA-f5wc-c3c7-36mc
+    package:
+      location: /usr/bin/grype
+      name: golang.org/x/crypto
+      version: v0.47.0   # fixed in 0.52.0
+  - vulnerability: GHSA-p77j-4mvh-x3m3
+    package:
+      location: /usr/bin/grype
+      name: google.golang.org/grpc
+      version: v1.76.0   # fixed in 1.79.3
+  - vulnerability: GHSA-rm3j-f69w-wqmq
+    package:
+      location: /usr/bin/grype
+      name: golang.org/x/crypto
+      version: v0.47.0   # fixed in 0.52.0
+  - vulnerability: GHSA-vgwf-h737-ff37
+    package:
+      location: /usr/bin/grype
+      name: golang.org/x/crypto
+      version: v0.47.0   # fixed in 0.52.0
+  - vulnerability: GO-2026-6612
+    package:
+      location: /usr/bin/grype
+      name: golang.org/x/net
+      version: v0.49.0   # fixed in 0.60.0
+  - vulnerability: GO-2026-6888
+    package:
+      location: /usr/bin/grype
+      name: github.com/andybalholm/brotli
+      version: v1.2.0   # fixed in 1.2.7
+  - vulnerability: GO-2026-6612
+    package:
+      location: /usr/bin/restic
+      name: golang.org/x/net
+      version: v0.55.0   # fixed in 0.60.0

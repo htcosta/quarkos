@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-24.04
     container: cgr.dev/chainguard/wolfi-base:latest
     steps:
-      - run: apk add --no-cache bash git go-1.27 python-3.14 py3-pip actionlint gitleaks jq
+      - run: apk add --no-cache libstdc++ bash git go-1.27 python-3.14 py3-pip actionlint gitleaks jq
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -67,7 +67,7 @@ jobs:
     runs-on: ubuntu-24.04
     container: cgr.dev/chainguard/wolfi-base:latest
     steps:
-      - run: apk add --no-cache bash git go-1.27 osv-scanner
+      - run: apk add --no-cache libstdc++ bash git go-1.27 osv-scanner
       - uses: actions/checkout@v7
       - name: quarkos-control (vet and unit tests)
         run: cd control && go vet ./... && go test ./...
@@ -75,7 +75,7 @@ jobs:
         run: cd installer && go vet ./... && go test ./...
       - name: Known vulnerabilities in the Go dependencies and the docs lock file (osv-scanner). A high or critical one (CVSS 7 or more) stops the release; the rest is reported
         run: |
-          apk add --no-cache jq
+          apk add --no-cache libstdc++ jq
           osv-scanner scan source --lockfile control/go.mod --lockfile installer/go.mod --lockfile docs/pnpm-lock.yaml || true
           osv-scanner scan source --lockfile control/go.mod --lockfile installer/go.mod --lockfile docs/pnpm-lock.yaml --format json > osv.json || true
           jq -e '[.results[]?.packages[]?.groups[]? | select(((.max_severity // "0") | tonumber) >= 7)] | length == 0' osv.json > /dev/null || { echo "a high or critical vulnerability is in the dependencies"; exit 1; }
@@ -85,9 +85,11 @@ jobs:
     runs-on: ubuntu-24.04
     container: cgr.dev/chainguard/wolfi-base:latest
     steps:
-      - run: apk add --no-cache bash git python-3.14 coreutils findutils grep sed gawk diffutils util-linux
+      - run: apk add --no-cache libstdc++ bash git python-3.14 coreutils findutils grep sed gawk diffutils util-linux jq
       - uses: actions/checkout@v7
       - name: The shell scripts in system_files, against fake programs
+        env:
+          LC_ALL: C.UTF-8
         run: bash tests/scripts.sh
       - name: quarkos-recipes
         run: python3 tests/recipes_test.py
@@ -97,7 +99,7 @@ jobs:
     runs-on: ubuntu-24.04
     container: cgr.dev/chainguard/wolfi-base:latest
     steps:
-      - run: apk add --no-cache bash git nodejs-24 pnpm-12 python-3.14
+      - run: apk add --no-cache libstdc++ bash git nodejs-24 pnpm-12 python-3.14
       - uses: actions/checkout@v7
       - name: The documentation site builds (no broken link, no missing page)
         run: python3 design/gen-theme.py && cd docs && pnpm install --frozen-lockfile && pnpm build
@@ -118,7 +120,7 @@ jobs:
         - /mnt:/mnt
     steps:
       - name: Tools (Wolfi packages)
-        run: apk add --no-cache bash buildah skopeo git curl ca-certificates-bundle
+        run: apk add --no-cache libstdc++ bash buildah skopeo git curl ca-certificates-bundle
 
       - uses: actions/checkout@v7
 
@@ -164,7 +166,7 @@ jobs:
       volumes:
         - /mnt:/mnt
     steps:
-      - run: apk add --no-cache bash buildah grype git curl ca-certificates-bundle
+      - run: apk add --no-cache libstdc++ bash buildah grype git curl ca-certificates-bundle
       - uses: actions/checkout@v7
       - name: Known vulnerabilities in the image (grype). A critical one that has a fix stops the release; the rest is reported
         run: |
@@ -202,7 +204,7 @@ jobs:
       packages: write
     container: cgr.dev/chainguard/wolfi-base:latest
     steps:
-      - run: apk add --no-cache bash skopeo gh git curl jq ca-certificates-bundle
+      - run: apk add --no-cache libstdc++ bash skopeo gh git curl jq ca-certificates-bundle
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0

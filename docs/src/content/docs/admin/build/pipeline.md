@@ -41,6 +41,12 @@ The key pair is cosign (EC P-256). The public key is in the image (`/etc/pki/con
 | **Private vulnerability reporting** and `SECURITY.md` | on |
 | **grype** on the image | in the pipeline (image-gate) |
 
+## Known findings that the gate accepts
+
+The first scan of the image found **10 critical vulnerabilities that have a fix**, all in Go libraries inside three Fedora packages: `grype` and `betterleaks` (the MOTD scans) and `restic` (the Backup section). Fedora builds them with older library versions than the fixes need (Fedora has grype 0.105.0, the upstream release is 0.122), so the fix comes with a Fedora update. One of them (the brotli library, GO-2026-6888) is on the list of vulnerabilities known to be exploited.
+They are listed one by one, with the file and the fixed version, in `.grype.yaml`; the gate still stops the release on any other critical vulnerability that has a fix. The weekly run picks up Fedora's updates, and the lines are deleted when the packages are updated.
+The way out that does not wait for Fedora is the upstream release of each tool, pinned with a checksum the way starship and Yazi are; that is a decision about where those tools come from, and it is not made yet.
+
 ## Not done yet
 
 - The actions are pinned by version tag, not by commit hash. Dependabot keeps the tags current; pinning by hash is the stricter choice.
