@@ -43,7 +43,7 @@ jobs:
         - /:/host
     steps:
       - name: Tools (Wolfi packages)
-        run: apk add --no-cache buildah skopeo git curl ca-certificates-bundle
+        run: apk add --no-cache bash buildah skopeo git curl ca-certificates-bundle
 
       - uses: actions/checkout@v4
 
