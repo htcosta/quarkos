@@ -28,13 +28,14 @@ A red box in the run names the **stage**; the **job summary** of that stage list
 | **sast** | **xgrep**, built-in rules, no account, no upload | an ERROR-level finding. A false positive gets an inline `# nosemgrep: <rule> (why)` where it is |
 | **deps** | **osv-scanner** (Go modules, the docs' lock file), **govulncheck** (only vulnerabilities whose function the code calls), **syft** + **grant** (SBOM of the source and its licences, reported) | CVSS 7 or more; a reachable Go vulnerability |
 | **test-go**, **test-scripts**, **docs** | `go vet` and `go test`; `tests/scripts.sh` and the recipe tests; the documentation site builds (no broken link) | a failure |
+| **tools** | fetches the newest release of each command-line tool (`build_files/fetch-tools.py`, described in `build_files/tools/*.toml`), verifies it, and lays the files out as a tree that the image build copies in. See [Command-line tools](/admin/build/tools/) | a check fails: nothing unverified is used |
 | **build** | buildah builds the image; the build runs `quarkos-audit --static` and `bootc container lint` and fails if a promised setting is missing. Pushes the **candidate** `:sha-<commit>` (a pull request builds and pushes nothing). The Fedora base's digest is stored in the image as a label | the build or its audit fails |
 | **scan** | **syft** makes the SBOM of the candidate, **grype** reads that SBOM (accepted findings: `ci/policy/grype.yaml`), **grant** reports the licences. Every finding goes to the Security tab | a **critical** vulnerability with a fix; a **High** one with a fix in a **Fedora package**; the guards of the kernel exceptions (the kernel is not older than 6.7.12, `smc`, `rose` and `jfs` are still blocked). A vulnerability with no fix does not stop it |
 | **audit** | the image's own audit, run on the image that was **pushed** | a failure |
 | **posture** | **cnspec** on the repository's own settings (branch protection, secret scanning...) | nothing yet: a report, until its first results are read |
 | **release** | only on `main`, only when everything above passed: **cosign** signs the candidate, the signature is checked the way a machine does, the SBOM is attached as a signed attestation, **then** `sway` and `v<date>-<commit>` move to it and the GitHub release is published | no signing key; a signature that does not verify |
 
-The tag `sway` therefore never points at an image that was not tested and signed. The quick stages run at once (a few minutes); `build` waits for them, so a lint error does not cost a 40 minute build.
+The tag `sway` therefore never points at an image that was not tested and signed. The quick stages run at once (a few minutes); `build` waits for them and for `tools`, so a lint error does not cost a 40 minute build.
 
 Where the output goes: the job summary (a table per stage, the end of the log of a failed tool), annotations on the file and line for what a tool names, the **Security tab** (xgrep's SAST and secret findings, grype's image findings, one category each), and the **artifacts** of the run (`ci-out-<stage>`: the logs, the SBOMs, the SARIF and JSON reports).
 
@@ -72,7 +73,7 @@ The key pair is cosign (EC P-256). The public key is in the image (`/etc/pki/con
 
 | Command | What it does | Time |
 |---|---|---|
-| `mise run verify` | the quick stages (lint, secrets, sast, deps, test-go, test-scripts, docs), each in the pipeline's Wolfi container on a clean checkout | about 5 minutes the first time (the tools download once into `~/.cache/quarkos-ci/mise`), about 3 after |
+| `mise run verify` | the quick stages (lint, secrets, sast, deps, test-go, test-scripts, docs, tools), each in the pipeline's Wolfi container on a clean checkout | about 5 minutes the first time (the tools download once into `~/.cache/quarkos-ci/mise`), about 3 after |
 | `mise run verify:image` | builds the image from a clean checkout, then the scan stage on it (syft, grype, grant) | about 15 minutes |
 | `mise run ci:<stage>` | one stage, with this machine's tools, without the container | |
 
