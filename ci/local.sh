@@ -18,6 +18,7 @@ tmp=$(mktemp -d "$base/run.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 git clone -q --local --no-hardlinks "$here" "$tmp/work"
 (cd "$here" && git ls-files -z --cached | tar --null -T - -cf - --ignore-failed-read 2> /dev/null) | tar -xf - -C "$tmp/work"
-# nosemgrep: bash-untrusted-command-execution (PODMAN is the command of the person who runs this on their own machine)
-$podman run --rm -v "$tmp/work:/work:Z" -v "$base/mise:/opt/mise:Z" -w /work -e MISE_DATA_DIR=/opt/mise -e LC_ALL=C.UTF-8 \
-  "${WOLFI:-$(cat "$here/ci/wolfi-image")}" sh -c 'apk add --no-cache bash > /dev/null && exec bash ci/run.sh "$@"' _ "$stage" "$@"
+image=${WOLFI:-$(cat "$here/ci/wolfi-image")}
+# PODMAN is the command of the person who runs this on their own machine (it may be several words), so it is not quoted
+# shellcheck disable=SC2086
+$podman run --rm -v "$tmp/work:/work:Z" -v "$base/mise:/opt/mise:Z" -w /work -e MISE_DATA_DIR=/opt/mise -e LC_ALL=C.UTF-8 "$image" sh -c 'apk add --no-cache bash > /dev/null && exec bash ci/run.sh "$@"' _ "$stage" "$@"  # nosemgrep: bash-untrusted-command-execution
