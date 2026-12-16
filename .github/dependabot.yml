@@ -1,14 +1,16 @@
-# Dependabot: weekly pull requests for the things the project depends on. The pipeline (lint, tests, docs build, image build and gate) runs on each pull request,
+# Dependabot: weekly pull requests for the things the project depends on. The pipeline (every stage in ci/stages) runs on each pull request,
 # so an update that breaks something shows before it is merged. Grouped, so that a week of small updates is one pull request per area.
 #
 # Not here on purpose: the base image in the Containerfile (quay.io/fedora/fedora-bootc:45). Moving to the next Fedora release is a decision, not an update, and
-# Dependabot does not read a file called Containerfile. The weekly pipeline run picks up the Fedora package updates of the release that is in use.
+# Dependabot does not read a file called Containerfile. The base-watch workflow watches the digest and the release number instead. The tools of the pipeline (mise.toml) are not Dependabot's either: tools-watch lists the outdated ones.
 version: 2
 updates:
   - package-ecosystem: gomod
     directory: /control
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7   # a release must be a week old before it is proposed
     groups:
       go-control:
         patterns: ['*']
@@ -16,6 +18,8 @@ updates:
     directory: /installer
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7   # a release must be a week old before it is proposed
     groups:
       go-installer:
         patterns: ['*']
@@ -23,13 +27,17 @@ updates:
     directory: /docs
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7   # a release must be a week old before it is proposed
     groups:
       docs:
         patterns: ['*']
   - package-ecosystem: github-actions
-    directory: /
+    directories: ['/', '/.github/actions/stage']
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7   # a release must be a week old before it is proposed
     groups:
       actions:
         patterns: ['*']

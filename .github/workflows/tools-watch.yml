@@ -1,0 +1,39 @@
+# Are the tools of the pipeline behind? Every week this lists the ones that have a newer version (ci/stages/tools-watch.sh) in one issue, which GitHub mails to you.
+# The tools are pinned in mise.toml, so an update is a decision; Dependabot does not read mise.toml.
+name: tools-watch
+
+on:
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    name: tools-watch
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+    container: cgr.dev/chainguard/wolfi-base@sha256:349d1adbd25aa286f696c7b98fecf82e61949dffb6bc10f408958125ef678464
+    steps:
+      - run: apk add --no-cache bash git ca-certificates-bundle libstdc++ libatomic
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/stage
+        with:
+          stage: tools-watch
+      - name: One issue with the tools that are behind
+        env:
+          MISE_DATA_DIR: /opt/mise
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [ -s ci-out/tools-outdated.md ] || exit 0
+          title="Pipeline tools with a newer version"
+          intro='These tools in mise.toml have a newer version. Update: change the version, run "mise lock", run "mise run verify", commit both files.'
+          body="$(printf '%s\n\n' "$intro"; cat ci-out/tools-outdated.md)"
+          n=$(mise exec gh -- gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$n" ]; then mise exec gh -- gh issue edit "$n" --repo "$GITHUB_REPOSITORY" --body "$body"; else mise exec gh -- gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"; fi

@@ -1,0 +1,44 @@
+name: stage
+description: Run one stage of the pipeline (ci/run.sh STAGE) with cached tools, then keep its reports (artifact, and the Security tab for SARIF files)
+inputs:
+  stage:
+    description: the stage, a script in ci/stages/
+    required: true
+  args:
+    description: arguments for the stage
+    required: false
+    default: ''
+  sarif-category:
+    description: category of the SARIF files in ci-out/ that carry none of their own (the Security tab keeps one set of alerts per category)
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    # the tools the stage installs (ci/bootstrap.sh, versions and checksums from mise.toml and mise.lock) are kept between runs
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: /opt/mise
+        key: mise-${{ inputs.stage }}-${{ hashFiles('mise.lock', 'ci/bootstrap.sh') }}
+    - name: ${{ inputs.stage }}
+      shell: bash
+      env:
+        MISE_DATA_DIR: /opt/mise
+        STAGE: ${{ inputs.stage }}
+        ARGS: ${{ inputs.args }}
+      run: |
+        # shellcheck disable=SC2086
+        ci/run.sh "$STAGE" $ARGS
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      if: always()
+      with:
+        name: ci-out-${{ inputs.stage }}
+        path: ci-out/
+        if-no-files-found: ignore
+        retention-days: 30
+    - name: Show the findings in the Security tab
+      if: always() && hashFiles('ci-out/*.sarif') != ''
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4
+      with:
+        sarif_file: ci-out
+        category: ${{ inputs.sarif-category }}

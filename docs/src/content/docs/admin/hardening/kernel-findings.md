@@ -9,7 +9,7 @@ sidebar:
 
 ## What was found, and why it needed a review
 
-The scan of the published image (`tests/ci/image-gate.sh`, grype) reported 173 findings. 67 of them are about the **kernel**, and they come from grype reading the version of `vmlinuz` and comparing it with the version ranges that the NVD gives for the upstream Linux kernel.
+The scan of the published image (`ci/stages/scan.sh`, grype) reported 173 findings. 67 of them are about the **kernel**, and they come from grype reading the version of `vmlinuz` and comparing it with the version ranges that the NVD gives for the upstream Linux kernel.
 That is a guess, not a statement that a fix is missing: **61 of the 67 ranges have no upper bound at all** (the NVD lists "all versions of the kernel") and the other 6 only have a lower bound, so every kernel from the first affected one onwards matches, however many years ago the bug was fixed. None of the 67 has fix data. The Fedora package `kernel-core` is checked separately against Fedora's advisories (the `rpm` findings), and that check reports nothing.
 
 ## How each one was assessed
@@ -19,7 +19,7 @@ That is a guess, not a statement that a fix is missing: **61 of the 67 ranges ha
 
 ## The result
 
-| Verdict | Count | In `.grype.yaml` |
+| Verdict | Count | In `ci/policy/grype.yaml` |
 |---|---|---|
 | Fixed upstream (in 6.7.12 or earlier) | 49 | yes |
 | Not affected (not in the mainline code) | 6 | yes |
@@ -27,7 +27,7 @@ That is a guess, not a statement that a fix is missing: **61 of the 67 ranges ha
 | Not on x86, or not in Fedora's kernel | 2 | yes |
 | **Real or open upstream** | **7** | **no: they stay visible** |
 
-The 60 exceptions are written one by one, with the reason on the line. Two guards in `tests/ci/image-gate.sh` keep them honest: the gate **fails if the kernel in the image is older than 6.7.12**, and **fails if `smc`, `rose` or `jfs` is no longer blocked**.
+The 60 exceptions are written one by one, with the reason on the line. Two guards (`ci/policy/grype-gate.py`, run by the scan stage) keep them honest: the gate **fails if the kernel in the image is older than 6.7.12**, and **fails if `smc`, `rose` or `jfs` is no longer blocked**.
 
 ## The 7 that stay
 

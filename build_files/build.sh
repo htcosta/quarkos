@@ -248,7 +248,7 @@ dnf5 install -y --setopt=install_weak_deps=False selinux-policy-devel make
 mkdir -p /tmp/quarkos-policy && cp /usr/share/quarkos/selinux/* /tmp/quarkos-policy/
 make -C /tmp/quarkos-policy -f /usr/share/selinux/devel/Makefile quarkos.pp
 semodule -i /tmp/quarkos-policy/quarkos.pp /tmp/quarkos-policy/quarkos-sockets.cil /tmp/quarkos-policy/quarkos-userns.cil /tmp/quarkos-policy/quarkos-brave.cil
-semodule -l | grep -c '^quarkos' | grep -qx 4
+[ "$(semodule -l | grep -c '^quarkos')" = 4 ]
 rm -rf /tmp/quarkos-policy
 rpm -qa --qf '%{NAME}\n' | sort > /tmp/selinux-after.txt
 # shellcheck disable=SC2046

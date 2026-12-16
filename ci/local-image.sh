@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build the image from a clean checkout of your tracked files, as the pipeline does, then scan it: the build's own audit (quarkos-audit --static runs at the end of
-# the build and fails it), grype with .grype.yaml (a critical vulnerability that has a fix fails) and cnspec (reported, not a gate).
+# the build and fails it), syft, grype (with ci/policy/grype.yaml: a critical vulnerability that has a fix fails) and grant, through `ci/run.sh scan`.
 #
 #   mise run verify:image
 #
@@ -27,13 +27,6 @@ $podman build "${flags[@]}" -t localhost/quarkos:verify -f "$tmp/work/Containerf
 # shellcheck disable=SC2086
 $podman save --format docker-archive -o "$tmp/image.tar" localhost/quarkos:verify
 [ -n "${PODMAN_CHOWN:-}" ] || sudo -n chown "$(id -u)" "$tmp/image.tar" 2> /dev/null || true
-echo "==> grype on the image (.grype.yaml lists the accepted findings)"
-GRYPE_SARIF="$tmp/grype.sarif" bash "$here/tests/ci/image-gate.sh" "docker-archive:$tmp/image.tar"
-echo "==> cnspec on the image (a report: its default policy has checks that do not apply to this image)"
-if out=$(cnspec scan container tar "$tmp/image.tar" --incognito 2>&1); then
-  printf '%s\n' "$out" | tail -25
-else
-  # cnspec reads /etc/os-release and has policies for the distributions it knows; ID=quarkos is not one of them, so it finds no asset to assess
-  printf 'cnspec could not assess the image (it does not know the distribution "quarkos"): %s\n' "$(printf '%s' "$out" | tail -1)"
-fi
+echo "==> scan the image (ci/policy/grype.yaml lists the accepted findings)"
+CI_OUT="$tmp/ci-out" bash "$here/ci/run.sh" scan "docker-archive:$tmp/image.tar"
 echo "verify:image: ok"

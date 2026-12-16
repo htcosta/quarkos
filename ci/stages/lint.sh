@@ -1,0 +1,44 @@
+#!/bin/bash
+# Lint: the Containerfile, the shell scripts, the workflows, Go, Python, YAML, TOML, spelling, and the repository's own rules.
+# tools: shellcheck shfmt actionlint zizmor hadolint golangci-lint ruff uv yamllint taplo typos go jq
+# apk: python-3.14
+# shellcheck source=../lib.sh
+. "$(dirname "$0")/../lib.sh"
+
+# every tracked shell script: the ones with .sh, and the programs that have a shell shebang (system_files/usr/bin/quarkos-audit and the like)
+mapfile -t SHELLS < <(git ls-files -z | xargs -0 grep -l -I -E -m1 '^#!.*[/ ](ba)?sh( |$)' | sort -u)
+
+step "gates: a failure stops the release"
+gate hadolint hadolint --config ci/policy/hadolint.yaml Containerfile
+gate shellcheck shellcheck -x -S warning --source-path=SCRIPTDIR build_files/*.sh ci/*.sh ci/stages/*.sh tests/*.sh
+gate actionlint actionlint
+# a vulnerability a workflow could have, at "high" or worse; the lower ones are reported below
+gate zizmor zizmor --no-progress --min-severity high .github
+gate yamllint yamllint -c ci/policy/yamllint.yaml .github ci/policy
+gate taplo taplo check mise.toml
+gate typos typos --config ci/policy/typos.toml
+gate gofmt bash -c 'test -z "$(gofmt -l control installer)" || { gofmt -l control installer; exit 1; }'
+
+rules() {
+  echo "every workflow container is the Wolfi image pinned in ci/wolfi-image"
+  want=$(cat ci/wolfi-image)
+  if grep -h -o 'cgr.dev/chainguard/wolfi-base[^ ]*' .github/workflows/*.yml | grep -v -x -F "$want"; then
+    echo "a workflow uses another Wolfi image than ci/wolfi-image: change them together"; return 1
+  fi
+  echo "no container image other than Wolfi in the workflows"
+  if grep -n -E '^\s*(image|container):\s*[a-z]' .github/workflows/*.yml | grep -v 'cgr.dev/chainguard/wolfi-base' | grep -v -E 'container:\s*$'; then
+    echo "a workflow container is not Wolfi"; return 1
+  fi
+  echo "the container policy is valid JSON"
+  jq . system_files/etc/containers/policy.json > /dev/null
+}
+gate repository-rules rules
+
+step "reports: not clean yet, listed so they can be fixed and then made gates"
+report shellcheck-all shellcheck -x --source-path=SCRIPTDIR "${SHELLS[@]}"
+report zizmor-all zizmor --no-progress --min-severity low .github
+report shfmt shfmt -d -i 2 -ci "${SHELLS[@]}"
+report golangci-lint bash -c 'for d in control installer; do (cd $d && golangci-lint run ./...) || r=1; done; exit ${r:-0}'
+mapfile -t PY < <(git ls-files '*.py')
+report ruff ruff check "${PY[@]}"
+finish

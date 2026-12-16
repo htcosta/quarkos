@@ -1,0 +1,20 @@
+# typos: spelling in the code and the documentation. A word that is right but unusual here goes into [default.extend-words] (word = "word").
+[files]
+extend-exclude = ["*.png", "*.crx", "*.colors", "docs/pnpm-lock.yaml", "mise.lock", "ci/policy/grype.yaml", "system_files/usr/share/quarkos/selinux/*.te"]
+[default]
+extend-ignore-re = ["[A-Za-z0-9+/]{40,}={0,2}"]
+[default.extend-words]
+fpr = "fpr"            # a GnuPG fingerprint line
+hda = "hda"            # snd_hda_intel
+aer = "aer"            # PCIe advanced error reporting
+ines = "ines"          # the ines_gpib module
+nd = "nd"              # neighbour discovery
+ba = "ba"
+ser = "ser"
+chage = "chage"        # the command
+thumbnailers = "thumbnailers"
+zink = "zink"          # Mesa's OpenGL on Vulkan
+PN = "PN"
+ue = "ue"
+rto = "rto"            # TCP retransmission timeout
+ded = "ded"
