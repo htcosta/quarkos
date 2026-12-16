@@ -1,0 +1,200 @@
+#!/usr/bin/python3 -I
+"""quarkos-mise: puts the provenance policy between your tool list and the lock file of mise (docs/src/content/docs/admin/hardening/inventory.md, mise).
+
+  quarkos-mise lock [--bump]   lock the global tool list (`mise lock --global`), then check what was locked against your policy; if something is weaker than the policy
+                               allows, the lock file is put back as it was and nothing new can be installed. --bump moves "latest" to the newest version allowed by the 7 day rule.
+  quarkos-mise audit [DIR]     check the lock file of the global config (or of the project in DIR) against your policy; changes nothing
+  quarkos-mise policy          show the policy that is in force
+
+mise installs the global tools only from the lock file (locked = true in /etc/mise/config.toml), so a tool gets installed only after `quarkos-mise lock` accepted it.
+Policy file: ~/.config/mise/provenance.toml (yours, from /etc/skel). Levels, strongest first:
+  signed    a publisher signature or GitHub attestation that mise verified (cosign, minisign, slsa, github-attestations)
+  checksum  a SHA-256 in the lock file (from the publisher's checksum file or computed when the lock was made): the same bytes every time, but nothing proves who published them
+  none      no artifact hash: the integrity comes from the language ecosystem (npm, uv and Go dependency graphs pinned with hashes next to the lock file)
+"""
+import json
+import os
+import re
+import shutil
+import tempfile
+import subprocess
+import sys
+import tomllib
+
+CFG = os.path.expanduser("~/.config/mise")
+LOCK = os.path.join(CFG, "mise.lock")
+LOCKS = os.path.join(CFG, "locks")  # the dependency graphs (uv.lock, ...) that the lock file holds a digest of
+POLICY = os.path.join(CFG, "provenance.toml")
+RANK = {"signed": 3, "checksum": 2, "none": 1}
+SIGNED = {"cosign", "minisign", "slsa", "github-attestations", "github-attestation", "slsa-provenance"}
+
+
+def level(provenance):
+    p = (provenance or "none").strip().lower()
+    if p in SIGNED or p.startswith("slsa") or p.startswith("cosign"):
+        return "signed"
+    if "checksum" in p:
+        return "checksum"
+    return "none"
+
+
+def load_policy():
+    if not os.path.isfile(POLICY):
+        return {"default": "signed", "tools": {}, "source": "built-in (no %s: every tool must be signed)" % POLICY}
+    with open(POLICY, "rb") as f:
+        d = tomllib.load(f)
+    default = d.get("default", "signed")
+    if default not in RANK:
+        sys.exit("provenance.toml: default must be signed, checksum or none")
+    tools = {}
+    for name, v in (d.get("tools") or {}).items():
+        mn = v.get("min") if isinstance(v, dict) else v
+        if mn not in RANK:
+            sys.exit("provenance.toml: tool %s needs min = signed, checksum or none" % name)
+        tools[name] = {"min": mn, "why": v.get("why", "") if isinstance(v, dict) else ""}
+    return {"default": default, "tools": tools, "source": POLICY}
+
+
+def run(cmd, env=None):
+    return subprocess.run(cmd, capture_output=True, text=True, env=env)
+
+
+def entries(target):
+    cmd = ["mise", "lock", "--check", "--json"] + (["--global"] if target is None else ["-C", target])
+    r = run(cmd)
+    out = r.stdout
+    try:
+        data = json.loads(out[out.index("["):out.rindex("]") + 1])
+    except ValueError:
+        sys.exit("mise lock --check gave no JSON:\n" + (r.stderr or out))
+    return data
+
+
+def audit(target=None, quiet=False):
+    pol = load_policy()
+    bad = 0
+    rows = []
+    for e in entries(target):
+        problems = e.get("problems") or []
+        tool = e.get("tool")
+        if tool is None:
+            bad += 1
+            rows.append(("-", "-", "-", "-", "-", "FAIL " + "; ".join(problems)))
+            continue
+        lv = level(e.get("provenance"))
+        rule = pol["tools"].get(tool, {"min": pol["default"], "why": ""})
+        ok = RANK[lv] >= RANK[rule["min"]] and not problems
+        if not ok:
+            bad += 1
+        note = ("; ".join(problems)) if problems else rule["why"]
+        rows.append((tool, e.get("version") or "", e.get("provenance") or "none", lv, rule["min"], ("ok" if ok else "FAIL") + ((" " + note) if note else "")))
+    if not quiet or bad:
+        w = [max(len(str(r[i])) for r in rows + [("tool", "version", "provenance", "level", "needs", "")]) for i in range(5)]
+        print("policy: %s (default: %s)" % (pol["source"], pol["default"]))
+        for r in [("tool", "version", "provenance", "level", "needs", "result")] + rows:
+            print("  " + "  ".join(str(r[i]).ljust(w[i]) for i in range(5)) + "  " + r[5])
+    return bad
+
+
+def read_lock():
+    if not os.path.isfile(LOCK):
+        return None, {}
+    raw = open(LOCK, "rb").read()
+    d = tomllib.loads(raw.decode())
+    vers = {}
+    for t, v in (d.get("tools") or {}).items():
+        for e in (v if isinstance(v, list) else [v]):
+            vers[t] = e.get("version")
+    return raw, vers
+
+
+def snapshot_locks():
+    """A copy of the dependency graphs next to the lock file. `mise lock` rewrites them, and a lock file that is put back without them no longer matches their digests:
+    the next `mise install` then stops with "dependency sidecar digest mismatch"."""
+    if not os.path.isdir(LOCKS):
+        return None
+    tmp = tempfile.mkdtemp(prefix="quarkos-mise-locks-")
+    snap = os.path.join(tmp, "locks")
+    shutil.copytree(LOCKS, snap, symlinks=True)
+    return snap
+
+
+def lock(bump):
+    old_raw, old = read_lock()
+    snap = snapshot_locks()
+    sidecars = os.path.join(CFG, ".mise")
+    env_unlocked = dict(os.environ, MISE_LOCKED="0")
+    cmd = ["mise", "lock", "--global"] + (["--bump"] if bump else [])
+    for _ in range(5):
+        print("$ " + " ".join(cmd), flush=True)
+        # the lock command is what makes the lock file, so locked mode (installs only from the lock) must not apply to it: in locked mode a tool that is not in the lock yet
+        # does not even count as installed when mise looks for what the lock needs (uv for the ansible graph)
+        r = subprocess.run(cmd, text=True, capture_output=True, env=env_unlocked)
+        sys.stdout.write(r.stdout[-1500:])
+        if r.returncode == 0:
+            break
+        m = re.search(r"run `mise install ([^`]+)`", r.stderr)
+        if not m:
+            sys.stderr.write(r.stderr[-1500:])
+            restore(old_raw, snap)
+            sys.exit("mise lock failed; the lock file was left as it was")
+        print("mise needs %s installed to lock the rest, installing them (unlocked, this once)" % m.group(1), flush=True)
+        ri = subprocess.run(["mise", "install"] + m.group(1).split(), env=env_unlocked)
+        if ri.returncode != 0:
+            restore(old_raw, snap)
+            sys.exit("could not install %s" % m.group(1))
+    else:
+        restore(old_raw, snap)
+        sys.exit("mise lock still asks for more tools after five tries")
+    bad = audit(None)
+    if bad:
+        restore(old_raw, snap)
+        print("\nNOT accepted: %d tool(s) are weaker than the policy allows. The lock file is back as it was, nothing new will be installed." % bad)
+        print("To accept a tool, add it to %s with the level you accept and the reason, then run this again." % POLICY)
+        sys.exit(1)
+    if snap is not None:  # accepted: the old graphs are not needed any more
+        shutil.rmtree(os.path.dirname(snap), ignore_errors=True)
+    _, new = read_lock()
+    print("\naccepted. Changes in the lock file:")
+    changed = False
+    for t in sorted(set(old) | set(new)):
+        if old.get(t) != new.get(t):
+            changed = True
+            print("  %-45s %s -> %s" % (t, old.get(t) or "(new)", new.get(t) or "(removed)"))
+    if not changed:
+        print("  none")
+    print("install what is locked with: mise install")
+
+
+def restore(raw, snap=None):
+    if raw is None:
+        if os.path.exists(LOCK):
+            os.remove(LOCK)
+    else:
+        with open(LOCK, "wb") as f:
+            f.write(raw)
+    if snap is not None:  # the graphs go back with the lock file, with their modes
+        shutil.rmtree(LOCKS, ignore_errors=True)
+        shutil.copytree(snap, LOCKS, symlinks=True)
+        shutil.rmtree(os.path.dirname(snap), ignore_errors=True)
+
+
+def main(argv):
+    if shutil.which("mise") is None:
+        sys.exit("mise is not installed")
+    cmd = argv[1] if len(argv) > 1 else "audit"
+    if cmd == "lock":
+        lock("--bump" in argv)
+    elif cmd == "audit":
+        sys.exit(1 if audit(argv[2] if len(argv) > 2 else None) else 0)
+    elif cmd == "policy":
+        p = load_policy()
+        print("policy: %s\ndefault: %s" % (p["source"], p["default"]))
+        for t, v in sorted(p["tools"].items()):
+            print("  %-45s %-9s %s" % (t, v["min"], v["why"]))
+    else:
+        sys.exit("usage: quarkos-mise [lock [--bump] | audit [DIR] | policy]")
+
+
+if __name__ == "__main__":
+    main(sys.argv)

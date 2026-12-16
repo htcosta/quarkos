@@ -1,0 +1,140 @@
+---
+// The marketing page. Standalone (not Starlight), but it reads the same generated tokens as the documentation.
+import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono';
+import '../styles/quarkos-tokens.css';
+import '../styles/landing.css';
+
+const features = [
+  { title: 'One image, one repository', body: 'The kernel arguments, the services, the terminal colours and the tool list are all files in one repository, built into one bootc image. There is no package manager on the running system and nothing to repeat by hand after an install.' },
+  { title: 'Small on purpose', body: 'It starts from Fedora\'s bootc base of about 540 packages and ends at about 770: sway, waybar, mako, kitty, Helix and a browser. No GNOME, no Flatpak, no sudo, no firewalld.' },
+  { title: 'Hardened by default', body: 'Kernel and sysctl hardening, a 738-module blacklist, no setuid helpers, a deny-by-default nftables firewall, DNS over TLS, authenticated time, USBGuard, and SELinux with policy modules of our own.' },
+  { title: 'Verifiable', body: 'quarkos-audit checks every promise against the running system, one line each, from the same config files the image ships. The image build fails if a check fails.' },
+  { title: 'Tools with provenance', body: 'Developer tools install from a lock file, and a policy you control says how each one must have been verified. A tool that is weaker than the policy is refused and the old lock is put back.' },
+  { title: 'One identity', body: 'An earth palette of brown-black, paper and clay, generated from a single source and measured: every text colour clears 4.5:1 in both themes. The desktop and this site share it.' },
+];
+const auditLines = [
+  { t: 'cmd', v: '$ quarkos-audit --static' },
+  { t: 'h', v: 'Kernel arguments (A)' }, { t: 'ok', v: '17 arguments defined' },
+  { t: 'h', v: 'Blocked kernel modules (C)' }, { t: 'ok', v: '738 modules listed' },
+  { t: 'h', v: 'Masked and disabled units (G)' }, { t: 'ok', v: 'systemd-homed.service masked' }, { t: 'ok', v: 'systemd-coredump.socket masked' },
+  { t: 'h', v: 'Firewall (H1, nftables only)' }, { t: 'ok', v: 'input chain policy is drop in /etc/nftables/quarkos.nft' }, { t: 'ok', v: 'nftables.service enabled' },
+  { t: 'gap', v: '...' },
+  { t: 'sum', v: '110 OK, 0 FAIL, 0 SKIP' },
+];
+const swatches = ['canvas', 'window', 'raised', 'selection', 'text', 'text-muted', 'accent-solid', 'accent-2', 'success', 'warning', 'error', 'info'];
+const status = [
+  { h: 'Built and tested in a virtual machine', items: ['Boots, installs from the ISO, and logs in to sway', 'SELinux enforcing, 148 audit checks, none failed', 'DNS over TLS and NTS time verified on a booted image', 'USBGuard blocking and allowing, in both directions', 'mise installs all 20 starting tools from the lock'] },
+  { h: 'Waiting for real hardware', items: ['Camera, microphone and screen sharing in the confined browser', 'Bluetooth pairing with the AF_ALG exception', 'Network sysctls with NetBird and Twingate', 'IOMMU strict mode and Thunderbolt docks', 'Secure Boot and the installer on real hardware'] },
+  { h: 'Still open', items: ['A registry and signing, so bootc upgrade has something to follow', 'The installer screens still say Fedora', 'hardened_malloc: measured, kept in the repo, not enabled'] },
+];
+---
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>quarkos</title>
+    <meta name="description" content="A lean, hardened sway workstation on Fedora bootc, defined as code." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script is:inline>
+      try {
+        var s = localStorage.getItem('starlight-theme');
+        var t = s === 'light' || s === 'dark' ? s : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <a href="/" class="brand" aria-label="quarkos home">
+        <img class="on-dark" src="/wordmark-sand.svg" alt="quarkos" height="22" />
+        <img class="on-light" src="/wordmark-ink.svg" alt="quarkos" height="22" />
+      </a>
+      <nav aria-label="Main">
+        <a href="/guide/">User guide</a>
+        <a href="/admin/">Admin guide</a>
+        <a href="/guide/security/overview/">Security</a>
+        <button id="theme" type="button" aria-label="Switch between dark and light theme">
+          <span class="on-dark" aria-hidden="true">Light</span><span class="on-light" aria-hidden="true">Dark</span>
+        </button>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <div class="hero-inner">
+          <p class="pill"><span class="dot"></span> Boots and installs in QEMU/KVM. Real-hardware testing in progress.</p>
+          <h1>A workstation you can read from end to end.</h1>
+          <p class="lead">quarkos is a lean, hardened sway desktop on Fedora bootc. The whole system, from kernel arguments to terminal colours, is built from one repository into one image.</p>
+          <p class="cta">
+            <a class="btn primary" href="/guide/what-is-quarkos/">Read the docs</a>
+            <a class="btn" href="/guide/security/overview/">See the hardening</a>
+          </p>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="f">
+        <h2 id="f">What it is</h2>
+        <div class="grid">
+          {features.map((f) => (<article class="card"><h3>{f.title}</h3><p>{f.body}</p></article>))}
+        </div>
+      </section>
+
+      <section class="section split" aria-labelledby="v">
+        <div>
+          <h2 id="v">Security you can check</h2>
+          <p>A hardening claim that cannot be checked is a wish. Every setting the image promises has a line in <code>quarkos-audit</code>, and the same audit runs at the end of the image build, so a missing setting stops the build instead of shipping.</p>
+          <p>It runs again on the booted system, where it also looks at what is really in effect: kernel arguments, sysctls, units, the firewall, DNS, SELinux and the provenance of your tools.</p>
+          <p><a class="more" href="/guide/security/overview/">How the layers fit together</a></p>
+        </div>
+        <figure class="term" aria-label="Output of quarkos-audit">
+          <pre><code>{auditLines.map((l) => (
+            l.t === 'cmd' ? <span class="l cmd">{l.v}{'\n'}</span>
+            : l.t === 'h' ? <span class="l h">{'\n'}{l.v}{'\n'}</span>
+            : l.t === 'ok' ? <span class="l"><span class="okmark">  OK</span>    {l.v}{'\n'}</span>
+            : l.t === 'gap' ? <span class="l mute">{'\n'}{l.v}{'\n'}</span>
+            : <span class="l sum">{'\n'}{l.v}{'\n'}</span>
+          ))}</code></pre>
+        </figure>
+      </section>
+
+      <section class="section" aria-labelledby="d">
+        <h2 id="d">One identity, generated</h2>
+        <p class="sub">The palette lives in one Python file. A generator writes every theme file from it: the greeter, the terminal, the editor, the file chooser and this page. Switch the theme and these swatches change with it.</p>
+        <ul class="swatches" aria-label="Palette">
+          {swatches.map((k) => (<li><span class="chip" style={`background: var(--q-${k})`}></span><span class="nm">{k}</span></li>))}
+        </ul>
+        <p><a class="more" href="/admin/design/palette/">The palette and the contrast rule</a></p>
+      </section>
+
+      <section class="section" aria-labelledby="s">
+        <h2 id="s">Where it stands</h2>
+        <p class="sub">Said plainly, because a hardened system you cannot trust the status of is not hardened.</p>
+        <div class="grid three">
+          {status.map((c) => (<article class="card"><h3>{c.h}</h3><ul class="plain">{c.items.map((i) => <li>{i}</li>)}</ul></article>))}
+        </div>
+      </section>
+
+      <section class="section end">
+        <h2>Start with the overview.</h2>
+        <p class="cta"><a class="btn primary" href="/guide/what-is-quarkos/">What is quarkos</a><a class="btn" href="/guide/install/">Install</a></p>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <img class="on-dark" src="/wordmark-sand.svg" alt="quarkos" height="16" />
+      <img class="on-light" src="/wordmark-ink.svg" alt="quarkos" height="16" />
+      <span>Documentation built with Astro and Starlight.</span>
+    </footer>
+
+    <script is:inline>
+      document.getElementById('theme').addEventListener('click', function () {
+        var next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = next;
+        try { localStorage.setItem('starlight-theme', next); } catch (e) {}
+      });
+    </script>
+  </body>
+</html>

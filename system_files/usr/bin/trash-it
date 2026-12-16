@@ -1,0 +1,255 @@
+#!/bin/bash
+# trash-it: moves files and folders to a trash folder instead of deleting them, so that `rm` can be an alias for it (see /etc/quarkos/zsh-aliases.zsh)
+# and a mistake costs nothing. Made from the dotfiles' trash-it, with the flags of rm accepted, a record of where everything came from, and restore.
+#
+#   trash-it [-rRdfiIv] [--] FILE...     move FILE... to the trash (the flags are those of rm; -r -R -d do nothing, a folder is moved whole;
+#                                        -f says nothing about a missing file and prints nothing; -v prints every move; -i asks first)
+#   trash-it --list                      what is in the trash, newest first
+#   trash-it --restore NAME              move NAME (as --list shows it) back to where it came from
+#   trash-it --purge NAME                delete NAME for good
+#   trash-it --empty [-y] [--older-than DAYS]   delete everything (or what is older than DAYS days) for good; asks unless -y
+#   trash-it --size                      one line: how many items and how many bytes are in the trash
+#   trash-it --report                    the same as tab separated lines for other programs (quarkos-control): "total<TAB>bytes<TAB>count", then one
+#                                        "item<TAB>name<TAB>bytes<TAB>epoch<TAB>original path" per item
+#
+# Where: ~/.trash of whoever runs it, and /root/.trash for root (run0 trash-it ...): the folder of the account that runs it, taken from the account
+# database, never from $HOME. An item is named NAME_YYYYMMDD_HHMMSS (a counter is added when two land in the same second); a small file in .trash/.info
+# remembers the original path and the time. .trash/.stat caches the total for the status box (quarkos-motd), which must not walk the folder.
+# Not moved, with a message: /, ., .., your home folder, the top level system folders, the trash itself and what is already in it.
+# `\rm` or `command rm` is the real rm. Nothing here is ever sent anywhere.
+set -u
+
+RM=/usr/bin/rm
+uid=$(id -u)
+if [ -n "${QUARKOS_TRASH:-}" ]; then   # for the tests
+    TRASH=$QUARKOS_TRASH
+    HOME_DIR=${QUARKOS_TRASH_HOME:-/nonexistent}
+else
+    HOME_DIR=$(getent passwd "$uid" | cut -d: -f6)
+    [ -n "$HOME_DIR" ] && [ "$HOME_DIR" != / ] || { echo "trash-it: no home folder for user $uid" >&2; exit 1; }
+    TRASH="$HOME_DIR/.trash"
+fi
+INFO="$TRASH/.info"
+STAT="$TRASH/.stat"
+
+die() { echo "trash-it: $*" >&2; exit 1; }
+human() { numfmt --to=iec --suffix=B "$1" 2> /dev/null || echo "$1 B"; }
+
+ensure() {
+    [ -d "$TRASH" ] || { mkdir -p -m 0700 "$TRASH" || die "cannot create $TRASH"; }
+    [ -d "$INFO" ] || mkdir -p -m 0700 "$INFO"
+}
+
+# the entries of the trash, one name per line (no dot files: .info and .stat are ours)
+entries() { find "$TRASH" -mindepth 1 -maxdepth 1 ! -name '.*' -printf '%f\n' 2> /dev/null; }
+
+bytes_of() { du -sb -- "$1" 2> /dev/null | cut -f1; }
+
+# total bytes and count, recomputed from the folder; also written to .stat
+recount() {
+    local n=0 total=0 e b
+    while IFS= read -r e; do
+        [ -n "$e" ] || continue
+        b=$(bytes_of "$TRASH/$e"); total=$((total + ${b:-0})); n=$((n + 1))
+    done < <(entries)
+    if [ -d "$TRASH" ]; then
+        printf 'bytes=%s\ncount=%s\n' "$total" "$n" > "$STAT.new" 2> /dev/null && mv -f "$STAT.new" "$STAT"
+    fi
+    COUNT_BYTES=$total COUNT_ITEMS=$n
+}
+
+stat_add() { # stat_add BYTES: one more item of that size
+    local b=0 n=0 line
+    if [ -r "$STAT" ]; then
+        while IFS='=' read -r k v; do
+            case "$k" in bytes) b=${v//[!0-9]/} ;; count) n=${v//[!0-9]/} ;; esac
+        done < "$STAT"
+    else
+        recount; return
+    fi
+    printf 'bytes=%s\ncount=%s\n' "$((${b:-0} + $1))" "$((${n:-0} + 1))" > "$STAT.new" 2> /dev/null && mv -f "$STAT.new" "$STAT"
+}
+
+info_get() { sed -n "s/^$2=//p" "$INFO/$1" 2> /dev/null | head -n1; }
+
+is_protected() { # is_protected ABSPATH: the paths that are never moved
+    local p=$1
+    case "$p" in
+        / | /bin | /boot | /dev | /etc | /home | /lib | /lib64 | /media | /mnt | /opt | /proc | /root | /run | /sbin | /srv | /sys | /tmp | /usr | /var) return 0 ;;
+    esac
+    [ "$p" = "$HOME_DIR" ] && return 0
+    case "$TRASH/" in "$p"/*) return 0 ;; esac   # the trash itself or a folder that holds it
+    return 1
+}
+
+trash_one() {
+    local item=$1 abs base ts dest n b
+    if [ ! -e "$item" ] && [ ! -L "$item" ]; then
+        [ "$FORCE" = 1 ] || { echo "trash-it: cannot trash '$item': No such file or directory" >&2; RC=1; }
+        return
+    fi
+    case "${item##*/}" in . | ..) echo "trash-it: refusing to trash '.' or '..': '$item'" >&2; RC=1; return ;; esac
+    abs=$(realpath -s -- "$item") || { echo "trash-it: cannot resolve '$item'" >&2; RC=1; return; }
+    case "$abs" in *[$'\n\r\t']*) echo "trash-it: '$item' has a line break or tab in its name, which the trash record cannot hold: use \\rm for it" >&2; RC=1; return ;; esac
+    if is_protected "$abs"; then
+        echo "trash-it: refusing to trash '$item' ($abs): too important (the real rm is \\rm)" >&2; RC=1; return
+    fi
+    case "$abs" in
+        "$TRASH"/*) echo "trash-it: '$item' is already in the trash (delete it for good with: trash-it --purge NAME, or --empty)" >&2; RC=1; return ;;
+    esac
+    if [ "$ASK" = 1 ]; then
+        printf "trash-it: move '%s' to the trash? " "$item" >&2
+        read -r ans || ans=n
+        case "$ans" in y | Y | yes) ;; *) return ;; esac
+    fi
+    ensure
+    base=${abs##*/}
+    ts=$(date '+%Y%m%d_%H%M%S')
+    dest="$TRASH/${base}_${ts}"
+    n=0
+    while [ -e "$dest" ] || [ -L "$dest" ]; do n=$((n + 1)); dest="$TRASH/${base}_${ts}_$n"; done
+    if ! mv -- "$item" "$dest"; then
+        echo "trash-it: could not move '$item' to the trash" >&2; RC=1; return
+    fi
+    printf 'path=%s\ndate=%s\n' "$abs" "$(date +%s)" > "$INFO/${dest##*/}" 2> /dev/null
+    b=$(bytes_of "$dest")
+    stat_add "${b:-0}"
+    if [ "$VERBOSE" = 1 ] || [ "$FORCE" = 0 ]; then echo "Trashed '$item' -> '${dest##*/}'"; fi
+}
+
+cmd_report() {
+    local e b d p total=0 n=0 lines=""
+    ensure
+    while IFS= read -r e; do
+        [ -n "$e" ] || continue
+        b=$(bytes_of "$TRASH/$e"); b=${b:-0}
+        d=$(info_get "$e" date); [ -n "$d" ] || d=$(stat -c %Y -- "$TRASH/$e" 2> /dev/null || echo 0)
+        p=$(info_get "$e" path)
+        total=$((total + b)); n=$((n + 1))
+        lines+="$d"$'\t'"$e"$'\t'"$b"$'\t'"$p"$'\n'
+    done < <(entries)
+    printf 'bytes=%s\ncount=%s\n' "$total" "$n" > "$STAT.new" 2> /dev/null && mv -f "$STAT.new" "$STAT"
+    printf 'total\t%s\t%s\n' "$total" "$n"
+    # newest first; the epoch moves to the fourth column
+    printf '%s' "$lines" | sort -t$'\t' -k1,1nr | while IFS=$'\t' read -r d e b p; do printf 'item\t%s\t%s\t%s\t%s\n' "$e" "$b" "$d" "$p"; done
+}
+
+cmd_size() {
+    ensure
+    recount
+    echo "$COUNT_ITEMS items, $(human "$COUNT_BYTES") in $TRASH"
+}
+
+cmd_list() {
+    local any=0 kind name b d p
+    while IFS=$'\t' read -r kind name b d p; do
+        [ "$kind" = item ] || continue
+        any=1
+        printf '%s  %9s  %s  %s\n' "$(date -d "@$d" '+%Y-%m-%d %H:%M' 2> /dev/null || echo '?')" "$(human "$b")" "$name" "${p:+(from $p)}"
+    done < <(cmd_report)
+    [ "$any" = 1 ] || echo "the trash is empty ($TRASH)"
+}
+
+valid_name() { case "$1" in '' | */* | . | .. | .*) return 1 ;; esac; [ -e "$TRASH/$1" ] || [ -L "$TRASH/$1" ]; }
+
+cmd_restore() {
+    local name=$1 p
+    valid_name "$name" || die "'$name' is not in the trash (see: trash-it --list)"
+    p=$(info_get "$name" path)
+    [ -n "$p" ] || die "'$name' has no record of where it came from; move it by hand from $TRASH"
+    [ ! -e "$p" ] && [ ! -L "$p" ] || die "'$p' exists already; not overwriting it"
+    mkdir -p -- "$(dirname -- "$p")" || die "cannot create $(dirname -- "$p")"
+    mv -- "$TRASH/$name" "$p" || die "could not move it back"
+    "$RM" -f -- "$INFO/$name"
+    recount
+    echo "Restored '$p'"
+}
+
+cmd_purge() {
+    local name=$1
+    valid_name "$name" || die "'$name' is not in the trash (see: trash-it --list)"
+    "$RM" -rf -- "${TRASH:?}/$name" "${INFO:?}/$name"
+    recount
+    echo "Deleted '$name' for good"
+}
+
+cmd_empty() {
+    local yes=$1 days=$2 e n=0 victims=() age
+    [ "$(basename -- "$TRASH")" = .trash ] || [ -n "${QUARKOS_TRASH:-}" ] || die "refusing to empty '$TRASH'"
+    while IFS= read -r e; do
+        [ -n "$e" ] || continue
+        if [ -n "$days" ]; then
+            age=$(( ($(date +%s) - $(stat -c %Y -- "$TRASH/$e" 2> /dev/null || echo 0)) / 86400 ))
+            [ "$age" -ge "$days" ] || continue
+        fi
+        victims+=("$e")
+    done < <(entries)
+    n=${#victims[@]}
+    [ "$n" -gt 0 ] || { echo "nothing to delete in $TRASH"; return; }
+    if [ "$yes" != 1 ]; then
+        [ -t 0 ] || die "not a terminal: use --yes to delete $n item(s) for good"
+        printf 'Delete %s item(s) in %s for good? [y/N] ' "$n" "$TRASH" >&2
+        read -r ans || ans=n
+        case "$ans" in y | Y | yes) ;; *) echo "kept"; return ;; esac
+    fi
+    for e in "${victims[@]}"; do "$RM" -rf -- "${TRASH:?}/$e" "${INFO:?}/$e"; done
+    recount
+    echo "Deleted $n item(s) for good"
+}
+
+usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; }
+
+# ---- the arguments
+FORCE=0 VERBOSE=0 ASK=0 RC=0 MODE=trash MODE_ARG="" YES=0 OLDER=""
+files=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --) shift; files+=("$@"); break ;;
+        --list | -l) MODE=list ;;
+        --size) MODE=size ;;
+        --report) MODE=report ;;
+        --restore | --purge) MODE=${1#--}; shift; [ $# -gt 0 ] || die "$MODE needs a name (see: trash-it --list)"; MODE_ARG=$1 ;;
+        --empty) MODE=empty ;;
+        --yes | -y) YES=1 ;;
+        --older-than) shift; [ $# -gt 0 ] || die "--older-than needs a number of days"; OLDER=$1
+            case "$OLDER" in '' | *[!0-9]*) die "--older-than needs a number of days" ;; esac ;;
+        --help | -h) usage; exit 0 ;;
+        --force) FORCE=1 ;;
+        --verbose) VERBOSE=1 ;;
+        --interactive | --interactive=always | --interactive=once) ASK=1 ;;
+        --interactive=never) ASK=0 ;;
+        --recursive | --dir | --one-file-system | --preserve-root | --preserve-root=*) ;;
+        --no-preserve-root) die "--no-preserve-root is not supported" ;;
+        -[!-]*)
+            flags=${1#-}
+            for ((i = 0; i < ${#flags}; i++)); do
+                case "${flags:i:1}" in
+                    r | R | d) ;;
+                    f) FORCE=1 ;;
+                    v) VERBOSE=1 ;;
+                    i | I) ASK=1 ;;
+                    y) YES=1 ;;
+                    *) die "invalid option -- '${flags:i:1}' (see: trash-it --help)" ;;
+                esac
+            done ;;
+        --*) die "unrecognized option '$1' (see: trash-it --help)" ;;
+        *) files+=("$1") ;;
+    esac
+    shift
+done
+
+case "$MODE" in
+    list) cmd_list ;;
+    size) cmd_size ;;
+    report) cmd_report ;;
+    restore) cmd_restore "$MODE_ARG" ;;
+    purge) cmd_purge "$MODE_ARG" ;;
+    empty) cmd_empty "$YES" "$OLDER" ;;
+    trash)
+        if [ "${#files[@]}" -eq 0 ]; then
+            [ "$FORCE" = 1 ] && exit 0   # rm -f with nothing to do is not an error
+            echo "trash-it: no file given (see: trash-it --help)" >&2; exit 1
+        fi
+        for f in "${files[@]}"; do trash_one "$f"; done
+        exit "$RC" ;;
+esac

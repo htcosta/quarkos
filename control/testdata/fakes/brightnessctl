@@ -1,0 +1,7 @@
+#!/bin/bash
+D=${FAKE_DIR:-/tmp/hubfake}; mkdir -p $D; echo "brightnessctl $*" >> $D/calls.log; [ -f $D/bright ] || echo 80 > $D/bright
+v=$(cat $D/bright)
+case "$*" in
+  "-m") echo "intel_backlight,backlight,$((v * 62)),${v}%,6250";;
+  *" set "*) n="${@: -1}"; d=${n//[^0-9]/}; case "$n" in *+) v=$((v + d));; *-) v=$((v - d));; esac; [ $v -gt 100 ] && v=100; [ $v -lt 1 ] && v=1; echo $v > $D/bright;;
+esac

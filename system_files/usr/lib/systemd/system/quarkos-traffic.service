@@ -1,0 +1,31 @@
+[Unit]
+Description=quarkos-control Traffic collector: connections of every program and the DNS questions, for the Traffic section
+Documentation=man:ss(8) man:resolvectl(1)
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/quarkos/quarkos-traffic
+RuntimeDirectory=quarkos-traffic
+RuntimeDirectoryMode=0755
+Nice=10
+SuccessExitStatus=143
+# root is needed to see other programs' sockets (ss -p) and to ask resolved for its queries, and nothing more than that
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0022

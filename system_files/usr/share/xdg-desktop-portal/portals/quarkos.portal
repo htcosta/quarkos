@@ -1,0 +1,4 @@
+[portal]
+DBusName=org.freedesktop.impl.portal.desktop.quarkos
+Interfaces=org.freedesktop.impl.portal.FileChooser;
+UseIn=sway;quarkos

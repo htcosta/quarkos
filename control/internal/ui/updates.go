@@ -1,0 +1,310 @@
+package ui
+
+import (
+	"fmt"
+	"os/exec"
+	"strings"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+
+	"quarkos/control/internal/backend"
+)
+
+type (
+	updLoadMsg struct {
+		os   backend.OSStatus
+		have bool
+	}
+	updMiseMsg struct {
+		tools []backend.MiseTool
+		err   error
+	}
+	updUserDoneMsg struct{ err error }
+	updTickMsg     struct{ gen int }
+)
+
+type updTab struct {
+	os       backend.OSStatus
+	haveOS   bool
+	tools    []backend.MiseTool
+	miseErr  string
+	checking bool // mise outdated is running
+	haveMise bool
+	cur      listCursor
+	focus    int // 0 the image, 1 the tools
+	flow     adminFlow
+	gen      int
+	focused  bool
+}
+
+func newUpdates() *updTab { return &updTab{} }
+
+func (t *updTab) Title() string     { return "Updates" }
+func (t *updTab) SelfPaneled() bool { return true }
+func (t *updTab) Panels() int       { return 2 }
+func (t *updTab) PanelIndex() int   { return t.focus }
+func (t *updTab) Crumb() string {
+	if t.focus == 1 {
+		return "Tools"
+	}
+	return "The image"
+}
+func (t *updTab) Capturing() bool { return t.flow.open }
+func (t *updTab) Init() tea.Cmd   { return t.loadOS() }
+
+func (t *updTab) Badge() (string, lipgloss.Style) {
+	n, _ := t.counts()
+	switch {
+	case t.haveOS && t.os.Update == "available":
+		return "image!", styWarn
+	case t.haveOS && t.os.Update == "staged":
+		return "restart", styWarn
+	case n > 0:
+		return fmt.Sprint(n), lipgloss.NewStyle().Foreground(lipgloss.Color("4"))
+	}
+	return "", styMuted
+}
+
+// counts is how many of the tools are behind and how many are not installed at all
+func (t *updTab) counts() (behind, missing int) {
+	for _, x := range t.tools {
+		if x.Missing {
+			missing++
+		} else {
+			behind++
+		}
+	}
+	return behind, missing
+}
+
+func (t *updTab) loadOS() tea.Cmd {
+	return func() tea.Msg {
+		s, ok := backend.ReadOSStatus()
+		return updLoadMsg{s, ok}
+	}
+}
+
+func (t *updTab) loadMise() tea.Cmd {
+	t.checking = true
+	return func() tea.Msg {
+		ts, err := backend.MiseOutdated()
+		return updMiseMsg{ts, err}
+	}
+}
+
+func (t *updTab) tick() tea.Cmd {
+	gen := t.gen
+	return tea.Tick(30*time.Second, func(time.Time) tea.Msg { return updTickMsg{gen} })
+}
+
+// runInTerminal runs a user command with the interface suspended, so its output and questions are visible, and waits for Enter.
+func runInTerminal(script string) tea.Cmd {
+	c := exec.Command("sh", "-c", script+`; echo; printf 'Press Enter to go back to quarkos-control... '; read _`)
+	return tea.ExecProcess(c, func(err error) tea.Msg { return updUserDoneMsg{err} })
+}
+
+func (t *updTab) Update(msg tea.Msg) (tab, tea.Cmd) {
+	switch m := msg.(type) {
+	case focusMsg:
+		t.focused, t.gen = true, m.gen
+		cmds := []tea.Cmd{t.loadOS(), t.tick()}
+		if !t.haveMise && !t.checking {
+			cmds = append(cmds, t.loadMise())
+		}
+		return t, tea.Batch(cmds...)
+	case blurMsg:
+		t.focused = false
+	case updTickMsg:
+		if t.focused && m.gen == t.gen {
+			return t, tea.Batch(t.loadOS(), t.tick())
+		}
+	case updLoadMsg:
+		t.os, t.haveOS = m.os, m.have
+	case updMiseMsg:
+		t.checking, t.haveMise = false, true
+		if m.err != nil {
+			t.miseErr = m.err.Error()
+			return t, nil
+		}
+		t.miseErr, t.tools = "", m.tools
+		t.cur.clamp(len(t.tools), 8)
+	case updUserDoneMsg:
+		cmds := []tea.Cmd{t.loadMise(), t.loadOS()}
+		if m.err != nil {
+			cmds = append(cmds, fail(m.err))
+		}
+		return t, tea.Batch(cmds...)
+	case adminDoneMsg:
+		if m.owner != "updates" {
+			return t, nil
+		}
+		t.flow.close()
+		if m.err != nil {
+			return t, tea.Batch(t.loadOS(), fail(fmt.Errorf("it did not finish: %v", m.err)))
+		}
+		return t, tea.Batch(t.loadOS(), status("Done."))
+	case tea.KeyMsg:
+		return t.key(m.String())
+	}
+	return t, nil
+}
+
+func (t *updTab) key(k string) (tab, tea.Cmd) {
+	if t.flow.open {
+		return t, t.flow.key(k)
+	}
+	switch k {
+	case "tab", "shift+tab":
+		t.focus = 1 - t.focus
+		return t, nil
+	}
+	if t.focus == 0 {
+		var st backend.AdminStep
+		switch k {
+		case "c":
+			st = backend.AdminStep{Title: "Look for a newer quarkos image", Body: "systemctl start quarkos-os-status.service\n", Script: "systemctl start quarkos-os-status.service\n"}
+		case "u":
+			st = backend.AdminStep{Title: "Download the newer image and stage it (it is used from the next restart)", Body: "bootc upgrade\n", Script: "bootc upgrade\n"}
+		case "R":
+			st = backend.AdminStep{Title: "Restart the computer now (the staged image, if there is one, becomes the running system)", Body: "systemctl reboot\n", Script: "systemctl reboot\n"}
+		case "B":
+			st = backend.AdminStep{Title: "Make the previous image the one that starts next time", Body: "bootc rollback\n", Script: "bootc rollback\n"}
+		default:
+			return t, nil
+		}
+		t.flow.ask("updates", []backend.AdminStep{st})
+		return t, nil
+	}
+	switch {
+	case isUp(k):
+		t.cur.move(-1, len(t.tools), 8)
+	case isDown(k):
+		t.cur.move(1, len(t.tools), 8)
+	case k == "r":
+		return t, t.loadMise()
+	case k == "l":
+		return t, runInTerminal("quarkos-mise lock --bump")
+	case k == "i":
+		return t, runInTerminal("mise install")
+	}
+	return t, nil
+}
+
+func (t *updTab) Help() string {
+	if t.flow.open {
+		return "enter ask for the password  ·  esc cancel"
+	}
+	if t.focus == 0 {
+		return "c check now  ·  u download and stage  ·  m more  ·  R restart  ·  B roll back  ·  tab mise tools"
+	}
+	return "↑↓ select  ·  l move the lock to the newest allowed  ·  i install  ·  r refresh  ·  tab the image"
+}
+
+func (t *updTab) imagePanel(w, h int) string {
+	var lines []string
+	if !t.haveOS {
+		lines = []string{styMuted.Render("○ never checked. c asks now (it needs the administrator)."),
+			styMuted.Render("A check also runs by itself a few minutes after boot, then daily.")}
+	} else {
+		s := t.os
+		var state string
+		switch s.Update {
+		case "none":
+			state = styGood.Render("✓ Up to date")
+		case "available":
+			why := "   u downloads it"
+			switch {
+			case s.StageNote == "metered":
+				why = "   not downloaded by itself: metered connection. u downloads it"
+			case s.StageNote == "failed":
+				why = "   the automatic download failed. u tries again"
+			case s.Stage == "off":
+				why = "   automatic download is off. u downloads it"
+			}
+			state = styWarn.Render("▲ A newer image is available") + styMuted.Render(why)
+		case "staged":
+			ver := ""
+			if s.StagedVersion != "" {
+				ver = " (" + s.StagedVersion + ")"
+			}
+			state = styWarn.Render("◆ A newer image is downloaded"+ver) + styMuted.Render("   it is used after the next restart (R restarts now)")
+		default:
+			state = styWarn.Render("? The last check did not get an answer") + styMuted.Render(" (no network, or no registry)")
+		}
+		ago := "never"
+		if !s.Checked.IsZero() {
+			ago = backend.Ago(s.Checked, time.Now())
+		}
+		lines = []string{state + "    " + kv("checked", ago)}
+		img := s.Image
+		if img == "" {
+			img = "-"
+		}
+		lines = append(lines, kv("follows ", img), kv("version ", dash(s.Version)+"   "+styMuted.Render("built "+dash(s.Built))))
+		if strings.HasPrefix(s.Image, "localhost/") || strings.Contains(s.Image, "containers-storage") {
+			lines = append(lines, styWarn.Render("▲")+" This system follows an image on this machine, not a registry, so no update can be found.")
+		}
+	}
+	auto := "A newer image is downloaded by itself (daily, never on a metered connection) and only used after a restart. Nothing restarts the computer."
+	if t.haveOS && t.os.Stage == "off" {
+		auto = "Automatic download is off (stage=off in /etc/quarkos/updates.conf): an update is downloaded when you ask (u) and used after a restart (R)."
+	}
+	lines = append(lines, "", styMuted.Render(auto), styMuted.Render("B makes the previous image the next boot, if the new one misbehaves."))
+	for i := range lines {
+		lines[i] = fit(lines[i], w-4)
+	}
+	return panel("quarkos (the system image)", styMuted.Render("bootc, administrator"), strings.Join(lines, "\n"), w, h, t.focus == 0)
+}
+
+func (t *updTab) toolsPanel(w, h int) string {
+	var rows []string
+	switch {
+	case t.checking && !t.haveMise:
+		rows = []string{styMuted.Render("asking the tool registries... (a few seconds)")}
+	case t.miseErr != "":
+		rows = []string{styBad.Render(clip(t.miseErr, w-4)), styMuted.Render("Is mise installed? Run: mise install")}
+	case len(t.tools) == 0:
+		rows = []string{styGood.Render("✓ Every mise tool is at the newest version your list allows (a release younger than 7 days does not count).")}
+	default:
+		rows = append(rows, styMuted.Render("   "+pad("tool", 22)+pad("installed", 16)+pad("newest", 16)+"list says"))
+		s, e := t.cur.window(len(t.tools), max(h-2-1-3, 1))
+		for i := s; i < e; i++ {
+			x := t.tools[i]
+			sel := i == t.cur.pos && t.focus == 1
+			name := pad(x.Name, 22)
+			if sel {
+				name = styBold.Render(name)
+			}
+			cur := x.Current
+			if x.Missing {
+				cur = styMuted.Render("not installed")
+			}
+			rows = append(rows, marker(sel)+name+pad(cur, 16)+styWarn.Render(pad(x.Latest, 16))+styMuted.Render(x.Requested))
+		}
+	}
+	rows = append(rows, "", styMuted.Render("l runs quarkos-mise lock --bump: the lock moves to the newest version that is at"),
+		styMuted.Render("least 7 days old, and each is checked against your provenance policy."),
+		styMuted.Render("i runs mise install for exactly what the lock holds. Both run in the terminal."))
+	for i := range rows {
+		rows[i] = fit(rows[i], w-4)
+	}
+	behind, missing := t.counts()
+	note := fmt.Sprintf("%d can be updated", behind)
+	if missing > 0 {
+		note += fmt.Sprintf(", %d not installed", missing)
+	}
+	if t.checking {
+		note = "checking..."
+	}
+	return panel("mise tools", note, strings.Join(rows, "\n"), w, h, t.focus == 1)
+}
+
+func (t *updTab) View(w, h int) string {
+	if t.flow.open {
+		return t.flow.view(w, h)
+	}
+	ih := min(9, h/2)
+	return t.imagePanel(w, ih) + "\n" + t.toolsPanel(w, h-ih)
+}

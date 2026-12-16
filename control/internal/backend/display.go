@@ -1,0 +1,449 @@
+package backend
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// Mode is one resolution/refresh combination a screen offers. Refresh is in millihertz, as sway reports it.
+type Mode struct {
+	Width   int `json:"width"`
+	Height  int `json:"height"`
+	Refresh int `json:"refresh"`
+}
+
+func (m Mode) Hz() float64 { return float64(m.Refresh) / 1000 }
+
+// String is the form sway's `mode` command takes.
+func (m Mode) String() string { return fmt.Sprintf("%dx%d@%.3fHz", m.Width, m.Height, m.Hz()) }
+
+// Label is the form the list shows.
+func (m Mode) Label() string { return fmt.Sprintf("%d x %d  %.0f Hz", m.Width, m.Height, m.Hz()) }
+
+type Rect struct {
+	X      int `json:"x"`
+	Y      int `json:"y"`
+	Width  int `json:"width"`
+	Height int `json:"height"`
+}
+
+// Output is one screen, from `swaymsg -t get_outputs`.
+type Output struct {
+	Name        string  `json:"name"`
+	Make        string  `json:"make"`
+	Model       string  `json:"model"`
+	Serial      string  `json:"serial"`
+	Active      bool    `json:"active"`
+	Scale       float64 `json:"scale"`
+	Transform   string  `json:"transform"`
+	Rect        Rect    `json:"rect"`
+	CurrentMode *Mode   `json:"current_mode"`
+	Modes       []Mode  `json:"modes"`
+	Focused     bool    `json:"focused"`
+}
+
+// ID is what quarkos-control remembers a screen by, and what sway accepts instead of a connector name: "Make Model Serial".
+func (o Output) ID() string {
+	return strings.NewReplacer(`"`, "", "\n", " ").Replace(strings.Join([]string{o.Make, o.Model, o.Serial}, " "))
+}
+
+// Label is the screen's name for people.
+func (o Output) Label() string {
+	l := strings.TrimSpace(o.Make + " " + o.Model)
+	if l == "" || strings.Contains(l, "Unknown Unknown") {
+		return o.Name
+	}
+	return l + " (" + o.Name + ")"
+}
+
+// LogicalSize is the size on the desktop: pixels divided by the scale, width and height swapped for a rotated screen.
+func (o Output) LogicalSize() (int, int) {
+	if o.Rect.Width > 0 && o.Active {
+		return o.Rect.Width, o.Rect.Height
+	}
+	w, h := 0, 0
+	if o.CurrentMode != nil {
+		w, h = o.CurrentMode.Width, o.CurrentMode.Height
+	}
+	if strings.HasPrefix(o.Transform, "90") || strings.HasPrefix(o.Transform, "270") || strings.HasPrefix(o.Transform, "flipped-90") || strings.HasPrefix(o.Transform, "flipped-270") {
+		w, h = h, w
+	}
+	s := o.Scale
+	if s <= 0 {
+		s = 1
+	}
+	return int(math.Round(float64(w) / s)), int(math.Round(float64(h) / s))
+}
+
+func ParseOutputs(js string) ([]Output, error) {
+	var outs []Output
+	if err := json.Unmarshal([]byte(js), &outs); err != nil {
+		return nil, err
+	}
+	for i := range outs {
+		if outs[i].Scale == 0 {
+			outs[i].Scale = 1
+		}
+		// the same mode can be listed with several aspect ratios; keep one
+		seen := map[Mode]bool{}
+		var modes []Mode
+		for _, m := range outs[i].Modes {
+			if !seen[m] {
+				seen[m] = true
+				modes = append(modes, m)
+			}
+		}
+		sort.Slice(modes, func(a, b int) bool {
+			if modes[a].Width != modes[b].Width {
+				return modes[a].Width > modes[b].Width
+			}
+			if modes[a].Height != modes[b].Height {
+				return modes[a].Height > modes[b].Height
+			}
+			return modes[a].Refresh > modes[b].Refresh
+		})
+		outs[i].Modes = modes
+	}
+	return outs, nil
+}
+
+func ListOutputs() ([]Output, error) {
+	out, err := run("swaymsg", "-t", "get_outputs", "-r")
+	if err != nil {
+		return nil, err
+	}
+	return ParseOutputs(out)
+}
+
+func swayOutput(name string, args ...string) error {
+	all := append([]string{"output", name}, args...)
+	out, err := run("swaymsg", all...)
+	if err != nil {
+		return err
+	}
+	// swaymsg exits 0 even when sway refuses a command; the refusal is in the JSON reply
+	var res []struct {
+		Success bool   `json:"success"`
+		Error   string `json:"error"`
+	}
+	if json.Unmarshal([]byte(out), &res) == nil {
+		for _, r := range res {
+			if !r.Success {
+				return errors.New(r.Error)
+			}
+		}
+	}
+	return nil
+}
+
+func SetOutputEnabled(name string, on bool) error {
+	if on {
+		return swayOutput(name, "enable")
+	}
+	return swayOutput(name, "disable")
+}
+
+func SetOutputMode(name string, m Mode) error { return swayOutput(name, "mode", m.String()) }
+func SetOutputScale(name string, s float64) error {
+	return swayOutput(name, "scale", fmt.Sprintf("%g", s))
+}
+func SetOutputTransform(name, t string) error { return swayOutput(name, "transform", t) }
+func SetOutputPos(name string, x, y int) error {
+	return swayOutput(name, "pos", fmt.Sprint(x), fmt.Sprint(y))
+}
+
+// Transforms in the order the rotate key cycles through them.
+var Transforms = []string{"normal", "90", "180", "270"}
+
+// ScalePresets in the order the scale key cycles through them.
+var ScalePresets = []float64{1, 1.25, 1.5, 1.75, 2, 2.5, 3}
+
+// NextScale returns the preset after cur (the first one when cur is not a preset).
+func NextScale(cur float64) float64 {
+	for i, s := range ScalePresets {
+		if math.Abs(s-cur) < 0.001 {
+			return ScalePresets[(i+1)%len(ScalePresets)]
+		}
+	}
+	return ScalePresets[0]
+}
+
+func NextTransform(cur string) string {
+	for i, t := range Transforms {
+		if t == cur {
+			return Transforms[(i+1)%len(Transforms)]
+		}
+	}
+	return Transforms[0]
+}
+
+// Side is where a screen is placed relative to another one.
+type Side string
+
+const (
+	RightOf Side = "right of"
+	LeftOf  Side = "left of"
+	Above   Side = "above"
+	Below   Side = "below"
+)
+
+// Place returns the position that puts o next to ref on the given side, top-aligned (or left-aligned).
+func Place(o, ref Output, side Side) (int, int) {
+	ow, oh := o.LogicalSize()
+	switch side {
+	case RightOf:
+		return ref.Rect.X + ref.Rect.Width, ref.Rect.Y
+	case LeftOf:
+		return ref.Rect.X - ow, ref.Rect.Y
+	case Above:
+		return ref.Rect.X, ref.Rect.Y - oh
+	default:
+		return ref.Rect.X, ref.Rect.Y + ref.Rect.Height
+	}
+}
+
+// SettingOf is what is remembered about an output as it is now.
+func SettingOf(o Output) DisplaySetting {
+	s := DisplaySetting{Label: o.Label(), Enabled: o.Active, Scale: o.Scale, Transform: o.Transform, X: o.Rect.X, Y: o.Rect.Y}
+	if o.CurrentMode != nil {
+		s.Mode = o.CurrentMode.String()
+	}
+	if s.Transform == "" {
+		s.Transform = "normal"
+	}
+	return s
+}
+
+// OutputConfigLine renders one remembered screen as the sway config line that restores it.
+func OutputConfigLine(id string, s DisplaySetting) string {
+	if !s.Enabled {
+		return fmt.Sprintf("output \"%s\" disable", id)
+	}
+	parts := []string{fmt.Sprintf("output \"%s\"", id)}
+	if s.Mode != "" {
+		parts = append(parts, "mode "+s.Mode)
+	}
+	if s.Scale > 0 {
+		parts = append(parts, fmt.Sprintf("scale %g", s.Scale))
+	}
+	if s.Transform != "" {
+		parts = append(parts, "transform "+s.Transform)
+	}
+	parts = append(parts, fmt.Sprintf("pos %d %d", s.X, s.Y), "enable")
+	return strings.Join(parts, " ")
+}
+
+// ConfigPath is the file sway includes (from ~/.config/sway/config.d/*.conf) to apply the remembered screens whenever one appears.
+var ConfigPath = func() string {
+	base := os.Getenv("XDG_CONFIG_HOME")
+	if base == "" {
+		base = filepath.Join(os.Getenv("HOME"), ".config")
+	}
+	return filepath.Join(base, "sway", "config.d", "50-quarkos-outputs.conf")
+}
+
+// RenderOutputsConfig is the whole file for the remembered screens.
+func RenderOutputsConfig(displays map[string]DisplaySetting) string {
+	ids := make([]string, 0, len(displays))
+	for id := range displays {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	var b strings.Builder
+	b.WriteString("# Written by quarkos-control (Screens tab): one line per screen it has seen, applied by sway whenever that screen is connected.\n")
+	b.WriteString("# Change screens in quarkos-control; edits made here are overwritten the next time something is changed there.\n")
+	for _, id := range ids {
+		s := displays[id]
+		if s.Label != "" {
+			b.WriteString("# " + strings.ReplaceAll(s.Label, "\n", " ") + "\n")
+		}
+		b.WriteString(OutputConfigLine(id, s) + "\n")
+	}
+	return b.String()
+}
+
+// RememberDisplays stores the current settings of the given outputs (merged with what is already remembered, so screens that are not
+// connected now keep theirs) and rewrites the sway include.
+func RememberDisplays(outs []Output) error {
+	var all map[string]DisplaySetting
+	err := UpdateState(func(s *State) {
+		for _, o := range outs {
+			if strings.TrimSpace(o.ID()) == "" {
+				continue
+			}
+			s.Displays[o.ID()] = SettingOf(o)
+		}
+		all = s.Displays
+	})
+	if err != nil {
+		return err
+	}
+	return writeFileAtomic(ConfigPath(), []byte(RenderOutputsConfig(all)), 0o644)
+}
+
+// ForgetDisplay drops a remembered screen.
+func ForgetDisplay(id string) error {
+	var all map[string]DisplaySetting
+	err := UpdateState(func(s *State) {
+		delete(s.Displays, id)
+		all = s.Displays
+	})
+	if err != nil {
+		return err
+	}
+	return writeFileAtomic(ConfigPath(), []byte(RenderOutputsConfig(all)), 0o644)
+}
+
+// ScaleChoice is one entry of the scale list: the factor and what it leaves you as room on the desktop.
+type ScaleChoice struct {
+	Scale         float64
+	Width, Height int // the size of the desktop at that scale, in logical pixels
+}
+
+// Percent is how the list names it ("150%").
+func (c ScaleChoice) Percent() string { return fmt.Sprintf("%.0f%%", c.Scale*100) }
+
+// ScaleChoices lists the scales for an output with the logical size each one gives. A rotated screen swaps width and height.
+func ScaleChoices(o Output) []ScaleChoice {
+	w, h := 0, 0
+	if o.CurrentMode != nil {
+		w, h = o.CurrentMode.Width, o.CurrentMode.Height
+	}
+	if strings.HasPrefix(o.Transform, "90") || strings.HasPrefix(o.Transform, "270") || strings.HasPrefix(o.Transform, "flipped-90") || strings.HasPrefix(o.Transform, "flipped-270") {
+		w, h = h, w
+	}
+	var out []ScaleChoice
+	for _, s := range ScalePresets {
+		out = append(out, ScaleChoice{Scale: s, Width: int(math.Round(float64(w) / s)), Height: int(math.Round(float64(h) / s))})
+	}
+	return out
+}
+
+// Mirroring. sway cannot show one screen on another by itself; wl-mirror does: it copies an output into a full screen window on another output.
+
+var outputNameRe = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+
+// MirrorAvailable tells whether wl-mirror is installed.
+func MirrorAvailable() bool {
+	_, err := exec.LookPath("wl-mirror")
+	return err == nil
+}
+
+// ParseMirror reads `pgrep -a -x wl-mirror` ("63084 wl-mirror -F --fullscreen-output DP-1 LVDS-1"): src is shown on dst.
+func ParseMirror(out string) (src, dst string, running bool) {
+	for _, l := range strings.Split(out, "\n") {
+		f := strings.Fields(l)
+		if len(f) < 3 || f[1] != "wl-mirror" {
+			continue
+		}
+		args := f[2:]
+		for i, a := range args {
+			if a == "--fullscreen-output" && i+1 < len(args) {
+				dst = args[i+1]
+			}
+		}
+		src = args[len(args)-1]
+		return src, dst, true
+	}
+	return "", "", false
+}
+
+// MirrorState reports whether a mirror is running, and which output is shown on which.
+func MirrorState() (src, dst string, running bool) {
+	out, _ := run("pgrep", "-a", "-x", "wl-mirror")
+	return ParseMirror(out)
+}
+
+// StartMirror shows output src on output dst, full screen, replacing a mirror that already runs.
+func StartMirror(src, dst string) error {
+	if !MirrorAvailable() {
+		return errors.New("mirroring needs wl-mirror, which this image does not have yet")
+	}
+	if !outputNameRe.MatchString(src) || !outputNameRe.MatchString(dst) || src == dst {
+		return errors.New("two different screens are needed to mirror")
+	}
+	_ = StopMirror()
+	out, err := run("swaymsg", "exec", "wl-mirror -F --fullscreen-output "+dst+" "+src)
+	if err != nil {
+		return err
+	}
+	var res []struct {
+		Success bool   `json:"success"`
+		Error   string `json:"error"`
+	}
+	if json.Unmarshal([]byte(out), &res) == nil {
+		for _, r := range res {
+			if !r.Success {
+				return errors.New(r.Error)
+			}
+		}
+	}
+	return nil
+}
+
+// StopMirror ends the mirror (nothing happens when there is none).
+func StopMirror() error {
+	if _, _, ok := MirrorState(); !ok {
+		return nil
+	}
+	_, err := run("pkill", "-x", "wl-mirror")
+	return err
+}
+
+// MirrorSetting is a remembered mirror: the screen Src is shown on the screen Dst. Screens are named by ID (make, model, serial), not by connector,
+// because the connector of a monitor can change from one plug to the next.
+type MirrorSetting struct {
+	Src string `json:"src"`
+	Dst string `json:"dst"`
+}
+
+// RememberMirror stores the mirror that runs now (src is shown on dst, connector names) so that it comes back at the next session; with no mirror running
+// it forgets the stored one.
+func RememberMirror(outs []Output, src, dst string, running bool) error {
+	var m *MirrorSetting
+	if running {
+		var sid, did string
+		for _, o := range outs {
+			if o.Name == src {
+				sid = o.ID()
+			}
+			if o.Name == dst {
+				did = o.ID()
+			}
+		}
+		if strings.TrimSpace(sid) != "" && strings.TrimSpace(did) != "" {
+			m = &MirrorSetting{Src: sid, Dst: did}
+		}
+	}
+	return UpdateState(func(s *State) { s.Mirror = m })
+}
+
+// MirrorToRestore says which connectors to mirror when a session starts: the remembered pair, if both screens are on and nothing is mirrored yet.
+func MirrorToRestore(outs []Output, st State) (src, dst string, ok bool) {
+	if st.Mirror == nil {
+		return "", "", false
+	}
+	if _, _, running := MirrorState(); running {
+		return "", "", false
+	}
+	for _, o := range outs {
+		if !o.Active {
+			continue
+		}
+		switch o.ID() {
+		case st.Mirror.Src:
+			src = o.Name
+		case st.Mirror.Dst:
+			dst = o.Name
+		}
+	}
+	return src, dst, src != "" && dst != "" && src != dst
+}

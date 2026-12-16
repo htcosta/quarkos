@@ -1,0 +1,60 @@
+# mise - tooling and tasks for this repository. https://mise.jdx.dev
+#
+#   mise trust      approve this repo's config (one-time)
+#   mise install    install the pinned tools below
+#   mise run build  build the image locally (needs podman)
+
+[tools]
+shellcheck = "0.11.0"
+go = "1.27.4"
+
+[env]
+IMAGE_NAME = "quarkos-sway"
+
+[tasks.lint]
+description = "Shellcheck the build scripts"
+run = "shellcheck build_files/*.sh"
+
+[tasks.build]
+description = "Build the image locally with podman"
+run = "podman build --pull=newer -t ${IMAGE_NAME}:dev -f Containerfile ."
+
+[tasks.script-test]
+description = "Test the shell scripts in system_files (quarkos-idle, quarkos-os-status, quarkos-update-notify) against fake programs (tests/scripts.sh)"
+run = "bash tests/scripts.sh"
+
+[tasks.control-test]
+description = "Test quarkos-control (control/): unit tests, vet, gofmt"
+run = "cd control && test -z \"$(gofmt -l .)\" && go vet ./... && go test ./..."
+
+[tasks.control-build]
+description = "Build quarkos-control into control/quarkos-control"
+run = "cd control && CGO_ENABLED=0 go build -trimpath -o quarkos-control ."
+
+[tasks.control-walk]
+description = "Drive quarkos-control in tmux against fake nmcli/bluetoothctl/swaymsg/powerprofilesctl/wpctl (control/testdata/steps.sh)"
+run = "cd control && CGO_ENABLED=0 go build -o /tmp/quarkos-control . && testdata/walk.sh /tmp/quarkos-control"
+
+[tasks.installer-test]
+description = "Test the installer (installer/): unit tests, vet, gofmt"
+run = "cd installer && test -z \"$(gofmt -l .)\" && go vet ./... && go test ./..."
+
+[tasks.installer-build]
+description = "Build quarkos-install into installer/quarkos-install"
+run = "cd installer && CGO_ENABLED=0 go build -trimpath -o quarkos-install ."
+
+[tasks.installer-demo]
+description = "Run the installer interface with fake disks and a simulated install (touches nothing)"
+run = "cd installer && go run . --demo"
+
+[tasks.installer-iso]
+description = "Build the installer ISO from an image archive: mise run installer-iso -- <quarkos-sway-XXXXXXXX.oci.tar>"
+run = "installer/build-iso.sh"
+
+[tasks.docs-dev]
+description = "Run the documentation site (docs/) with live reload"
+run = "cd docs && pnpm install --frozen-lockfile && pnpm dev"
+
+[tasks.docs-build]
+description = "Build the documentation site (docs/) into docs/dist"
+run = "python3 design/gen-theme.py && cd docs && pnpm install --frozen-lockfile && pnpm build"

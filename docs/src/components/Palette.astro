@@ -1,0 +1,31 @@
+---
+// Swatches for a group of design tokens. The colour is a CSS variable, so it follows the theme; the hex is read from tokens.json for the label.
+import tokens from '../styles/tokens.json';
+const { group } = Astro.props;
+const groups = {
+  ground: ['canvas', 'window', 'raised', 'selection', 'line-strong', 'text', 'text-muted'],
+  accent: ['accent', 'accent-solid', 'accent-solid-hover', 'accent-2', 'on-accent'],
+  status: ['success', 'warning', 'error', 'info', 'success-soft', 'warning-soft', 'error-soft', 'info-soft'],
+  ansi: ['ansi-red', 'ansi-green', 'ansi-yellow', 'ansi-blue', 'ansi-magenta', 'ansi-cyan', 'syntax-number'],
+};
+const keys = groups[group] ?? [];
+---
+<ul class="swatches not-content">
+  {keys.map((k) => (
+    <li>
+      <span class="chip" style={`background: var(--q-${k})`}></span>
+      <span class="name">{k}</span>
+      <span class="hex"><span class="dark">{tokens.dark[k].slice(0, 7)}</span><span class="light">{tokens.light[k].slice(0, 7)}</span></span>
+    </li>
+  ))}
+</ul>
+<style>
+  .swatches { list-style: none; margin: 1rem 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 0.75rem; }
+  li { border: 1px solid var(--q-line); border-radius: var(--q-radius); overflow: hidden; background: var(--q-raised); }
+  .chip { display: block; height: 3.2rem; border-bottom: 1px solid var(--q-line); }
+  .name { display: block; padding: 0.45rem 0.7rem 0; font-size: 0.85rem; font-weight: 600; color: var(--q-text); }
+  .hex { display: block; padding: 0 0.7rem 0.55rem; font: 0.75rem var(--q-font-mono); color: var(--q-text-muted); }
+  .light { display: none; }
+  :global(:root[data-theme='light']) .dark { display: none; }
+  :global(:root[data-theme='light']) .light { display: inline; }
+</style>

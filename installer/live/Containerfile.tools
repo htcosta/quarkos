@@ -1,0 +1,3 @@
+# Tools that put the ISO together (build-iso.sh): squashfs, FAT images without mounting, xorriso.
+FROM quay.io/fedora/fedora:45
+RUN dnf -y install --setopt=install_weak_deps=False xorriso squashfs-tools mtools dosfstools isomd5sum && dnf clean all

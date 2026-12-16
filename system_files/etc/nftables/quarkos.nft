@@ -1,0 +1,35 @@
+# quarkos host firewall (docs/src/content/docs/admin/hardening/inventory.md H1). Replaces firewalld: nothing inbound unless it belongs to a connection this machine started.
+# It is one table of its own, so it never touches the tables podman (netavark) and NetBird create. It is replaced atomically, never flushed together
+# with the others: the first two lines make "nft -f" idempotent (create the table if it is missing, then delete it, then define it again).
+#
+# Inbound allowed: loopback, replies to our own traffic, the ICMP and neighbour discovery IPv6 needs to work at all, DHCP replies,
+# traffic from podman bridges (containers must reach aardvark-dns and host-published services on the bridge address).
+# Dropped on purpose: ping (echo requests), mDNS, LLMNR, ssh, anything else. Outbound and forwarding are left alone.
+# To open a port: add a line to the input chain, for example   tcp dport 22 accept   and run   systemctl reload nftables
+table inet quarkos
+delete table inet quarkos
+
+table inet quarkos {
+	chain input {
+		type filter hook input priority filter; policy drop;
+
+		ct state invalid drop
+		ct state { established, related } accept
+		iifname "lo" accept
+
+		# Containers: the bridges podman creates (podman0, podman1, ...). They are local workloads, like the user's own processes.
+		iifname "podman*" accept
+
+		# IPv6 needs neighbour discovery and router advertisements (hop limit 255 proves they come from the local link) and the error messages.
+		ip6 hoplimit 255 icmpv6 type { nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept
+		icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem } accept
+		icmp type { destination-unreachable, time-exceeded, parameter-problem } accept
+
+		# DHCP answers (a reply to the broadcast request is not "established" for conntrack on every network)
+		udp sport 67 udp dport 68 accept
+		udp sport 547 udp dport 546 accept
+
+		# Rules you add in quarkos-control (Firewall): one file each in /etc/nftables/user.d/, read here. No file, no rules.
+		include "/etc/nftables/user.d/*.nft"
+	}
+}

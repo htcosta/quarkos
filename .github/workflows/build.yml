@@ -1,0 +1,69 @@
+# Builds the quarkos image, publishes it to ghcr.io/htcosta/quarkos-tst and signs it with cosign (hardening inventory J1, J2, J3).
+#
+# What it needs, once, in the repository settings (Settings > Secrets and variables > Actions):
+#   COSIGN_PRIVATE_KEY   the contents of cosign.key (the private key; its public half is etc/pki/containers/quarkos-cosign.pub in this repository)
+#   COSIGN_PASSWORD      the password of that key
+# The image is published with the repository's own token (GITHUB_TOKEN, packages: write), no other secret. A machine pulls it without a login once the
+# package is public (the package's settings page, "Change visibility").
+#
+# The signature is a cosign v2 signature stored next to the image as a tag (sha256-<digest>.sig), which is the form containers/image (podman, bootc) verifies
+# with /etc/containers/policy.json. cosign v3 writes another form by default, so v2 is pinned.
+name: build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**.md']
+  schedule:
+    - cron: '17 4 * * 1' # Mondays: picks up the Fedora updates of the base image
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/htcosta/quarkos-tst
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space (the build needs about 20 GB)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get clean
+          df -h /
+
+      - name: Build the image (the build runs the audit and fails if a promised setting is missing)
+        run: sudo podman build --no-cache -t "$IMAGE:sway" -f Containerfile .
+
+      - name: Log in to ghcr.io
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Push
+        run: |
+          sudo podman push --digestfile /tmp/digest "$IMAGE:sway"
+          sudo podman tag "$IMAGE:sway" "$IMAGE:sha-${GITHUB_SHA::8}"
+          sudo podman push "$IMAGE:sha-${GITHUB_SHA::8}"
+          echo "digest: $(cat /tmp/digest)"
+
+      - uses: sigstore/cosign-installer@v3
+        with:
+          cosign-release: 'v2.5.3'
+
+      - name: Sign the pushed digest
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          test -n "$COSIGN_PRIVATE_KEY" || { echo "COSIGN_PRIVATE_KEY is not set: the image is published but NOT signed, and a machine with the quarkos policy will refuse it"; exit 1; }
+          cosign sign --key env://COSIGN_PRIVATE_KEY --tlog-upload=false --yes "$IMAGE@$(cat /tmp/digest)"
+
+      - name: Verify what a machine will verify
+        run: |
+          cosign verify --key etc/pki/containers/quarkos-cosign.pub --insecure-ignore-tlog=true "$IMAGE@$(cat /tmp/digest)" > /dev/null
+          echo "signature checked against etc/pki/containers/quarkos-cosign.pub"

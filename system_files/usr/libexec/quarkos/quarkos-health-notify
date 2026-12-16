@@ -1,0 +1,73 @@
+#!/bin/bash
+# quarkos-health-notify: tells the person at the keyboard about three things that the data collection of quarkos-motd found: secrets left in the home folder, known
+# vulnerabilities in the installed software, and a full disk. Run by quarkos-motd.service after quarkos-motd-gather (ExecStartPost), so after every collection.
+# Only a change is told, never the same state twice; the details (files, packages) are in the status box (quarkos-motd), never in the notification.
+#
+# Reads  ~/.local/state/quarkos/motd         (key=value, written by quarkos-motd-gather)
+# Keeps  ~/.local/state/quarkos/health-notified   what was told last: secrets=N  vuln=CRITICAL,HIGH  disk=LEVEL
+# QUARKOS_MOTD_STATE, QUARKOS_HEALTH_STATE, NOTIFY and DF override the two files and the programs (used by the tests).
+set -u
+IN="${QUARKOS_MOTD_STATE:-${XDG_STATE_HOME:-${HOME}/.local/state}/quarkos/motd}"
+MEM="${QUARKOS_HEALTH_STATE:-${XDG_STATE_HOME:-${HOME}/.local/state}/quarkos/health-notified}"
+NOTIFY="${NOTIFY:-notify-send}"
+DF="${DF:-df}"
+[ -r "${IN}" ] || exit 0
+
+kv() { sed -n "s/^$1=//p" "${IN}" 2> /dev/null | head -n1; }
+mem() { sed -n "s/^$1=//p" "${MEM}" 2> /dev/null | head -n1; }
+num() { case "$1" in '' | *[!0-9]*) echo 0 ;; *) echo "$1" ;; esac; }
+remember() { # remember KEY VALUE
+    mkdir -p "$(dirname "${MEM}")"
+    { grep -v "^$1=" "${MEM}" 2> /dev/null; echo "$1=$2"; } > "${MEM}.new" && mv -f "${MEM}.new" "${MEM}"
+}
+# tell URGENCY TITLE BODY: the memory is only updated by the caller when this succeeded
+tell() { "${NOTIFY}" --app-name=quarkos --urgency="$1" "$2" "$3"; }
+
+# --- secrets: only when the scan finished and the number goes up (a number that goes down is remembered, so a new finding after that is told)
+if [ "$(kv secrets_available)" = true ]; then
+    n="$(num "$(kv secrets_findings)")"
+    was="$(num "$(mem secrets)")"
+    if [ "${n}" -gt "${was}" ]; then
+        new=$((n - was))
+        [ "${was}" = 0 ] && new="${n}"
+        tell critical "Secrets found in your files" "${n} finding$([ "${n}" != 1 ] && echo s), ${new} new. See them with: quarkos-motd" && remember secrets "${n}"
+    elif [ "${n}" -lt "${was}" ]; then
+        remember secrets "${n}"
+    fi
+fi
+
+# --- vulnerabilities: critical or high, when the two numbers change; a change to none is told once, as a normal notification
+if [ "$(kv grype_available)" = true ]; then
+    c="$(num "$(kv grype_critical)")" h="$(num "$(kv grype_high)")"
+    now="${c},${h}"
+    was="$(mem vuln)"
+    if [ -n "${was}" ] && [ "${now}" != "${was}" ] || { [ -z "${was}" ] && [ "${now}" != "0,0" ]; }; then
+        if [ "${now}" = "0,0" ]; then
+            tell normal "Vulnerability scan finished" "No critical or high findings." && remember vuln "${now}"
+        else
+            tell critical "Vulnerabilities in installed software" "${c} critical, ${h} high. See them with: quarkos-motd" && remember vuln "${now}"
+        fi
+    fi
+fi
+
+# --- software installed with quarkos-recipes: a newer release; told again only when the list of what is newer changes
+list="$(kv recipes_update_list)"
+if [ -n "${list}" ] && [ "${list}" != "$(mem recipes)" ]; then
+    tell normal "Software update available" "${list}. Update: run0 quarkos-recipes update" && remember recipes "${list}"
+elif [ -z "${list}" ] && [ -n "$(mem recipes)" ]; then
+    remember recipes ""
+fi
+
+free() { "${DF}" -h --output=avail /var 2> /dev/null | tail -n1 | tr -d ' '; }
+# --- disk: 90 % (normal) and 95 % (urgent), once each; the memory is cleared below 85 % so that it can happen again
+pct="$(num "$(kv disk_percent | tr -d '%')")"
+level="$(mem disk)"
+level="$(num "${level}")"
+if [ "${pct}" -lt 85 ]; then
+    [ "${level}" != 0 ] && remember disk 0
+elif [ "${pct}" -ge 95 ] && [ "${level}" -lt 95 ]; then
+    tell critical "Disk almost full: ${pct}%" "$(free) free. The system can stop working at 100%." && remember disk 95
+elif [ "${pct}" -ge 90 ] && [ "${level}" -lt 90 ]; then
+    tell normal "Disk ${pct}% full" "$(free) free. Empty the trash: trash-it --empty" && remember disk 90
+fi
+exit 0

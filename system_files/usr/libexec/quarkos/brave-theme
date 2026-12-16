@@ -1,0 +1,24 @@
+#!/bin/sh
+# brave-theme dark|light: makes Brave use the quarkos dark or light theme. Runs as root (quarkos-theme-switch starts it with run0, which asks for the
+# administrator password): the managed policy folder is root-owned on purpose, because a policy overrides the user and anything running as the user would
+# otherwise be able to force-install extensions into Brave.
+#
+# It does one thing: copies one of the two policy files of the image over /etc/brave/policies/managed/10-quarkos-theme.json. It takes no path and no
+# other value, so there is nothing to inject. Brave reads the changed file live and installs the matching theme within seconds, no restart.
+set -eu
+umask 022
+mode=${1:-}
+case "$mode" in
+    dark | light) ;;
+    *) echo "usage: brave-theme dark|light" >&2; exit 2 ;;
+esac
+# fixed paths on purpose: a root helper must not take its source or destination from the environment
+src="/usr/share/quarkos/brave/policy-$mode.json"
+dir="/etc/brave/policies/managed"
+[ -r "$src" ] || { echo "brave-theme: $src is missing" >&2; exit 1; }
+mkdir -p "$dir"
+tmp="$dir/.10-quarkos-theme.tmp"
+cp "$src" "$tmp"
+chmod 0644 "$tmp"   # Brave runs as the user and cannot read a root-only policy file: it is ignored without a word
+mv -f "$tmp" "$dir/10-quarkos-theme.json"   # one atomic rename: Brave never sees half a file
+command -v restorecon > /dev/null 2>&1 && restorecon -F "$dir/10-quarkos-theme.json" 2> /dev/null || true

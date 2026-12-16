@@ -1,0 +1,12 @@
+#!/bin/sh
+# Starts the login screen: cage (a kiosk Wayland compositor) running quarkos-greeter. greetd starts it with a clean environment, so the keyboard layout chosen
+# at installation (/etc/quarkos/keyboard.conf: XKB_DEFAULT_LAYOUT, _VARIANT, _OPTIONS, which libxkbcommon reads) is put into the environment here; without the
+# file the layout is the default, US. systemd-cat sends cage's startup log to the journal (see /etc/greetd/config.toml).
+if [ -r /etc/quarkos/keyboard.conf ]; then
+    set -a
+    . /etc/quarkos/keyboard.conf
+    set +a
+fi
+# no accessibility bus (see quarkos-sway-session)
+export NO_AT_BRIDGE=1 GTK_A11Y=none
+exec systemd-cat --identifier=quarkos-greeter cage -s -- /usr/libexec/quarkos/quarkos-greeter

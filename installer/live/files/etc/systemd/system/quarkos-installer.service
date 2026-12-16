@@ -1,0 +1,22 @@
+[Unit]
+Description=quarkos installer
+After=systemd-user-sessions.service systemd-vconsole-setup.service NetworkManager.service
+Conflicts=getty@tty1.service
+After=getty@tty1.service
+ConditionPathExists=/dev/tty1
+
+[Service]
+Type=idle
+Environment=TERM=linux LANG=en_US.UTF-8
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+ExecStart=/usr/libexec/quarkos-live-session
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,207 @@
+#!/bin/bash
+# quarkos-motd-gather: collects what quarkos-motd shows, on a systemd user timer (quarkos-motd.timer), never on shell start.
+# Ported from the dotfiles' gather-data-motd.sh with Debian's apt replaced by this system's own: rpm (installed count) and bootc
+# (is a newer image available: /var/lib/quarkos/os-status, written as root by quarkos-os-status), grype scanning Fedora instead of
+# Debian, and betterleaks instead of trufflehog for the secrets scan.
+#
+# State: ~/.local/state/quarkos/motd, written twice per run. First the quick facts (disk, os, package counts), so the MOTD has
+# something to show minutes after login; then, when the slow scans (grype, betterleaks) have finished, the complete file. Same hybrid
+# format as the dotfiles: key=value lines, a blank line, then [section] blocks with the incident details.
+# Scanners that are not installed (grype, betterleaks; both are RPMs of the image) are recorded as unavailable.
+# QUARKOS_MOTD_STATE and QUARKOS_OS_STATUS override the paths (used by the tests).
+set -uo pipefail
+
+STATE_DIR="${XDG_STATE_HOME:-${HOME}/.local/state}/quarkos"
+STATE_FILE="${QUARKOS_MOTD_STATE:-${STATE_DIR}/motd}"
+OS_STATUS="${QUARKOS_OS_STATUS:-/var/lib/quarkos/os-status}"
+ETC_DRIFT="${QUARKOS_ETC_DRIFT:-/var/lib/quarkos/etc-drift}"
+EXCLUDES=/usr/share/quarkos/motd/secrets-exclude.txt
+USER_EXCLUDES="${XDG_CONFIG_HOME:-${HOME}/.config}/quarkos/motd-secrets-exclude"
+mkdir -p "$(dirname "${STATE_FILE}")"
+exec 9> "${STATE_FILE}.lock"
+flock -n 9 || exit 0
+TMP_STATE="$(mktemp "${STATE_FILE}.XXXXXX")"
+trap 'rm -f "${TMP_STATE}" "${TMP_GRYPE:-}" "${TMP_SECRETS:-}"' EXIT
+
+num() { [[ "${1:-}" =~ ^[0-9]+$ ]] && echo "$1" || echo 0; }
+kv() { sed -n "s/^$1=//p" "${OS_STATUS}" 2> /dev/null | head -n1; }
+
+# --- quick facts
+read -r disk_used disk_total disk_percent < <(df -h /var | awk 'NR==2 {print $3, $2, $5}')
+os_name="$(. /etc/os-release && echo "${PRETTY_NAME:-quarkos}")"
+rpm_installed="$(num "$(rpm -qa 2> /dev/null | wc -l)")"
+os_update="$(kv update)"; os_update="${os_update:-unknown}"
+os_checked="$(kv checked)"
+# /etc against the image (quarkos-etc-drift, a root timer writes the summary)
+etc_changed="$(num "$(sed -n 's/^changed=//p' "${ETC_DRIFT}" 2> /dev/null | head -n1)")"
+etc_watched="$(num "$(sed -n 's/^watched=//p' "${ETC_DRIFT}" 2> /dev/null | head -n1)")"
+[ -r "${ETC_DRIFT}" ] && etc_known=yes || etc_known=no
+os_version="$(kv version)"
+
+mise_installed=0 mise_outdated=0 mise_missing=0
+if command -v mise > /dev/null; then
+    cd "${HOME}" || true  # mise scopes its answers to the current directory's config
+    mise_installed="$(num "$(mise ls --installed 2> /dev/null | wc -l)")"
+    # `mise outdated` already compares with the newest release that is old enough for minimum_release_age (7 days): a release younger than that is not counted.
+    # Two kinds of answer are not "outdated": a tool of the list that is not installed yet (no current version: counted on its own), and an npm tool that is installed as
+    # "26.6.0~aube~<hash>" while the newest version is "26.6.0" (the same version).
+    mise_json="$(mise outdated --json 2> /dev/null)"
+    mise_outdated="$(num "$(jq '[to_entries[] | select(.value.current != null) | select((.value.current | split("~")[0]) != .value.latest)] | length' <<< "${mise_json}" 2> /dev/null)")"
+    mise_missing="$(num "$(jq '[to_entries[] | select(.value.current == null)] | length' <<< "${mise_json}" 2> /dev/null)")"
+fi
+
+# Software that quarkos-recipes installed (VPN clients, password manager CLIs): how many, and which have a newer release (found by the daily check, recorded in updates.json)
+recipes_installed=0 recipes_updates=0 recipes_update_list=""
+RR="${QUARKOS_RECIPES_ROOT:-/var/lib/quarkos/recipes}"
+[ -d "${RR}" ] || RR=/var/lib/quarkos/vpn
+if [ -d "${RR}" ] && command -v jq > /dev/null; then
+    for sj in "${RR}"/*/state.json; do
+        [ -f "${sj}" ] || continue
+        rn="$(basename "$(dirname "${sj}")")"
+        recipes_installed=$((recipes_installed + 1))
+        cur="$(jq -r '.version // empty' "${sj}" 2> /dev/null)"
+        lat="$(jq -r --arg n "${rn}" '.[$n].latest // empty' "${RR}/updates.json" 2> /dev/null)"
+        if [ -n "${cur}" ] && [ -n "${lat}" ] && [ "${lat}" != "${cur}" ] && [ "$(printf '%s\n%s\n' "${cur}" "${lat}" | sort -V | tail -n1)" = "${lat}" ]; then
+            recipes_updates=$((recipes_updates + 1))
+            recipes_update_list="${recipes_update_list}${recipes_update_list:+, }${rn} ${lat}"
+        fi
+    done
+fi
+
+# What an older home is missing compared with this image: tools the mise lock file does not have (mise warns once per tool at every prompt, so the hook is
+# quiet and this is the one place it is said), and theme files that differ from /etc/skel.
+mise_unlocked=0 home_themes=ok
+if command -v mise > /dev/null; then
+    mise_unlocked="$(num "$(MISE_LOG_LEVEL=warn mise hook-env -s bash 2>&1 > /dev/null | grep -c 'is not in the lockfile')")"
+fi
+if command -v quarkos-theme-switch > /dev/null && ! quarkos-theme-switch --update-themes --dry-run 2> /dev/null | grep -q 'already match'; then
+    home_themes=stale
+fi
+
+grype_available=false grype_high=0 grype_critical=0 grype_incidents=""
+secrets_available=false secrets_findings=0 secrets_incidents=""
+command -v grype > /dev/null && command -v jq > /dev/null && grype_available=pending
+command -v betterleaks > /dev/null && command -v jq > /dev/null && secrets_available=pending
+
+# The slow scans (grype reads every installed file, about 200 MB of memory for a few minutes; betterleaks reads the home folder) run at most once a day:
+# the timer fires four times a day and 90 seconds after login, and a scan after every login was the largest thing the session started. In between, the
+# last results are carried over (QUARKOS_MOTD_SCAN_MAX_AGE, in seconds, default 23 hours; 0 scans every time).
+prev() { sed -n "s/^$1=//p" "${STATE_FILE}" 2> /dev/null | head -n1; }
+prev_section() { awk -v s="[$1]" '$0 == s {f = 1; next} /^\[/ {f = 0} f && NF' "${STATE_FILE}" 2> /dev/null; }
+scan_timestamp="" scan_fresh=false
+if [ -n "$(prev scan_timestamp)" ] && now_s="$(date -u +%s)" && then_s="$(date -u -d "$(prev scan_timestamp)" +%s 2> /dev/null)" \
+    && [ $((now_s - then_s)) -lt "${QUARKOS_MOTD_SCAN_MAX_AGE:-82800}" ] && [ $((now_s - then_s)) -ge 0 ]; then
+    scan_fresh=true scan_timestamp="$(prev scan_timestamp)"
+    grype_available="$(prev grype_available)" grype_high="$(num "$(prev grype_high)")" grype_critical="$(num "$(prev grype_critical)")"
+    secrets_available="$(prev secrets_available)" secrets_findings="$(num "$(prev secrets_findings)")"
+    grype_incidents="$(prev_section grype_incidents)" secrets_incidents="$(prev_section secrets_incidents)"
+fi
+
+write_state() {
+    {
+        echo "timestamp=$(date -u +%FT%TZ)"
+        echo "disk_used=${disk_used}"
+        echo "disk_total=${disk_total}"
+        echo "disk_percent=${disk_percent}"
+        echo "os_name=${os_name}"
+        echo "os_version=${os_version}"
+        echo "os_update=${os_update}"
+        echo "os_checked=${os_checked}"
+        echo "rpm_installed=${rpm_installed}"
+        echo "etc_known=${etc_known}"
+        echo "etc_changed=${etc_changed}"
+        echo "etc_watched=${etc_watched}"
+        echo "mise_installed=${mise_installed}"
+        echo "mise_outdated=${mise_outdated}"
+        echo "mise_missing=${mise_missing}"
+        echo "mise_unlocked=${mise_unlocked}"
+        echo "recipes_installed=${recipes_installed}"
+        echo "recipes_updates=${recipes_updates}"
+        echo "recipes_update_list=${recipes_update_list}"
+        echo "home_themes=${home_themes}"
+        echo "grype_available=${grype_available}"
+        echo "grype_high=${grype_high}"
+        echo "grype_critical=${grype_critical}"
+        echo "secrets_available=${secrets_available}"
+        echo "secrets_findings=${secrets_findings}"
+        echo "scan_timestamp=${scan_timestamp}"
+        echo
+        echo "[grype_incidents]"
+        [ -n "${grype_incidents}" ] && echo "${grype_incidents}"
+        echo
+        echo "[secrets_incidents]"
+        [ -n "${secrets_incidents}" ] && echo "${secrets_incidents}"
+    } > "${TMP_STATE}"
+    chmod 600 "${TMP_STATE}"
+    cp -f "${TMP_STATE}" "${STATE_FILE}.new" && mv -f "${STATE_FILE}.new" "${STATE_FILE}"
+}
+# the scans are only counted as done when neither failed, so a failed one is tried again at the next run
+if [ "${scan_fresh}" = false ] && [ "${secrets_available}" != failed ] && [ "${grype_available}" != pending ] && [ "${secrets_available}" != pending ]; then
+    scan_timestamp="$(date -u +%FT%TZ)"
+fi
+write_state
+
+# --- grype: vulnerabilities in everything installed (the OS and ~/.local/share/mise). The distro is passed explicitly: with dir: scans
+# grype can fail to detect it and then matches nothing against the distribution's feed (grype#684). The ostree repository, the
+# container store and Flatpak runtimes are the same files again or someone else's, so they are left out.
+if [ "${scan_fresh}" = false ] && [ "${grype_available}" = pending ]; then
+    GRYPE_TIMEOUT="${GRYPE_TIMEOUT:-20m}"
+    GRYPE_EXCLUDE="${GRYPE_EXCLUDE:-/proc/** /sys/** /dev/** /run/** /sysroot/** /ostree/** /var/lib/containers/** /var/lib/flatpak/** /usr/share/doc/**}"
+    DISTRO_ARGS=()
+    # shellcheck disable=SC1091
+    # The feed is named after the upstream distribution: quarkos says ID_LIKE=fedora, so that word is used when there is one.
+    distro="$(. /etc/os-release && like="${ID_LIKE:-}" && echo "${like%% *}" | grep -q . && echo "${like%% *}:${VERSION_ID:-}" || echo "${ID:-}:${VERSION_ID:-}")"
+    [ "${distro}" != ":" ] && DISTRO_ARGS=(--distro "${distro}")
+    EXCLUDE_ARGS=()
+    for g in ${GRYPE_EXCLUDE}; do EXCLUDE_ARGS+=(--exclude "${g}"); done
+    nice -n 19 ionice -c3 grype db update > /dev/null 2>&1 || true
+    TMP_GRYPE="$(mktemp)"
+    nice -n 19 ionice -c3 timeout "${GRYPE_TIMEOUT}" grype "${GRYPE_TARGET:-dir:/}" -o json -q "${DISTRO_ARGS[@]}" "${EXCLUDE_ARGS[@]}" \
+        > "${TMP_GRYPE}" 2> /dev/null || true
+    grype_available=true
+    grype_high="$(num "$(jq -r '[.matches[]? | select(.vulnerability.severity == "High")] | length' "${TMP_GRYPE}" 2> /dev/null)")"
+    grype_critical="$(num "$(jq -r '[.matches[]? | select(.vulnerability.severity == "Critical")] | length' "${TMP_GRYPE}" 2> /dev/null)")"
+    grype_incidents="$(jq -r '[.matches[]? | select(.vulnerability.severity == "High" or .vulnerability.severity == "Critical")
+        | [.vulnerability.id, .vulnerability.severity, (.artifact.name // "unknown"), (.artifact.locations[0].path // "unknown"), (.vulnerability.fix.state // "unknown")] | @tsv] | .[]' \
+        "${TMP_GRYPE}" 2> /dev/null || true)"
+fi
+
+# --- secrets: betterleaks scanning your home for credentials left lying around (private keys, API tokens, cloud keys). It matches
+# patterns and does not verify them (validation is off, nothing leaves the machine), so keys that belong in ~/.ssh are excluded
+# (secrets-exclude.txt, globs) and more can be added in ~/.config/quarkos/motd-secrets-exclude. betterleaks has no --exclude option, only
+# a config file, so the globs are turned into path regexes in a temporary config that extends the default rules. --redact keeps the
+# secret values out of the report; only the file, the rule and the line are stored.
+glob_to_regex() { # the globs of the exclude files (** and *) as a regex that matches a path anywhere in it
+    local g="$1"
+    g="${g//\./\\.}"; g="${g//\*\*/@@}"; g="${g//\*/[^/]*}"; g="${g//@@/.*}"
+    printf '(^|/)%s(/|$)' "${g#.*/}"
+}
+if [ "${scan_fresh}" = false ] && [ "${secrets_available}" = pending ]; then
+    TMP_SECRETS="$(mktemp)" TMP_BL_CONFIG="$(mktemp)"
+    {
+        printf '[extend]\nuseDefault = true\n\n[[allowlists]]\ndescription = "quarkos MOTD excludes"\npaths = [\n'
+        while IFS= read -r g; do
+            case "${g}" in '' | \#*) continue ;; esac
+            printf "  '''%s''',\n" "$(glob_to_regex "${g}")"
+        done < <(cat "${EXCLUDES}" "${USER_EXCLUDES}" 2> /dev/null)
+        printf ']\n'
+    } > "${TMP_BL_CONFIG}"
+    nice -n 19 ionice -c3 timeout "${SECRETS_TIMEOUT:-20m}" betterleaks dir --no-banner --no-color --redact \
+        --report-format json --report-path "${TMP_SECRETS}" --config "${TMP_BL_CONFIG}" "${HOME}" > /dev/null 2>&1
+    rc=$?
+    # exit 0 = nothing found (an empty or null report), 1 = findings; anything else (killed by the timeout, crashed) is a failed scan
+    if [ "${rc}" -le 1 ] && { [ ! -s "${TMP_SECRETS}" ] || jq -e '. == null or type == "array"' "${TMP_SECRETS}" > /dev/null 2>&1; }; then
+        secrets_available=true
+        secrets_findings="$(num "$(jq -r '(. // []) | length' "${TMP_SECRETS}" 2> /dev/null)")"
+        secrets_incidents="$(jq -r '(. // [])[] | [.File, .RuleID, (.StartLine | tostring), "unknown"] | @tsv' "${TMP_SECRETS}" 2> /dev/null || true)"
+    else
+        secrets_available=failed
+    fi
+    rm -f "${TMP_BL_CONFIG}"
+fi
+
+# the scans are only counted as done when neither failed, so a failed one is tried again at the next run
+if [ "${scan_fresh}" = false ] && [ "${secrets_available}" != failed ] && [ "${grype_available}" != pending ] && [ "${secrets_available}" != pending ]; then
+    scan_timestamp="$(date -u +%FT%TZ)"
+fi
+write_state

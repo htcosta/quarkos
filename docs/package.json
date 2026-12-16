@@ -1,0 +1,20 @@
+{
+  "name": "quarkos-docs",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "description": "The quarkos documentation and marketing site (Astro + Starlight). Colours come from design/earth.py through design/gen-theme.py.",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.2",
+    "@fontsource-variable/inter": "5.3.0",
+    "@fontsource-variable/jetbrains-mono": "5.3.0",
+    "astro": "7.4.14"
+  },
+  "packageManager": "pnpm@12.3.4"
+}

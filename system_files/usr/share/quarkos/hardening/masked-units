@@ -1,0 +1,50 @@
+# Units the image masks at build time (build.sh) and quarkos-audit checks. One per line. docs/src/content/docs/admin/hardening/inventory.md G1 G2 G3.
+# G1 systemd-homed: a user database and daemon nobody uses here
+systemd-homed.service
+systemd-homed-activate.service
+systemd-homed-firstboot.service
+# G2 Fedora's anonymous usage counter
+rpm-ostree-countme.timer
+rpm-ostree-countme.service
+# G3 systemd telemetry and notification sockets (listening for nothing anyone asked for)
+systemd-report.socket
+systemd-report-basic.socket
+systemd-report-cgroup.socket
+systemd-report-files.socket
+systemd-report-sign-plain.socket
+systemd-report-sign-tpm2.socket
+systemd-report-sign-tsm.socket
+systemd-sysupdate-notify-bootctl.socket
+systemd-sysupdate-notify-pcrlock.socket
+systemd-sysupdate-notify-sysext.socket
+systemd-journalctl-metrics.socket
+# G5 core dumps are off (B9): the collector is never started
+systemd-coredump.socket
+systemd-coredump@.service
+# J3 no automatic "bootc upgrade --apply" with a reboot: updates are applied when the owner reboots
+bootc-fetch-apply-updates.timer
+bootc-fetch-apply-updates.service
+# G6 trim round (2026-12-13, tested in the VM): units nothing here uses. geoclue is a location service that only the desktop portal asks for
+# (the Location portal then says no); fstrim does nothing because discards are not passed through LUKS; rpmdb-rebuild only runs when a marker file
+# exists, and the rpm database is sqlite already.
+geoclue.service
+fstrim.timer
+fstrim.service
+rpmdb-rebuild.service
+# G7 systemd control sockets of features this system does not use: root-owned sockets that listen for nothing anyone asked for. systemd-repart.socket stays (bootc's first-boot disk growth may use it)
+systemd-sysupdate.socket
+systemd-sysinstall.socket
+systemd-factory-reset.socket
+systemd-cryptenroll.socket
+systemd-bootctl.socket
+systemd-sysext.socket
+systemd-storage-block.socket
+systemd-storage-fs.socket
+systemd-mute-console.socket
+# G19 iwd's Ethernet authentication daemon (802.1X on wired networks): not used, and it would be a second root daemon
+ead.service
+# emergency and rescue shells ask for the root password, and there is no root account (it is locked): they could not be used, and a shell on the console that depends on a password nobody has is attack surface only. A boot that fails stops there, as it did before.
+emergency.service
+rescue.service
+# the full-screen boot error display: not needed (the text console shows the errors)
+systemd-bsod.service

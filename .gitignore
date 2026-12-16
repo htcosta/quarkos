@@ -1,0 +1,14 @@
+cosign.key
+output/
+*.qcow2
+*.iso
+__pycache__/
+node_modules/
+docs/dist/
+docs/.astro/
+cosign.password
+*.token
+design/brave/*.pem
+control/quarkos-control
+control/qc
+installer/live/quarkos-install

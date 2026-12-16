@@ -1,0 +1,19 @@
+{
+    "default": [{ "type": "reject" }],
+    "transports": {
+        "docker": {
+            "ghcr.io/htcosta/quarkos-tst": [
+                {
+                    "type": "sigstoreSigned",
+                    "keyPath": "/etc/pki/containers/quarkos-cosign.pub",
+                    "signedIdentity": { "type": "matchRepository" }
+                }
+            ]
+        },
+        "containers-storage": { "": [{ "type": "insecureAcceptAnything" }] },
+        "oci-archive": { "": [{ "type": "insecureAcceptAnything" }] },
+        "oci": { "": [{ "type": "insecureAcceptAnything" }] },
+        "dir": { "": [{ "type": "insecureAcceptAnything" }] },
+        "docker-archive": { "": [{ "type": "insecureAcceptAnything" }] }
+    }
+}

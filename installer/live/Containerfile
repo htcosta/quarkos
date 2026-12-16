@@ -1,0 +1,35 @@
+# The live environment the installer runs in: a small Fedora root with only what installing needs. iso/build-live-iso.sh turns it into the ISO's squashfs.
+# Not the quarkos image: that is carried on the medium as the payload (an OCI directory) and installed with bootc. This one never reaches the disk.
+FROM quay.io/fedora/fedora:45
+RUN dnf -y install --setopt=install_weak_deps=False --setopt=tsflags=nodocs \
+    # the kernel and what boots it (the ISO's initramfs is built from these by iso/build-live-iso.sh)
+    kernel-core kernel-modules-core kernel-modules dracut dracut-live systemd systemd-udev \
+    # Wi-Fi and wired network, with the firmware the same ThinkPads need (same set as the quarkos image)
+    NetworkManager NetworkManager-wifi wpa_supplicant iw iproute iputils \
+    iwlwifi-mvm-firmware iwlwifi-mld-firmware iwlwifi-dvm-firmware realtek-firmware mt7xxx-firmware mediatek-firmware atheros-firmware \
+    # the disk: GPT, LUKS2, btrfs, ext4, FAT, and the bootloader tools bootc uses
+    util-linux openssl cryptsetup tpm2-tss btrfs-progs e2fsprogs dosfstools efibootmgr mokutil grub2-efi-x64 shim-x64 \
+    # the installation itself: bootc runs inside the quarkos image (podman), which skopeo unpacks from the OCI directory on the medium; accounts, SELinux labels, password quality
+    podman crun skopeo shadow-utils policycoreutils libselinux-utils selinux-policy-targeted libpwquality cracklib-dicts \
+    # console: keymaps, fonts, terminfo, zone data, a plain English locale
+    kbd kbd-misc systemd-resolved tzdata glibc-langpack-en ncurses-base less \
+ && dnf clean all && rm -rf /var/cache/dnf /var/log/dnf* /usr/share/doc /usr/share/man /usr/share/info
+COPY pwquality-quarkos.conf /etc/security/pwquality.conf.d/10-quarkos.conf
+COPY quarkos-install /usr/bin/quarkos-install
+
+# ---- what makes it a live medium
+COPY files/ /
+# SELinux: bootc relabels the new system and needs real process contexts, so a policy is loaded, but permissive: the root of the medium has no labels, and enforcing
+# would deny everything. (enforcing=0 is on the kernel command line as well.)
+RUN printf 'SELINUX=permissive\nSELINUXTYPE=targeted\n' > /etc/selinux/config
+RUN chmod 755 /usr/libexec/quarkos-live-session \
+ && ln -sf /dev/null /etc/systemd/system/getty@tty1.service \
+ && systemctl enable NetworkManager.service quarkos-installer.service getty@tty2.service \
+ && systemctl mask systemd-resolved.service systemd-resolved-monitor.socket systemd-resolved-varlink.socket systemd-timesyncd.service NetworkManager-wait-online.service dnf-makecache.timer \
+ && ln -sf ../usr/share/zoneinfo/UTC /etc/localtime \
+ && sed -i 's/^NAME=.*/NAME="quarkos installer"/; s/^PRETTY_NAME=.*/PRETTY_NAME="quarkos installer (live)"/' /etc/os-release \
+ && echo "KVER=$(ls /usr/lib/modules)" > /tmp/kver \
+ && . /tmp/kver \
+ # the initramfs of the medium: generic (not host-only), able to mount the live squashfs from the ISO or a USB stick
+ && dracut -f --no-hostonly --no-hostonly-cmdline --add "dmsquash-live" --omit "plymouth nfs iscsi" --kver "$KVER" /boot/initramfs-live.img \
+ && rm -f /tmp/kver

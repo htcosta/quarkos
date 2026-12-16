@@ -1,0 +1,2 @@
+# B7: switch binfmt_misc off whenever the module appears (the sysctl key does not exist before that). From secureblue (Apache-2.0).
+ACTION=="add", SUBSYSTEM=="module", DEVPATH=="/module/binfmt_misc", RUN+="/usr/bin/sysctl -w fs.binfmt_misc.status=0"

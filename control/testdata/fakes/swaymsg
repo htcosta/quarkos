@@ -1,0 +1,13 @@
+#!/bin/bash
+D=${FAKE_DIR:-/tmp/hubfake}; mkdir -p $D; echo "swaymsg $*" >> $D/calls.log
+if [ "$1" = -t ]; then
+  S=$(cat $D/scale 2>/dev/null || echo 1.5); T=$(cat $D/transform 2>/dev/null || echo normal)
+  EXT=true; [ -f $D/ext-off ] && EXT=false
+  cat <<JSON
+[{"name":"eDP-1","make":"Lenovo Group Limited","model":"0x40BD","serial":"Unknown","active":true,"scale":$S,"transform":"$T","rect":{"x":0,"y":0,"width":1920,"height":1200},"focused":true,"current_mode":{"width":2880,"height":1800,"refresh":120000},"modes":[{"width":2880,"height":1800,"refresh":120000},{"width":2880,"height":1800,"refresh":60001},{"width":2560,"height":1600,"refresh":60000},{"width":1920,"height":1200,"refresh":60000}]},
+ {"name":"DP-3","make":"Dell Inc.","model":"U2720Q","serial":"ABC123","active":$EXT,"scale":1,"transform":"normal","rect":{"x":1920,"y":0,"width":3840,"height":2160},"current_mode":{"width":3840,"height":2160,"refresh":60000},"modes":[{"width":3840,"height":2160,"refresh":60000},{"width":2560,"height":1440,"refresh":60000}]}]
+JSON
+else
+  case "$*" in "output eDP-1 scale "*) echo "$4" > $D/scale;; "output eDP-1 transform "*) echo "$4" > $D/transform;; "output DP-3 disable") touch $D/ext-off;; "output DP-3 enable") rm -f $D/ext-off;; esac
+  echo '[{"success":true}]'
+fi

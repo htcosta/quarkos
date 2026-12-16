@@ -1,0 +1,19 @@
+# Migrated from quarkos, light touch (same as there) — Atuin's own
+# defaults are already well-considered (secrets_filter blocking
+# credential-looking commands, enter_accept requiring a second Enter
+# before actually running a recalled command, fuzzy search), so those
+# are left alone. Two things differ from stock:
+
+# No Atuin account is configured, so leave sync off by default rather
+# than have every shell silently try to sync or nag about logging in.
+auto_sync = false
+
+# atuin is an RPM of the image, updated with the image, not by atuin's
+# own self-update check, so that check is just an extra network call on
+# every shell startup with nothing useful to report.
+update_check = false
+
+# The quarkos colors (themes/quarkos-dark.toml and quarkos-light.toml next to this file, image-owned). quarkos-theme-switch changes the
+# name when you flip dark/light.
+[theme]
+name = "quarkos-dark"

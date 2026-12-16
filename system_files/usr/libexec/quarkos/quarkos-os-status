@@ -1,0 +1,90 @@
+#!/bin/bash
+# quarkos-os-status: asks bootc whether a newer image of this system is available and writes a small summary for quarkos-motd.
+# Run as root by quarkos-os-status.timer (a few minutes after boot, then daily): bootc needs root, the MOTD does not.
+#
+# `bootc upgrade --check` downloads only the image manifest (no layers) and records an available update in `bootc status`
+# (.status.booted.cachedUpdate). A finished download waiting for a reboot shows up as .status.staged.
+#
+# /var/lib/quarkos/os-status (world readable, key=value):
+#   checked=<UTC time>   update=none|available|staged|unknown   image=<reference>   version=<image version>   built=<image time>
+# "unknown" is what a failed check (no network, registry down, an oci-archive that was moved) reports; it is never shown as "none".
+# QUARKOS_OS_STATUS and BOOTC override the output file and the bootc binary (used by the tests).
+set -uo pipefail
+
+# Staging: when the check finds a newer image, this also downloads it and stages it (`bootc upgrade` without --apply). Nothing is applied and nothing reboots: the
+# update takes effect at the next restart, and the desktop tells the user that one is waiting (quarkos-update-notify). Not on a metered connection, and not when
+# /etc/quarkos/updates.conf says `stage=off` (then the update stays "available" and the user stages it with qctl Updates or `run0 bootc upgrade`).
+# More keys in the summary:  staged=<image digest>  staged_version=<version>  stage=on|off  stage_note=metered|failed|""
+# QUARKOS_UPDATES_CONF and BUSCTL override the settings file and busctl (used by the tests).
+OUT="${QUARKOS_OS_STATUS:-/var/lib/quarkos/os-status}"
+BOOTC="${BOOTC:-bootc}"
+mkdir -p "$(dirname "${OUT}")"
+
+CONF="${QUARKOS_UPDATES_CONF:-/etc/quarkos/updates.conf}"
+BUSCTL="${BUSCTL:-busctl}"
+
+stage_wanted() { ! grep -qiE '^[[:space:]]*stage[[:space:]]*=[[:space:]]*(off|no|false|0)[[:space:]]*$' "${CONF}" 2> /dev/null; }
+
+# NetworkManager's Metered property: 1 yes, 3 guessed yes (2 no, 4 guessed no, 0 unknown)
+metered() {
+    case "$("${BUSCTL}" get-property org.freedesktop.NetworkManager /org/freedesktop/NetworkManager org.freedesktop.NetworkManager Metered 2> /dev/null)" in
+        "u 1" | "u 3") return 0 ;;
+    esac
+    return 1
+}
+
+check_rc=0
+timeout 180 "${BOOTC}" upgrade --check > /dev/null 2>&1 || check_rc=$?
+
+update=unknown image="" version="" built="" staged="" staged_version="" stage=on stage_note=""
+stage_wanted || stage=off
+
+# reads `bootc status` into the variables above
+read_state() {
+    local json
+    json="$("${BOOTC}" status --json 2> /dev/null || true)"
+    update=unknown image="" version="" built="" staged="" staged_version=""
+    if [ -n "${json}" ] && jq -e . > /dev/null 2>&1 <<< "${json}"; then
+        image="$(jq -r '.status.booted.image.image.image // ""' <<< "${json}")"
+        version="$(jq -r '.status.booted.image.version // ""' <<< "${json}")"
+        built="$(jq -r '.status.booted.image.timestamp // ""' <<< "${json}")"
+        if [ "$(jq -r '.status.staged != null' <<< "${json}")" = true ]; then
+            update=staged
+            staged="$(jq -r '.status.staged.image.imageDigest // ""' <<< "${json}")"
+            staged_version="$(jq -r '.status.staged.image.version // ""' <<< "${json}")"
+        elif [ "${check_rc}" -ne 0 ]; then
+            update=unknown
+        elif [ "$(jq -r '.status.booted.cachedUpdate != null' <<< "${json}")" = true ]; then
+            update=available
+        else
+            update=none
+        fi
+    fi
+}
+
+read_state
+if [ "${update}" = available ] && [ "${stage}" = on ]; then
+    if metered; then
+        stage_note=metered
+    elif timeout 3600 "${BOOTC}" upgrade > /dev/null 2>&1; then
+        read_state
+    else
+        stage_note=failed
+        read_state
+    fi
+fi
+
+tmp="$(mktemp "${OUT}.XXXXXX")"
+{
+    echo "checked=$(date -u +%FT%TZ)"
+    echo "update=${update}"
+    echo "image=${image}"
+    echo "version=${version}"
+    echo "built=${built}"
+    echo "staged=${staged}"
+    echo "staged_version=${staged_version}"
+    echo "stage=${stage}"
+    echo "stage_note=${stage_note}"
+} > "${tmp}"
+chmod 0644 "${tmp}"
+mv -f "${tmp}" "${OUT}"

@@ -1,0 +1,7 @@
+; quarkos SELinux additions (docs/src/content/docs/admin/hardening/inventory.md F3): the user's own programs and the services that run without their own policy can no longer create user namespaces.
+; An unprivileged user namespace gives a process capabilities inside it, which makes a large part of the kernel (netfilter, filesystems, ...) reachable for exploits.
+; Still allowed: Brave (brave_t, its sandbox needs one), the container runtime and the containers (rootless podman: container_runtime_t, container_t), and the system's own domains.
+; If a program you need fails with "Operation not permitted" or "Permission denied" from unshare/clone: `avc: denied { create } ... tclass=user_namespace` in the journal.
+(typeattribute quarkos_no_userns)
+(typeattributeset quarkos_no_userns (unconfined_t unconfined_service_t))
+(deny quarkos_no_userns domain (user_namespace (create)))

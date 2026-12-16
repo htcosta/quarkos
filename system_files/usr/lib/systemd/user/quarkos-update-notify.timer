@@ -1,0 +1,9 @@
+[Unit]
+Description=Look every half hour for a downloaded system update to tell about
+
+[Timer]
+OnStartupSec=3min
+OnUnitActiveSec=30min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Starts Brave Origin (installed as /usr/bin/brave-origin-stable, which the package's desktop entries and the brave-origin command point to).
+# GSETTINGS_BACKEND=memory: Brave keeps its desktop settings in memory instead of writing the dconf database. Its SELinux domain (brave_t, quarkos.te) is not allowed to write
+# the files of other programs in the user's settings folders, and dconf's database in /run/user is labelled as one of them. Brave does not need dconf: it has its own settings.
+export GSETTINGS_BACKEND=memory
+exec /opt/brave.com/brave-origin/brave-origin "$@"

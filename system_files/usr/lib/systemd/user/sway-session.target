@@ -1,0 +1,8 @@
+[Unit]
+Description=sway compositor session
+Documentation=man:systemd.special(7)
+# graphical-session.target cannot be started by hand (RefuseManualStart); a session target that binds to it is the standard way, the same
+# as sway-systemd and Fedora's own sway session files. Started by /etc/sway/config once the session environment has been imported.
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target

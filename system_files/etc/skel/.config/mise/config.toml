@@ -1,0 +1,27 @@
+# The starting tools of the user's global mise config (/etc/skel gives a new user this file as ~/.config/mise/config.toml; it is the user's from then on).
+# Nothing installs them for you (auto-install is off, see /etc/mise/config.toml): run `mise install` once. It installs exactly what mise.lock next to this file holds (exact versions,
+# checksums, download URLs, provenance; made when the image was built, checked against provenance.toml next to it).
+# `mise install` installs only what the lock holds (locked = true in /etc/mise/config.toml), verified.
+# To update: `quarkos-mise lock --bump` (it moves "latest" to the newest version that is at least 7 days old and checks every tool against provenance.toml; a tool weaker than the policy allows
+# is not accepted and the lock stays as it was), read what changed, `mise install`. A new tool: add it here, add it to provenance.toml if it is not signed, `quarkos-mise lock`, `mise install`.
+#
+# This list is small on purpose: the tools you use in every folder, whatever the project, and that have no language runtime behind them. starship and Yazi are NOT here: they are part of the image
+# (build_files/build.sh, pinned and checksum verified). Everything else belongs to the project that needs it, in the project's own mise.toml (it needs `mise trust`, waits for the same
+# 7 day rule and gets its own mise.lock), for example:
+#
+#   [tools]
+#   go = "1.27"                                        # language runtimes: go, node, python, uv, ...
+#   python = "3.15"
+#   uv = "latest"
+#   ruff = "latest"                                    # linters, formatters, type checkers: ruff, ty, taplo, ...
+#   ty = "latest"
+#   ansible = "latest"                                 # ansible and its language server
+#   "npm:@ansible/ansible-language-server" = "latest"  # language servers: gopls, yaml-language-server, tofu-ls, ...
+#   "github:mondoohq/cnspec" = "latest"                # tools of one project, such as cnspec
+#
+# Helix finds a language server only where its folder has the tool on the PATH, so open the project folder (hx --health <language> shows what it finds).
+[tools]
+talosctl = "latest"
+kubectl = "latest"
+openbao = "latest"
+sofka = "latest"

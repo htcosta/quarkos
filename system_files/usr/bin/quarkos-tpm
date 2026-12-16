@@ -1,0 +1,102 @@
+#!/bin/bash
+# quarkos-tpm: unlocks the encrypted disk with the TPM 2.0 (the computer's security chip) instead of typing the passphrase, and undoes it.
+#
+#   quarkos-tpm status           how the disk unlocks now, and whether this computer can use the TPM
+#   quarkos-tpm enroll [--pin]   seal the disk key to the TPM (again, if it was sealed before): asks for the disk passphrase; with --pin it also asks for a
+#                                PIN to type at every start
+#   quarkos-tpm remove           take the TPM out of it: the disk is unlocked with the passphrase only
+#
+# The key is sealed to PCR 7, the Secure Boot state: the TPM hands the key over only while Secure Boot is on and its keys are unchanged. A kernel or boot
+# loader update does not change it. A change in the firmware's Secure Boot keys (an update of the forbidden-signature list by fwupd, resetting the firmware)
+# does: the computer then asks for the passphrase at the next start, and `quarkos-tpm enroll` seals the key again.
+# The passphrase stays a key of the disk in every case, it is what opens the disk when the TPM will not. Nothing here changes it.
+# TPM alone: no PIN, nothing to type, but whoever takes the computer and edits its boot files (/boot is not encrypted) gets a started system, and only the login
+# password stands in the way. With --pin the TPM releases the key only for the right PIN, and counts wrong tries.
+# Needs the administrator (run0 is started by itself).
+set -u
+
+usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; }
+
+[ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ] && { usage; exit 0; }
+
+# the encrypted volume: the one partition of type crypto_LUKS (the installer makes exactly one)
+luks_dev() { lsblk -nrpo PATH,FSTYPE 2> /dev/null | awk '$2 == "crypto_LUKS" {print $1; exit}'; }
+
+tpm_present() {
+    [ "$(cat /sys/class/tpm/tpm0/tpm_version_major 2> /dev/null)" = 2 ] && [ -e /dev/tpmrm0 ]
+}
+
+secure_boot() {
+    case "$(mokutil --sb-state 2> /dev/null)" in *"SecureBoot enabled"*) return 0 ;; esac
+    return 1
+}
+
+need_root() {
+    [ "$(id -u)" = 0 ] && return 0
+    exec run0 --background= /usr/bin/quarkos-tpm "$@"
+}
+
+# does the volume have a TPM token, and does it ask for a PIN: "none", "tpm" or "tpm-pin"
+mode_of() {
+    local dev=$1 json
+    json=$(cryptsetup luksDump --dump-json-metadata "$dev" 2> /dev/null) || { echo unknown; return; }
+    if ! jq -e '[.tokens[]? | select(.type == "systemd-tpm2")] | length > 0' <<< "$json" > /dev/null 2>&1; then echo none; return; fi
+    if jq -e '[.tokens[]? | select(.type == "systemd-tpm2" and (."tpm2-pin" == true))] | length > 0' <<< "$json" > /dev/null 2>&1; then echo tpm-pin; else echo tpm; fi
+}
+
+cmd_status() {
+    need_root status
+    local dev mode
+    dev=$(luks_dev)
+    if tpm_present; then echo "TPM 2.0        yes"; else echo "TPM 2.0        no (disk unlock by the TPM is not possible here)"; fi
+    if secure_boot; then echo "Secure Boot    on"; else echo "Secure Boot    off (the TPM key would be sealed to nothing: turn it on first)"; fi
+    [ -n "$dev" ] || { echo "disk           no encrypted volume found"; return 1; }
+    mode=$(mode_of "$dev")
+    case "$mode" in
+        none) echo "disk unlock    the passphrase ($dev)" ;;
+        tpm) echo "disk unlock    the TPM, sealed to PCR 7; the passphrase is the recovery ($dev)" ;;
+        tpm-pin) echo "disk unlock    the TPM and a PIN, sealed to PCR 7; the passphrase is the recovery ($dev)" ;;
+        *) echo "disk unlock    could not be read ($dev)" ;;
+    esac
+}
+
+cmd_enroll() {
+    local pin=no a
+    for a in "$@"; do
+        case "$a" in
+            --pin) pin=yes ;;
+            *) echo "quarkos-tpm: unknown option '$a' (see: quarkos-tpm --help)" >&2; exit 2 ;;
+        esac
+    done
+    need_root enroll "$@"
+    tpm_present || { echo "quarkos-tpm: this computer has no TPM 2.0" >&2; exit 1; }
+    secure_boot || { echo "quarkos-tpm: Secure Boot is off; the key would be sealed to nothing. Turn it on in the firmware first." >&2; exit 1; }
+    local dev
+    dev=$(luks_dev)
+    [ -n "$dev" ] || { echo "quarkos-tpm: no encrypted volume found" >&2; exit 1; }
+    echo "Sealing the disk key of $dev to the TPM (PCR 7). You are asked for the disk passphrase$([ "$pin" = yes ] && echo ', then for a new PIN')."
+    # --wipe-slot=tpm2 runs after the new slot is made, so an earlier TPM slot is replaced and never left without one
+    if [ "$pin" = yes ]; then
+        systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7 --tpm2-with-pin=yes "$dev" || exit 1
+    else
+        systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7 "$dev" || exit 1
+    fi
+    echo "Done. The next start unlocks the disk with the TPM$([ "$pin" = yes ] && echo ' and your PIN'). The passphrase still works."
+}
+
+cmd_remove() {
+    need_root remove
+    local dev
+    dev=$(luks_dev)
+    [ -n "$dev" ] || { echo "quarkos-tpm: no encrypted volume found" >&2; exit 1; }
+    [ "$(mode_of "$dev")" != none ] || { echo "The disk is not unlocked by the TPM; nothing to remove."; exit 0; }
+    systemd-cryptenroll --wipe-slot=tpm2 "$dev" || exit 1
+    echo "Done. The next start asks for the disk passphrase."
+}
+
+case "${1:-status}" in
+    status) cmd_status ;;
+    enroll) shift; cmd_enroll "$@" ;;
+    remove) cmd_remove ;;
+    *) usage; exit 2 ;;
+esac

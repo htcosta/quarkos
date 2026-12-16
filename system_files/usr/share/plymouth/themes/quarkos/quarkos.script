@@ -1,0 +1,191 @@
+# quarkos Plymouth theme (the "script" plugin): the boot splash and the disk unlock screen. All the pictures are drawn by build_files/render-plymouth.py;
+# what is on the screen, where, and in which colours is decided here.
+#
+#   boot splash   the wordmark and a clay line sweeping across a hairline track (36 frames, each with the wordmark in it)
+#   unlock        the box of the login screen (square, field fill, clay border), one dot per typed character, and a line under it that
+#                 says what is asked: "TPM PIN" or "Disk passphrase" (the rest of what systemd asks is not shown), and a line for a refused attempt
+#
+# Colours are the dark-theme tokens of design/earth.py (the boot screen is always dark): canvas #14120F, muted text #A89E8E, error #EA837B.
+
+Window.SetBackgroundTopColor(0.078, 0.071, 0.059);
+Window.SetBackgroundBottomColor(0.078, 0.071, 0.059);
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+# the pictures are drawn for a 1x screen; on a tall (HiDPI) panel they are doubled
+scale = 1;
+if (screen_h >= 1400) {
+    scale = 2;
+}
+
+fun load(name) {
+    local.img = Image(name);
+    if (scale != 1) {
+        local.img = local.img.Scale(local.img.GetWidth() * scale, local.img.GetHeight() * scale);
+    }
+    return local.img;
+}
+
+# ---- boot splash ----
+FRAMES = 36;
+for (i = 0; i < FRAMES; i++) {
+    n = i + 1;
+    name = "throbber-000";
+    if (n >= 10) {
+        name = "throbber-00";
+    }
+    name = name + n + ".png";
+    frame[i] = load(name);
+}
+throbber = Sprite(frame[0]);
+throbber.SetPosition(screen_w / 2 - frame[0].GetWidth() / 2, screen_h / 2 - frame[0].GetHeight() / 2, 1);
+tick = 0;
+
+fun refresh() {
+    global.tick = global.tick + 1;
+    # 25 pictures a second (the callback runs 50 times a second)
+    local.i = Math.Int(global.tick / 2) % FRAMES;
+    throbber.SetImage(frame[local.i]);
+}
+Plymouth.SetRefreshFunction(refresh);
+
+# ---- unlock box ----
+box_img = load("entry.png");
+dot_img = load("bullet.png");
+box_w = box_img.GetWidth();
+box_h = box_img.GetHeight();
+box_x = screen_w / 2 - box_w / 2;
+box_y = screen_h * 0.4 - box_h / 2;
+
+box = Sprite(box_img);
+box.SetPosition(box_x, box_y, 10);
+box.SetOpacity(0);
+
+# one dot per typed character, as many as fit in the box
+DOT_STEP = 16 * scale;
+DOT_FIRST = box_x + 16 * scale;
+MAX_DOTS = Math.Int((box_w - 42 * scale) / DOT_STEP) + 1;
+for (i = 0; i < MAX_DOTS; i++) {
+    dots[i] = Sprite(dot_img);
+    dots[i].SetPosition(DOT_FIRST + i * DOT_STEP, box_y + box_h / 2 - dot_img.GetHeight() / 2, 12);
+    dots[i].SetOpacity(0);
+}
+# the text of a question that is answered in the clear (plymouth ask-question); passwords never use it
+typed = Sprite();
+typed.SetOpacity(0);
+
+label = Sprite();
+label.SetOpacity(0);
+label_text = "";
+notice = Sprite();
+notice.SetOpacity(0);
+
+fun contains(text, word) {
+    local.n = String(word).Length();
+    local.last = String(text).Length() - local.n;
+    for (local.k = 0; local.k <= local.last; local.k++) {
+        if (String(text).SubString(local.k, local.k + local.n) == word) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+# what systemd asks, in short
+fun short_prompt(prompt) {
+    if (contains(prompt, "PIN")) {
+        return "TPM PIN";
+    }
+    if (contains(prompt, "passphrase")) {
+        return "Disk passphrase";
+    }
+    return prompt;
+}
+
+fun place_under_box(sprite, image, gap) {
+    sprite.SetImage(image);
+    sprite.SetPosition(screen_w / 2 - image.GetWidth() / 2, box_y + box_h + gap * scale, 12);
+    sprite.SetOpacity(1);
+}
+
+fun show_box() {
+    throbber.SetOpacity(0);
+    box.SetOpacity(1);
+}
+
+fun hide_box() {
+    box.SetOpacity(0);
+    label.SetOpacity(0);
+    typed.SetOpacity(0);
+    for (local.k = 0; local.k < MAX_DOTS; local.k++) {
+        dots[local.k].SetOpacity(0);
+    }
+    throbber.SetOpacity(1);
+}
+
+# a line from systemd or plymouth ("Sorry, try again"): under the box while it is there, at the bottom of the screen otherwise
+fun display_message(text) {
+    if (text == "") {
+        notice.SetOpacity(0);
+        return;
+    }
+    local.img = Image.Text(text, 0.918, 0.514, 0.482, 1, "Inter 13");
+    notice.SetImage(local.img);
+    notice.SetPosition(screen_w / 2 - local.img.GetWidth() / 2, box_y + box_h + 44 * scale, 12);
+    notice.SetOpacity(1);
+}
+fun show_label(prompt) {
+    local.text = short_prompt(prompt);
+    if (local.text != label_text) {
+        # the PIN was not accepted and systemd now asks for the passphrase: say so (display_message puts it under the box)
+        if (label_text == "TPM PIN" && local.text == "Disk passphrase") {
+            display_message("The PIN was not accepted. Type the disk passphrase.");
+        }
+        global.label_text = local.text;
+        local.img = Image.Text(local.text, 0.659, 0.620, 0.557, 1, "Inter 13");
+        place_under_box(label, local.img, 14);
+    }
+    label.SetOpacity(1);
+}
+
+fun display_password(prompt, bullets) {
+    show_box();
+    show_label(prompt);
+    typed.SetOpacity(0);
+    for (local.k = 0; local.k < MAX_DOTS; local.k++) {
+        if (local.k < bullets) {
+            dots[local.k].SetOpacity(1);
+        } else {
+            dots[local.k].SetOpacity(0);
+        }
+    }
+}
+Plymouth.SetDisplayPasswordFunction(display_password);
+
+fun display_question(prompt, entry) {
+    show_box();
+    show_label(prompt);
+    for (local.k = 0; local.k < MAX_DOTS; local.k++) {
+        dots[local.k].SetOpacity(0);
+    }
+    if (entry != "") {
+        local.img = Image.Text(entry, 0.929, 0.894, 0.827, 1, "Inter 13");
+        typed.SetImage(local.img);
+        typed.SetPosition(DOT_FIRST, box_y + box_h / 2 - local.img.GetHeight() / 2, 12);
+        typed.SetOpacity(1);
+    } else {
+        typed.SetOpacity(0);
+    }
+}
+Plymouth.SetDisplayQuestionFunction(display_question);
+
+fun display_normal() {
+    hide_box();
+}
+Plymouth.SetDisplayNormalFunction(display_normal);
+
+Plymouth.SetMessageFunction(display_message);
+fun hide_message() {
+    notice.SetOpacity(0);
+}
+Plymouth.SetHideMessageFunction(hide_message);

@@ -1,0 +1,8 @@
+[Unit]
+Description=Tell the user to plug in the power adapter when the battery is almost empty (quarkos)
+# nothing to do on mains power, and a computer without a battery counts as being on mains power
+ConditionACPower=false
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/quarkos/quarkos-battery-notify

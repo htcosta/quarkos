@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=quarkos
+Description=quarkos boot splash and disk unlock screen: the wordmark with a clay line sweeping across a hairline track; the unlock box in the style of the login screen (script theme, quarkos.script)
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/quarkos
+ScriptFile=/usr/share/plymouth/themes/quarkos/quarkos.script

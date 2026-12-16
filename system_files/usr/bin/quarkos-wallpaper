@@ -1,0 +1,81 @@
+#!/bin/sh
+# quarkos-wallpaper: chooses the one wallpaper that the desktop, the lock screen and the login screen all show.
+#
+#   quarkos-wallpaper              the current one and the list (same as: list)
+#   quarkos-wallpaper list         the wallpapers in the image, the current one marked with *
+#   quarkos-wallpaper current      only the name of the current one
+#   quarkos-wallpaper set NAME     use NAME everywhere (asks for the administrator password, run0: it is one setting for the whole machine)
+#
+# Every wallpaper is a pair of pictures in /usr/share/backgrounds/quarkos: NAME-dark.png and NAME-light.png (made from the SVGs in
+# /usr/share/quarkos/wallpapers when the image is built). The choice is two links in /etc/quarkos/background:
+#   dark.png  -> NAME-dark.png     used by sway in the dark theme, by the lock screen in the dark theme, and ALWAYS by the login screen
+#   light.png -> NAME-light.png    used by sway and the lock screen in the light theme
+# Nothing else names a wallpaper file: sway (sway-colors-*.conf), gtklock (gtklock-*.css) and the greeter (greeter.css) all read those two links, so they
+# cannot drift apart, and the theme switch changes the picture by itself because each theme reads its own link. /etc is kept over image updates, so the
+# choice stays. The running desktop is told to show the new picture at once; the lock and login screens read it the next time they appear.
+set -eu
+
+# (the two variables can be overridden to try the script in a scratch folder: QUARKOS_WALLPAPER_DIR, QUARKOS_WALLPAPER_LINKS)
+DIR=${QUARKOS_WALLPAPER_DIR:-/usr/share/backgrounds/quarkos}
+LINKS=${QUARKOS_WALLPAPER_LINKS:-/etc/quarkos/background}
+
+names() {
+    for f in "$DIR"/*-dark.png; do
+        [ -e "$f" ] || continue
+        n=${f##*/}
+        n=${n%-dark.png}
+        [ -e "$DIR/$n-light.png" ] && printf '%s\n' "$n"
+    done
+}
+
+current() {
+    t=$(readlink "$LINKS/dark.png" 2>/dev/null) || return 1
+    t=${t##*/}
+    printf '%s\n' "${t%-dark.png}"
+}
+
+case "${1:-list}" in
+    current)
+        current
+        ;;
+    list)
+        cur=$(current || true)
+        names | while read -r n; do
+            if [ "$n" = "$cur" ]; then printf '* %s\n' "$n"; else printf '  %s\n' "$n"; fi
+        done
+        ;;
+    set)
+        name=${2:?usage: quarkos-wallpaper set NAME (see: quarkos-wallpaper list)}
+        names | grep -qx -- "$name" || { echo "quarkos-wallpaper: no wallpaper named '$name' (see: quarkos-wallpaper list)" >&2; exit 1; }
+        if [ "$(id -u)" -ne 0 ]; then
+            run0 --background= /usr/bin/quarkos-wallpaper _link "$name"
+        else
+            "$0" _link "$name"
+        fi
+        # The running desktop: sway only reads the link when it loads its configuration, so tell it to show the new picture.
+        if [ -n "${SWAYSOCK:-}" ] && command -v swaymsg > /dev/null 2>&1; then
+            # the same rule as quarkos-theme-switch: only 'prefer-dark' is the dark theme (the light theme is the scheme 'default', which has no "light" in it)
+            case "$(gsettings get org.gnome.desktop.interface color-scheme 2> /dev/null)" in
+                *prefer-dark*) mode=dark ;;
+                *) mode=light ;;
+            esac
+            swaymsg output '*' bg "$LINKS/$mode.png" fill > /dev/null 2>&1 || true
+        fi
+        echo "wallpaper: $name (desktop and lock screen follow the theme, the login screen is always dark)"
+        ;;
+    _link) # the part that needs root, only called by "set"
+        [ "$(id -u)" -eq 0 ] || { echo "quarkos-wallpaper: _link is internal" >&2; exit 1; }
+        name=${2:?}
+        names | grep -qx -- "$name" || exit 1
+        mkdir -p "$LINKS"
+        ln -sfn "$DIR/$name-dark.png" "$LINKS/dark.png"
+        ln -sfn "$DIR/$name-light.png" "$LINKS/light.png"
+        ;;
+    -h | --help | help)
+        sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+        ;;
+    *)
+        echo "usage: quarkos-wallpaper [list|current|set NAME]" >&2
+        exit 2
+        ;;
+esac

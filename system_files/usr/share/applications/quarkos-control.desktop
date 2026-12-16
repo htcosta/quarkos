@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Control center
+GenericName=quarkos-control
+Comment=Network, firewall, traffic, power, security, logs, updates, backup and more
+Exec=kitty --class quarkos-control quarkos-control
+Icon=preferences-system
+Terminal=false
+Categories=System;Settings;
+Keywords=settings;wifi;bluetooth;network;firewall;power;security;logs;backup;updates;qctl;

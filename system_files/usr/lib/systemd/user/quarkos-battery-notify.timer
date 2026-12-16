@@ -1,0 +1,10 @@
+[Unit]
+Description=Look every two minutes whether the battery is almost empty
+
+[Timer]
+OnStartupSec=1min
+OnUnitActiveSec=2min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

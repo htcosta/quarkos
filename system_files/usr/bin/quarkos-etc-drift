@@ -1,0 +1,90 @@
+#!/bin/bash
+# quarkos-etc-drift: tells you which files in /etc differ from the image, since the install (or since you last accepted).
+#
+#   quarkos-etc-drift [status]   the files that changed since the baseline, and which of them are in places that matter (PAM, sudo, systemd units,
+#                                kernel and module settings, SELinux, the firewall, the trust anchors, accounts)
+#   quarkos-etc-drift accept     take the present state as the new baseline (asks for the administrator)
+#   quarkos-etc-drift scan       what the daily timer runs: compares, writes /var/lib/quarkos/etc-drift for the status box (root)
+#
+# The system image is read-only and /etc is the one place where a program, or you, can change how the machine behaves. `ostree admin config-diff` lists
+# the files of /etc that differ from the image's own defaults; every machine has some (host name, keyboard, network profiles, the account), written by the
+# installer or by you. The first scan after the install takes that state as the baseline, so only a later change is reported: a new unit, a changed PAM file,
+# a PATH or library hook that nobody asked for. A file is compared by content (sha256), not by date.
+# Limit: this is a way to notice a surprise, not a defence. Anyone who is root can change the baseline too; it is kept in /var/lib/quarkos.
+# /var/lib/quarkos/etc-drift (world readable, read by the status box and quarkos-control): checked=, changed=, watched=, a line "---", then the files.
+# QUARKOS_STATE and OSTREE override the state folder and the ostree binary (used by the tests); QUARKOS_ETC overrides /etc.
+set -u
+STATE="${QUARKOS_STATE:-/var/lib/quarkos}"
+ETC="${QUARKOS_ETC:-/etc}"
+OSTREE="${OSTREE:-ostree}"
+BASE="$STATE/etc-baseline"
+CUR="$STATE/etc-current"
+OUT="$STATE/etc-drift"
+# the places where a change decides how the machine behaves
+WATCH='^(pam\.d|security|ssh|sudoers|polkit-1|systemd|ld\.so|profile\.d|cron|modprobe\.d|sysctl\.d|selinux|usbguard|crypto-policies|containers|nftables|dracut\.conf\.d|NetworkManager/conf\.d|environment|passwd|shadow|group|gshadow|fstab|crypttab|ostree|shells|brave)'
+
+snapshot() { # one line per changed file: status, path, content hash
+    "$OSTREE" admin config-diff 2> /dev/null | while IFS= read -r line; do
+        st="${line%%[[:space:]]*}"
+        path="${line#"$st"}"
+        path="${path#"${path%%[![:space:]]*}"}"
+        [ -n "$path" ] || continue
+        f="$ETC/$path"
+        if [ -L "$f" ]; then h="link:$(readlink "$f")"
+        elif [ -f "$f" ]; then h="$(sha256sum "$f" 2> /dev/null | cut -d' ' -f1)"
+        else h=-; fi
+        printf '%s %s %s\n' "$st" "$path" "$h"
+    done | LC_ALL=C sort -k2
+}
+
+differences() { # lines of CUR not in BASE (new or changed), and paths of BASE no longer present
+    LC_ALL=C comm -13 "$BASE" "$CUR" | awk '{print "~ " $2}'
+    LC_ALL=C comm -23 "$BASE" "$CUR" | awk '{print $2}' | LC_ALL=C sort > "$STATE/.gone"
+    awk '{print $2}' "$CUR" | LC_ALL=C sort | LC_ALL=C comm -23 "$STATE/.gone" - | awk '{print "- " $1}'
+    rm -f "$STATE/.gone"
+}
+
+scan() {
+    [ "$(id -u)" = 0 ] || { echo "quarkos-etc-drift: scan needs root" >&2; exit 1; }
+    mkdir -p "$STATE"; umask 022
+    snapshot > "$CUR.new" && mv "$CUR.new" "$CUR"
+    [ -f "$BASE" ] || cp "$CUR" "$BASE"
+    # one line per file: "~ path" (changed or new) or "- path" (removed), with a "!" after the sign when the path is in a place that matters
+    list="$(differences | LC_ALL=C sort -u | while IFS= read -r l; do
+        sign="${l%% *}" p="${l#* }"
+        if printf '%s' "$p" | grep -q -E "$WATCH"; then printf '%s! %s\n' "$sign" "$p"; else printf '%s %s\n' "$sign" "$p"; fi
+    done)"
+    changed=0 watched=0
+    if [ -n "$list" ]; then
+        changed="$(printf '%s\n' "$list" | wc -l)"
+        watched="$(printf '%s\n' "$list" | grep -c '^.!')"
+    fi
+    { echo "checked=$(date -u +%FT%TZ)"; echo "changed=$changed"; echo "watched=$watched"; echo "---"; printf '%s\n' "$list" | sed '/^$/d'; } > "$OUT.new" && mv "$OUT.new" "$OUT"
+}
+
+status() {
+    [ -r "$OUT" ] || { echo "No scan yet. The timer runs it a few minutes after the start; or: run0 quarkos-etc-drift scan"; exit 0; }
+    changed="$(sed -n 's/^changed=//p' "$OUT")" watched="$(sed -n 's/^watched=//p' "$OUT")"
+    if [ "${changed:-0}" = 0 ]; then echo "/etc: no change since the baseline ($(sed -n 's/^checked=//p' "$OUT"))"; exit 0; fi
+    echo "/etc: ${changed} changed since the baseline, ${watched} in places that matter (marked *)"
+    sed '1,/^---$/d' "$OUT" | while IFS= read -r l; do
+        case "$l" in ?!*) printf ' * %s %s\n' "${l%%!*}" "${l#*! }" ;; *) printf '   %s\n' "$l" ;; esac
+    done
+    echo "(~ changed or new, - removed. To accept the present state: run0 quarkos-etc-drift accept)"
+}
+
+accept() {
+    if [ "$(id -u)" != 0 ]; then exec run0 --background= /usr/bin/quarkos-etc-drift accept; fi
+    mkdir -p "$STATE"
+    snapshot > "$BASE.new" && mv "$BASE.new" "$BASE"
+    scan
+    echo "The present state of /etc is the new baseline."
+}
+
+case "${1:-status}" in
+    status) status ;;
+    scan) scan ;;
+    accept) accept ;;
+    -h | --help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) echo "usage: quarkos-etc-drift [status|accept|scan]" >&2; exit 2 ;;
+esac

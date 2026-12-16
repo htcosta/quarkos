@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs on tty1 of the live medium: the installer, and a shell when it is left.
+/usr/libexec/quarkos/console-font
+printf '\033[2J\033[H'
+/usr/bin/quarkos-install
+echo
+echo "The installer has ended. Run quarkos-install to start it again; reboot or poweroff to leave."
+exec /bin/bash -l

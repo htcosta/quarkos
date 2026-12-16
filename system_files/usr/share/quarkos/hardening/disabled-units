@@ -1,0 +1,3 @@
+# Units the image disables at build time (build.sh) and quarkos-audit checks. docs/src/content/docs/admin/hardening/inventory.md G9: extension images are not used here.
+systemd-sysext.service
+systemd-confext.service

@@ -1,0 +1,43 @@
+#!/bin/bash
+# quarkos-battery-notify: tells the person at the keyboard to plug in the power adapter when the battery is almost empty. Started every two minutes by
+# quarkos-battery-notify.timer in the user's session (and only while the computer runs on battery: the unit has ConditionACPower=false).
+#
+# Two notifications per discharge, both urgent (they wait until dismissed): at 15 % "Battery low", at 7 % "Battery almost empty". The levels that were told about are kept
+# in $XDG_RUNTIME_DIR/quarkos-battery and forgotten when the battery charges again (or is above 20 %), so the next discharge starts fresh.
+# QUARKOS_POWER_SUPPLY, QUARKOS_BATTERY_STATE and NOTIFY override the three places (used by the tests).
+set -u
+PS="${QUARKOS_POWER_SUPPLY:-/sys/class/power_supply}"
+STATE="${QUARKOS_BATTERY_STATE:-${XDG_RUNTIME_DIR:-/tmp}/quarkos-battery}"
+NOTIFY="${NOTIFY:-notify-send}"
+
+# the lowest battery that is discharging: "capacity status"
+cap=101 status=""
+for d in "${PS}"/BAT*; do
+    [ -r "${d}/capacity" ] || continue
+    c="$(cat "${d}/capacity" 2> /dev/null)"
+    [[ "${c}" =~ ^[0-9]+$ ]] || continue
+    s="$(cat "${d}/status" 2> /dev/null)"
+    if [ "${c}" -lt "${cap}" ]; then cap="${c}" status="${s}"; fi
+done
+[ "${cap}" -le 100 ] || exit 0 # no battery
+
+if [ "${status}" != Discharging ] || [ "${cap}" -gt 20 ]; then
+    rm -f "${STATE}"
+    exit 0
+fi
+
+told="$(cat "${STATE}" 2> /dev/null)"
+notify() { # notify LEVEL TITLE BODY
+    case " ${told} " in *" $1 "*) return 0 ;; esac
+    "${NOTIFY}" --app-name=quarkos --urgency=critical --icon=battery-caution "$2" "$3" || return 0
+    told="${told} $1"
+    printf '%s\n' "${told# }" > "${STATE}"
+}
+# the lower level first: a battery that is already at 7 % is told "almost empty" only, not both
+if [ "${cap}" -le 7 ]; then
+    notify 7 "Battery almost empty: ${cap}%" "Plug in the power adapter now, or save your work."
+    told="${told} 15" # the 15 % notification is not needed any more
+    printf '%s\n' "${told# }" > "${STATE}"
+elif [ "${cap}" -le 15 ]; then
+    notify 15 "Battery low: ${cap}%" "Plug in the power adapter."
+fi

@@ -1,0 +1,11 @@
+# quarkos Helix config (copied from /etc/skel to ~/.config/helix/config.toml). The quarkos themes are in the image
+# (/usr/lib64/helix/runtime/themes); quarkos-theme-switch rewrites the theme line below when you flip dark/light.
+theme = "quarkos-dark"
+
+[editor]
+cursorline = true
+
+[editor.cursor-shape]
+insert = "bar"
+normal = "block"
+select = "underline"

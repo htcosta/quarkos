@@ -1,0 +1,64 @@
+// quarkos waybar: workspaces on the left, nothing in the middle, and on the right the VPN letters, the clock (one button holding the date in the text colour and the time in the accent colour), the battery
+// (its own button with the percentage only; waybar hides it on a computer without a battery and the others close up) and the control center button. The bar sits 6 px below the top edge and has no background (the wallpaper shows
+// through) and the workspace numbers and the control center button are square buttons. Text labels, except the one gear glyph of the control center button (the
+// Nerd Font in the font stack draws it).
+// Right side: one entry per installed VPN client (quarkos-recipes; TG, NB, ... as a button like the battery, the text in the colour of its state, nothing when none is installed). Volume, network and Bluetooth widgets are left
+// out on purpose for now (Super+n opens nmtui; volume and brightness keys work). Colors come from the generated waybar.css.
+{
+    "layer": "top",
+    "position": "top",
+    "height": 30,
+    "margin-top": 6,
+    "spacing": 0,
+    "modules-left": ["sway/workspaces", "sway/mode"],
+    "modules-center": [],
+    "group/clockbox": {"orientation": "horizontal", "modules": ["clock#date", "clock#time"]},
+    "modules-right": ["custom/vpn1", "custom/vpn2", "custom/vpn3", "group/clockbox", "battery", "custom/control"],
+    "sway/workspaces": {
+        "disable-scroll": true,
+        "format": "{name}"
+    },
+    "sway/mode": {
+        "format": "{}"
+    },
+    "clock#date": {
+        "format": "{:%a %d %b}",
+        "tooltip-format": "{:%A %d %B %Y}"
+    },
+    "clock#time": {
+        "format": "{:%H:%M}",
+        "tooltip-format": "{:%A %d %B %Y}"
+    },
+    "battery": {
+        "format": "{capacity}%",
+        "format-charging": "{capacity}%",
+        "format-plugged": "{capacity}%",
+        "format-full": "{capacity}%",
+        "tooltip-format": "{timeTo}\n{power:.1f} W",
+        "tooltip-format-full": "full",
+        "states": {"warning": 25, "critical": 10}
+    },
+    "custom/control": {
+        "format": "\uf013",
+        "tooltip": false,
+        "on-click": "kitty --class quarkos-control quarkos-control"
+    },
+    "custom/vpn1": {
+        "exec": "/usr/bin/quarkos-recipes status --waybar 1",
+        "return-type": "json",
+        "interval": 30,
+        "hide-empty-text": true
+    },
+    "custom/vpn2": {
+        "exec": "/usr/bin/quarkos-recipes status --waybar 2",
+        "return-type": "json",
+        "interval": 30,
+        "hide-empty-text": true
+    },
+    "custom/vpn3": {
+        "exec": "/usr/bin/quarkos-recipes status --waybar 3",
+        "return-type": "json",
+        "interval": 30,
+        "hide-empty-text": true
+    }
+}

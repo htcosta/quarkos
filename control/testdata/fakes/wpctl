@@ -1,0 +1,11 @@
+#!/bin/bash
+D=${FAKE_DIR:-/tmp/hubfake}; mkdir -p $D; echo "wpctl $*" >> $D/calls.log
+[ -f $D/sink ] || echo 54 > $D/sink; [ -f $D/vol ] || echo 40 > $D/vol; [ -f $D/mute ] || echo no > $D/mute
+case "$1" in
+  status) s=$(cat $D/sink); v=$(cat $D/vol); m=""; [ "$(cat $D/mute)" = yes ] && m=" MUTED"
+    a=" "; b=" "; [ $s = 54 ] && a="*" || b="*"
+    printf 'PipeWire %s\n └─ Clients:\n        33. WirePlumber [1.6.5]\n\nAudio\n ├─ Devices:\n │      47. Built-in Audio [alsa]\n │\n ├─ Sinks:\n │  %s   54. Built-in Audio Analog Stereo        [vol: 0.%02d%s]\n │  %s   55. WH-1000XM4                          [vol: 0.65]\n │\n ├─ Sources:\n │  *   56. Built-in Audio Analog Stereo        [vol: 1.00]\n │      57. WH-1000XM4 (handsfree)              [vol: 0.50]\n │\n └─ Streams:\n\nVideo\n ├─ Devices:\n' "'pipewire-0'" "$a" "$v" "$m" "$b";;
+  set-default) [ "$2" = 54 -o "$2" = 55 ] && echo "$2" > $D/sink;;
+  set-volume) case "$4" in *+) v=$(( $(cat $D/vol) + 5 ));; *) v=$(( $(cat $D/vol) - 5 ));; esac; echo $v > $D/vol;;
+  set-mute) [ "$(cat $D/mute)" = yes ] && echo no > $D/mute || echo yes > $D/mute;;
+esac

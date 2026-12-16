@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=quarkos (sway)
+Comment=The quarkos sway session
+Exec=/usr/bin/quarkos-sway-session
+Type=Application
+DesktopNames=sway

@@ -1,0 +1,34 @@
+# System-wide mise settings of the image (mise reads /etc/mise/config.toml for every user, below the user's own ~/.config/mise/config.toml and any project mise.toml).
+# These are guard rails for the toolchain manager, not a tool list: the user's tools live in ~/.config/mise/config.toml (from /etc/skel).
+# The user owns their config and can override any line here (a project cannot override `paranoid`, it is global-only).
+[settings]
+# Paranoid mode, every category: every project config file (mise.toml, .tool-versions, .nvmrc, task files) needs `mise trust`, bound to the file's content
+# (an edit asks again; CI and --yes do not answer it); dotenv files loaded by config need approval; unregistered community plugins are refused; provenance
+# (checksums, cosign, SLSA, GitHub attestations) is re-verified on every install. Your own project folders can be exempted by path with
+# trusted_config_paths in ~/.config/mise/config.toml.
+paranoid = true
+
+# The two backends that run a script fetched at install time with the user's rights (asdf plugins, vfox/Lua plugins). Everything the global tool list needs
+# comes from aqua (checksum, cosign, SLSA), github, npm, go, pipx and mise's own core tools.
+disable_backends = ["asdf", "vfox"]
+
+# Nothing installs by surprise: a missing tool is an error that says `mise install`, not a download triggered by cd-ing into a repo, by `mise exec`, or by
+# typing a command the shell does not know.
+auto_install = false
+exec_auto_install = false
+not_found_auto_install = false
+
+# Supply-chain cooldown: a version (and, for npm tools, its dependencies) must be a week old before mise picks it. Gives the community time to catch and pull a
+# hijacked release. An exact version request in a config bypasses it; set it to "0s" in the user config to turn it off.
+minimum_release_age = "7d"
+
+# Keep exact versions, checksums and download URLs in mise.lock files, so a second machine installs the same builds. Only linux-x64 is locked (the only platform here), which keeps the lock
+# file small and `mise lock` fast.
+lockfile = true
+lockfile_platforms = ["linux-x64"]
+
+# The tools of the global config (~/.config/mise/config.toml) are installed ONLY from their lock file, which `quarkos-mise lock` writes after checking every tool against the user's provenance policy
+# (~/.config/mise/provenance.toml). A tool that is not in the lock cannot be installed. Project configs (a mise.toml in a repository) are not locked this way: they need `mise trust`, wait for the
+# 7 day rule and get their own mise.lock.
+locked = true
+locked_scopes = ["global"]

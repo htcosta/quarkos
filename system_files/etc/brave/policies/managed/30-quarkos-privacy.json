@@ -1,0 +1,21 @@
+{
+  "MetricsReportingEnabled": false,
+  "UrlKeyedAnonymizedDataCollectionEnabled": false,
+  "FeedbackSurveysEnabled": false,
+  "BackgroundModeEnabled": false,
+  "SyncDisabled": true,
+  "SpellCheckServiceEnabled": false,
+  "PasswordManagerEnabled": false,
+  "AutofillCreditCardEnabled": false,
+  "SafeBrowsingProtectionLevel": 1,
+  "DnsOverHttpsMode": "off",
+  "NetworkPredictionOptions": 2,
+  "SitePerProcess": true,
+  "HttpsUpgradesEnabled": true,
+  "DownloadRestrictions": 4,
+  "DefaultGeolocationSetting": 2,
+  "DefaultSensorsSetting": 2,
+  "DefaultWebUsbGuardSetting": 2,
+  "DefaultSerialGuardSetting": 2,
+  "DefaultWebBluetoothGuardSetting": 2
+}

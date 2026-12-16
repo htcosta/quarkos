@@ -1,0 +1,103 @@
+#!/bin/bash
+# quarkos-idle: the session's swayidle (started from the sway config). It locks the screen, switches the display off and, if asked to,
+# suspends, after the times in ~/.config/quarkos/idle.conf (written by quarkos-control, Power; seconds, 0 means never), with one set of
+# times on battery and one on mains power. Without the file: lock after 5 minutes, display off after 10, never suspend, the same on both.
+# It locks before every suspend. In a virtual machine the display is never switched off: powering off the virtual output makes the
+# host's VNC/SPICE viewer lose the display ("cannot connect to display") and the console stays dark until something wakes the output
+# again, while a virtual screen has nothing to save.
+# Dimming: after the "dim" time (default 30 seconds on battery, never on mains power) the backlight goes down to 30 % and comes back at the first key or
+# touch. The full-brightness panel is the largest part of the power a laptop draws (about 6 W of 14 on the ThinkPad X220), and nobody is looking at it.
+# Every few seconds it looks at the file and at the power source, and starts swayidle again with the new times when either changed.
+set -u
+CONF="${XDG_CONFIG_HOME:-${HOME}/.config}/quarkos/idle.conf"
+LOCK="quarkos-lock"
+POWER_SUPPLY="${QUARKOS_POWER_SUPPLY:-/sys/class/power_supply}" # (the tests point this at a fake folder)
+POLL="${QUARKOS_IDLE_POLL:-5}"
+DIM_LEVEL=30 # percent of the full brightness while dimmed
+DIM_STATE="${XDG_RUNTIME_DIR:-/tmp}/quarkos-dim"
+
+# dim and undim are called by swayidle. The brightness before dimming is kept in a file of our own, so undim puts back exactly that and does nothing at all when
+# the screen was not dimmed by us (a brightness set by hand in between is never overwritten by an old value).
+dim() {
+    local cur max target
+    command -v brightnessctl > /dev/null 2>&1 || return 0
+    [ -e "${DIM_STATE}" ] && return 0
+    cur="$(brightnessctl get 2> /dev/null)" max="$(brightnessctl max 2> /dev/null)" || return 0
+    [[ "${cur}" =~ ^[0-9]+$ && "${max}" =~ ^[0-9]+$ ]] || return 0
+    target=$((max * DIM_LEVEL / 100))
+    [ "${cur}" -gt "${target}" ] || return 0 # already darker than the dimmed level
+    echo "${cur}" > "${DIM_STATE}" && brightnessctl set "${target}" > /dev/null 2>&1
+}
+undim() {
+    [ -r "${DIM_STATE}" ] || return 0
+    brightnessctl set "$(< "${DIM_STATE}")" > /dev/null 2>&1
+    rm -f "${DIM_STATE}"
+}
+case "${1:-}" in
+    dim) dim; exit 0 ;;
+    undim) undim; exit 0 ;;
+esac
+
+on_mains() {
+    local t d any_battery=false
+    for d in "${POWER_SUPPLY}"/*; do
+        [ -r "${d}/type" ] || continue
+        t="$(< "${d}/type")"
+        [ "${t}" = Battery ] && any_battery=true
+        # (not `$(< file 2> /dev/null)`: with a redirection added bash no longer reads the file and the result is always empty)
+        [ "${t}" = Mains ] && [ "$(cat "${d}/online" 2> /dev/null)" = 1 ] && return 0
+    done
+    ${any_battery} && return 1
+    return 0 # a computer without a battery is always on mains
+}
+
+# The state that decides the swayidle command: the file's content and the power source. A change in either restarts swayidle.
+signature() {
+    local s=""
+    [ -r "${CONF}" ] && s="$(cksum < "${CONF}")"
+    if on_mains; then echo "${s} ac"; else echo "${s} battery"; fi
+}
+
+start_swayidle() {
+    local lock=300 display=600 suspend=0 dim=0 src=battery k v
+    on_mains || dim=30
+    on_mains && src=ac
+    if [ -r "${CONF}" ]; then
+        while IFS='=' read -r k v; do
+            [[ "${v}" =~ ^[0-9]+$ ]] || continue
+            case "${k}" in
+                "lock_${src}") lock="${v}" ;;
+                "display_${src}") display="${v}" ;;
+                "suspend_${src}") suspend="${v}" ;;
+                "dim_${src}") dim="${v}" ;;
+            esac
+        done < "${CONF}"
+    fi
+    # -w (wait for the command to end) is an option of swayidle itself and has to come before the first timeout: after a timeout swayidle reads it as a command
+    local args=(-w)
+    [ "${dim}" -gt 0 ] && args+=(timeout "${dim}" 'quarkos-idle dim' resume 'quarkos-idle undim')
+    [ "${lock}" -gt 0 ] && args+=(timeout "${lock}" "${LOCK}")
+    if [ "${display}" -gt 0 ] && ! systemd-detect-virt --vm --quiet; then
+        args+=(timeout "${display}" 'swaymsg "output * power off"' resume 'swaymsg "output * power on"')
+    fi
+    [ "${suspend}" -gt 0 ] && args+=(timeout "${suspend}" 'systemctl suspend')
+    args+=(before-sleep "${LOCK}")
+    swayidle "${args[@]}" &
+    PID=$!
+}
+
+PID=""
+trap '[ -n "${PID}" ] && kill "${PID}" 2> /dev/null; undim' EXIT
+last="$(signature)"
+start_swayidle
+while sleep "${POLL}"; do
+    kill -0 "${PID}" 2> /dev/null || exit 0 # swayidle ends with the session
+    now="$(signature)"
+    if [ "${now}" != "${last}" ]; then
+        last="${now}"
+        kill "${PID}" 2> /dev/null
+        wait "${PID}" 2> /dev/null
+        undim # swayidle's "resume" would not come now
+        start_swayidle
+    fi
+done

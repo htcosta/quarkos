@@ -1,0 +1,24 @@
+#!/bin/bash
+# quarkos-update-notify: tells the person at the keyboard, once per image, that an update has been downloaded and waits for the next restart.
+# Started by quarkos-update-notify.timer in the user's session. It reads /var/lib/quarkos/os-status (world readable, written as root by quarkos-os-status) and
+# shows a notification when update=staged and the staged image (its digest) is not the one it already told about. The digest of the last one it told about is kept in
+# ~/.local/state/quarkos/update-notified. QUARKOS_OS_STATUS, QUARKOS_STATE_DIR and NOTIFY override the three places (used by the tests).
+set -u
+STATUS="${QUARKOS_OS_STATUS:-/var/lib/quarkos/os-status}"
+STATE="${QUARKOS_STATE_DIR:-${XDG_STATE_HOME:-${HOME}/.local/state}/quarkos}/update-notified"
+NOTIFY="${NOTIFY:-notify-send}"
+
+kv() { sed -n "s/^$1=//p" "${STATUS}" 2> /dev/null | head -n1; }
+
+[ "$(kv update)" = staged ] || exit 0
+digest="$(kv staged)"
+[ -n "${digest}" ] || exit 0
+[ "$(cat "${STATE}" 2> /dev/null)" = "${digest}" ] && exit 0
+
+version="$(kv staged_version | tr -cd '[:alnum:] ._+-' | cut -c1-40)"
+# the notification first; the digest is kept only when it was shown, so a session without a notification daemon tries again at the next run
+"${NOTIFY}" --app-name=quarkos --urgency=normal --expire-time=60000 --icon=software-update-available \
+    "Update downloaded${version:+ (${version})}" "It is used the next time you restart the computer. Nothing restarts by itself.
+To restart now:  systemctl reboot" || exit 0
+mkdir -p "$(dirname "${STATE}")"
+printf '%s\n' "${digest}" > "${STATE}"

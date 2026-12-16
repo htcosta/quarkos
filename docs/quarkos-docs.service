@@ -1,0 +1,40 @@
+[Unit]
+Description=quarkos documentation (static-web-server on port 8080, serves docs/dist of the repository)
+Documentation=https://static-web-server.net/
+After=network.target
+
+[Service]
+# Development machine only: the documentation is NOT part of the quarkos image. This serves the site that `mise run docs-build` (or `pnpm build` in docs/)
+# writes to docs/dist, on every address of this machine, port 8080. A new build is served at once (nothing is cached in memory).
+# Installed with:  sudo install -m 0644 docs/quarkos-docs.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now quarkos-docs.service
+ExecStart=/usr/local/bin/static-web-server --host 0.0.0.0 --port 8080 --root /mnt/host/ublue-workstation/ublue-workstation-sway/docs/dist --page404 /mnt/host/ublue-workstation/ublue-workstation-sway/docs/dist/404.html --security-headers true --directory-listing false --log-level warn
+Restart=on-failure
+RestartSec=3
+# no account of its own on disk, no privileges, read-only view of the system
+DynamicUser=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

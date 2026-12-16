@@ -1,0 +1,10 @@
+[Unit]
+Description=Look for changes in /etc shortly after boot and daily
+
+[Timer]
+OnBootSec=4min
+OnUnitActiveSec=1d
+Persistent=true
+
+[Install]
+WantedBy=timers.target

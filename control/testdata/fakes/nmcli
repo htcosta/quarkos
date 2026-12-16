@@ -1,0 +1,33 @@
+#!/bin/bash
+# fake nmcli for the TUI walkthrough; state in $FAKE_DIR
+D=${FAKE_DIR:-/tmp/hubfake}; mkdir -p $D; echo "nmcli $*" >> $D/calls.log
+[ -f $D/radio ] || echo enabled > $D/radio
+case "$*" in
+  *"DEVICE,TYPE,STATE device"*) echo "wlan0:wifi:$( [ -f $D/connected ] && echo connected || echo disconnected )"; echo "lo:loopback:unmanaged";;
+  "-t radio wifi") cat $D/radio;;
+  "radio wifi on") echo enabled > $D/radio;; "radio wifi off") echo disabled > $D/radio;;
+  *"NAME,TYPE,AUTOCONNECT,AUTOCONNECT-PRIORITY,TIMESTAMP connection show"*) now=$(date +%s)
+    echo "Home:802-11-wireless:$(cat $D/auto-Home 2>/dev/null || echo yes):$(cat $D/prio-Home 2>/dev/null || echo 10):$((now-30))"; echo "Wired connection 1:802-3-ethernet:yes:-999:$now"; echo "Old Cafe:802-11-wireless:no:1:$((now-86400*9))"; [ -f $D/saved-cafe ] && echo "Cafe Luna:802-11-wireless:yes:0:$now";;
+  *"connection modify id"*"ipv4.method"*) n="$4"; shift 4; m=auto; a=--; g=--; v6=auto; while [ $# -gt 1 ]; do case "$1" in ipv4.method) m="$2";; ipv4.addresses) a="${2:---}"; [ -z "$2" ] && a=--;; ipv4.gateway) g="$2"; [ -z "$2" ] && g=--;; ipv6.method) v6="$2";; esac; shift 2; done; printf 'ipv4.method:%s\nipv4.addresses:%s\nipv4.gateway:%s\nipv6.method:%s\n' "$m" "$(echo $a | sed 's/:/\\:/g')" "$g" "$v6" > "$D/ip4-$n";;
+  *"connection modify id"*) n="$4"; case "$5" in connection.autoconnect) echo "$6" > "$D/auto-$n";; connection.autoconnect-priority) echo "$6" > "$D/prio-$n";; esac;;
+  *"IN-USE,CHAN,FREQ,RATE,SIGNAL,SECURITY,SSID dev wifi list"*) cur=$(cat $D/connected 2>/dev/null); [ -n "$cur" ] && echo "*:100:5500 MHz:866 Mbit/s:82:WPA2:$cur";;
+  *"GENERAL.CONNECTION,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS device show"*) cur=$(cat $D/connected 2>/dev/null); echo "GENERAL.CONNECTION:$cur"; echo "IP4.ADDRESS[1]:192.168.5.41/24"; echo "IP4.GATEWAY:192.168.5.1"; echo "IP4.DNS[1]:1.1.1.2";;
+  *"NAME,TYPE,DEVICE,ACTIVE connection show"*) cur=$(cat $D/connected 2>/dev/null); echo "Home:802-11-wireless:wlan0:$([ "$cur" = Home ] && echo yes || echo no)"; echo "Wired connection 1:802-3-ethernet::no";;
+  *"ipv4.method,ipv4.addresses,ipv4.gateway,ipv6.method connection show id"*) n="${@: -1}"; if [ -f "$D/ip4-$n" ]; then cat "$D/ip4-$n"; else printf 'ipv4.method:auto\nipv4.addresses:--\nipv4.gateway:--\nipv6.method:auto\n'; fi;;
+  *"NAME,TYPE connection show"*) echo "Home:802-11-wireless"; echo "Wired connection 1:802-3-ethernet"; [ -f $D/saved-cafe ] && echo "Cafe Luna:802-11-wireless";;
+  *"IN-USE,SSID,SIGNAL,SECURITY,BSSID dev wifi list"*)
+    cur=$(cat $D/connected 2>/dev/null)
+    for row in "Home:82:WPA2:AA\\:00\\:00\\:00\\:00\\:01" "Home:60:WPA2:AA\\:00\\:00\\:00\\:00\\:02" "Cafe Luna:55:WPA2:BB\\:00\\:00\\:00\\:00\\:01" "Library:38:--:CC\\:00\\:00\\:00\\:00\\:01" "Office:91:WPA2 802.1X:DD\\:00\\:00\\:00\\:00\\:01" ":30:WPA2:EE\\:00\\:00\\:00\\:00\\:01"; do
+      ssid=${row%%:*}; mark=" "; [ "$ssid" = "$cur" ] && [ -n "$cur" ] && mark="*"; echo "$mark:$row"; done;;
+  *"device wifi connect"*)
+    sleep 1
+    if echo "$*" | grep -q "connect Cafe Luna"; then
+      if echo "$*" | grep -q "password hunter22"; then echo "Cafe Luna" > $D/connected; touch $D/saved-cafe
+      else echo "Error: Connection activation failed: (7) Secrets were required, but not provided." >&2; exit 4; fi
+    elif echo "$*" | grep -q "connect Library"; then echo Library > $D/connected
+    else echo "Error: No network with SSID found." >&2; exit 10; fi;;
+  *"connection up id"*) sleep 1; echo "${@: -1}" > $D/connected;;
+  *"connection delete id"*) rm -f $D/saved-cafe;;
+  *"device disconnect"*) rm -f $D/connected;;
+esac
+exit 0

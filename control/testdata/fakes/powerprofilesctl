@@ -1,0 +1,6 @@
+#!/bin/bash
+D=${FAKE_DIR:-/tmp/hubfake}; mkdir -p $D; [ -f $D/profile ] || echo balanced > $D/profile; echo "ppd $*" >> $D/calls.log
+case "$1" in
+  list) cur=$(cat $D/profile); for p in performance balanced power-saver; do m=" "; [ $p = $cur ] && m="*"; printf '%s %s:\n      CpuDriver:\tintel_pstate\n      Degraded:\tno\n\n' "$m" "$p"; done;;
+  set) echo "$2" > $D/profile;;
+esac

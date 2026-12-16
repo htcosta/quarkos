@@ -1,0 +1,2 @@
+; DEVELOPMENT ONLY, not shipped: brave_t logs what quarkos-brave.cil would deny instead of denying it.
+(typepermissive brave_t)

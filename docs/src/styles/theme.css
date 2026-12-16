@@ -1,0 +1,101 @@
+/* The quarkos design system on Starlight. Every colour is a --q-* token from quarkos-tokens.css (generated from design/earth.py);
+   this file only decides which token plays which Starlight role. Dark is the default, [data-theme='light'] is paper. */
+
+:root {
+  --q-font: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --q-font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --q-radius: 10px;
+
+  --sl-font: var(--q-font);
+  --sl-font-mono: var(--q-font-mono);
+
+  /* surfaces: canvas is the page, window the chrome (nav, sidebar, code), raised the cards */
+  --sl-color-bg: var(--q-canvas);
+  --sl-color-bg-nav: var(--q-window);
+  --sl-color-bg-sidebar: var(--q-window);
+  --sl-color-bg-inline-code: var(--q-raised);
+  --sl-color-bg-accent: var(--q-accent-solid);
+  --sl-color-hairline-light: var(--q-line);
+  --sl-color-hairline: var(--q-line);
+  --sl-color-hairline-shade: var(--q-line);
+
+  /* text */
+  --sl-color-white: var(--q-text);
+  --sl-color-text: var(--q-text);
+  --sl-color-text-accent: var(--q-accent);
+  --sl-color-text-invert: var(--q-on-accent);
+  --sl-color-gray-1: var(--q-text);
+  --sl-color-gray-2: color-mix(in oklab, var(--q-text) 62%, var(--q-text-muted));
+  --sl-color-gray-3: var(--q-text-muted);
+  --sl-color-gray-4: var(--q-line-strong);
+  --sl-color-gray-5: var(--q-selection);
+  --sl-color-gray-6: var(--q-raised);
+  --sl-color-gray-7: var(--q-window);
+  --sl-color-black: var(--q-canvas);
+
+  /* the accent is clay */
+  --sl-color-accent-low: color-mix(in oklab, var(--q-accent-solid) 22%, var(--q-canvas));
+  --sl-color-accent: var(--q-accent-solid);
+  --sl-color-accent-high: var(--q-accent);
+
+  /* asides: note = info, tip = fig, caution = ochre, danger = brick */
+  --sl-color-blue-low: var(--q-info-soft);   --sl-color-blue: var(--q-info);     --sl-color-blue-high: var(--q-info);
+  --sl-color-purple-low: color-mix(in oklab, var(--q-accent-2) 18%, var(--q-canvas)); --sl-color-purple: var(--q-accent-2); --sl-color-purple-high: var(--q-accent-2);
+  --sl-color-orange-low: var(--q-warning-soft); --sl-color-orange: var(--q-warning); --sl-color-orange-high: var(--q-warning);
+  --sl-color-red-low: var(--q-error-soft);   --sl-color-red: var(--q-error);     --sl-color-red-high: var(--q-error);
+  --sl-color-green-low: var(--q-success-soft); --sl-color-green: var(--q-success); --sl-color-green-high: var(--q-success);
+
+  --sl-content-width: 46rem;
+  --sl-text-body: 1rem;
+}
+
+:root[data-theme='light'] {
+  /* Starlight's light scale runs the other way round: white is the darkest ink, black the lightest ground */
+  --sl-color-bg: var(--q-canvas);
+  --sl-color-bg-nav: var(--q-raised);
+  --sl-color-bg-sidebar: var(--q-window);
+  --sl-color-bg-inline-code: var(--q-window);
+  --sl-color-gray-2: color-mix(in oklab, var(--q-text) 70%, var(--q-text-muted));
+  --sl-color-gray-5: var(--q-selection);
+  --sl-color-gray-6: var(--q-window);
+  --sl-color-gray-7: var(--q-raised);
+  --sl-color-black: var(--q-raised);
+  --sl-color-accent-low: color-mix(in oklab, var(--q-accent-solid) 14%, var(--q-raised));
+  --sl-color-purple-low: color-mix(in oklab, var(--q-accent-2) 12%, var(--q-raised));
+}
+
+/* ---- typography: Inter, tight display tracking like the wordmark, JetBrains Mono for code */
+body { font-feature-settings: 'cv11', 'ss01'; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4 { letter-spacing: -0.022em; }
+.sl-markdown-content h1, h1#_top { font-weight: 700; letter-spacing: -0.035em; }
+.sl-markdown-content h2 { font-weight: 650; margin-top: 2.6rem; }
+.sl-markdown-content :is(h1, h2, h3, h4) code { font-size: 0.82em; font-weight: 500; vertical-align: 0.04em; }
+.sl-markdown-content h3 { font-weight: 620; }
+.sl-markdown-content a:not(.sl-link-button) { text-decoration-thickness: 1px; text-underline-offset: 0.18em; text-decoration-color: color-mix(in oklab, var(--q-accent) 55%, transparent); }
+.sl-markdown-content a:not(.sl-link-button):hover { text-decoration-color: var(--q-accent); }
+code { font-family: var(--q-font-mono); font-size: 0.875em; }
+:not(pre) > code { border: 1px solid var(--q-line); border-radius: 6px; padding: 0.1em 0.35em; }
+
+/* ---- chrome */
+.site-title img, .site-title svg { height: 1.35rem; width: auto; }
+header.header { border-bottom: 1px solid var(--q-line); }
+.sidebar-content { scrollbar-color: var(--q-line-strong) transparent; }
+nav.sidebar a[aria-current='page'] { background: var(--sl-color-accent-low); color: var(--q-accent); font-weight: 600; }
+::selection { background: var(--q-selection); color: var(--q-text); }
+:focus-visible { outline: 2px solid var(--q-accent); outline-offset: 2px; }
+
+/* ---- tables and asides */
+table { width: 100%; }
+.sl-markdown-content table { display: table; border-radius: var(--q-radius); border-collapse: separate; border-spacing: 0; overflow: hidden; border: 1px solid var(--q-line); font-size: 0.9rem; }
+.sl-markdown-content :is(th, td) { border-inline: 0; border-top: 0; border-bottom: 1px solid var(--q-line); padding: 0.55rem 0.8rem; }
+.sl-markdown-content tr:last-child td { border-bottom: 0; }
+.sl-markdown-content th { background: var(--q-raised); font-weight: 600; }
+.starlight-aside { border-radius: var(--q-radius); border-inline-start-width: 3px; }
+
+/* ---- buttons, cards */
+.sl-link-button.primary { background: var(--q-accent-solid); color: var(--q-on-accent); border-color: var(--q-accent-solid); font-weight: 600; }
+.sl-link-button.primary:hover { background: var(--q-accent-solid-hover); border-color: var(--q-accent-solid-hover); }
+.card { border-radius: var(--q-radius); }
+
+/* ---- keys: <kbd> in the key binding tables */
+kbd { font-family: var(--q-font-mono); font-size: 0.8em; background: var(--q-raised); border: 1px solid var(--q-line-strong); border-bottom-width: 2px; border-radius: 6px; padding: 0.05em 0.45em; white-space: nowrap; }

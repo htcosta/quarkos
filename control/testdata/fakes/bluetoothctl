@@ -1,0 +1,23 @@
+#!/bin/bash
+D=${FAKE_DIR:-/tmp/hubfake}; mkdir -p $D
+all() { echo "Device 00:11:22:33:44:55 WH-1000XM4"; echo "Device 00:11:22:33:44:66 Logitech MX Keys"; echo "Device 4C-2A-11-22-33-44 4C-2A-11-22-33-44"; [ -f $D/seen-buds ] && echo "Device 00:AA:BB:CC:DD:EE Galaxy Buds"; [ -f $D/seen-pixel ] && echo "Device 12:34:56:78:9A:BC Pixel 8"; true; }
+paired() { echo "Device 00:11:22:33:44:55 WH-1000XM4"; echo "Device 00:11:22:33:44:66 Logitech MX Keys"; [ -f $D/paired-buds ] && echo "Device 00:AA:BB:CC:DD:EE Galaxy Buds"; }
+conn() { [ -f $D/conn-xm4 ] && echo "Device 00:11:22:33:44:55 WH-1000XM4"; [ -f $D/conn-buds ] && echo "Device 00:AA:BB:CC:DD:EE Galaxy Buds"; true; }
+case "$1" in
+  show) echo "Controller 11:22:33:44:55:66 (public)"; echo "	Powered: $( [ -f $D/bt-off ] && echo no || echo yes )"; echo "	Discovering: no";;
+  devices) case "$2" in Paired|Trusted) paired;; Connected) conn;; *) all;; esac;;
+  --timeout) sleep 4; touch $D/seen-buds $D/seen-pixel;;
+  power) [ "$2" = off ] && touch $D/bt-off || rm -f $D/bt-off;;
+  connect) sleep 1; case "$2" in 00:11:22:33:44:55) touch $D/conn-xm4;; esac; echo "Connection successful";;
+  disconnect) rm -f $D/conn-xm4; echo "Successful disconnected";;
+  remove) rm -f $D/paired-buds $D/conn-buds; echo "Device has been removed";;
+  "")  # interactive session fed through a pipe, as the hub drives it
+    while IFS= read -r line; do
+      case "$line" in
+        "pair "*) echo "Attempting to pair with ${line#pair }"; sleep 1; printf '[agent] Confirm passkey 123456 (yes/no): \n'; IFS= read -r ans
+                  if [ "$ans" = yes ]; then echo "[CHG] Device ${line#pair } Paired: yes"; echo "Pairing successful"; touch $D/paired-buds; else echo "Failed to pair: org.bluez.Error.AuthenticationCanceled"; fi;;
+        "connect "*) sleep 1; touch $D/conn-buds; echo "Connection successful";;
+        quit) exit 0;;
+      esac
+    done;;
+esac

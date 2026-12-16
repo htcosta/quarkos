@@ -1,0 +1,13 @@
+[Unit]
+Description=Check whether a newer quarkos (bootc) image is available
+ConditionPathExists=/run/ostree-booted
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# the daily download of a newer image must not slow the desktop down
+Nice=10
+IOSchedulingClass=idle
+CPUWeight=20
+ExecStart=/usr/libexec/quarkos/quarkos-os-status

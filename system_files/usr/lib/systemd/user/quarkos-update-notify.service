@@ -1,0 +1,8 @@
+[Unit]
+Description=Tell the user that a system update is downloaded and waits for a restart (quarkos)
+# only in the session of someone who administers the machine (the greeter's user manager runs user units too and has no notification daemon)
+ConditionGroup=wheel
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/quarkos/quarkos-update-notify

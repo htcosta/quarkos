@@ -1,0 +1,40 @@
+# quarkos Helix language config (copied from /etc/skel to ~/.config/helix/languages.toml). Both overrides use servers
+# that come from mise (~/.config/mise/config.toml).
+# Python: Helix's own default is ty + ruff + jedi + pylsp; quarkos uses ty (type checking) and ruff (lint, format), both from mise.
+[language-server.ty]
+command = "ty"
+args = ["server"]
+
+[[language]]
+name = "python"
+language-servers = ["ty", "ruff"]
+
+# OpenTofu: Helix's default for .tf, .hcl and .tfvars is terraform-ls (HashiCorp); tofu-ls is OpenTofu's own fork of it.
+[language-server.tofu-ls]
+command = "tofu-ls"
+args = ["serve"]
+
+[[language]]
+name = "hcl"
+language-servers = ["tofu-ls"]
+
+[[language]]
+name = "tfvars"
+language-servers = ["tofu-ls"]
+
+# YAML: Helix's default runs yaml-language-server AND ansible-language-server on every YAML file. quarkos follows the owner's naming:
+# *.yaml is Ansible (language "ansible": both servers, and the language id the Ansible server expects), *.yml (Kubernetes and the
+# rest) is plain YAML with yaml-language-server only. The "ansible" language reuses the YAML grammar and, through
+# /usr/lib64/helix/runtime/queries/ansible (`; inherits: yaml`), its highlighting. Rename a playbook to .yml to get plain YAML.
+[[language]]
+name = "yaml"
+language-servers = ["yaml-language-server"]
+
+[[language]]
+name = "ansible"
+scope = "source.yaml.ansible"
+grammar = "yaml"
+file-types = [{ glob = "*.yaml" }]
+comment-token = "#"
+indent = { tab-width = 2, unit = "  " }
+language-servers = ["yaml-language-server", "ansible-language-server"]

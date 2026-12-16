@@ -1,0 +1,28 @@
+---
+title: "Palette"
+description: "The earth palette for dark and light, read live from the design tokens."
+sidebar:
+  order: 20
+---
+
+import Palette from '../../../../components/Palette.astro';
+
+These swatches are drawn from the same CSS variables that colour this page: switch the theme (top right) and they change. The hex values come from `design/earth.py`.
+
+## Grounds and text
+
+<Palette group="ground" />
+
+## Accents
+
+<Palette group="accent" />
+
+## Status
+
+<Palette group="status" />
+
+## Terminal colours
+
+The sixteen ANSI colours of the terminal, in the order red, orange, yellow, green, cyan, blue, magenta (normal, then bright). Their hues are at least 40 degrees apart and no two of the seven are closer than about 7 in OKLab distance (x100) in either theme, so they can be told apart in running text; the four semantic colours above are the same fits as green, yellow, red and blue. On the light ground the bright ones are darker and stronger, on the dark ground lighter.
+
+<Palette group="ansi" />
