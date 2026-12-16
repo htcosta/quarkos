@@ -68,7 +68,7 @@ def gh_json(path):
     last = None
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(req, timeout=R.TIMEOUT) as resp:
+            with urllib.request.urlopen(req, timeout=R.TIMEOUT) as resp:  # nosemgrep: python-sensitive-data-exfiltration (the token goes to api.github.com only)
                 return json.load(resp)
         except Exception as e:
             last = e
