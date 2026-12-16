@@ -30,5 +30,10 @@ $podman save --format docker-archive -o "$tmp/image.tar" localhost/quarkos:verif
 echo "==> grype on the image (.grype.yaml lists the accepted findings)"
 GRYPE_SARIF="$tmp/grype.sarif" bash "$here/tests/ci/image-gate.sh" "docker-archive:$tmp/image.tar"
 echo "==> cnspec on the image (a report: its default policy has checks that do not apply to this image)"
-cnspec scan container tar "$tmp/image.tar" --incognito 2>&1 | tail -25 || true
+if out=$(cnspec scan container tar "$tmp/image.tar" --incognito 2>&1); then
+  printf '%s\n' "$out" | tail -25
+else
+  # cnspec reads /etc/os-release and has policies for the distributions it knows; ID=quarkos is not one of them, so it finds no asset to assess
+  printf 'cnspec could not assess the image (it does not know the distribution "quarkos"): %s\n' "$(printf '%s' "$out" | tail -1)"
+fi
 echo "verify:image: ok"

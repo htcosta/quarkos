@@ -48,7 +48,7 @@ The first runs on GitHub failed on things a laptop would have shown: a folder th
 | Command | What it does | Time |
 |---|---|---|
 | `mise run verify` | lint (actionlint, zizmor, shellcheck, gofmt, the container policy, gitleaks), the Go tests, the shell-script and recipe tests, the documentation build, osv-scanner on the dependencies, xgrep (code) and hadolint (Containerfile) | about 4 minutes |
-| `mise run verify:image` | builds the image from a clean checkout, then grype with `.grype.yaml`, and cnspec as a report | about 15 minutes |
+| `mise run verify:image` | builds the image from a clean checkout, then grype with `.grype.yaml`, and cnspec as a report (cnspec does not know the distribution "quarkos" yet, so it only says so) | about 15 minutes |
 | `mise run verify:lint`, `verify:go`, `verify:scripts`, `verify:docs`, `verify:deps`, `verify:code` | one stage | |
 
 Three things make it match GitHub: the stages run in **the same Wolfi container** (pinned by digest in `tests/ci/wolfi-image`; the workflows use the same digest, and lint fails if they differ); they run on **a clean checkout of your tracked files** (a clone of `HEAD` with your edits to tracked files laid over it), so a file you forgot to `git add` is missing here as it would be on GitHub; and the scanners are the same versions (pinned in `mise.toml`).
