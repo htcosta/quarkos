@@ -22,33 +22,58 @@ permissions:
   contents: read
   packages: write
 
+# The GitHub-hosted machine is a VM that GitHub provides (only its kernel and disk are used); everything that runs for the build runs inside a Wolfi container
+# (Chainguard's glibc "undistro"), with buildah and skopeo from Wolfi and no Ubuntu userland. The container is privileged because it builds a container image
+# (the image's build runs rpm, dnf, depmod and the audit as root), and it keeps its image storage on the VM's own disk (/mnt) so that overlayfs works.
+concurrency:
+  group: build
+  cancel-in-progress: true
+
 env:
   IMAGE: ghcr.io/htcosta/quarkos-tst
 
 jobs:
   image:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 150
+    container:
+      image: cgr.dev/chainguard/wolfi-base:latest
+      options: --privileged
+      volumes:
+        - /:/host
     steps:
+      - name: Tools (Wolfi packages)
+        run: apk add --no-cache buildah skopeo git curl ca-certificates-bundle
+
       - uses: actions/checkout@v4
 
-      - name: Free disk space (the build needs about 20 GB)
+      - name: Free disk space on the VM (the build needs about 20 GB) and set up the image storage there
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          sudo apt-get clean
-          df -h /
+          rm -rf /host/usr/share/dotnet /host/usr/local/lib/android /host/opt/ghc /host/opt/hostedtoolcache/CodeQL
+          mkdir -p /host/mnt/ctr /etc/containers
+          cat > /etc/containers/storage.conf <<'CONF'
+          [storage]
+          driver = "overlay"
+          graphroot = "/host/mnt/ctr/storage"
+          runroot = "/run/containers/storage"
+          CONF
+          # the build host pulls the Fedora base image: the signature policy of the quarkos image is for machines, not for this
+          echo '{"default":[{"type":"insecureAcceptAnything"}]}' > /etc/containers/policy.json
+          df -h /host /host/mnt
 
       - name: Build the image (the build runs the audit and fails if a promised setting is missing)
-        run: sudo podman build --no-cache -t "$IMAGE:sway" -f Containerfile .
+        run: buildah build --isolation chroot --no-cache -t "$IMAGE:sway" -f Containerfile .
 
       - name: Log in to ghcr.io
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+        run: |
+          mkdir -p ~/.docker
+          echo "${{ secrets.GITHUB_TOKEN }}" | buildah login --authfile ~/.docker/config.json -u "${{ github.actor }}" --password-stdin ghcr.io
 
       - name: Push
         run: |
-          sudo podman push --digestfile /tmp/digest "$IMAGE:sway"
-          sudo podman tag "$IMAGE:sway" "$IMAGE:sha-${GITHUB_SHA::8}"
-          sudo podman push "$IMAGE:sha-${GITHUB_SHA::8}"
+          buildah push --authfile ~/.docker/config.json --digestfile /tmp/digest "$IMAGE:sway" "docker://$IMAGE:sway"
+          buildah tag "$IMAGE:sway" "$IMAGE:sha-${GITHUB_SHA::8}"
+          buildah push --authfile ~/.docker/config.json "$IMAGE:sha-${GITHUB_SHA::8}" "docker://$IMAGE:sha-${GITHUB_SHA::8}"
           echo "digest: $(cat /tmp/digest)"
 
       - uses: sigstore/cosign-installer@v3
