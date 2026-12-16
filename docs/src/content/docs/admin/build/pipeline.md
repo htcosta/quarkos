@@ -1,0 +1,49 @@
+---
+title: "The pipeline: build, test, release"
+description: "How GitHub Actions builds, tests and releases the quarkos image, what stops a release, and the security features that are switched on."
+sidebar:
+  order: 33
+---
+
+The image is built, tested and released by GitHub Actions (`.github/workflows/pipeline.yml`), and published as **`ghcr.io/htcosta/quarkos-tst`**. A machine installed from quarkos follows the tag `sway` (`run0 bootc switch ghcr.io/htcosta/quarkos-tst:sway`, see [Updates](/guide/using/updates/)).
+
+## The stages
+
+| Stage | What it does | Stops the release when |
+|---|---|---|
+| **lint** | `actionlint` on the workflows, `shellcheck` on `build_files/*.sh`, `gofmt`, the container policy is valid JSON, **gitleaks** on the whole history | any of them fails; a secret anywhere in the history |
+| **test-go** | `go vet` and `go test` for `control/` and `installer/`, and **osv-scanner** on the Go modules and the documentation lock file | a test fails; a dependency with a known vulnerability of CVSS 7 or more (lower ones are printed) |
+| **test-scripts** | `tests/scripts.sh` (the shell scripts in `system_files`, against fake programs) and `tests/recipes_test.py` | a check fails |
+| **docs** | the documentation site builds: no broken link, no missing page | the build fails |
+| **build** | builds the image with buildah. The build itself runs the image audit (`quarkos-audit --static`) and `bootc container lint`, and fails if a promised setting is missing. Pushes the **candidate** `:sha-<commit>`; a pull request builds and pushes nothing | the build or its audit fails |
+| **image-gate** | **grype** on the pushed candidate (the findings go to the Security tab), and `quarkos-audit --static` run again on what was pushed | a **critical vulnerability that has a fix**; an audit failure |
+| **release** | only on `main`, only when every stage above passed: signs the candidate with cosign, checks the signature the way a machine does, **then** moves `sway` and `v<date>-<commit>` to it and publishes a GitHub release with the digest, the check command and the changes | no signing key; the signature does not verify |
+
+The tag `sway` therefore never points at an image that was not tested and signed. The pipeline also runs every Monday, to pick up the Fedora updates of the release in use, and by hand (`workflow_dispatch`).
+
+## Where it runs
+
+GitHub's runners are Ubuntu virtual machines, and only their kernel and disk are used: every stage runs inside a **Wolfi** container (Chainguard's glibc distribution, `cgr.dev/chainguard/wolfi-base`), with its tools installed from Wolfi packages. The build container is privileged (it builds a container image, and the build runs `rpm`, `dnf`, `depmod` and the audit as root) and keeps its image storage on the VM's second disk, `/mnt`, so that overlayfs works and the small root disk is not filled; nothing else of the host is mounted.
+
+## Signing
+
+The key pair is cosign (EC P-256). The public key is in the image (`/etc/pki/containers/quarkos-cosign.pub`, the file `system_files/etc/pki/containers/quarkos-cosign.pub` in the repository); the private key and its password are the repository secrets `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD`. cosign **2.5.3** is pinned: cosign 3 writes a signature form that containers/image (podman, bootc) does not read. What a machine enforces is in `/etc/containers/policy.json`, see the hardening inventory, J1 and J2.
+
+## Security features
+
+| Feature | State |
+|---|---|
+| **Dependabot** version updates (`.github/dependabot.yml`): Go modules of `control/` and `installer/`, the documentation's npm packages, the actions used by the workflows; weekly, grouped | on. The base image in the Containerfile is left out on purpose: the next Fedora release is a decision, not an update |
+| **Dependabot** alerts and security updates | on |
+| **Dependency review** on pull requests (`dependency-review.yml`) | refuses a change that brings in a high or critical vulnerability |
+| **Code scanning** (CodeQL, default setup) for Go, Python and the workflows | on |
+| **Secret scanning** with push protection, and the extra patterns | on; plus gitleaks in the pipeline, with `.gitleaks.toml` for one made-up value |
+| **Private vulnerability reporting** and `SECURITY.md` | on |
+| **grype** on the image | in the pipeline (image-gate) |
+
+## Not done yet
+
+- The actions are pinned by version tag, not by commit hash. Dependabot keeps the tags current; pinning by hash is the stricter choice.
+- No boot test of the built image in a virtual machine (the bootrig rig runs by hand, see [Testing](/admin/build/testing/)).
+- Branch protection (a required pipeline before a merge) is not set: the project pushes to `main` directly.
+- Fedora's packages that a scan finds without a fix are reported and not blocked.

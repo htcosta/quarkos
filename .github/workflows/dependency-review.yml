@@ -1,0 +1,19 @@
+# On a pull request: refuse a change that brings in a dependency with a known high or critical vulnerability (GitHub's dependency graph).
+name: dependency-review
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    container: cgr.dev/chainguard/wolfi-base:latest
+    steps:
+      - run: apk add --no-cache git
+      - uses: actions/checkout@v7
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high

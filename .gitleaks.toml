@@ -1,0 +1,7 @@
+# Secret scanning of the history (gitleaks, in the pipeline). The default rules apply; the one exception below is a made-up value.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "the installer's demo mode (installer --demo, fake.go) prints a made-up recovery key"
+paths = ['''installer/internal/ui/fake\.go''']

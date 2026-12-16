@@ -1,0 +1,260 @@
+# The quarkos pipeline: build, test as a quality gate, release (hardening inventory J1, J2, J3).
+#
+#   lint, test-go, test-scripts, docs   run at once, on every push and pull request; any failure stops the release
+#   build                               builds the image and pushes it as the candidate ghcr.io/htcosta/quarkos-tst:sha-<commit> (a pull request builds, pushes nothing)
+#   image-gate                          scans the candidate for known vulnerabilities and runs the image's own audit on what was pushed
+#   release                             only on main, only when everything above passed: signs the candidate with cosign, THEN moves the tag "sway" to it and
+#                                       publishes a GitHub release. The tag "sway" never points at an image that was not tested and signed
+#
+# What it needs once, in the repository settings (Settings > Secrets and variables > Actions):
+#   COSIGN_PRIVATE_KEY   the contents of cosign.key (its public half is system_files/etc/pki/containers/quarkos-cosign.pub in this repository)
+#   COSIGN_PASSWORD      the password of that key
+# The image is published with the repository's own token (GITHUB_TOKEN), no other secret. A machine pulls it without a login (the package is public).
+#
+# The GitHub-hosted machine is a VM that GitHub provides (only its kernel and disk are used); the work runs inside Wolfi containers (Chainguard's glibc
+# "undistro"), with the tools from Wolfi's packages and no Ubuntu userland. The build container is privileged because it builds a container image (the image's
+# build runs rpm, dnf, depmod and the audit as root) and keeps its storage on the VM's second disk (/mnt) so that overlayfs works.
+#
+# The signature is a cosign v2 signature stored next to the image as a tag (sha256-<digest>.sig), the form containers/image (podman, bootc) verifies with
+# /etc/containers/policy.json. cosign v3 writes another form by default, so v2 is pinned.
+name: pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 4 * * 1' # Mondays: picks up the Fedora updates of the base image
+  workflow_dispatch:
+
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/htcosta/quarkos-tst
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-24.04
+    container: cgr.dev/chainguard/wolfi-base:latest
+    steps:
+      - run: apk add --no-cache bash git go-1.27 python-3.14 py3-pip actionlint gitleaks jq
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: The workflows
+        run: actionlint
+      - name: The build scripts (shellcheck)
+        run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install --quiet shellcheck-py==0.11.0.1
+          /tmp/venv/bin/shellcheck build_files/*.sh
+      - name: Go formatting
+        run: |
+          test -z "$(gofmt -l control installer)" || { gofmt -l control installer; exit 1; }
+      - name: The container policy is valid JSON
+        run: jq . system_files/etc/containers/policy.json > /dev/null
+      - name: No secret in the history (gitleaks)
+        run: git config --global --add safe.directory "$PWD" && gitleaks git --redact --no-banner .
+
+  test-go:
+    name: test-go
+    runs-on: ubuntu-24.04
+    container: cgr.dev/chainguard/wolfi-base:latest
+    steps:
+      - run: apk add --no-cache bash git go-1.27 osv-scanner
+      - uses: actions/checkout@v7
+      - name: quarkos-control (vet and unit tests)
+        run: cd control && go vet ./... && go test ./...
+      - name: quarkos-install (vet and unit tests)
+        run: cd installer && go vet ./... && go test ./...
+      - name: Known vulnerabilities in the Go dependencies and the docs lock file (osv-scanner). A high or critical one (CVSS 7 or more) stops the release; the rest is reported
+        run: |
+          apk add --no-cache jq
+          osv-scanner scan source --lockfile control/go.mod --lockfile installer/go.mod --lockfile docs/pnpm-lock.yaml || true
+          osv-scanner scan source --lockfile control/go.mod --lockfile installer/go.mod --lockfile docs/pnpm-lock.yaml --format json > osv.json || true
+          jq -e '[.results[]?.packages[]?.groups[]? | select(((.max_severity // "0") | tonumber) >= 7)] | length == 0' osv.json > /dev/null || { echo "a high or critical vulnerability is in the dependencies"; exit 1; }
+
+  test-scripts:
+    name: test-scripts
+    runs-on: ubuntu-24.04
+    container: cgr.dev/chainguard/wolfi-base:latest
+    steps:
+      - run: apk add --no-cache bash git python-3.14 coreutils findutils grep sed gawk diffutils util-linux
+      - uses: actions/checkout@v7
+      - name: The shell scripts in system_files, against fake programs
+        run: bash tests/scripts.sh
+      - name: quarkos-recipes
+        run: python3 tests/recipes_test.py
+
+  docs:
+    name: docs
+    runs-on: ubuntu-24.04
+    container: cgr.dev/chainguard/wolfi-base:latest
+    steps:
+      - run: apk add --no-cache bash git nodejs-24 pnpm-12 python-3.14
+      - uses: actions/checkout@v7
+      - name: The documentation site builds (no broken link, no missing page)
+        run: python3 design/gen-theme.py && cd docs && pnpm install --frozen-lockfile && pnpm build
+
+  build:
+    name: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    container:
+      image: cgr.dev/chainguard/wolfi-base:latest
+      options: --privileged
+      volumes:
+        - /mnt:/mnt
+    steps:
+      - name: Tools (Wolfi packages)
+        run: apk add --no-cache bash buildah skopeo git curl ca-certificates-bundle
+
+      - uses: actions/checkout@v7
+
+      - name: Set up the image storage on the VM's second disk (/mnt has about 60 GB free, the root disk only about 14 GB)
+        run: |
+          mkdir -p /mnt/ctr /etc/containers
+          cat > /etc/containers/storage.conf <<'CONF'
+          [storage]
+          driver = "overlay"
+          graphroot = "/mnt/ctr/storage"
+          runroot = "/run/containers/storage"
+          CONF
+          # the build host pulls the Fedora base image: the signature policy of the quarkos image is for machines, not for this
+          echo '{"default":[{"type":"insecureAcceptAnything"}]}' > /etc/containers/policy.json
+          df -h /mnt
+
+      - name: Build the image (the build runs the audit and fails if a promised setting is missing)
+        run: buildah build --isolation chroot --no-cache -t "$IMAGE:candidate" -f Containerfile .
+
+      - name: Push the candidate (not on a pull request)
+        id: push
+        if: github.event_name != 'pull_request'
+        run: |
+          mkdir -p ~/.docker
+          echo "${{ secrets.GITHUB_TOKEN }}" | buildah login --authfile ~/.docker/config.json -u "${{ github.actor }}" --password-stdin ghcr.io
+          buildah tag "$IMAGE:candidate" "$IMAGE:sha-${GITHUB_SHA::8}"
+          buildah push --authfile ~/.docker/config.json --digestfile /tmp/digest "$IMAGE:sha-${GITHUB_SHA::8}" "docker://$IMAGE:sha-${GITHUB_SHA::8}"
+          echo "digest=$(cat /tmp/digest)" >> "$GITHUB_OUTPUT"
+          echo "candidate: $IMAGE@$(cat /tmp/digest)"
+
+  image-gate:
+    name: image-gate
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+      security-events: write
+    container:
+      image: cgr.dev/chainguard/wolfi-base:latest
+      options: --privileged
+      volumes:
+        - /mnt:/mnt
+    steps:
+      - run: apk add --no-cache bash buildah grype git curl ca-certificates-bundle
+      - uses: actions/checkout@v7
+      - name: Known vulnerabilities in the image (grype). A critical one that has a fix stops the release; the rest is reported
+        run: |
+          grype "registry:$IMAGE@${{ needs.build.outputs.digest }}" -o sarif --file grype.sarif
+          grype "registry:$IMAGE@${{ needs.build.outputs.digest }}" --only-fixed -o table --fail-on critical
+      - name: Show the findings in the security tab
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: grype.sarif
+          category: grype-image
+      - name: Set up the image storage on the VM's second disk
+        run: |
+          mkdir -p /mnt/ctr /etc/containers
+          cat > /etc/containers/storage.conf <<'CONF'
+          [storage]
+          driver = "overlay"
+          graphroot = "/mnt/ctr/storage"
+          runroot = "/run/containers/storage"
+          CONF
+          echo '{"default":[{"type":"insecureAcceptAnything"}]}' > /etc/containers/policy.json
+      - name: The image's own audit, run on what was pushed
+        run: |
+          ctr=$(buildah from --isolation chroot "docker://$IMAGE@${{ needs.build.outputs.digest }}")
+          buildah run --isolation chroot "$ctr" -- /usr/bin/quarkos-audit --static | tail -5
+          buildah run --isolation chroot "$ctr" -- /usr/bin/quarkos-audit --static | grep -q ' 0 FAIL' || { echo "the audit of the pushed image has failures"; exit 1; }
+
+  release:
+    name: release
+    needs: [lint, test-go, test-scripts, docs, build, image-gate]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+    container: cgr.dev/chainguard/wolfi-base:latest
+    steps:
+      - run: apk add --no-cache bash skopeo gh git curl jq ca-certificates-bundle
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Registry login and policy for the build host
+        run: |
+          mkdir -p ~/.docker /etc/containers
+          echo '{"default":[{"type":"insecureAcceptAnything"}]}' > /etc/containers/policy.json
+          echo "${{ secrets.GITHUB_TOKEN }}" | skopeo login --authfile ~/.docker/config.json -u "${{ github.actor }}" --password-stdin ghcr.io
+      - uses: sigstore/cosign-installer@v3
+        with:
+          cosign-release: 'v2.5.3'
+      - name: Sign the candidate that passed every gate
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          test -n "$COSIGN_PRIVATE_KEY" || { echo "COSIGN_PRIVATE_KEY is not set: nothing is released, a machine with the quarkos policy would refuse an unsigned image"; exit 1; }
+          cosign sign --key env://COSIGN_PRIVATE_KEY --tlog-upload=false --yes "$IMAGE@${{ needs.build.outputs.digest }}"
+      - name: Check the signature the way a machine does
+        run: cosign verify --key system_files/etc/pki/containers/quarkos-cosign.pub --insecure-ignore-tlog=true "$IMAGE@${{ needs.build.outputs.digest }}" > /dev/null
+      - name: Move the tags to the signed image
+        id: tags
+        run: |
+          tag="v$(date -u +%Y%m%d)-${GITHUB_SHA::8}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          skopeo copy --authfile ~/.docker/config.json --preserve-digests "docker://$IMAGE@${{ needs.build.outputs.digest }}" "docker://$IMAGE:sway"
+          skopeo copy --authfile ~/.docker/config.json --preserve-digests "docker://$IMAGE@${{ needs.build.outputs.digest }}" "docker://$IMAGE:$tag"
+          cosign verify --key system_files/etc/pki/containers/quarkos-cosign.pub --insecure-ignore-tlog=true "$IMAGE:sway" > /dev/null
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config --global --add safe.directory "$PWD"
+          tag="${{ steps.tags.outputs.tag }}"
+          prev=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1 --json tagName --jq '.[0].tagName // empty')
+          range=""
+          [ -n "$prev" ] && git rev-parse -q --verify "refs/tags/$prev" > /dev/null 2>&1 || prev=""
+          [ -n "$prev" ] && range="$prev..HEAD"
+          {
+            echo "quarkos image \`$IMAGE:$tag\`, tag \`sway\` follows it."
+            echo
+            echo "Digest: \`${{ needs.build.outputs.digest }}\`"
+            echo
+            echo "It passed the pipeline (lint, Go and script tests, documentation build, the image audit and a vulnerability scan) and is signed with cosign. Check it:"
+            echo
+            echo '```'
+            echo "cosign verify --key cosign.pub --insecure-ignore-tlog=true $IMAGE@${{ needs.build.outputs.digest }}"
+            echo '```'
+            echo
+            echo "A machine installed from the quarkos installer follows it with: \`run0 bootc switch $IMAGE:sway\`"
+            echo
+            echo "Changes:"
+            git log --no-merges --format='- %s (%h)' ${range:+$range} -n 30
+          } > notes.md
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "quarkos $tag" --notes-file notes.md

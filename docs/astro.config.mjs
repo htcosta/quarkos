@@ -75,7 +75,7 @@ export default defineConfig({
         { label: 'Admin guide', items: [
           { slug: 'admin' }, { slug: 'admin/procedures' }, { slug: 'admin/verification' },
           { label: 'Building and testing', items: [
-            { slug: 'admin/build/building' }, { slug: 'admin/build/updates' }, { slug: 'admin/build/testing' }, { slug: 'admin/build/installer' }, { slug: 'admin/build/bootloader-research' }, { slug: 'admin/build/boot-integrity' },
+            { slug: 'admin/build/building' }, { slug: 'admin/build/updates' }, { slug: 'admin/build/testing' }, { slug: 'admin/build/pipeline' }, { slug: 'admin/build/installer' }, { slug: 'admin/build/bootloader-research' }, { slug: 'admin/build/boot-integrity' },
           ] },
           { label: 'Hardening records', items: [
             { slug: 'admin/hardening/services' }, { slug: 'admin/hardening/deferred' }, { slug: 'admin/hardening/test-record' }, { slug: 'admin/hardening/inventory' }, { slug: 'admin/hardening/hardened-malloc' },

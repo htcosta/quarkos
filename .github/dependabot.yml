@@ -1,0 +1,35 @@
+# Dependabot: weekly pull requests for the things the project depends on. The pipeline (lint, tests, docs build, image build and gate) runs on each pull request,
+# so an update that breaks something shows before it is merged. Grouped, so that a week of small updates is one pull request per area.
+#
+# Not here on purpose: the base image in the Containerfile (quay.io/fedora/fedora-bootc:45). Moving to the next Fedora release is a decision, not an update, and
+# Dependabot does not read a file called Containerfile. The weekly pipeline run picks up the Fedora package updates of the release that is in use.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /control
+    schedule:
+      interval: weekly
+    groups:
+      go-control:
+        patterns: ['*']
+  - package-ecosystem: gomod
+    directory: /installer
+    schedule:
+      interval: weekly
+    groups:
+      go-installer:
+        patterns: ['*']
+  - package-ecosystem: npm
+    directory: /docs
+    schedule:
+      interval: weekly
+    groups:
+      docs:
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
