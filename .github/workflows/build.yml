@@ -1,7 +1,7 @@
 # Builds the quarkos image, publishes it to ghcr.io/htcosta/quarkos-tst and signs it with cosign (hardening inventory J1, J2, J3).
 #
 # What it needs, once, in the repository settings (Settings > Secrets and variables > Actions):
-#   COSIGN_PRIVATE_KEY   the contents of cosign.key (the private key; its public half is etc/pki/containers/quarkos-cosign.pub in this repository)
+#   COSIGN_PRIVATE_KEY   the contents of cosign.key (the private key; its public half is system_files/etc/pki/containers/quarkos-cosign.pub in this repository)
 #   COSIGN_PASSWORD      the password of that key
 # The image is published with the repository's own token (GITHUB_TOKEN, packages: write), no other secret. A machine pulls it without a login once the
 # package is public (the package's settings page, "Change visibility").
