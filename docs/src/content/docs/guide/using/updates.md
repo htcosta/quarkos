@@ -51,14 +51,15 @@ Your home folder and `/etc` are carried over; the image's own files under `/usr`
 
 ## Where the images come from
 
-:::caution[Open]
-There is **no registry yet**, so after an install the deployment follows `localhost/quarkos:sway`, which exists nowhere, and `bootc upgrade` has nothing to follow. Until one exists, a new image is loaded by hand from an archive
-(`run0 bootc switch --transport oci-archive <file>`; give every archive a unique name, because bootc compares the name, not the contents). Once a registry exists, a single
-`run0 bootc switch <registry>/quarkos:<tag>` makes upgrades normal.
-:::
+The image is published at **`ghcr.io/htcosta/quarkos-tst`** (tag `sway`) by the GitHub workflow of the repository, which builds it, pushes it and signs it with cosign. The machine only accepts that repository **with a valid signature** (`/etc/containers/policy.json`, see [Container images](/admin/hardening/inventory/#j-supply-chain-the-image-and-what-it-runs)); an unsigned image, an image signed with another key and an image from any other registry are refused. Archives that you load by hand (`run0 bootc switch --transport oci-archive <file>`) and the local image store are accepted: they are files you chose.
 
-Signing is open as well: the plan is a cosign signature on the image and a container policy that rejects unsigned images, which needs a registry and a key first. Both are tracked in
-[Decisions, tests and open items](/admin/hardening/deferred/).
+A machine installed from the installer ISO still follows `localhost/quarkos:sway`, which exists nowhere. Point it at the registry once:
+
+```bash
+run0 bootc switch ghcr.io/htcosta/quarkos-tst:sway
+```
+
+After that `bootc upgrade` (and the daily staging described above) follow the registry. The first switch is made by a machine that has no policy yet, so it is the one pull that is not signature checked; the image it brings has the policy, and every later pull is.
 
 ## Firmware
 
