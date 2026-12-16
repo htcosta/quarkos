@@ -9,8 +9,9 @@ that matches the desktop. This builds both, packs each as a CRX3 file and writes
   system_files/etc/brave/policies/managed/10-quarkos-theme.json         the policy in use (the dark one in the image); quarkos-theme-switch swaps it
                                                                         through /usr/libexec/quarkos/brave-theme, which needs the administrator password
 Brave reads a changed policy file live (a new theme is installed within seconds, no restart), so the swap is all it takes. Each extension id comes from its
-signing key (design/brave/quarkos-theme.pem for dark, quarkos-theme-light.pem for light). Those keys sign nothing but these themes and are kept in the repo on
-purpose: the ids (and so the policies) stay the same whenever the colours are regenerated. Bump VERSION when the colours change, Brave only updates to a higher
+signing key (design/brave/quarkos-theme.pem for dark, quarkos-theme-light.pem for light). Those keys sign nothing but these themes. They are NOT in the git repository
+(design/brave/*.pem is ignored, the repository is public): keep them in a safe place and copy them to design/brave/ before running this script, so that the ids
+(and so the policies) stay the same whenever the colours are regenerated; without them the script makes new keys and new ids. Bump VERSION when the colours change, Brave only updates to a higher
 version.
 
 Needs only python3 and the openssl command."""

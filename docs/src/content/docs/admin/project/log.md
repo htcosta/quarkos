@@ -199,8 +199,7 @@ Decision: no use for Flatpak (only a few GNOME web apps earlier) and none for to
   `/etc/brave/policies/managed/10-quarkos-theme.json` (ExtensionSettings, force_installed, `update_url` = `file:///usr/share/quarkos/brave/update.xml`, which points at
   `/usr/share/quarkos/brave/quarkos-theme.crx`). Tried first: the `BrowserThemeColor` policy (a seed colour): it gives a bright salmon frame, not our earth tones, and
   Brave's own default theme ignores the GTK theme. Verified from a FRESH Brave profile in the rig: it installs and applies by itself ("Installed theme quarkos dark" bar
-  once) and the pixels equal the tokens (#14120F strip, #1B1815 toolbar, #25211D address field). The id comes from `design/brave/quarkos-theme.pem` (kept in the repo on
-  purpose, it signs only this theme, so the id and the policy stay stable); bump VERSION in the script when the colours change, Brave only updates to a higher version.
+  once) and the pixels equal the tokens (#14120F strip, #1B1815 toolbar, #25211D address field). The id comes from `design/brave/quarkos-theme.pem` (it signs only this theme, so the id and the policy stay stable; since 2026-12-16 the key is not in the git repository, which is public, and is kept outside it); bump VERSION in the script when the colours change, Brave only updates to a higher version.
 - **Limits:** a Brave theme has one set of colours, so Brave stays dark when the theme switch goes to light (without the extension its default theme would follow the
   switch). Brave shows "managed by your organization" (any policy does, that is what brave://management says), and the policy-installed theme cannot be removed from
   brave://extensions. The new tab page keeps Brave's photo background; turn it off in brave://settings/newTab to get the theme colour.
