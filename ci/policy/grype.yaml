@@ -12,6 +12,16 @@ ignore:
       location: /usr/bin/betterleaks
       name: github.com/andybalholm/brotli
       version: v1.2.1   # fixed in 1.2.7
+  - vulnerability: GHSA-x527-x647-q7gg
+    package:
+      location: /usr/bin/grype
+      name: golang.org/x/crypto
+      version: v0.47.0   # fixed in 0.52.0; found when the scan began reading the SBOM that syft writes (it sees 70 more findings in these binaries than grype's own image scan)
+  - vulnerability: GHSA-jppx-rxg9-jmrx
+    package:
+      location: /usr/bin/grype
+      name: golang.org/x/crypto
+      version: v0.47.0   # fixed in 0.52.0; found when the scan began reading the SBOM that syft writes (it sees 70 more findings in these binaries than grype's own image scan)
   - vulnerability: GHSA-5cgq-3rg8-m6cv
     package:
       location: /usr/bin/grype

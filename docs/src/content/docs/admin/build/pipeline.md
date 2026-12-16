@@ -80,7 +80,7 @@ Three things make it match GitHub: the stages run in **the same Wolfi container*
 
 ## Why the Security tab shows more than the gate stops
 
-The Security tab receives **every** finding of the image scan, the gate only the ones that can be acted on. The first published image had 173: 99 are Go libraries inside the binaries of Fedora's `restic`, `grype` and `betterleaks`, 67 were matches of old kernel CVEs by version number, 7 were Fedora packages. The scan stage prints the same numbers by severity, by fix and by kind.
+The Security tab receives **every** finding of the image scan, the gate only the ones that can be acted on. The scan reads the SBOM that syft writes, which sees more inside the Go binaries than grype's own image scan does (201 findings against 111 for the same image; the extra 70 are the same kind: Go libraries inside Fedora's `grype`, `restic`, `podman`, `skopeo` and `betterleaks`). The first published image had 173 by the older scan: 99 are Go libraries inside the binaries of Fedora's `restic`, `grype` and `betterleaks`, 67 were matches of old kernel CVEs by version number, 7 were Fedora packages. The scan stage prints the same numbers by severity, by fix and by kind.
 Each of the 67 kernel matches was reviewed: 60 do not apply to this kernel and are listed with the reason in `ci/policy/grype.yaml`, 7 are real or open and stay visible ([Kernel findings of the image scan](/admin/hardening/kernel-findings/)).
 
 ## Known findings that the gate accepts
