@@ -41,6 +41,22 @@ The key pair is cosign (EC P-256). The public key is in the image (`/etc/pki/con
 | **Private vulnerability reporting** and `SECURITY.md` | on |
 | **grype** on the image | in the pipeline (image-gate) |
 
+## Checking on your own machine, before a push
+
+The first runs on GitHub failed on things a laptop would have shown: a folder that git does not keep (empty directories), a tool that the Wolfi container lacks (`libstdc++`, `jq`, a UTF-8 locale) and a vulnerability scan of the finished image. So every stage is a script in `tests/ci/`, and the pipeline only calls those scripts: the same file runs on GitHub and here.
+
+| Command | What it does | Time |
+|---|---|---|
+| `mise run verify` | lint (actionlint, zizmor, shellcheck, gofmt, the container policy, gitleaks), the Go tests, the shell-script and recipe tests, the documentation build, osv-scanner on the dependencies, xgrep (code) and hadolint (Containerfile) | about 4 minutes |
+| `mise run verify:image` | builds the image from a clean checkout, then grype with `.grype.yaml`, and cnspec as a report | about 15 minutes |
+| `mise run verify:lint`, `verify:go`, `verify:scripts`, `verify:docs`, `verify:deps`, `verify:code` | one stage | |
+
+Three things make it match GitHub: the stages run in **the same Wolfi container** (pinned by digest in `tests/ci/wolfi-image`; the workflows use the same digest, and lint fails if they differ); they run on **a clean checkout of your tracked files** (a clone of `HEAD` with your edits to tracked files laid over it), so a file you forgot to `git add` is missing here as it would be on GitHub; and the scanners are the same versions (pinned in `mise.toml`).
+On a machine with its own podman set-up, `PODMAN` overrides the command (`PODMAN="sudo podman --root ... --runroot ..."`), and `QUARKOS_CI_TMP` is a folder with 10 GB free for the checkout and the image archive.
+
+The scanners: **grype** (the image), **osv-scanner** (the Go modules and the documentation lock file), **gitleaks** (secrets in the history), **zizmor** (security problems in the workflows), **xgrep** (a Semgrep-compatible code scanner from Mondoo, built-in rules, no account and no upload; a HIGH or CRITICAL finding fails, a false positive gets an inline `# nosemgrep: <rule>`), **hadolint** and **shellcheck**, and **cnspec** for a report on the built image.
+The actions in the workflows are pinned by commit hash (the version tag is in a comment, and Dependabot updates both).
+
 ## Known findings that the gate accepts
 
 The first scan of the image found **10 critical vulnerabilities that have a fix**, all in Go libraries inside three Fedora packages: `grype` and `betterleaks` (the MOTD scans) and `restic` (the Backup section). Fedora builds them with older library versions than the fixes need (Fedora has grype 0.105.0, the upstream release is 0.122), so the fix comes with a Fedora update. One of them (the brotli library, GO-2026-6888) is on the list of vulnerabilities known to be exploited.
@@ -49,7 +65,6 @@ The way out that does not wait for Fedora is the upstream release of each tool, 
 
 ## Not done yet
 
-- The actions are pinned by version tag, not by commit hash. Dependabot keeps the tags current; pinning by hash is the stricter choice.
 - No boot test of the built image in a virtual machine (the bootrig rig runs by hand, see [Testing](/admin/build/testing/)).
 - Branch protection (a required pipeline before a merge) is not set: the project pushes to `main` directly.
 - Fedora's packages that a scan finds without a fix are reported and not blocked.
