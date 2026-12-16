@@ -7,9 +7,23 @@
 [tools]
 shellcheck = "0.11.0"
 go = "1.27.4"
+# The checks of the pipeline, on this machine (mise run verify): the same scripts (tests/ci) run in the same Wolfi container as on GitHub, and the scanners below run on
+# your files and on the built image. Pinned; `mise lock` records checksums.
+actionlint = "1.7.12"
+gitleaks = "8.30.1"
+osv-scanner = "2.7.1"
+grype = "0.122.1"
+zizmor = "1.33.1"
+hadolint = "2.16.1"
+"github:mondoohq/cnspec" = "14.22.0"
+"npm:@mondoohq/xgrep" = "0.69.1"
 
 [env]
 IMAGE_NAME = "quarkos-sway"
+
+# The verify tasks start containers and builds; one at a time keeps a small machine from running out of disk and memory.
+[settings]
+jobs = 1
 
 [tasks.lint]
 description = "Shellcheck the build scripts"
@@ -58,3 +72,40 @@ run = "cd docs && pnpm install --frozen-lockfile && pnpm dev"
 [tasks.docs-build]
 description = "Build the documentation site (docs/) into docs/dist"
 run = "python3 design/gen-theme.py && cd docs && pnpm install --frozen-lockfile && pnpm build"
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------------------
+# Verification on this machine, before a push. `mise run verify` is the quick part (about a minute); `mise run verify:image` builds the image and scans it.
+# The stages run in the Wolfi container of the pipeline, on a clean checkout of your tracked files (tests/ci/local.sh), so a missing file or a tool that Wolfi does
+# not have shows here and not after a push.
+
+[tasks."verify:lint"]
+description = "Lint: workflows (actionlint, zizmor), shellcheck, gofmt, the container policy, secrets in the history (gitleaks)"
+run = "tests/ci/local.sh lint.sh"
+
+[tasks."verify:go"]
+description = "Unit tests of quarkos-control and quarkos-install, in the pipeline's container"
+run = "tests/ci/local.sh test-go.sh"
+
+[tasks."verify:scripts"]
+description = "tests/scripts.sh and the recipes tests, in the pipeline's container"
+run = "tests/ci/local.sh test-scripts.sh"
+
+[tasks."verify:docs"]
+description = "The documentation site builds, in the pipeline's container"
+run = "tests/ci/local.sh docs.sh"
+
+[tasks."verify:deps"]
+description = "Known vulnerabilities in the Go modules and the docs lock file (osv-scanner; CVSS 7 or more fails)"
+run = "tests/ci/local.sh deps.sh"
+
+[tasks."verify:code"]
+description = "Static analysis of the code with xgrep, and of the Containerfile with hadolint"
+run = "tests/ci/code-scan.sh"
+
+[tasks.verify]
+description = "The quick checks of the pipeline: lint, tests, docs, dependencies, static analysis"
+depends = ["verify:lint", "verify:go", "verify:scripts", "verify:docs", "verify:deps", "verify:code"]
+
+[tasks."verify:image"]
+description = "Build the image from a clean checkout, then grype (with .grype.yaml), cnspec and the image's own audit on it (about 15 minutes; PODMAN overrides the podman command)"
+run = "tests/ci/image.sh"

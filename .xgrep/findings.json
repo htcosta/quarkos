@@ -1,0 +1,1830 @@
+{
+  "schema_version": "1.1",
+  "report": {
+    "schema_version": "1.13",
+    "results": [
+      {
+        "check_id": "dockerfile-missing-user-instruction",
+        "path": "Containerfile",
+        "start": {
+          "line": 2,
+          "col": 1,
+          "offset": 89
+        },
+        "end": {
+          "line": 2,
+          "col": 6,
+          "offset": 94
+        },
+        "extra": {
+          "title": "Dockerfile missing user instruction",
+          "message": "The Dockerfile never sets a USER instruction, so the container runs as root by default. A process running as root that is compromised can more easily escalate to the host. Create and switch to an unprivileged user (e.g. RUN adduser -D app \u0026\u0026 USER app) before the container starts.",
+          "confidence": "MEDIUM",
+          "severity": "WARNING",
+          "lines": "FROM ",
+          "metadata": {
+            "category": "security",
+            "confidence": "MEDIUM",
+            "cwe": [
+              "CWE-250: Execution with Unnecessary Privileges"
+            ],
+            "impact": "MEDIUM",
+            "likelihood": "MEDIUM",
+            "owasp": [
+              "A04:2021",
+              "A06:2025"
+            ],
+            "subcategory": [
+              "audit"
+            ],
+            "technology": [
+              "docker"
+            ]
+          },
+          "fingerprint": "ecf7ea8d3c9a44f3",
+          "is_ignored": false,
+          "fix_info": {
+            "kind": "assisted",
+            "hint": "Create a non-root user and switch to it with a USER instruction so the container does not run as root.",
+            "contract": {
+              "unsafe_region": {
+                "start_byte": 89,
+                "end_byte": 94,
+                "start_line": 2,
+                "end_line": 2
+              },
+              "strategy": "Create a non-root user and switch to it with a USER instruction so the container does not run as root.",
+              "acceptance_criteria": [
+                "the patched file parses without introducing new syntax errors",
+                "finding dockerfile-missing-user-instruction no longer fires in the changed region",
+                "no new finding of equal-or-higher severity appears in the changed region"
+              ]
+            }
+          }
+        },
+        "context": {
+          "language": "dockerfile",
+          "before": "# Build scripts and static files are mounted from this stage, not copied into the image.",
+          "after": "COPY build_files /\nCOPY system_files /system_files\nCOPY control /control"
+        },
+        "remediation": {
+          "description": "Create a non-root user and switch to it with a USER instruction so the container does not run as root.",
+          "has_autofix": false
+        }
+      },
+      {
+        "check_id": "bash-untrusted-command-execution",
+        "path": "build_files/build.sh",
+        "start": {
+          "line": 427,
+          "col": 1,
+          "offset": 27244
+        },
+        "end": {
+          "line": 427,
+          "col": 74,
+          "offset": 27317
+        },
+        "extra": {
+          "title": "Untrusted command execution",
+          "message": "Externally controlled input (an interactive `read`, a positional parameter, or an environment variable) flows into a shell interpreter — either immediately (eval, sh -c, bash -c) or deferred, by being interpolated into a shell script that is generated at runtime (written via heredoc/redirect) and then made executable or dropped into a scheduler path (cron, systemd, launchd, profile.d, init.d). Both allow arbitrary command execution, and the deferred form usually runs at higher privilege. Quoting inside the generated text does not protect it — the quotes are data, so a value containing a quote closes them. Validate against an allow-list, or avoid the interpreter entirely by invoking the target program directly with an argument array instead of building a command string.",
+          "confidence": "MEDIUM",
+          "severity": "CRITICAL",
+          "lines": "printf '#!/bin/sh\\nexec /usr/bin/cpio -R 0:0 \"$@\"\\n' \u003e \"${CPIO_DIR}/cpio\"",
+          "metadata": {
+            "bash-generated-script-exec": true,
+            "category": "security",
+            "confidence": "MEDIUM",
+            "cwe": [
+              "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+            ],
+            "impact": "HIGH",
+            "likelihood": "MEDIUM",
+            "owasp": [
+              "A03:2021",
+              "A05:2025"
+            ],
+            "subcategory": [
+              "vuln"
+            ],
+            "technology": [
+              "bash",
+              "shell"
+            ]
+          },
+          "fingerprint": "2dcdb763fb43161a",
+          "is_ignored": true,
+          "fix_info": {
+            "kind": "assisted",
+            "hint": "Do not pass read/positional/env input to eval or sh -c, nor interpolate it into a generated script written to a scheduler path or a chmod +x'd file; validate against an allowlist and avoid dynamic shell evaluation.",
+            "contract": {
+              "unsafe_region": {
+                "start_byte": 27244,
+                "end_byte": 27317,
+                "start_line": 427,
+                "end_line": 427
+              },
+              "strategy": "Do not pass read/positional/env input to eval or sh -c, nor interpolate it into a generated script written to a scheduler path or a chmod +x'd file; validate against an allowlist and avoid dynamic shell evaluation.",
+              "recognized_sanitizers": [
+                "case \"$VAR\" in ...",
+                "git rev-parse --parseopt ...",
+                "git rev-parse --sq ..."
+              ],
+              "acceptance_criteria": [
+                "the patched file parses without introducing new syntax errors",
+                "finding bash-untrusted-command-execution no longer fires in the changed region (e.g. by routing the value through one of the recognized sanitizers: case \"$VAR\" in ..., git rev-parse --parseopt ..., git rev-parse --sq ...)",
+                "no new finding of equal-or-higher severity appears in the changed region"
+              ]
+            }
+          }
+        },
+        "context": {
+          "language": "bash",
+          "before": "# told to record root:root for everything.\nCPIO_DIR=\"$(mktemp -d)\"\n# (the next line writes a wrapper that passes its own arguments on to cpio; the scanner reads the \"$@\" in it as untrusted input)",
+          "after": "chmod 0755 \"${CPIO_DIR}/cpio\"\nPATH=\"${CPIO_DIR}:${PATH}\" dracut --force --no-hostonly --omit \" clevis clevis-pin-tpm2 lvm mdraid dmraid \" --kver \"${KVER}\" \"/usr/lib/modules/${KVER}/initramfs.img\"\nrm -r \"${CPIO_DIR}\""
+        },
+        "remediation": {
+          "description": "Do not pass read/positional/env input to eval or sh -c, nor interpolate it into a generated script written to a scheduler path or a chmod +x'd file; validate against an allowlist and avoid dynamic shell evaluation.",
+          "has_autofix": false
+        },
+        "dataflow_trace": {
+          "taint_source": {
+            "location": {
+              "line": 427,
+              "col": 47,
+              "offset": 27290
+            },
+            "content": "$@"
+          },
+          "sink": {
+            "location": {
+              "line": 427,
+              "col": 1,
+              "offset": 27244
+            },
+            "content": "printf '#!/bin/sh\\nexec /usr/bin/cpio -R 0:0 \"$@\"\\n' \u003e \"${CPIO_DIR}/cpio\""
+          }
+        }
+      },
+      {
+        "check_id": "go-timing-attack-string-comparison",
+        "path": "installer/internal/engine/engine.go",
+        "start": {
+          "line": 143,
+          "col": 5,
+          "offset": 4785
+        },
+        "end": {
+          "line": 143,
+          "col": 47,
+          "offset": 4827
+        },
+        "extra": {
+          "title": "Timing attack string comparison",
+          "message": "Secret value compared using `==` or `!=` which is vulnerable to timing attacks. The comparison short-circuits on the first differing byte, allowing an attacker to infer the secret one character at a time. Use `crypto/subtle.ConstantTimeCompare()` or `crypto/hmac.Equal()` for constant-time comparison.",
+          "confidence": "MEDIUM",
+          "severity": "WARNING",
+          "metavars": {
+            "1": "Password",
+            "2": "Password",
+            "3": "",
+            "4": "",
+            "5": "",
+            "6": "",
+            "A": "a.Encryption.Passphrase",
+            "B": "a.User.Password"
+          },
+          "lines": "a.Encryption.Passphrase == a.User.Password",
+          "metadata": {
+            "category": "security",
+            "confidence": "MEDIUM",
+            "cwe": [
+              "CWE-208: Observable Timing Discrepancy"
+            ],
+            "impact": "HIGH",
+            "likelihood": "LOW",
+            "owasp": [
+              "A02:2021",
+              "A04:2025"
+            ],
+            "positional-pattern-nots": true,
+            "secret-provenance-required": true,
+            "subcategory": [
+              "audit"
+            ],
+            "technology": [
+              "go"
+            ]
+          },
+          "fingerprint": "41c6ff0f5600808e",
+          "is_ignored": false,
+          "fix_info": {
+            "kind": "assisted",
+            "hint": "Compare secrets with crypto/subtle.ConstantTimeCompare or crypto/hmac.Equal.",
+            "contract": {
+              "unsafe_region": {
+                "start_byte": 4785,
+                "end_byte": 4827,
+                "start_line": 143,
+                "end_line": 143
+              },
+              "strategy": "Compare secrets with crypto/subtle.ConstantTimeCompare or crypto/hmac.Equal.",
+              "acceptance_criteria": [
+                "the patched file parses without introducing new syntax errors",
+                "finding go-timing-attack-string-comparison no longer fires in the changed region",
+                "no new finding of equal-or-higher severity appears in the changed region"
+              ]
+            }
+          }
+        },
+        "context": {
+          "language": "go",
+          "before": "\t}\n\tadd(\"user name\", policy.Username(a.User.Name))\n\tadd(\"user password\", e.password(ctx, a.User.Password, a.User.Name))",
+          "after": "\t\tp = append(p, \"disk passphrase: must differ from the user password (the passphrase protects the data while the machine is off, the password only the login)\")\n\t}\n\tadd(\"disk passphrase\", e.password(ctx, a.Encryption.Passphrase, \"\"))"
+        },
+        "remediation": {
+          "description": "Compare secrets with crypto/subtle.ConstantTimeCompare or crypto/hmac.Equal.",
+          "has_autofix": false
+        }
+      },
+      {
+        "check_id": "go-timing-attack-string-comparison",
+        "path": "installer/internal/ui/widgets.go",
+        "start": {
+          "line": 258,
+          "col": 6,
+          "offset": 6196
+        },
+        "end": {
+          "line": 258,
+          "col": 45,
+          "offset": 6235
+        },
+        "extra": {
+          "title": "Timing attack string comparison",
+          "message": "Secret value compared using `==` or `!=` which is vulnerable to timing attacks. The comparison short-circuits on the first differing byte, allowing an attacker to infer the secret one character at a time. Use `crypto/subtle.ConstantTimeCompare()` or `crypto/hmac.Equal()` for constant-time comparison.",
+          "confidence": "MEDIUM",
+          "severity": "WARNING",
+          "metavars": {
+            "1": "Password",
+            "2": "Password",
+            "3": "",
+            "4": "",
+            "5": "",
+            "6": "",
+            "A": "f.in.EchoMode",
+            "B": "textinput.EchoPassword"
+          },
+          "lines": "f.in.EchoMode == textinput.EchoPassword",
+          "metadata": {
+            "category": "security",
+            "confidence": "MEDIUM",
+            "cwe": [
+              "CWE-208: Observable Timing Discrepancy"
+            ],
+            "impact": "HIGH",
+            "likelihood": "LOW",
+            "owasp": [
+              "A02:2021",
+              "A04:2025"
+            ],
+            "positional-pattern-nots": true,
+            "secret-provenance-required": true,
+            "subcategory": [
+              "audit"
+            ],
+            "technology": [
+              "go"
+            ]
+          },
+          "fingerprint": "a3278ff1fb754fd9",
+          "is_ignored": false,
+          "fix_info": {
+            "kind": "assisted",
+            "hint": "Compare secrets with crypto/subtle.ConstantTimeCompare or crypto/hmac.Equal.",
+            "contract": {
+              "unsafe_region": {
+                "start_byte": 6196,
+                "end_byte": 6235,
+                "start_line": 258,
+                "end_line": 258
+              },
+              "strategy": "Compare secrets with crypto/subtle.ConstantTimeCompare or crypto/hmac.Equal.",
+              "acceptance_criteria": [
+                "the patched file parses without introducing new syntax errors",
+                "finding go-timing-attack-string-comparison no longer fires in the changed region",
+                "no new finding of equal-or-higher severity appears in the changed region"
+              ]
+            }
+          }
+        },
+        "context": {
+          "language": "go",
+          "before": "\tbox := styAccent.Render(\"\u003e \") + f.in.View()\n\tif !focused {\n\t\tbox = \"  \" + f.in.Value()",
+          "after": "\t\t\tbox = \"  \" + strings.Repeat(\"*\", len([]rune(f.in.Value())))\n\t\t}\n\t}"
+        },
+        "remediation": {
+          "description": "Compare secrets with crypto/subtle.ConstantTimeCompare or crypto/hmac.Equal.",
+          "has_autofix": false
+        }
+      },
+      {
+        "check_id": "dockerfile-missing-user-instruction",
+        "path": "installer/live/Containerfile",
+        "start": {
+          "line": 3,
+          "col": 1,
+          "offset": 303
+        },
+        "end": {
+          "line": 3,
+          "col": 6,
+          "offset": 308
+        },
+        "extra": {
+          "title": "Dockerfile missing user instruction",
+          "message": "The Dockerfile never sets a USER instruction, so the container runs as root by default. A process running as root that is compromised can more easily escalate to the host. Create and switch to an unprivileged user (e.g. RUN adduser -D app \u0026\u0026 USER app) before the container starts.",
+          "confidence": "MEDIUM",
+          "severity": "WARNING",
+          "lines": "FROM ",
+          "metadata": {
+            "category": "security",
+            "confidence": "MEDIUM",
+            "cwe": [
+              "CWE-250: Execution with Unnecessary Privileges"
+            ],
+            "impact": "MEDIUM",
+            "likelihood": "MEDIUM",
+            "owasp": [
+              "A04:2021",
+              "A06:2025"
+            ],
+            "subcategory": [
+              "audit"
+            ],
+            "technology": [
+              "docker"
+            ]
+          },
+          "fingerprint": "747e33e44476d58b",
+          "is_ignored": false,
+          "fix_info": {
+            "kind": "assisted",
+            "hint": "Create a non-root user and switch to it with a USER instruction so the container does not run as root.",
+            "contract": {
+              "unsafe_region": {
+                "start_byte": 303,
+                "end_byte": 308,
+                "start_line": 3,
+                "end_line": 3
+              },
+              "strategy": "Create a non-root user and switch to it with a USER instruction so the container does not run as root.",
+              "acceptance_criteria": [
+                "the patched file parses without introducing new syntax errors",
+                "finding dockerfile-missing-user-instruction no longer fires in the changed region",
+                "no new finding of equal-or-higher severity appears in the changed region"
+              ]
+            }
+          }
+        },
+        "context": {
+          "language": "dockerfile",
+          "before": "# The live environment the installer runs in: a small Fedora root with only what installing needs. iso/build-live-iso.sh turns it into the ISO's squashfs.\n# Not the quarkos image: that is carried on the medium as the payload (an OCI directory) and installed with bootc. This one never reaches the disk.",
+          "after": "RUN dnf -y install --setopt=install_weak_deps=False --setopt=tsflags=nodocs \\\n    # the kernel and what boots it (the ISO's initramfs is built from these by iso/build-live-iso.sh)\n    kernel-core kernel-modules-core kernel-modules dracut dracut-live systemd systemd-udev \\"
+        },
+        "remediation": {
+          "description": "Create a non-root user and switch to it with a USER instruction so the container does not run as root.",
+          "has_autofix": false
+        }
+      },
+      {
+        "check_id": "dockerfile-missing-user-instruction",
+        "path": "installer/live/Containerfile.tools",
+        "start": {
+          "line": 2,
+          "col": 1,
+          "offset": 98
+        },
+        "end": {
+          "line": 2,
+          "col": 6,
+          "offset": 103
+        },
+        "extra": {
+          "title": "Dockerfile missing user instruction",
+          "message": "The Dockerfile never sets a USER instruction, so the container runs as root by default. A process running as root that is compromised can more easily escalate to the host. Create and switch to an unprivileged user (e.g. RUN adduser -D app \u0026\u0026 USER app) before the container starts.",
+          "confidence": "MEDIUM",
+          "severity": "WARNING",
+          "lines": "FROM ",
+          "metadata": {
+            "category": "security",
+            "confidence": "MEDIUM",
+            "cwe": [
+              "CWE-250: Execution with Unnecessary Privileges"
+            ],
+            "impact": "MEDIUM",
+            "likelihood": "MEDIUM",
+            "owasp": [
+              "A04:2021",
+              "A06:2025"
+            ],
+            "subcategory": [
+              "audit"
+            ],
+            "technology": [
+              "docker"
+            ]
+          },
+          "fingerprint": "ff205546efadb1d0",
+          "is_ignored": false,
+          "fix_info": {
+            "kind": "assisted",
+            "hint": "Create a non-root user and switch to it with a USER instruction so the container does not run as root.",
+            "contract": {
+              "unsafe_region": {
+                "start_byte": 98,
+                "end_byte": 103,
+                "start_line": 2,
+                "end_line": 2
+              },
+              "strategy": "Create a non-root user and switch to it with a USER instruction so the container does not run as root.",
+              "acceptance_criteria": [
+                "the patched file parses without introducing new syntax errors",
+                "finding dockerfile-missing-user-instruction no longer fires in the changed region",
+                "no new finding of equal-or-higher severity appears in the changed region"
+              ]
+            }
+          }
+        },
+        "context": {
+          "language": "dockerfile",
+          "before": "# Tools that put the ISO together (build-iso.sh): squashfs, FAT images without mounting, xorriso.",
+          "after": "RUN dnf -y install --setopt=install_weak_deps=False xorriso squashfs-tools mtools dosfstools isomd5sum \u0026\u0026 dnf clean all"
+        },
+        "remediation": {
+          "description": "Create a non-root user and switch to it with a USER instruction so the container does not run as root.",
+          "has_autofix": false
+        }
+      },
+      {
+        "check_id": "python-command-injection",
+        "path": "system_files/usr/bin/quarkos-mise",
+        "start": {
+          "line": 59,
+          "col": 27,
+          "offset": 3003
+        },
+        "end": {
+          "line": 59,
+          "col": 30,
+          "offset": 3006
+        },
+        "extra": {
+          "title": "Command injection",
+          "message": "User input flows into a command execution function. This could allow an attacker to execute arbitrary OS commands. Use subprocess.run() with a list of arguments instead of shell=True, or use an allowlist of permitted commands.",
+          "confidence": "HIGH",
+          "severity": "INFO",
+          "lines": "cmd",
+          "metadata": {
+            "ast-sanitizer-domination": true,
+            "category": "security",
+            "confidence": "HIGH",
+            "cwe": [
+              "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+            ],
+            "impact": "HIGH",
+            "likelihood": "HIGH",
+            "owasp": [
+              "A03:2021",
+              "A05:2025"
+            ],
+            "references": [
+              "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+            ],
+            "scoped-taint": true,
+            "subcategory": [
+              "vuln"
+            ],
+            "technology": [
+              "python"
+            ],
+            "weak-param-severity": "INFO"
+          },
+          "fingerprint": "ee9ab6ad4b9e43f5",
+          "is_ignored": false,
+          "fix_info": {
+            "kind": "assisted",
+            "hint": "Use subprocess.run with an argument list (no shell=True), or an allowlist of permitted commands.",
+            "contract": {
+              "unsafe_region": {
+                "start_byte": 3003,
+                "end_byte": 3006,
+                "start_line": 59,
+                "end_line": 59
+              },
+              "strategy": "Use subprocess.run with an argument list (no shell=True), or an allowlist of permitted commands.",
+              "recognized_sanitizers": [
+                "abs(...)",
+                "bool(...)",
+                "float(...)",
+                "int(...)",
+                "round(...)",
+                "shlex.quote(...)",
+                "shlex.split(...)",
+                "str.isalnum(...)"
+              ],
+              "acceptance_criteria": [
+                "the patched file parses without introducing new syntax errors",
+                "finding python-command-injection no longer fires in the changed region (e.g. by routing the value through one of the recognized sanitizers: abs(...), bool(...), float(...), int(...), round(...), shlex.quote(...), shlex.split(...), str.isalnum(...))",
+                "no new finding of equal-or-higher severity appears in the changed region"
+              ]
+            }
+          }
+        },
+        "context": {
+          "language": "python",
+          "before": "\n\ndef run(cmd, env=None):",
+          "after": "\n\ndef entries(target):"
+        },
+        "remediation": {
+          "description": "Use subprocess.run with an argument list (no shell=True), or an allowlist of permitted commands.",
+          "has_autofix": false
+        },
+        "dataflow_trace": {
+          "taint_source": {
+            "location": {
+              "line": 58,
+              "col": 9,
+              "offset": 2961
+            },
+            "content": "cmd"
+          },
+          "sink": {
+            "location": {
+              "line": 59,
+              "col": 27,
+              "offset": 3003
+            },
+            "content": "cmd"
+          }
+        }
+      },
+      {
+        "check_id": "python-command-injection",
+        "path": "system_files/usr/bin/quarkos-recipes",
+        "start": {
+          "line": 222,
+          "col": 31,
+          "offset": 8956
+        },
+        "end": {
+          "line": 222,
+          "col": 34,
+          "offset": 8959
+        },
+        "extra": {
+          "title": "Command injection",
+          "message": "User input flows into a command execution function. This could allow an attacker to execute arbitrary OS commands. Use subprocess.run() with a list of arguments instead of shell=True, or use an allowlist of permitted commands.",
+          "confidence": "HIGH",
+          "severity": "INFO",
+          "lines": "cmd",
+          "metadata": {
+            "ast-sanitizer-domination": true,
+            "category": "security",
+            "confidence": "HIGH",
+            "cwe": [
+              "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+            ],
+            "impact": "HIGH",
+            "likelihood": "HIGH",
+            "owasp": [
+              "A03:2021",
+              "A05:2025"
+            ],
+            "references": [
+              "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+            ],
+            "scoped-taint": true,
+            "subcategory": [
+              "vuln"
+            ],
+            "technology": [
+              "python"
+            ],
+            "weak-param-severity": "INFO"
+          },
+          "fingerprint": "7d5a03b174b32d70",
+          "is_ignored": false,
+          "fix_info": {
+            "kind": "assisted",
+            "hint": "Use subprocess.run with an argument list (no shell=True), or an allowlist of permitted commands.",
+            "contract": {
+              "unsafe_region": {
+                "start_byte": 8956,
+                "end_byte": 8959,
+                "start_line": 222,
+                "end_line": 222
+              },
+              "strategy": "Use subprocess.run with an argument list (no shell=True), or an allowlist of permitted commands.",
+              "recognized_sanitizers": [
+                "abs(...)",
+                "bool(...)",
+                "float(...)",
+                "int(...)",
+                "round(...)",
+                "shlex.quote(...)",
+                "shlex.split(...)",
+                "str.isalnum(...)"
+              ],
+              "acceptance_criteria": [
+                "the patched file parses without introducing new syntax errors",
+                "finding python-command-injection no longer fires in the changed region (e.g. by routing the value through one of the recognized sanitizers: abs(...), bool(...), float(...), int(...), round(...), shlex.quote(...), shlex.split(...), str.isalnum(...))",
+                "no new finding of equal-or-higher severity appears in the changed region"
+              ]
+            }
+          }
+        },
+        "context": {
+          "language": "python",
+          "before": "# ----- the vendor's GPG key, pinned by its fingerprint in the recipe\ndef run_tool(cmd, **kw):\n    try:",
+          "after": "    except OSError as e:\n        raise RuntimeError(f\"{cmd[0]} is needed to check the signature and could not be run: {e}\")"
+        },
+        "remediation": {
+          "description": "Use subprocess.run with an argument list (no shell=True), or an allowlist of permitted commands.",
+          "has_autofix": false
+        },
+        "dataflow_trace": {
+          "taint_source": {
+            "location": {
+              "line": 220,
+              "col": 14,
+              "offset": 8905
+            },
+            "content": "cmd"
+          },
+          "sink": {
+            "location": {
+              "line": 222,
+              "col": 31,
+              "offset": 8956
+            },
+            "content": "cmd"
+          }
+        }
+      },
+      {
+        "check_id": "python-xml-stdlib-parser-hardening",
+        "path": "system_files/usr/bin/quarkos-recipes",
+        "start": {
+          "line": 286,
+          "col": 14,
+          "offset": 12354
+        },
+        "end": {
+          "line": 286,
+          "col": 39,
+          "offset": 12379
+        },
+        "extra": {
+          "title": "XML stdlib parser hardening",
+          "message": "A standard-library XML parser (xml.etree.ElementTree / xml.dom.minidom / xml.sax / lxml) is used. These do not harden against entity-expansion (billion laughs) by default. Prefer defusedxml even when the XML is currently trusted — defense in depth against a future untrusted source. This is an advisory hardening note; an exploitable flow from request input is reported separately as python-xml-entity-expansion.",
+          "confidence": "MEDIUM",
+          "severity": "INFO",
+          "metavars": {
+            "_": "repomd_raw"
+          },
+          "lines": "ET.fromstring(repomd_raw)",
+          "metadata": {
+            "category": "security",
+            "confidence": "MEDIUM",
+            "cwe": [
+              "CWE-776: Improper Restriction of Recursive Entity References in DTDs ('XML Entity Expansion')"
+            ],
+            "impact": "MEDIUM",
+            "likelihood": "LOW",
+            "owasp": [
+              "A05:2021",
+              "A02:2025"
+            ],
+            "subcategory": [
+              "audit"
+            ],
+            "technology": [
+              "python"
+            ]
+          },
+          "fingerprint": "b4f23d8305a28fa6",
+          "is_ignored": false,
+          "fix_info": {
+            "kind": "assisted",
+            "hint": "Use defusedxml (defusedxml.ElementTree / defusedxml.minidom) in place of the standard-library XML parser, or forbid DTD processing on the parser.",
+            "contract": {
+              "unsafe_region": {
+                "start_byte": 12354,
+                "end_byte": 12379,
+                "start_line": 286,
+                "end_line": 286
+              },
+              "strategy": "Use defusedxml (defusedxml.ElementTree / defusedxml.minidom) in place of the standard-library XML parser, or forbid DTD processing on the parser.",
+              "acceptance_criteria": [
+                "the patched file parses without introducing new syntax errors",
+                "finding python-xml-stdlib-parser-hardening no longer fires in the changed region",
+                "no new finding of equal-or-higher severity appears in the changed region"
+              ]
+            }
+          }
+        },
+        "context": {
+          "language": "python",
+          "before": "    repomd_raw = fetch(base + \"repodata/repomd.xml\")\n    if key:\n        key.verify_detached(repomd_raw, fetch(base + \"repodata/repomd.xml.asc\"), workdir, \"the repository index (repomd.xml)\")",
+          "after": "    prim = None\n    for d in repomd.findall(\"r:data\", NS):\n        if d.get(\"type\") == \"primary\":"
+        },
+        "remediation": {
+          "description": "Use defusedxml (defusedxml.ElementTree / defusedxml.minidom) in place of the standard-library XML parser, or forbid DTD processing on the parser.",
+          "has_autofix": false
+        }
+      },
+      {
+        "check_id": "python-xml-stdlib-parser-hardening",
+        "path": "system_files/usr/bin/quarkos-recipes",
+        "start": {
+          "line": 296,
+          "col": 12,
+          "offset": 12827
+        },
+        "end": {
+          "line": 296,
+          "col": 82,
+          "offset": 12897
+        },
+        "extra": {
+          "title": "XML stdlib parser hardening",
+          "message": "A standard-library XML parser (xml.etree.ElementTree / xml.dom.minidom / xml.sax / lxml) is used. These do not harden against entity-expansion (billion laughs) by default. Prefer defusedxml even when the XML is currently trusted — defense in depth against a future untrusted source. This is an advisory hardening note; an exploitable flow from request input is reported separately as python-xml-entity-expansion.",
+          "confidence": "MEDIUM",
+          "severity": "INFO",
+          "metavars": {
+            "_": "gzip.decompress(raw) if raw[:2] == b\"\\x1f\\x8b\" else raw"
+          },
+          "lines": "ET.fromstring(gzip.decompress(raw) if raw[:2] == b\"\\x1f\\x8b\" else raw)",
+          "metadata": {
+            "category": "security",
+            "confidence": "MEDIUM",
+            "cwe": [
+              "CWE-776: Improper Restriction of Recursive Entity References in DTDs ('XML Entity Expansion')"
+            ],
+            "impact": "MEDIUM",
+            "likelihood": "LOW",
+            "owasp": [
+              "A05:2021",
+              "A02:2025"
+            ],
+            "subcategory": [
+              "audit"
+            ],
+            "technology": [
+              "python"
+            ]
+          },
+          "fingerprint": "913b08ec5dd202c3",
+          "is_ignored": false,
+          "fix_info": {
+            "kind": "assisted",
+            "hint": "Use defusedxml (defusedxml.ElementTree / defusedxml.minidom) in place of the standard-library XML parser, or forbid DTD processing on the parser.",
+            "contract": {
+              "unsafe_region": {
+                "start_byte": 12827,
+                "end_byte": 12897,
+                "start_line": 296,
+                "end_line": 296
+              },
+              "strategy": "Use defusedxml (defusedxml.ElementTree / defusedxml.minidom) in place of the standard-library XML parser, or forbid DTD processing on the parser.",
+              "acceptance_criteria": [
+                "the patched file parses without introducing new syntax errors",
+                "finding python-xml-stdlib-parser-hardening no longer fires in the changed region",
+                "no new finding of equal-or-higher severity appears in the changed region"
+              ]
+            }
+          }
+        },
+        "context": {
+          "language": "python",
+          "before": "    raw = fetch(base + prim[0])\n    if sha256(raw) != prim[1]:\n        raise RuntimeError(\"repository metadata does not match the hash in repomd.xml\")",
+          "after": "    out = {}\n    for p in root.findall(\"c:package\", NS):\n        if p.find(\"c:name\", NS).text != src[\"package\"]:"
+        },
+        "remediation": {
+          "description": "Use defusedxml (defusedxml.ElementTree / defusedxml.minidom) in place of the standard-library XML parser, or forbid DTD processing on the parser.",
+          "has_autofix": false
+        }
+      },
+      {
+        "check_id": "python-timing-attack-string-comparison",
+        "path": "system_files/usr/bin/quarkos-recipes",
+        "start": {
+          "line": 384,
+          "col": 8,
+          "offset": 16475
+        },
+        "end": {
+          "line": 384,
+          "col": 25,
+          "offset": 16492
+        },
+        "extra": {
+          "title": "Timing attack string comparison",
+          "message": "Secret value compared using `==` or `!=` which is vulnerable to timing attacks. The comparison short-circuits on the first differing byte, allowing an attacker to infer the secret one character at a time. Use `hmac.compare_digest()` or `secrets.compare_digest()` for constant-time comparison.",
+          "confidence": "MEDIUM",
+          "severity": "WARNING",
+          "metavars": {
+            "1": "digest[",
+            "2": "digest",
+            "3": "[",
+            "4": "",
+            "5": "",
+            "6": "",
+            "7": "",
+            "8": "",
+            "A": "got",
+            "B": "digest[7:]"
+          },
+          "lines": "got != digest[7:]",
+          "metadata": {
+            "category": "security",
+            "confidence": "MEDIUM",
+            "cwe": [
+              "CWE-208: Observable Timing Discrepancy"
+            ],
+            "impact": "HIGH",
+            "likelihood": "LOW",
+            "owasp": [
+              "A02:2021",
+              "A04:2025"
+            ],
+            "subcategory": [
+              "audit"
+            ],
+            "technology": [
+              "python"
+            ]
+          },
+          "fingerprint": "c278ad9cda4b11fb",
+          "is_ignored": false,
+          "fix_info": {
+            "kind": "assisted",
+            "hint": "Compare secrets with hmac.compare_digest for constant-time comparison.",
+            "contract": {
+              "unsafe_region": {
+                "start_byte": 16475,
+                "end_byte": 16492,
+                "start_line": 384,
+                "end_line": 384
+              },
+              "strategy": "Compare secrets with hmac.compare_digest for constant-time comparison.",
+              "acceptance_criteria": [
+                "the patched file parses without introducing new syntax errors",
+                "finding python-timing-attack-string-comparison no longer fires in the changed region",
+                "no new finding of equal-or-higher severity appears in the changed region"
+              ]
+            }
+          }
+        },
+        "context": {
+          "language": "python",
+          "before": "        raise RuntimeError(f\"GitHub records no SHA-256 for {asset}: refused\")\n    data = fetch(meta[\"browser_download_url\"])\n    got = sha256(data)",
+          "after": "        raise RuntimeError(f\"SHA-256 mismatch for {asset}: GitHub records {digest[7:]}, the download is {got}\")\n    how = \"SHA-256 recorded by GitHub for the release asset (the vendor publishes no signature or checksum file)\"\n    # a second route to the same release: the vendor's own download link must lead to the same tag"
+        },
+        "remediation": {
+          "description": "Compare secrets with hmac.compare_digest for constant-time comparison.",
+          "has_autofix": false
+        }
+      },
+      {
+        "check_id": "python-command-injection",
+        "path": "system_files/usr/bin/quarkos-recipes",
+        "start": {
+          "line": 750,
+          "col": 28,
+          "offset": 30762
+        },
+        "end": {
+          "line": 750,
+          "col": 31,
+          "offset": 30765
+        },
+        "extra": {
+          "title": "Command injection",
+          "message": "User input flows into a command execution function. This could allow an attacker to execute arbitrary OS commands. Use subprocess.run() with a list of arguments instead of shell=True, or use an allowlist of permitted commands.",
+          "confidence": "HIGH",
+          "severity": "INFO",
+          "lines": "cmd",
+          "metadata": {
+            "ast-sanitizer-domination": true,
+            "category": "security",
+            "confidence": "HIGH",
+            "cwe": [
+              "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+            ],
+            "impact": "HIGH",
+            "likelihood": "HIGH",
+            "owasp": [
+              "A03:2021",
+              "A05:2025"
+            ],
+            "references": [
+              "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+            ],
+            "scoped-taint": true,
+            "subcategory": [
+              "vuln"
+            ],
+            "technology": [
+              "python"
+            ],
+            "weak-param-severity": "INFO"
+          },
+          "fingerprint": "16aad6271004ee9b",
+          "is_ignored": false,
+          "fix_info": {
+            "kind": "assisted",
+            "hint": "Use subprocess.run with an argument list (no shell=True), or an allowlist of permitted commands.",
+            "contract": {
+              "unsafe_region": {
+                "start_byte": 30762,
+                "end_byte": 30765,
+                "start_line": 750,
+                "end_line": 750
+              },
+              "strategy": "Use subprocess.run with an argument list (no shell=True), or an allowlist of permitted commands.",
+              "recognized_sanitizers": [
+                "abs(...)",
+                "bool(...)",
+                "float(...)",
+                "int(...)",
+                "round(...)",
+                "shlex.quote(...)",
+                "shlex.split(...)",
+                "str.isalnum(...)"
+              ],
+              "acceptance_criteria": [
+                "the patched file parses without introducing new syntax errors",
+                "finding python-command-injection no longer fires in the changed region (e.g. by routing the value through one of the recognized sanitizers: abs(...), bool(...), float(...), int(...), round(...), shlex.quote(...), shlex.split(...), str.isalnum(...))",
+                "no new finding of equal-or-higher severity appears in the changed region"
+              ]
+            }
+          }
+        },
+        "context": {
+          "language": "python",
+          "before": "# ----------------------------------------------------------------------------------------------------------------- status\ndef run_out(cmd, timeout=3):\n    try:",
+          "after": "        return p.returncode, p.stdout\n    except (OSError, subprocess.TimeoutExpired):\n        return 127, \"\""
+        },
+        "remediation": {
+          "description": "Use subprocess.run with an argument list (no shell=True), or an allowlist of permitted commands.",
+          "has_autofix": false
+        },
+        "dataflow_trace": {
+          "taint_source": {
+            "location": {
+              "line": 748,
+              "col": 13,
+              "offset": 30709
+            },
+            "content": "cmd"
+          },
+          "sink": {
+            "location": {
+              "line": 750,
+              "col": 28,
+              "offset": 30762
+            },
+            "content": "cmd"
+          }
+        }
+      }
+    ],
+    "errors": null,
+    "paths": {
+      "scanned": [
+        ".github/dependabot.yml",
+        ".github/workflows/dependency-review.yml",
+        ".github/workflows/pipeline.yml",
+        ".gitignore",
+        ".gitleaks.toml",
+        ".grype.yaml",
+        "Containerfile",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "build_files/build.sh",
+        "build_files/optional/hardened-malloc.sh",
+        "build_files/render-plymouth.py",
+        "control/go.mod",
+        "control/internal/backend/audio.go",
+        "control/internal/backend/backend_test.go",
+        "control/internal/backend/backup.go",
+        "control/internal/backend/backup_test.go",
+        "control/internal/backend/bluetooth.go",
+        "control/internal/backend/brightness.go",
+        "control/internal/backend/ddc.go",
+        "control/internal/backend/ddc_test.go",
+        "control/internal/backend/display.go",
+        "control/internal/backend/display_mirror_test.go",
+        "control/internal/backend/etcdrift.go",
+        "control/internal/backend/etcdrift_test.go",
+        "control/internal/backend/exec.go",
+        "control/internal/backend/firewall.go",
+        "control/internal/backend/firewall_test.go",
+        "control/internal/backend/hardware.go",
+        "control/internal/backend/logs.go",
+        "control/internal/backend/network.go",
+        "control/internal/backend/network_test.go",
+        "control/internal/backend/power.go",
+        "control/internal/backend/powerset.go",
+        "control/internal/backend/powerset_test.go",
+        "control/internal/backend/security.go",
+        "control/internal/backend/selinux.go",
+        "control/internal/backend/state.go",
+        "control/internal/backend/system.go",
+        "control/internal/backend/system_test.go",
+        "control/internal/backend/traffic.go",
+        "control/internal/backend/traffic_test.go",
+        "control/internal/backend/trash.go",
+        "control/internal/backend/trash_test.go",
+        "control/internal/backend/updates.go",
+        "control/internal/backend/wifi.go",
+        "control/internal/backend/wifidetail.go",
+        "control/internal/ui/actions.go",
+        "control/internal/ui/adminflow.go",
+        "control/internal/ui/app.go",
+        "control/internal/ui/arrange.go",
+        "control/internal/ui/backup.go",
+        "control/internal/ui/badges.go",
+        "control/internal/ui/bluetooth.go",
+        "control/internal/ui/chrome.go",
+        "control/internal/ui/dashboard.go",
+        "control/internal/ui/firewall.go",
+        "control/internal/ui/hardware.go",
+        "control/internal/ui/logs.go",
+        "control/internal/ui/nav_test.go",
+        "control/internal/ui/network.go",
+        "control/internal/ui/power.go",
+        "control/internal/ui/screens.go",
+        "control/internal/ui/screens_test.go",
+        "control/internal/ui/security.go",
+        "control/internal/ui/selinux.go",
+        "control/internal/ui/session.go",
+        "control/internal/ui/session_test.go",
+        "control/internal/ui/sound.go",
+        "control/internal/ui/theme.go",
+        "control/internal/ui/traffic.go",
+        "control/internal/ui/trash.go",
+        "control/internal/ui/ui_test.go",
+        "control/internal/ui/updates.go",
+        "control/internal/ui/widgets.go",
+        "control/internal/ui/wifi.go",
+        "control/main.go",
+        "control/screenshots/01-wifi.png",
+        "control/screenshots/02-wifi-password.png",
+        "control/screenshots/03-bluetooth-scanned.png",
+        "control/screenshots/04-bluetooth-pairing.png",
+        "control/screenshots/05-screens.png",
+        "control/screenshots/06-screens-keep-or-revert.png",
+        "control/screenshots/07-screens-resolution.png",
+        "control/screenshots/08-screens-position.png",
+        "control/screenshots/09-power.png",
+        "control/screenshots/10-sound.png",
+        "control/testdata/fakes/bluetoothctl",
+        "control/testdata/fakes/brightnessctl",
+        "control/testdata/fakes/nmcli",
+        "control/testdata/fakes/powerprofilesctl",
+        "control/testdata/fakes/run0",
+        "control/testdata/fakes/swaymsg",
+        "control/testdata/fakes/wpctl",
+        "control/testdata/steps.sh",
+        "control/testdata/walk.sh",
+        "design/earth.py",
+        "design/gen-brave.py",
+        "design/gen-gtk.py",
+        "design/gen-modprobe-blacklist.py",
+        "design/gen-sway.py",
+        "design/gen-theme.py",
+        "design/selinux-brave-permissive.cil.dev",
+        "design/starship.base.toml",
+        "design/wallpapers.py",
+        "design/wordmark.json",
+        "docs/.gitignore",
+        "docs/README.md",
+        "docs/astro.config.mjs",
+        "docs/package.json",
+        "docs/pnpm-lock.yaml",
+        "docs/pnpm-workspace.yaml",
+        "docs/public/favicon.svg",
+        "docs/public/monogram.svg",
+        "docs/public/wallpaper-dark.svg",
+        "docs/public/wallpaper-light.svg",
+        "docs/public/wordmark-ink.svg",
+        "docs/public/wordmark-sand.svg",
+        "docs/quarkos-docs.service",
+        "docs/src/assets/wordmark-ink.svg",
+        "docs/src/assets/wordmark-sand.svg",
+        "docs/src/components/Palette.astro",
+        "docs/src/content.config.ts",
+        "docs/src/content/docs/admin/build/boot-integrity.md",
+        "docs/src/content/docs/admin/build/bootloader-research.md",
+        "docs/src/content/docs/admin/build/building.md",
+        "docs/src/content/docs/admin/build/installer.md",
+        "docs/src/content/docs/admin/build/pipeline.md",
+        "docs/src/content/docs/admin/build/testing.md",
+        "docs/src/content/docs/admin/build/updates.md",
+        "docs/src/content/docs/admin/design/identity.md",
+        "docs/src/content/docs/admin/design/palette.mdx",
+        "docs/src/content/docs/admin/design/tooling.md",
+        "docs/src/content/docs/admin/hardening/deferred.md",
+        "docs/src/content/docs/admin/hardening/hardened-malloc.md",
+        "docs/src/content/docs/admin/hardening/inventory.md",
+        "docs/src/content/docs/admin/hardening/services.md",
+        "docs/src/content/docs/admin/hardening/test-record.md",
+        "docs/src/content/docs/admin/index.md",
+        "docs/src/content/docs/admin/procedures.md",
+        "docs/src/content/docs/admin/project/archive-gnome-era.md",
+        "docs/src/content/docs/admin/project/current-state.md",
+        "docs/src/content/docs/admin/project/log.md",
+        "docs/src/content/docs/admin/verification.md",
+        "docs/src/content/docs/guide/first-steps.md",
+        "docs/src/content/docs/guide/hardware.md",
+        "docs/src/content/docs/guide/index.md",
+        "docs/src/content/docs/guide/install.md",
+        "docs/src/content/docs/guide/philosophy.md",
+        "docs/src/content/docs/guide/security/browser.md",
+        "docs/src/content/docs/guide/security/developer-tools.md",
+        "docs/src/content/docs/guide/security/disk-unlock.md",
+        "docs/src/content/docs/guide/security/etc-drift.md",
+        "docs/src/content/docs/guide/security/network.md",
+        "docs/src/content/docs/guide/security/overview.md",
+        "docs/src/content/docs/guide/security/selinux.md",
+        "docs/src/content/docs/guide/security/usbguard.md",
+        "docs/src/content/docs/guide/using/boot-and-login.md",
+        "docs/src/content/docs/guide/using/commands.md",
+        "docs/src/content/docs/guide/using/control.md",
+        "docs/src/content/docs/guide/using/home-layout.md",
+        "docs/src/content/docs/guide/using/keys.md",
+        "docs/src/content/docs/guide/using/notifications.md",
+        "docs/src/content/docs/guide/using/programs.md",
+        "docs/src/content/docs/guide/using/recipes.md",
+        "docs/src/content/docs/guide/using/theme-switching.md",
+        "docs/src/content/docs/guide/using/trash.md",
+        "docs/src/content/docs/guide/using/troubleshooting.md",
+        "docs/src/content/docs/guide/using/updates.md",
+        "docs/src/content/docs/guide/using/wallpaper.md",
+        "docs/src/content/docs/guide/what-is-quarkos.md",
+        "docs/src/pages/index.astro",
+        "docs/src/styles/landing.css",
+        "docs/src/styles/quarkos-tokens.css",
+        "docs/src/styles/theme.css",
+        "docs/src/styles/tokens.json",
+        "docs/tsconfig.json",
+        "installer/build-iso.sh",
+        "installer/go.mod",
+        "installer/internal/answers/answers.go",
+        "installer/internal/disks/disks.go",
+        "installer/internal/disks/disks_test.go",
+        "installer/internal/engine/config.go",
+        "installer/internal/engine/engine.go",
+        "installer/internal/engine/engine_test.go",
+        "installer/internal/engine/steps.go",
+        "installer/internal/policy/policy.go",
+        "installer/internal/policy/policy_test.go",
+        "installer/internal/sys/run.go",
+        "installer/internal/ui/backend.go",
+        "installer/internal/ui/chrome.go",
+        "installer/internal/ui/fake.go",
+        "installer/internal/ui/model.go",
+        "installer/internal/ui/pages1.go",
+        "installer/internal/ui/pages2.go",
+        "installer/internal/ui/real.go",
+        "installer/internal/ui/run.go",
+        "installer/internal/ui/theme.go",
+        "installer/internal/ui/ui_test.go",
+        "installer/internal/ui/widgets.go",
+        "installer/live/Containerfile",
+        "installer/live/Containerfile.tools",
+        "installer/live/files/etc/hostname",
+        "installer/live/files/etc/locale.conf",
+        "installer/live/files/etc/systemd/system/getty@tty2.service.d/autologin.conf",
+        "installer/live/files/etc/systemd/system/quarkos-installer.service",
+        "installer/live/files/etc/vconsole.conf",
+        "installer/live/files/usr/lib/systemd/system/systemd-vconsole-setup.service.d/quarkos-font.conf",
+        "installer/live/files/usr/libexec/quarkos-live-session",
+        "installer/live/files/usr/libexec/quarkos/console-font",
+        "installer/live/pwquality-quarkos.conf",
+        "installer/main.go",
+        "mise.toml",
+        "system_files/etc/brave/policies/managed/10-quarkos-theme.json",
+        "system_files/etc/brave/policies/managed/20-quarkos-defaults.json",
+        "system_files/etc/brave/policies/managed/30-quarkos-privacy.json",
+        "system_files/etc/chrony.conf",
+        "system_files/etc/containers/policy.json",
+        "system_files/etc/containers/registries.d/quarkos.yaml",
+        "system_files/etc/dconf/db/local.d/00-defaults",
+        "system_files/etc/dconf/profile/user",
+        "system_files/etc/dracut.conf.d/90-quarkos.conf",
+        "system_files/etc/dracut.conf.d/91-quarkos-hardening.conf",
+        "system_files/etc/dracut.conf.d/92-quarkos-slim.conf",
+        "system_files/etc/fonts/local.conf",
+        "system_files/etc/greetd/config.toml",
+        "system_files/etc/greetd/greeter.conf",
+        "system_files/etc/greetd/greeter.css",
+        "system_files/etc/iwd/main.conf",
+        "system_files/etc/mise/config.toml",
+        "system_files/etc/nftables/quarkos.nft",
+        "system_files/etc/pki/containers/quarkos-cosign.pub",
+        "system_files/etc/plymouth/plymouthd.conf",
+        "system_files/etc/profile.d/quarkos-editor.sh",
+        "system_files/etc/profile.d/quarkos-ls.sh",
+        "system_files/etc/profile.d/quarkos-mise.sh",
+        "system_files/etc/profile.d/quarkos-recipes.sh",
+        "system_files/etc/profile.d/quarkos-root-shell.sh",
+        "system_files/etc/profile.d/quarkos-sudo.sh",
+        "system_files/etc/quarkos/starship-dark.toml",
+        "system_files/etc/quarkos/starship-light.toml",
+        "system_files/etc/quarkos/updates.conf",
+        "system_files/etc/quarkos/zsh-aliases.zsh",
+        "system_files/etc/quarkos/zshrc",
+        "system_files/etc/security/faillock.conf",
+        "system_files/etc/security/limits.d/60-quarkos-no-coredump.conf",
+        "system_files/etc/security/pwquality.conf.d/10-quarkos.conf",
+        "system_files/etc/skel/.config/atuin/config.toml",
+        "system_files/etc/skel/.config/atuin/themes/quarkos-dark.toml",
+        "system_files/etc/skel/.config/atuin/themes/quarkos-light.toml",
+        "system_files/etc/skel/.config/btop/btop.conf",
+        "system_files/etc/skel/.config/helix/config.toml",
+        "system_files/etc/skel/.config/helix/languages.toml",
+        "system_files/etc/skel/.config/kitty/dark-theme.auto.conf",
+        "system_files/etc/skel/.config/kitty/light-theme.auto.conf",
+        "system_files/etc/skel/.config/kitty/no-preference-theme.auto.conf",
+        "system_files/etc/skel/.config/kitty/tab_bar.py",
+        "system_files/etc/skel/.config/mise/config.toml",
+        "system_files/etc/skel/.config/mise/provenance.toml",
+        "system_files/etc/skel/.config/user-dirs.dirs",
+        "system_files/etc/skel/.config/yazi/flavors/quarkos-dark.yazi/flavor.toml",
+        "system_files/etc/skel/.config/yazi/flavors/quarkos-dark.yazi/tmtheme.xml",
+        "system_files/etc/skel/.config/yazi/flavors/quarkos-light.yazi/flavor.toml",
+        "system_files/etc/skel/.config/yazi/flavors/quarkos-light.yazi/tmtheme.xml",
+        "system_files/etc/skel/.config/yazi/theme.toml",
+        "system_files/etc/sysconfig/nftables.conf",
+        "system_files/etc/systemd/user/at-spi-dbus-bus.service",
+        "system_files/etc/systemd/user/tumblerd.service",
+        "system_files/etc/systemd/user/xdg-document-portal.service",
+        "system_files/etc/systemd/user/xdg-user-dirs.service",
+        "system_files/etc/tmpfiles.d/root.conf",
+        "system_files/etc/usbguard/rules.d/20-quarkos-internal.conf",
+        "system_files/etc/usbguard/rules.d/30-quarkos-storage.conf",
+        "system_files/etc/usbguard/rules.d/90-local.conf",
+        "system_files/etc/wireplumber/wireplumber.conf.d/50-quarkos-bluetooth.conf",
+        "system_files/etc/xdg-desktop-portal/sway-portals.conf",
+        "system_files/etc/xdg/kitty/kitty.conf",
+        "system_files/etc/xdg/mimeapps.list",
+        "system_files/etc/xdg/user-dirs.conf",
+        "system_files/etc/xdg/user-dirs.defaults",
+        "system_files/etc/xdg/xdg-terminals.list",
+        "system_files/etc/yum.repos.d/brave-browser.repo",
+        "system_files/etc/yum.repos.d/mise.repo",
+        "system_files/usr/bin/quarkos-audit",
+        "system_files/usr/bin/quarkos-dns",
+        "system_files/usr/bin/quarkos-etc-drift",
+        "system_files/usr/bin/quarkos-home",
+        "system_files/usr/bin/quarkos-idle",
+        "system_files/usr/bin/quarkos-lock",
+        "system_files/usr/bin/quarkos-mise",
+        "system_files/usr/bin/quarkos-motd",
+        "system_files/usr/bin/quarkos-osd",
+        "system_files/usr/bin/quarkos-recipes",
+        "system_files/usr/bin/quarkos-screenshot",
+        "system_files/usr/bin/quarkos-sway-scale",
+        "system_files/usr/bin/quarkos-sway-session",
+        "system_files/usr/bin/quarkos-theme-switch",
+        "system_files/usr/bin/quarkos-tpm",
+        "system_files/usr/bin/quarkos-wallpaper",
+        "system_files/usr/bin/trash-it",
+        "system_files/usr/lib/NetworkManager/conf.d/40-quarkos.conf",
+        "system_files/usr/lib/NetworkManager/conf.d/41-quarkos-iwd.conf",
+        "system_files/usr/lib/bootc/kargs.d/10-quarkos.toml",
+        "system_files/usr/lib/bootc/kargs.d/20-quarkos-hardening.toml",
+        "system_files/usr/lib/bootc/kargs.d/30-quarkos-storage.toml",
+        "system_files/usr/lib/dracut/modules.d/73tpm2-tss/module-setup.sh",
+        "system_files/usr/lib/modprobe.d/quarkos-blacklist.conf",
+        "system_files/usr/lib/modules-load.d/quarkos-i2c-dev.conf",
+        "system_files/usr/lib/sysctl.d/55-quarkos-hardening.conf",
+        "system_files/usr/lib/systemd/resolved.conf.d/10-quarkos.conf",
+        "system_files/usr/lib/systemd/resolved.conf.d/20-quarkos-dot.conf",
+        "system_files/usr/lib/systemd/system-generators/quarkos-recipes-generator",
+        "system_files/usr/lib/systemd/system.conf.d/60-quarkos-no-coredump.conf",
+        "system_files/usr/lib/systemd/system/bootc-generic-growpart.service.d/10-quarkos-sandbox.conf",
+        "system_files/usr/lib/systemd/system/dbus-broker.service.d/10-quarkos-sandbox.conf",
+        "system_files/usr/lib/systemd/system/nftables.service.d/quarkos.conf",
+        "system_files/usr/lib/systemd/system/plymouth-start.service.d/10-quarkos-sandbox.conf",
+        "system_files/usr/lib/systemd/system/quarkos-etc-drift.service",
+        "system_files/usr/lib/systemd/system/quarkos-etc-drift.timer",
+        "system_files/usr/lib/systemd/system/quarkos-os-status.service",
+        "system_files/usr/lib/systemd/system/quarkos-os-status.timer",
+        "system_files/usr/lib/systemd/system/quarkos-recipes-update.service",
+        "system_files/usr/lib/systemd/system/quarkos-recipes-update.timer",
+        "system_files/usr/lib/systemd/system/quarkos-setup.service",
+        "system_files/usr/lib/systemd/system/quarkos-traffic.service",
+        "system_files/usr/lib/systemd/system/quarkos-usbguard-init.service",
+        "system_files/usr/lib/systemd/system/systemd-ask-password-console.service.d/10-quarkos-sandbox.conf",
+        "system_files/usr/lib/systemd/system/systemd-ask-password-plymouth.service.d/10-quarkos-sandbox.conf",
+        "system_files/usr/lib/systemd/system/systemd-ask-password-wall.service.d/10-quarkos-sandbox.conf",
+        "system_files/usr/lib/systemd/system/systemd-rfkill.service.d/10-quarkos-sandbox.conf",
+        "system_files/usr/lib/systemd/system/systemd-rfkill.service.d/20-quarkos-restart.conf",
+        "system_files/usr/lib/systemd/system/systemd-vconsole-setup.service.d/quarkos-font.conf",
+        "system_files/usr/lib/systemd/system/thermald.service.d/10-quarkos-sandbox.conf",
+        "system_files/usr/lib/systemd/system/udisks2.service.d/10-quarkos-sandbox.conf",
+        "system_files/usr/lib/systemd/system/usbguard.service.d/quarkos.conf",
+        "system_files/usr/lib/systemd/user.conf.d/60-quarkos-no-coredump.conf",
+        "system_files/usr/lib/systemd/user/quarkos-battery-notify.service",
+        "system_files/usr/lib/systemd/user/quarkos-battery-notify.timer",
+        "system_files/usr/lib/systemd/user/quarkos-motd.service",
+        "system_files/usr/lib/systemd/user/quarkos-motd.timer",
+        "system_files/usr/lib/systemd/user/quarkos-update-notify.service",
+        "system_files/usr/lib/systemd/user/quarkos-update-notify.timer",
+        "system_files/usr/lib/systemd/user/quarkos-usbguard-notify.service",
+        "system_files/usr/lib/systemd/user/quarkos-wifi-notify.service",
+        "system_files/usr/lib/systemd/user/sway-session.target",
+        "system_files/usr/lib/tmpfiles.d/quarkos-perms.conf",
+        "system_files/usr/lib/tmpfiles.d/quarkos-root-home.conf",
+        "system_files/usr/lib/tmpfiles.d/ublue-workstation.conf",
+        "system_files/usr/lib/udev/rules.d/60-quarkos-ddc.rules",
+        "system_files/usr/lib/udev/rules.d/99-quarkos-hardening.rules",
+        "system_files/usr/lib64/helix/runtime/queries/ansible/highlights.scm",
+        "system_files/usr/lib64/helix/runtime/queries/ansible/indents.scm",
+        "system_files/usr/lib64/helix/runtime/queries/ansible/injections.scm",
+        "system_files/usr/lib64/helix/runtime/queries/ansible/locals.scm",
+        "system_files/usr/lib64/helix/runtime/queries/ansible/textobjects.scm",
+        "system_files/usr/lib64/helix/runtime/themes/quarkos-dark.toml",
+        "system_files/usr/lib64/helix/runtime/themes/quarkos-light.toml",
+        "system_files/usr/libexec/quarkos/brave-origin",
+        "system_files/usr/libexec/quarkos/brave-theme",
+        "system_files/usr/libexec/quarkos/console-font",
+        "system_files/usr/libexec/quarkos/portal-filechooser",
+        "system_files/usr/libexec/quarkos/quarkos-battery-notify",
+        "system_files/usr/libexec/quarkos/quarkos-greeter",
+        "system_files/usr/libexec/quarkos/quarkos-greeter-session",
+        "system_files/usr/libexec/quarkos/quarkos-health-notify",
+        "system_files/usr/libexec/quarkos/quarkos-motd-gather",
+        "system_files/usr/libexec/quarkos/quarkos-os-status",
+        "system_files/usr/libexec/quarkos/quarkos-setup",
+        "system_files/usr/libexec/quarkos/quarkos-traffic",
+        "system_files/usr/libexec/quarkos/quarkos-update-notify",
+        "system_files/usr/libexec/quarkos/quarkos-wifi-notify",
+        "system_files/usr/libexec/quarkos/usbguard-init",
+        "system_files/usr/libexec/quarkos/usbguard-notify",
+        "system_files/usr/share/applications/quarkos-control.desktop",
+        "system_files/usr/share/btop/themes/quarkos-dark.theme",
+        "system_files/usr/share/btop/themes/quarkos-light.theme",
+        "system_files/usr/share/crypto-policies/policies/modules/RSA2048.pmod",
+        "system_files/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.quarkos.service",
+        "system_files/usr/share/licenses/quarkos/LICENSE",
+        "system_files/usr/share/plymouth/themes/quarkos/quarkos.plymouth",
+        "system_files/usr/share/plymouth/themes/quarkos/quarkos.script",
+        "system_files/usr/share/quarkos/brave/policy-dark.json",
+        "system_files/usr/share/quarkos/brave/policy-light.json",
+        "system_files/usr/share/quarkos/brave/quarkos-theme-dark.crx",
+        "system_files/usr/share/quarkos/brave/quarkos-theme-light.crx",
+        "system_files/usr/share/quarkos/brave/update-dark.xml",
+        "system_files/usr/share/quarkos/brave/update-light.xml",
+        "system_files/usr/share/quarkos/eza/quarkos-dark.colors",
+        "system_files/usr/share/quarkos/eza/quarkos-light.colors",
+        "system_files/usr/share/quarkos/fzf/quarkos-dark.opts",
+        "system_files/usr/share/quarkos/fzf/quarkos-light.opts",
+        "system_files/usr/share/quarkos/hardening/disabled-units",
+        "system_files/usr/share/quarkos/hardening/masked-units",
+        "system_files/usr/share/quarkos/motd/secrets-exclude.txt",
+        "system_files/usr/share/quarkos/quarkos-logo.svg",
+        "system_files/usr/share/quarkos/quarkos-monogram.svg",
+        "system_files/usr/share/quarkos/quarkos-wordmark-ink.svg",
+        "system_files/usr/share/quarkos/quarkos-wordmark-sand.svg",
+        "system_files/usr/share/quarkos/recipes/1password-cli.toml",
+        "system_files/usr/share/quarkos/recipes/bitwarden-cli.toml",
+        "system_files/usr/share/quarkos/recipes/netbird.toml",
+        "system_files/usr/share/quarkos/recipes/twingate.toml",
+        "system_files/usr/share/quarkos/selinux/quarkos-brave.cil",
+        "system_files/usr/share/quarkos/selinux/quarkos-sockets.cil",
+        "system_files/usr/share/quarkos/selinux/quarkos-userns.cil",
+        "system_files/usr/share/quarkos/selinux/quarkos.fc",
+        "system_files/usr/share/quarkos/selinux/quarkos.te",
+        "system_files/usr/share/quarkos/sofka/skin-dark.toml",
+        "system_files/usr/share/quarkos/sofka/skin-light.toml",
+        "system_files/usr/share/quarkos/sway/config",
+        "system_files/usr/share/quarkos/sway/gtklock-dark.css",
+        "system_files/usr/share/quarkos/sway/gtklock-light.css",
+        "system_files/usr/share/quarkos/sway/gtklock.ui",
+        "system_files/usr/share/quarkos/sway/mako-dark.conf",
+        "system_files/usr/share/quarkos/sway/mako-light.conf",
+        "system_files/usr/share/quarkos/sway/sway-colors-dark.conf",
+        "system_files/usr/share/quarkos/sway/sway-colors-light.conf",
+        "system_files/usr/share/quarkos/sway/waybar-config.jsonc",
+        "system_files/usr/share/quarkos/sway/waybar-dark.css",
+        "system_files/usr/share/quarkos/sway/waybar-light.css",
+        "system_files/usr/share/quarkos/wallpapers/lattice-dark.svg",
+        "system_files/usr/share/quarkos/wallpapers/lattice-light.svg",
+        "system_files/usr/share/quarkos/wallpapers/quarkos-dark.svg",
+        "system_files/usr/share/quarkos/wallpapers/quarkos-light.svg",
+        "system_files/usr/share/quarkos/wallpapers/ridges-dark.svg",
+        "system_files/usr/share/quarkos/wallpapers/ridges-light.svg",
+        "system_files/usr/share/quarkos/wallpapers/strata-dark.svg",
+        "system_files/usr/share/quarkos/wallpapers/strata-light.svg",
+        "system_files/usr/share/themes/quarkos-dark/gtk-3.0/gtk.css",
+        "system_files/usr/share/themes/quarkos-dark/index.theme",
+        "system_files/usr/share/themes/quarkos-light/gtk-3.0/gtk.css",
+        "system_files/usr/share/themes/quarkos-light/index.theme",
+        "system_files/usr/share/wayland-sessions/quarkos-sway.desktop",
+        "system_files/usr/share/xdg-desktop-portal/portals/quarkos.portal",
+        "tests/ci/code-scan.sh",
+        "tests/ci/deps.sh",
+        "tests/ci/docs.sh",
+        "tests/ci/image-gate.sh",
+        "tests/ci/image.sh",
+        "tests/ci/lib.sh",
+        "tests/ci/lint.sh",
+        "tests/ci/local.sh",
+        "tests/ci/test-go.sh",
+        "tests/ci/test-scripts.sh",
+        "tests/ci/wolfi-image",
+        "tests/recipes_test.py",
+        "tests/scripts.sh"
+      ]
+    },
+    "version": "0.69.1",
+    "run": {
+      "target": ".",
+      "scan": {
+        "categories": [
+          "secrets",
+          "security"
+        ],
+        "code": true,
+        "dependencies": false,
+        "files_skipped_out_of_scope": 105
+      },
+      "repository": {
+        "url": "https://github.com/htcosta/quarkos-tst.git",
+        "branch": "main",
+        "revision": "b3044b08fd1c399e5f25fa82bad72c6d09c7424b",
+        "on_default_branch": true
+      },
+      "findings": {
+        "total": 11,
+        "by_category": {
+          "security": 11
+        },
+        "by_severity": {
+          "LOW": 5,
+          "MEDIUM": 6
+        }
+      },
+      "upload": {
+        "requested": false,
+        "performed": false,
+        "skip_reason": "no-credentials",
+        "findings_uploaded": 0,
+        "findings_total": 0,
+        "truncated": false,
+        "dep_vex_uploaded": 0
+      },
+      "dependencies": {
+        "requested": false,
+        "performed": false,
+        "skip_reason": "disabled",
+        "packages_submitted": 0,
+        "packages_correlated": 0,
+        "packages_uncorrelatable": 0,
+        "advisories": 0
+      }
+    },
+    "rule_findings": [
+      {
+        "id": "dockerfile-missing-user-instruction",
+        "count": 3,
+        "files_hit": 3
+      },
+      {
+        "id": "python-command-injection",
+        "count": 3,
+        "files_hit": 2
+      },
+      {
+        "id": "go-timing-attack-string-comparison",
+        "count": 2,
+        "files_hit": 2
+      },
+      {
+        "id": "python-xml-stdlib-parser-hardening",
+        "count": 2,
+        "files_hit": 1
+      },
+      {
+        "id": "python-timing-attack-string-comparison",
+        "count": 1,
+        "files_hit": 1
+      }
+    ],
+    "rule_tiers": [
+      {
+        "id": "python-path-traversal",
+        "regex_hits": 67650,
+        "ast_hits": 159242
+      },
+      {
+        "id": "python-sql-injection",
+        "regex_hits": 17369,
+        "ast_hits": 44556
+      },
+      {
+        "id": "python-command-injection",
+        "regex_hits": 13949,
+        "ast_hits": 30791,
+        "regex_only_patterns": 1
+      },
+      {
+        "id": "python-regex-dos",
+        "regex_hits": 6193,
+        "ast_hits": 13678
+      },
+      {
+        "id": "python-archive-extraction",
+        "regex_hits": 6109,
+        "ast_hits": 13640
+      },
+      {
+        "id": "bash-sensitive-data-exfiltration",
+        "regex_hits": 4046,
+        "ast_hits": 32,
+        "regex_only_patterns": 2
+      },
+      {
+        "id": "go-timing-attack-string-comparison",
+        "regex_hits": 3097,
+        "ast_hits": 3043,
+        "regex_only_patterns": 2
+      },
+      {
+        "id": "python-timing-attack-string-comparison",
+        "regex_hits": 1739,
+        "ast_hits": 177,
+        "regex_only_patterns": 2
+      },
+      {
+        "id": "python-weak-random",
+        "regex_hits": 1583,
+        "ast_hits": 1361
+      },
+      {
+        "id": "python-sensitive-attr-logging",
+        "regex_hits": 1206,
+        "ast_hits": 1588
+      },
+      {
+        "id": "python-hardcoded-credentials",
+        "regex_hits": 518,
+        "ast_hits": 110
+      },
+      {
+        "id": "python-cleartext-storage",
+        "regex_hits": 486,
+        "ast_hits": 184
+      },
+      {
+        "id": "go-path-traversal",
+        "regex_hits": 478,
+        "ast_hits": 0,
+        "regex_only_patterns": 12
+      },
+      {
+        "id": "go-sql-injection",
+        "regex_hits": 476,
+        "ast_hits": 384,
+        "regex_only_patterns": 1
+      },
+      {
+        "id": "go-hardcoded-credentials",
+        "regex_hits": 470,
+        "ast_hits": 168,
+        "regex_only_patterns": 1
+      },
+      {
+        "id": "go-sensitive-data-logging",
+        "regex_hits": 301,
+        "ast_hits": 210,
+        "regex_only_patterns": 7
+      },
+      {
+        "id": "python-flask-xss",
+        "regex_hits": 286,
+        "ast_hits": 172
+      },
+      {
+        "id": "python-ssrf-request",
+        "regex_hits": 286,
+        "ast_hits": 183
+      },
+      {
+        "id": "python-incomplete-url-substring-sanitization",
+        "regex_hits": 241,
+        "ast_hits": 25
+      },
+      {
+        "id": "bash-untrusted-command-execution",
+        "regex_hits": 234,
+        "ast_hits": 8,
+        "regex_only_patterns": 8
+      },
+      {
+        "id": "python-sensitive-data-logging",
+        "regex_hits": 219,
+        "ast_hits": 216
+      },
+      {
+        "id": "python-secret-in-process-argv",
+        "regex_hits": 116,
+        "ast_hits": 90
+      },
+      {
+        "id": "go-command-injection",
+        "regex_hits": 100,
+        "ast_hits": 48,
+        "regex_only_patterns": 2
+      },
+      {
+        "id": "go-unanchored-url-validation",
+        "regex_hits": 92,
+        "ast_hits": 2,
+        "regex_only_patterns": 2
+      },
+      {
+        "id": "python-weak-hash-security-use",
+        "regex_hits": 84,
+        "ast_hits": 100
+      },
+      {
+        "id": "python-header-injection",
+        "regex_hits": 78,
+        "ast_hits": 108
+      },
+      {
+        "id": "go-xss-response-writer",
+        "regex_hits": 69,
+        "ast_hits": 120,
+        "regex_only_patterns": 3
+      },
+      {
+        "id": "go-allocation-size-overflow",
+        "regex_hits": 64,
+        "ast_hits": 56
+      },
+      {
+        "id": "go-cleartext-storage",
+        "regex_hits": 48,
+        "ast_hits": 22
+      },
+      {
+        "id": "go-log-injection",
+        "regex_hits": 48,
+        "ast_hits": 0,
+        "regex_only_patterns": 5
+      },
+      {
+        "id": "go-stacktrace-exposure",
+        "regex_hits": 40,
+        "ast_hits": 40,
+        "regex_only_patterns": 1
+      },
+      {
+        "id": "bash-world-writable-permissions",
+        "regex_hits": 29,
+        "ast_hits": 19
+      },
+      {
+        "id": "python-nosql-injection",
+        "regex_hits": 28,
+        "ast_hits": 14
+      },
+      {
+        "id": "go-uncontrolled-allocation",
+        "regex_hits": 26,
+        "ast_hits": 26
+      },
+      {
+        "id": "go-email-injection",
+        "regex_hits": 22,
+        "ast_hits": 4,
+        "regex_only_patterns": 1
+      },
+      {
+        "id": "python-decompression-bomb",
+        "regex_hits": 21,
+        "ast_hits": 8
+      },
+      {
+        "id": "python-sensitive-data-exfiltration",
+        "regex_hits": 20,
+        "ast_hits": 10
+      },
+      {
+        "id": "python-path-containment-bypass",
+        "regex_hits": 18,
+        "ast_hits": 9
+      },
+      {
+        "id": "javascript-empty-password-json",
+        "regex_hits": 16,
+        "ast_hits": 67
+      },
+      {
+        "id": "python-unsafe-archive-extraction",
+        "regex_hits": 14,
+        "ast_hits": 10,
+        "regex_only_patterns": 1
+      },
+      {
+        "id": "python-disabled-cert-validation",
+        "regex_hits": 12,
+        "ast_hits": 12
+      },
+      {
+        "id": "go-reverse-shell",
+        "regex_hits": 10,
+        "ast_hits": 4,
+        "regex_only_patterns": 1
+      },
+      {
+        "id": "go-download-cradle",
+        "regex_hits": 8,
+        "ast_hits": 0,
+        "regex_only_patterns": 2
+      },
+      {
+        "id": "go-predictable-temp-path",
+        "regex_hits": 8,
+        "ast_hits": 5
+      },
+      {
+        "id": "python-xml-entity-expansion",
+        "regex_hits": 8,
+        "ast_hits": 4
+      },
+      {
+        "id": "bash-dangerous-rm-rf",
+        "regex_hits": 7,
+        "ast_hits": 31
+      },
+      {
+        "id": "python-weak-password-hash",
+        "regex_hits": 6,
+        "ast_hits": 4
+      },
+      {
+        "id": "python-weak-hash",
+        "regex_hits": 5,
+        "ast_hits": 10
+      },
+      {
+        "id": "python-xml-stdlib-parser-hardening",
+        "regex_hits": 4,
+        "ast_hits": 2
+      },
+      {
+        "id": "go-bad-redirect-check",
+        "regex_hits": 3,
+        "ast_hits": 3
+      },
+      {
+        "id": "go-sensitive-data-exfiltration",
+        "regex_hits": 2,
+        "ast_hits": 0,
+        "regex_only_patterns": 1
+      },
+      {
+        "id": "dockerfile-missing-user-instruction",
+        "regex_hits": 0,
+        "ast_hits": 0,
+        "unattributed": true
+      },
+      {
+        "id": "python-insecure-cookie",
+        "regex_hits": 0,
+        "ast_hits": 1024
+      }
+    ]
+  },
+  "file_hashes": {
+    "Containerfile": "a09582afdc7b47d3ac5692691095e527b79587bb1b6d4d581f61a5ba22241b36",
+    "build_files/build.sh": "72bbf894a001d48843c8689893b89e4a28664b57dab70bfab98a122d2feb4be8",
+    "installer/internal/engine/engine.go": "79df0ceae69fe9f3d7736bfb0b3892ebc18f73d971cf1728113ce8b54c008fda",
+    "installer/internal/ui/widgets.go": "efbe0ffd1bd80db126d990a6368d7a1ed7b9a7bac83681d8f60b87c485faaadb",
+    "installer/live/Containerfile": "22833b9ab6afe130993269c897a098d8614dc0d0c65f2d963502b2f422d241dd",
+    "installer/live/Containerfile.tools": "a1b2515d60ea9c7d828bf976ff29095cde1a213d36791f6b59282815a9bdb734",
+    "system_files/usr/bin/quarkos-mise": "5bb7b99c3d83562bc9c99e551b28d879f0631555184dc18a1a76eaf0c18ad782",
+    "system_files/usr/bin/quarkos-recipes": "b693abbed52aae4f74290fa74eb14bcbdd14eb5a3ac3ed8f6345c6f5a5b40343"
+  },
+  "root": "/mnt/host/ublue-workstation/ublue-workstation-sway"
+}

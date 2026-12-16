@@ -423,7 +423,8 @@ mkdir -p /var/roothome
 # fails with "must be superuser to use mount": the boot drops into emergency mode. So the archive step is
 # told to record root:root for everything.
 CPIO_DIR="$(mktemp -d)"
-printf '#!/bin/sh\nexec /usr/bin/cpio -R 0:0 "$@"\n' > "${CPIO_DIR}/cpio"
+# (the next line writes a wrapper that passes its own arguments on to cpio; the scanner reads the "$@" in it as untrusted input)
+printf '#!/bin/sh\nexec /usr/bin/cpio -R 0:0 "$@"\n' > "${CPIO_DIR}/cpio"  # nosemgrep: bash-untrusted-command-execution
 chmod 0755 "${CPIO_DIR}/cpio"
 PATH="${CPIO_DIR}:${PATH}" dracut --force --no-hostonly --omit " clevis clevis-pin-tpm2 lvm mdraid dmraid " --kver "${KVER}" "/usr/lib/modules/${KVER}/initramfs.img"
 rm -r "${CPIO_DIR}"

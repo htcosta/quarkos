@@ -12,3 +12,4 @@ design/brave/*.pem
 control/quarkos-control
 control/qc
 installer/live/quarkos-install
+.xgrep/
