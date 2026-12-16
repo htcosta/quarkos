@@ -118,13 +118,17 @@ run = "ci/run.sh test-go"
 description = "tests/scripts.sh and the recipes tests"
 run = "ci/run.sh test-scripts"
 
+[tasks."ci:tools"]
+description = "Fetch and verify the newest release of each command-line tool of the image, into tools-out/ (GITHUB_TOKEN avoids the 60 requests an hour limit)"
+run = "ci/run.sh tools"
+
 [tasks."ci:docs"]
 description = "The documentation site builds"
 run = "ci/run.sh docs"
 
 [tasks.verify]
 description = "The quick stages of the pipeline, each in the pipeline's Wolfi container on a clean checkout"
-run = ["ci/local.sh lint", "ci/local.sh secrets", "ci/local.sh sast", "ci/local.sh deps", "ci/local.sh test-go", "ci/local.sh test-scripts", "ci/local.sh docs"]
+run = ["ci/local.sh lint", "ci/local.sh secrets", "ci/local.sh sast", "ci/local.sh deps", "ci/local.sh test-go", "ci/local.sh test-scripts", "ci/local.sh docs", "ci/local.sh tools"]
 
 [tasks."verify:image"]
 description = "Build the image from a clean checkout, then scan it (syft, grype, grant), with the image's own audit in the build (about 15 minutes; PODMAN overrides the podman command)"

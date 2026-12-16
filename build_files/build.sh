@@ -181,34 +181,21 @@ dnf5 install -y --setopt=install_weak_deps=False \
     swtpm \
     virtiofsd
 
-# Shell and developer tooling. atuin, age, fzf, fd, ripgrep, grype, betterleaks (the MOTD's secrets scan), lazygit and restic are RPMs
-# (they used to be mise tools). helix-parsers are the prebuilt tree-sitter grammars (without them Helix has no syntax highlighting and
-# would need a C compiler and the network to build them). There is no C compiler, make or Rust in the image on purpose (owner's
+# Shell and developer tooling from Fedora: git, zsh and its plugins, jq, curl, unzip and the libraries. The command-line tools (grype, betterleaks, restic, atuin, age,
+# fzf, fd, ripgrep, eza, lazygit, btop, helix, starship, Yazi) are NOT Fedora packages: they come from their developers' own releases, verified before the build, and
+# are laid into the image below (build_files/tools/*.toml, build_files/fetch-tools.py). There is no C compiler, make or Rust in the image on purpose (owner's
 # decision 2026-12-11): nothing here builds from source. libatomic is the one runtime library of gcc that is still needed: the Node.js
 # binaries mise downloads link against libatomic.so.1 (without it node, and so every npm language server, fails to start). Language servers are not packages: Helix only has the client, the servers
 # come from mise (~/.config/mise/config.toml, which /etc/skel gives a new user; system_files/etc/skel/.config/mise/config.toml in this repo).
 dnf5 install -y --setopt=install_weak_deps=False \
     git-core \
-    helix \
-    helix-parsers \
     libatomic \
-    atuin \
-    age \
-    fzf \
-    fd-find \
-    ripgrep \
-    eza \
-    grype \
-    betterleaks \
-    lazygit \
-    restic \
     curl \
     jq \
     unzip \
     zsh \
     zsh-autosuggestions \
     zsh-syntax-highlighting \
-    btop \
     librsvg2-tools \
     nss-tools
 
@@ -267,32 +254,18 @@ for attempt in 1 2 3 4 5 6; do
     sleep 120
 done
 
-# starship (the prompt) and Yazi (the file manager): neither is in Fedora 45, and they are part of the base experience (the prompt of every
-# terminal, themed by quarkos-theme-switch), so they are baked in instead of installed per user by mise. Official release builds (static
-# musl, no dependence on Fedora's libraries), the version and the SHA-256 pinned here: a changed file fails the build. To update: change the
-# version, download the new file and put its SHA-256 here (GitHub shows it next to each release file); the edit is the review.
-STARSHIP_VERSION=v1.28.0
-STARSHIP_SHA256=fbb1a6b10f148b0cc7a174601430d0f29b80df2a115f2ab2cfc3b1c744df0e04
-YAZI_VERSION=v26.9.1
-YAZI_SHA256=9b9c39decccf8cb0ff53a7d637d38f8a79d93bbd0099f4ea9c619ef6bb392f5d
-curl -fsSL --retry 5 --retry-delay 10 -o /tmp/starship.tar.gz \
-    "https://github.com/starship/starship/releases/download/${STARSHIP_VERSION}/starship-x86_64-unknown-linux-musl.tar.gz"
-echo "${STARSHIP_SHA256}  /tmp/starship.tar.gz" | sha256sum -c -
-tar -xzf /tmp/starship.tar.gz --no-same-owner -C /usr/bin starship
-chmod 0755 /usr/bin/starship
-rm -f /tmp/starship.tar.gz
-curl -fsSL --retry 5 --retry-delay 10 -o /tmp/yazi.zip \
-    "https://github.com/sxyazi/yazi/releases/download/${YAZI_VERSION}/yazi-x86_64-unknown-linux-musl.zip"
-echo "${YAZI_SHA256}  /tmp/yazi.zip" | sha256sum -c -
-rm -rf /tmp/yazi-unpack && mkdir /tmp/yazi-unpack
-unzip -q /tmp/yazi.zip -d /tmp/yazi-unpack
-YAZI_DIR=/tmp/yazi-unpack/yazi-x86_64-unknown-linux-musl
-install -m 0755 "${YAZI_DIR}/yazi" "${YAZI_DIR}/ya" /usr/bin/
-install -Dm 0644 "${YAZI_DIR}/completions/_yazi" /usr/share/zsh/site-functions/_yazi
-install -Dm 0644 "${YAZI_DIR}/completions/_ya" /usr/share/zsh/site-functions/_ya
-install -Dm 0644 "${YAZI_DIR}/LICENSE" /usr/share/licenses/yazi/LICENSE
-rm -rf /tmp/yazi.zip /tmp/yazi-unpack
-starship --version && yazi --version && ya --version
+# The command-line tools: grype, betterleaks, restic, atuin, age, fzf, fd, ripgrep, eza, lazygit, btop, Helix, starship and Yazi, each from its developer's own
+# GitHub release. They were fetched and verified BEFORE this build (ci/stages/tools.sh runs build_files/fetch-tools.py; the checks per tool are in
+# build_files/tools/*.toml: a signature of the project where it publishes one, otherwise its checksum list, otherwise the SHA-256 that GitHub recorded) and
+# arrive as a ready file tree, with the zsh completions and licences. tools.lock.json says which version of each was taken and how it was checked.
+cp -a --no-preserve=ownership /ctx/tools_rootfs/usr/. /usr/
+install -Dm 0644 /ctx/tools_rootfs/tools.lock.json /usr/share/quarkos/tools.lock.json
+# every program must run here (static builds, or the libraries of this Fedora), and Helix must find its runtime folder
+for tool in grype betterleaks atuin age age-keygen fzf fd rg eza lazygit btop starship yazi ya; do
+    "${tool}" --version > /dev/null 2>&1 || "${tool}" version > /dev/null 2>&1 || { echo "${tool} does not run" >&2; exit 1; }
+done
+restic version > /dev/null
+case "$(hx --health 2>&1)" in *'/usr/lib64/helix/runtime'*) ;; *) echo "Helix does not find its runtime folder" >&2; exit 1 ;; esac
 
 
 # JetBrainsMono Nerd Font Mono, the font of the owner's terminal config. Fedora only packages the plain JetBrains Mono (no Nerd

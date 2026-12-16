@@ -3,6 +3,8 @@ FROM scratch AS ctx
 COPY build_files /
 COPY system_files /system_files
 COPY control /control
+# The command-line tools, fetched and verified before the build (ci/run.sh tools; mise run verify:image does it first): the folder tools-out/
+COPY tools-out /tools_rootfs
 
 # Plain Fedora bootc base (~540 packages). ublue's base-main was dropped: it adds ~900 packages
 # (firefox, ffmpeg, cups, sane, firewalld, distrobox...) that this machine does not use.

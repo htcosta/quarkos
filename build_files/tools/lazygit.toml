@@ -1,0 +1,15 @@
+# lazygit: a terminal interface for git (https://github.com/jesseduffield/lazygit).
+# Checked: the checksum list of the same release (not signed), and GitHub's recorded SHA-256.
+name = "lazygit"
+repo = "jesseduffield/lazygit"
+asset = "lazygit_{version}_linux_x86_64.tar.gz"
+check = "checksums"
+checksums = "checksums.txt"
+
+[[install]]
+from = "lazygit"
+to = "usr/bin/lazygit"
+mode = "0755"
+[[install]]
+from = "LICENSE"
+to = "usr/share/licenses/lazygit/LICENSE"

@@ -1,0 +1,15 @@
+# starship: the prompt (https://starship.rs). The musl build is static. Replaces the hand-pinned download in build.sh.
+# Checked: the .sha256 file of the same release, and GitHub's recorded SHA-256. Not signed.
+name = "starship"
+repo = "starship/starship"
+asset = "starship-x86_64-unknown-linux-musl.tar.gz"
+check = "sha256-file"
+
+[[install]]
+from = "starship"
+to = "usr/bin/starship"
+mode = "0755"
+[[install]]
+generate = ["{binary}", "completions", "zsh"]
+binary = "usr/bin/starship"
+to = "usr/share/zsh/site-functions/_starship"

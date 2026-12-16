@@ -16,9 +16,13 @@ base="${QUARKOS_CI_TMP:-${XDG_CACHE_HOME:-$HOME/.cache}/quarkos-ci}"  # not /tmp
 mkdir -p "$base/mise" "$base/out"
 tmp=$(mktemp -d "$base/run.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
+copy_back="${COPY_BACK:-}"   # paths of the clean checkout to copy into your working folder afterwards (the tools stage writes tools-out/ for the image build)
 git clone -q --local --no-hardlinks "$here" "$tmp/work"
 (cd "$here" && git ls-files -z --cached | tar --null -T - -cf - --ignore-failed-read 2> /dev/null) | tar -xf - -C "$tmp/work"
 image=${WOLFI:-$(cat "$here/ci/wolfi-image")}
 # PODMAN is the command of the person who runs this on their own machine (it may be several words), so it is not quoted
 # shellcheck disable=SC2086
-$podman run --rm -v "$tmp/work:/work:Z" -v "$base/mise:/opt/mise:Z" -w /work -e MISE_DATA_DIR=/opt/mise -e LC_ALL=C.UTF-8 "$image" sh -c 'apk add --no-cache bash > /dev/null && exec bash ci/run.sh "$@"' _ "$stage" "$@"  # nosemgrep: bash-untrusted-command-execution
+rc=0
+$podman run --rm -v "$tmp/work:/work:Z" -v "$base/mise:/opt/mise:Z" -w /work -e MISE_DATA_DIR=/opt/mise -e LC_ALL=C.UTF-8 -e GITHUB_TOKEN "$image" sh -c 'apk add --no-cache bash > /dev/null && exec bash ci/run.sh "$@"' _ "$stage" "$@" || rc=$?  # nosemgrep: bash-untrusted-command-execution
+for p in $copy_back; do rm -rf "${here:?}/$p"; [ -e "$tmp/work/$p" ] && cp -a "$tmp/work/$p" "$here/$p"; done
+exit $rc

@@ -1,0 +1,20 @@
+# restic: the backup program of the Backup section (https://restic.net).
+# Checked: SHA256SUMS is signed with the project's release key; the fingerprint below is the primary key that signs the releases (the key file itself is
+# served by restic.net and also by keys.openpgp.org). The release file is one bzip2-compressed program.
+name = "restic"
+repo = "restic/restic"
+asset = "restic_{version}_linux_amd64.bz2"
+check = "gpg"
+checksums = "SHA256SUMS"
+signature = "SHA256SUMS.asc"
+gpg_key = "https://restic.net/gpg-key-alex.asc"
+gpg_fingerprint = "CF8F18F2844575973F79D4E191A6868BD3F7A907"
+
+[[install]]
+from = "restic_*_linux_amd64"
+to = "usr/bin/restic"
+mode = "0755"
+[[install]]
+generate = ["{binary}", "generate", "--zsh-completion", "/dev/stdout"]
+binary = "usr/bin/restic"
+to = "usr/share/zsh/site-functions/_restic"

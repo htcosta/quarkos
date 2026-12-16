@@ -11,6 +11,12 @@
 commit=$(git rev-parse HEAD)
 tag="sha-${commit::8}"
 container_host
+# the tools the image installs: made by the tools stage (ci/stages/tools.sh); in the pipeline they arrive as ci-out/tools-out.tar
+if [ ! -d tools-out ]; then
+  [ -f "$CI_OUT/tools-out.tar" ] || { echo "tools-out/ is missing: run the tools stage first (ci/run.sh tools)"; exit 1; }
+  mkdir tools-out
+  tar -C tools-out -xf "$CI_OUT/tools-out.tar"
+fi
 
 build() {
   # the Fedora image this is built on: its digest goes into the image as a label, so the base-watch stage can tell when Fedora has published a newer one

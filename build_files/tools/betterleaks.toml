@@ -1,0 +1,17 @@
+# betterleaks: the secrets scanner of the MOTD (https://github.com/betterleaks/betterleaks).
+# Checked: the release's checksum list is signed (sigstore, keyless) by betterleaks' own release workflow.
+name = "betterleaks"
+repo = "betterleaks/betterleaks"
+asset = "betterleaks_{version}_linux_x64.tar.gz"
+check = "sigstore"
+checksums = "checksums.txt"
+bundle = "checksums.txt.sigstore.json"
+identity = '^https://github\.com/betterleaks/betterleaks/\.github/workflows/release\.yml@refs/tags/v.+$'
+
+[[install]]
+from = "betterleaks"
+to = "usr/bin/betterleaks"
+mode = "0755"
+[[install]]
+from = "LICENSE"
+to = "usr/share/licenses/betterleaks/LICENSE"

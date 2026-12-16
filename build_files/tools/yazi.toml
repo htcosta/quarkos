@@ -1,0 +1,24 @@
+# Yazi: the file manager (https://yazi-rs.github.io). The musl build is static. Replaces the hand-pinned download in build.sh.
+# Checked: GitHub's recorded SHA-256 only (the project publishes nothing else).
+name = "yazi"
+repo = "sxyazi/yazi"
+asset = "yazi-x86_64-unknown-linux-musl.zip"
+check = "github-digest"
+
+[[install]]
+from = "*/yazi"
+to = "usr/bin/yazi"
+mode = "0755"
+[[install]]
+from = "*/ya"
+to = "usr/bin/ya"
+mode = "0755"
+[[install]]
+from = "*/LICENSE"
+to = "usr/share/licenses/yazi/LICENSE"
+[[install]]
+from = "*/completions/_yazi"
+to = "usr/share/zsh/site-functions/_yazi"
+[[install]]
+from = "*/completions/_ya"
+to = "usr/share/zsh/site-functions/_ya"

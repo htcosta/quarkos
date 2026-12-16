@@ -198,7 +198,7 @@ done
 grep -q 'NO_AT_BRIDGE=1' "$ROOT/usr/bin/quarkos-sway-session" 2>/dev/null && grep -q 'NO_AT_BRIDGE=1' "$ROOT/usr/libexec/quarkos/quarkos-greeter-session" 2>/dev/null && ok "the session and the greeter switch the accessibility bridge off" || fail "NO_AT_BRIDGE=1 is missing from the session scripts"
 if rpm --root "${ROOT:-/}" -q passim > /dev/null 2>&1; then fail "package passim is in the image (it shares firmware metadata on the network)"; else ok "package passim is not in the image"; fi
 if rpm --root "${ROOT:-/}" -q fuzzel > /dev/null 2>&1; then fail "package fuzzel is in the image (there is no program launcher)"; else ok "package fuzzel is not in the image"; fi
-rpm --root "${ROOT:-/}" -q eza > /dev/null 2>&1 && ok "eza (the ls of the shell) is in the image" || fail "package eza is missing"
+[ -x "$ROOT/usr/bin/eza" ] && ok "eza (the ls of the shell) is in the image" || fail "eza is missing"
 grep -q '^alias ls="eza ' "$ROOT/etc/quarkos/zsh-aliases.zsh" 2>/dev/null && [ -r "$ROOT/usr/share/quarkos/eza/quarkos-dark.colors" ] && [ -r "$ROOT/usr/share/quarkos/eza/quarkos-light.colors" ] && ok "ls is eza, with a colour file for dark and for light" || fail "ls is not eza, or the eza colour files are missing"
 grep -q '^bindsym \$mod+Return exec brave-origin' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "Super+Return starts the browser" || fail "Super+Return does not start the browser"
 grep -q '"custom/control"' "$ROOT/usr/share/quarkos/sway/waybar-config.jsonc" 2>/dev/null && ok "the bar has the control center button" || fail "waybar has no control center button"
@@ -448,7 +448,17 @@ if [ "$STATIC" = 1 ]; then
 else
   [ "$(systemctl is-enabled quarkos-traffic.service 2>/dev/null)" != enabled ] && ok "the Traffic collector is not enabled at boot" || skip "the Traffic collector is enabled at boot (your choice in quarkos-control)"
 fi
-rpm --root "${ROOT:-/}" -q restic > /dev/null 2>&1 && ok "package restic is in the image (the Backup section)" || fail "restic is not in the image: the Backup section has nothing to run"
+[ -x "$ROOT/usr/bin/restic" ] && ok "restic is in the image (the Backup section)" || fail "restic is not in the image: the Backup section has nothing to run"
+# the command-line tools come from their developers' releases (build_files/tools), not from Fedora packages
+tools_missing=""
+for t in grype betterleaks restic atuin age age-keygen fzf fd rg eza lazygit btop starship yazi ya hx; do [ -x "$ROOT/usr/bin/$t" ] || tools_missing="$tools_missing $t"; done
+[ -z "$tools_missing" ] && ok "the 14 command-line tools (grype, betterleaks, restic, atuin, age, fzf, fd, ripgrep, eza, lazygit, btop, Helix, starship, Yazi) are in the image" || fail "command-line tools missing:$tools_missing"
+[ -d "$ROOT/usr/lib64/helix/runtime/grammars" ] && [ -d "$ROOT/usr/share/btop/themes" ] && ok "Helix has its runtime folder (grammars, queries, themes) and btop its themes" || fail "Helix has no runtime folder (no syntax highlighting), or btop has no themes"
+tools_lock="$ROOT/usr/share/quarkos/tools.lock.json"
+[ -s "$tools_lock" ] && [ "$(grep -c '"sha256"' "$tools_lock")" -eq 14 ] && ok "tools.lock.json lists the 14 tools with their versions and SHA-256" || fail "tools.lock.json is missing or does not list 14 tools"
+tools_rpm=""
+for t in grype betterleaks restic atuin age fzf fd-find ripgrep eza lazygit btop helix helix-parsers; do rpm --root "${ROOT:-/}" -q "$t" > /dev/null 2>&1 && tools_rpm="$tools_rpm $t"; done
+[ -z "$tools_rpm" ] && ok "none of those tools is also a Fedora package (two copies would hide which one runs)" || fail "Fedora packages of tools that come from their developers:$tools_rpm"
 
 section "Things a fresh install got wrong once (found by installing the image on an empty disk)"
 grep -q '^z /etc/nftables 0755' "$ROOT/usr/lib/tmpfiles.d/quarkos-perms.conf" 2>/dev/null && ok "/etc/nftables is made readable at every boot (the import left it 0700)" || fail "tmpfiles.d/quarkos-perms.conf does not fix the mode of /etc/nftables"

@@ -19,6 +19,9 @@ export TMPDIR="$tmp"
 echo "==> a clean checkout of the tracked files"
 git clone -q --local --no-hardlinks "$here" "$tmp/work"
 (cd "$here" && git ls-files -z --cached | tar --null -T - -cf - --ignore-failed-read 2> /dev/null) | tar -xf - -C "$tmp/work"
+echo "==> the tools of the image (newest release of each project, verified): needs network; GITHUB_TOKEN avoids GitHub's 60 requests an hour"
+COPY_BACK=tools-out "$here/ci/local.sh" tools
+rm -rf "$tmp/work/tools-out" && cp -a "$here/tools-out" "$tmp/work/tools-out"
 echo "==> build (the build runs the image audit and fails if a promised setting is missing)"
 flags=()
 [ "${NO_CACHE:-1}" = 1 ] && flags+=(--no-cache)

@@ -7,7 +7,7 @@
 # State: ~/.local/state/quarkos/motd, written twice per run. First the quick facts (disk, os, package counts), so the MOTD has
 # something to show minutes after login; then, when the slow scans (grype, betterleaks) have finished, the complete file. Same hybrid
 # format as the dotfiles: key=value lines, a blank line, then [section] blocks with the incident details.
-# Scanners that are not installed (grype, betterleaks; both are RPMs of the image) are recorded as unavailable.
+# Scanners that are not installed (grype, betterleaks; both are in the image, from their developers' releases: /usr/share/quarkos/tools.lock.json) are recorded as unavailable.
 # QUARKOS_MOTD_STATE and QUARKOS_OS_STATUS override the paths (used by the tests).
 set -uo pipefail
 

@@ -1,0 +1,23 @@
+# age: file encryption (https://github.com/FiloSottile/age). age, age-keygen and age-inspect; the plugins (age-plugin-*) are not installed.
+# Checked: GitHub's recorded SHA-256 only. The release has a .proof file (a transparency-log proof) that is not checked yet.
+# Note: 1.4.0 and later warn on legacy X25519 keys and make age-keygen create post-quantum keys by default (Fedora has 1.3.2).
+name = "age"
+repo = "FiloSottile/age"
+asset = "age-{tag}-linux-amd64.tar.gz"
+check = "github-digest"
+
+[[install]]
+from = "age/age"
+to = "usr/bin/age"
+mode = "0755"
+[[install]]
+from = "age/age-keygen"
+to = "usr/bin/age-keygen"
+mode = "0755"
+[[install]]
+from = "age/age-inspect"
+to = "usr/bin/age-inspect"
+mode = "0755"
+[[install]]
+from = "age/LICENSE"
+to = "usr/share/licenses/age/LICENSE"

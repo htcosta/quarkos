@@ -14,3 +14,4 @@ control/qc
 installer/live/quarkos-install
 .xgrep/
 ci-out/
+tools-out/

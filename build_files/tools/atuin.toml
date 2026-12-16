@@ -1,0 +1,18 @@
+# atuin: shell history in a database (https://github.com/atuinsh/atuin). The musl build is static. Only the client: the release also has a server build.
+# Checked: the .sha256 file of the same release, and GitHub's recorded SHA-256. Not signed.
+name = "atuin"
+repo = "atuinsh/atuin"
+asset = "atuin-x86_64-unknown-linux-musl.tar.gz"
+check = "sha256-file"
+
+[[install]]
+from = "*/atuin"
+to = "usr/bin/atuin"
+mode = "0755"
+[[install]]
+from = "*/LICENSE"
+to = "usr/share/licenses/atuin/LICENSE"
+[[install]]
+generate = ["{binary}", "gen-completions", "--shell", "zsh"]
+binary = "usr/bin/atuin"
+to = "usr/share/zsh/site-functions/_atuin"

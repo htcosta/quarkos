@@ -6,4 +6,5 @@
 . "$(dirname "$0")/../lib.sh"
 gate scripts bash tests/scripts.sh
 gate recipes bash -c 'python3 tests/recipes_test.py > /dev/null'
+gate fetch-tools bash -c 'python3 tests/fetch_tools_test.py > /dev/null'
 finish
