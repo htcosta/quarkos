@@ -24,7 +24,8 @@ permissions:
 
 # The GitHub-hosted machine is a VM that GitHub provides (only its kernel and disk are used); everything that runs for the build runs inside a Wolfi container
 # (Chainguard's glibc "undistro"), with buildah and skopeo from Wolfi and no Ubuntu userland. The container is privileged because it builds a container image
-# (the image's build runs rpm, dnf, depmod and the audit as root), and it keeps its image storage on the VM's own disk (/mnt) so that overlayfs works.
+# (the image's build runs rpm, dnf, depmod and the audit as root), and it keeps its image storage on the VM's second disk (/mnt, the only host folder that is
+# mounted into the container) so that overlayfs works and the root disk is not filled.
 concurrency:
   group: build
   cancel-in-progress: true
@@ -40,26 +41,25 @@ jobs:
       image: cgr.dev/chainguard/wolfi-base:latest
       options: --privileged
       volumes:
-        - /:/host
+        - /mnt:/mnt
     steps:
       - name: Tools (Wolfi packages)
         run: apk add --no-cache bash buildah skopeo git curl ca-certificates-bundle
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Free disk space on the VM (the build needs about 20 GB) and set up the image storage there
+      - name: Set up the image storage on the VM's second disk (/mnt has about 60 GB free, the root disk only about 14 GB)
         run: |
-          rm -rf /host/usr/share/dotnet /host/usr/local/lib/android /host/opt/ghc /host/opt/hostedtoolcache/CodeQL
-          mkdir -p /host/mnt/ctr /etc/containers
+          mkdir -p /mnt/ctr /etc/containers
           cat > /etc/containers/storage.conf <<'CONF'
           [storage]
           driver = "overlay"
-          graphroot = "/host/mnt/ctr/storage"
+          graphroot = "/mnt/ctr/storage"
           runroot = "/run/containers/storage"
           CONF
           # the build host pulls the Fedora base image: the signature policy of the quarkos image is for machines, not for this
           echo '{"default":[{"type":"insecureAcceptAnything"}]}' > /etc/containers/policy.json
-          df -h /host /host/mnt
+          df -h /mnt
 
       - name: Build the image (the build runs the audit and fails if a promised setting is missing)
         run: buildah build --isolation chroot --no-cache -t "$IMAGE:sway" -f Containerfile .
