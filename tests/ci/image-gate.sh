@@ -21,6 +21,21 @@ print("  with a fix / without:", sum(fixed(m) for m in ms), "/", sum(not fixed(m
 print("  by kind:", dict(collections.Counter(m["artifact"]["type"] for m in ms)), "(linux-kernel = NVD version-range matches of old CVEs with no fix data)")
 PY
 grype "$ref" --only-fixed -o table --fail-on critical
+# The kernel exceptions in .grype.yaml are valid for a kernel that has the upstream fixes (the newest of them is in 6.7.12) and for blocked modules
+for m in smc rose jfs; do
+  grep -q "^install $m /bin/false" system_files/usr/lib/modprobe.d/quarkos-blacklist.conf \
+    || { echo "the module $m is no longer blocked, and .grype.yaml accepts its kernel findings because it is: unblock it only after removing those lines"; exit 1; }
+done
+python3 - "${GRYPE_JSON:-/tmp/grype.json}" <<'PY'
+import json, re, sys
+vs = {m["artifact"]["version"] for m in json.load(open(sys.argv[1]))["matches"] if m["artifact"]["type"] == "linux-kernel"}
+for v in vs:
+    n = tuple(int(x) for x in re.match(r"(\d+)\.(\d+)(?:\.(\d+))?", v).groups(default="0"))
+    if n < (6, 7, 12):
+        print("kernel %s is older than 6.7.12: the kernel exceptions in .grype.yaml do not hold" % v)
+        sys.exit(1)
+print("kernel", ", ".join(sorted(vs)) or "(no kernel finding left to check)", ": newer than every fix the exceptions rely on (6.7.12)")
+PY
 # A High (or Critical) vulnerability that has a fix, in a Fedora package: the fix is a newer package, which the next build brings in, so it is not accepted
 python3 - "${GRYPE_JSON:-/tmp/grype.json}" <<'PY'
 import json, sys

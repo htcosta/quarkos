@@ -60,7 +60,7 @@ The actions in the workflows are pinned by commit hash (the version tag is in a 
 ## Why the Security tab shows more than the gate stops
 
 The Security tab receives **every** finding (about 170 on the first published image), the gate only the ones that can be acted on. Of those 170: 99 are Go libraries inside the binaries of Fedora's `restic`, `grype` and `betterleaks` (the section below), 67 are matches of old kernel CVEs by version number, and 7 are Fedora packages. `image-gate.sh` prints the same numbers by severity, by fix and by kind.
-The kernel matches come from the version range that the vulnerability database gives for each old CVE, not from a fix that is missing: all 67 are from 2023 or earlier, none has fix data, and the kernel is 7.3.9.
+The kernel matches come from the version range that the vulnerability database gives for each old CVE, not from a fix that is missing. Each of the 67 was reviewed: 60 do not apply to this kernel and are listed with the reason in `.grype.yaml`, 7 are real or open and stay visible ([Kernel findings of the image scan](/admin/hardening/kernel-findings/)).
 
 ## Known findings that the gate accepts
 

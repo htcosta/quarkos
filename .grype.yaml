@@ -68,3 +68,194 @@ ignore:
     package:
       name: libpcap
       type: rpm
+
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------
+# The kernel, matched as a file. grype reads the version of vmlinuz (7.3.9) and compares it with the version ranges that the NVD gives for the upstream Linux kernel.
+# 61 of the 67 matches have a range with NO upper bound (the NVD lists "all versions"), the rest only a lower bound: the match says nothing about a missing fix.
+# Each of the 67 was reviewed on 2026-12-16 (docs: Admin guide, "Kernel findings of the image scan"). The ones below are not a problem for this kernel, with the reason:
+#   fixed upstream  the fix is in kernel 6.7.12 or earlier (Debian's security tracker, source package linux, unstable); the guard in tests/ci/image-gate.sh fails if the
+#                   kernel in the image is older than that
+#   not affected    the bug is not in the mainline code (or was never in a released kernel)
+#   module blocked  the module is blocked by quarkos-blacklist.conf (the gate checks that it still is)
+#   not on x86      the driver is for another architecture, or comes from a patch that Fedora does not carry
+# The 7 that are real or open upstream stay visible and are not listed here.
+  - vulnerability: CVE-2016-0774
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 3.16.2 (Debian linux source package, unstable)
+  - vulnerability: CVE-2016-3695
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 4.5.1 (Debian linux source package, unstable)
+  - vulnerability: CVE-2016-3699
+    package:
+      type: linux-kernel   # not affected: Debian unstable: not affected (the bug is not in the mainline code, or was never in a released kernel)
+  - vulnerability: CVE-2017-1000255
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 4.13.4 (Debian linux source package, unstable)
+  - vulnerability: CVE-2017-1000377
+    package:
+      type: linux-kernel   # not on x86 / not in Fedora: PaX/grsecurity patch only, not in the mainline or Fedora kernel
+  - vulnerability: CVE-2017-6264
+    package:
+      type: linux-kernel   # not on x86 / not in Fedora: the NVIDIA Tegra driver (ARM); CONFIG_ARCH_TEGRA does not exist on x86_64
+  - vulnerability: CVE-2018-10840
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 4.17.3 (Debian linux source package, unstable)
+  - vulnerability: CVE-2018-10876
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 4.17.3 (Debian linux source package, unstable)
+  - vulnerability: CVE-2018-10882
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 4.17.3 (Debian linux source package, unstable)
+  - vulnerability: CVE-2018-10902
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 4.17.15 (Debian linux source package, unstable)
+  - vulnerability: CVE-2018-14625
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 4.19.9 (Debian linux source package, unstable)
+  - vulnerability: CVE-2018-6559
+    package:
+      type: linux-kernel   # not affected: Debian unstable: not affected (the bug is not in the mainline code, or was never in a released kernel)
+  - vulnerability: CVE-2019-3016
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 5.4.19 (Debian linux source package, unstable)
+  - vulnerability: CVE-2019-3819
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 4.19.20 (Debian linux source package, unstable)
+  - vulnerability: CVE-2019-3887
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 4.19.37 (Debian linux source package, unstable)
+  - vulnerability: CVE-2020-10742
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 3.16.2 (Debian linux source package, unstable)
+  - vulnerability: CVE-2020-16119
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 5.14.6 (Debian linux source package, unstable)
+  - vulnerability: CVE-2020-1749
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 5.4.6 (Debian linux source package, unstable)
+  - vulnerability: CVE-2020-8834
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 4.18.6 (Debian linux source package, unstable)
+  - vulnerability: CVE-2021-20194
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 5.10.19 (Debian linux source package, unstable)
+  - vulnerability: CVE-2021-20265
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 4.4.4 (Debian linux source package, unstable)
+  - vulnerability: CVE-2021-3564
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 5.10.46 (Debian linux source package, unstable)
+  - vulnerability: CVE-2021-3759
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 5.15.3 (Debian linux source package, unstable)
+  - vulnerability: CVE-2021-4218
+    package:
+      type: linux-kernel   # not affected: Debian unstable: not affected (the bug is not in the mainline code, or was never in a released kernel)
+  - vulnerability: CVE-2022-0286
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 5.14.6 (Debian linux source package, unstable)
+  - vulnerability: CVE-2022-0400
+    package:
+      type: linux-kernel   # module blocked: the smc module is blocked (install smc /bin/false in quarkos-blacklist.conf); not fixed upstream
+  - vulnerability: CVE-2022-1247
+    package:
+      type: linux-kernel   # module blocked: the rose module is blocked (install rose /bin/false); not fixed upstream
+  - vulnerability: CVE-2022-2308
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.0.2 (Debian linux source package, unstable)
+  - vulnerability: CVE-2022-2663
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.0.2 (Debian linux source package, unstable)
+  - vulnerability: CVE-2022-3435
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.0.12 (Debian linux source package, unstable)
+  - vulnerability: CVE-2022-3523
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.1.4 (Debian linux source package, unstable)
+  - vulnerability: CVE-2022-3567
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.1.4 (Debian linux source package, unstable)
+  - vulnerability: CVE-2022-3619
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.0.8 (Debian linux source package, unstable)
+  - vulnerability: CVE-2022-3621
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.0.2 (Debian linux source package, unstable)
+  - vulnerability: CVE-2022-3624
+    package:
+      type: linux-kernel   # not affected: Debian unstable: not affected (the bug is not in the mainline code, or was never in a released kernel)
+  - vulnerability: CVE-2022-3629
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 5.19.6 (Debian linux source package, unstable)
+  - vulnerability: CVE-2022-3630
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 5.19.6 (Debian linux source package, unstable)
+  - vulnerability: CVE-2022-3633
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 5.19.6 (Debian linux source package, unstable)
+  - vulnerability: CVE-2022-3636
+    package:
+      type: linux-kernel   # not affected: Debian unstable: not affected (the bug is not in the mainline code, or was never in a released kernel)
+  - vulnerability: CVE-2022-36402
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.4.13 (Debian linux source package, unstable)
+  - vulnerability: CVE-2022-3646
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.0.2 (Debian linux source package, unstable)
+  - vulnerability: CVE-2022-38096
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.7.12 (Debian linux source package, unstable)
+  - vulnerability: CVE-2022-42895
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.0.7 (Debian linux source package, unstable)
+  - vulnerability: CVE-2022-4382
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.1.8 (Debian linux source package, unstable)
+  - vulnerability: CVE-2023-1073
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.1.11 (Debian linux source package, unstable)
+  - vulnerability: CVE-2023-1074
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.1.11 (Debian linux source package, unstable)
+  - vulnerability: CVE-2023-1075
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.1.11 (Debian linux source package, unstable)
+  - vulnerability: CVE-2023-1076
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.1.20 (Debian linux source package, unstable)
+  - vulnerability: CVE-2023-2898
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.4.4 (Debian linux source package, unstable)
+  - vulnerability: CVE-2023-3397
+    package:
+      type: linux-kernel   # module blocked: the jfs module is blocked (install jfs /bin/false); not fixed upstream
+  - vulnerability: CVE-2023-3772
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.4.13 (Debian linux source package, unstable)
+  - vulnerability: CVE-2023-3773
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.4.13 (Debian linux source package, unstable)
+  - vulnerability: CVE-2023-39179
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.5.3 (Debian linux source package, unstable)
+  - vulnerability: CVE-2023-39180
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.5.3 (Debian linux source package, unstable)
+  - vulnerability: CVE-2023-4155
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.4.11 (Debian linux source package, unstable)
+  - vulnerability: CVE-2023-52904
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.1.7 (Debian linux source package, unstable)
+  - vulnerability: CVE-2023-6176
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.5.6 (Debian linux source package, unstable)
+  - vulnerability: CVE-2023-6535
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.6.15 (Debian linux source package, unstable)
+  - vulnerability: CVE-2023-6610
+    package:
+      type: linux-kernel   # fixed upstream: fixed upstream in kernel 6.6.13 (Debian linux source package, unstable)
+  - vulnerability: CVE-2023-6679
+    package:
+      type: linux-kernel   # not affected: Debian unstable: not affected (the bug is not in the mainline code, or was never in a released kernel)
