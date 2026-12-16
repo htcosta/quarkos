@@ -1,5 +1,7 @@
 #!/bin/bash
 # Known vulnerabilities in a built image (grype). A critical one that has a fix fails, except the findings listed in .grype.yaml.
+# What fails the gate: a Critical vulnerability with a fix anywhere in the image, and a High one with a fix in a Fedora (rpm) package. What does not: a vulnerability with
+# no fix, and (until the tools move to upstream builds) the findings listed in .grype.yaml.
 # usage: image-gate.sh IMAGE-REFERENCE   (registry:ghcr.io/..@sha256:..., oci-archive:file.tar, docker-archive:file.tar, ...)
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
@@ -19,4 +21,17 @@ print("  with a fix / without:", sum(fixed(m) for m in ms), "/", sum(not fixed(m
 print("  by kind:", dict(collections.Counter(m["artifact"]["type"] for m in ms)), "(linux-kernel = NVD version-range matches of old CVEs with no fix data)")
 PY
 grype "$ref" --only-fixed -o table --fail-on critical
+# A High (or Critical) vulnerability that has a fix, in a Fedora package: the fix is a newer package, which the next build brings in, so it is not accepted
+python3 - "${GRYPE_JSON:-/tmp/grype.json}" <<'PY'
+import json, sys
+bad = [m for m in json.load(open(sys.argv[1]))["matches"]
+       if m["artifact"]["type"] == "rpm" and m["vulnerability"]["severity"] in ("High", "Critical")
+       and m["vulnerability"].get("fix", {}).get("state") == "fixed"]
+for m in bad:
+    print("  %s %s in %s %s, fixed in %s" % (m["vulnerability"]["severity"], m["vulnerability"]["id"], m["artifact"]["name"], m["artifact"]["version"], ", ".join(m["vulnerability"]["fix"].get("versions") or ["?"])))
+if bad:
+    print("%d High or Critical vulnerabilities in Fedora packages have a fix: rebuild with the updated packages (or list a false positive in .grype.yaml with the reason)" % len(bad))
+    sys.exit(1)
+print("no High or Critical vulnerability with a fix in a Fedora package")
+PY
 echo "image-gate: ok"

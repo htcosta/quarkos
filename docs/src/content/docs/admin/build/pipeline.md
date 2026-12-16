@@ -16,7 +16,7 @@ The image is built, tested and released by GitHub Actions (`.github/workflows/pi
 | **test-scripts** | `tests/scripts.sh` (the shell scripts in `system_files`, against fake programs) and `tests/recipes_test.py` | a check fails |
 | **docs** | the documentation site builds: no broken link, no missing page | the build fails |
 | **build** | builds the image with buildah. The build itself runs the image audit (`quarkos-audit --static`) and `bootc container lint`, and fails if a promised setting is missing. Pushes the **candidate** `:sha-<commit>`; a pull request builds and pushes nothing | the build or its audit fails |
-| **image-gate** | **grype** on the pushed candidate (the findings go to the Security tab), and `quarkos-audit --static` run again on what was pushed | a **critical vulnerability that has a fix**; an audit failure |
+| **image-gate** | **grype** on the pushed candidate (every finding goes to the Security tab), and `quarkos-audit --static` run again on what was pushed | a **critical** vulnerability that has a fix; a **High** one that has a fix in a **Fedora package** (the fix is a newer package, which the next build brings in); an audit failure. A vulnerability with no fix does not stop it |
 | **release** | only on `main`, only when every stage above passed: signs the candidate with cosign, checks the signature the way a machine does, **then** moves `sway` and `v<date>-<commit>` to it and publishes a GitHub release with the digest, the check command and the changes | no signing key; the signature does not verify |
 
 The tag `sway` therefore never points at an image that was not tested and signed. The pipeline also runs every Monday, to pick up the Fedora updates of the release in use, and by hand (`workflow_dispatch`).
@@ -56,6 +56,11 @@ On a machine with its own podman set-up, `PODMAN` overrides the command (`PODMAN
 
 The scanners: **grype** (the image), **osv-scanner** (the Go modules and the documentation lock file), **gitleaks** (secrets in the history), **zizmor** (security problems in the workflows), **xgrep** (a Semgrep-compatible code scanner from Mondoo, built-in rules, no account and no upload; a HIGH or CRITICAL finding fails, a false positive gets an inline `# nosemgrep: <rule>`), **hadolint** and **shellcheck**, and **cnspec** for a report on the built image.
 The actions in the workflows are pinned by commit hash (the version tag is in a comment, and Dependabot updates both).
+
+## Why the Security tab shows more than the gate stops
+
+The Security tab receives **every** finding (about 170 on the first published image), the gate only the ones that can be acted on. Of those 170: 99 are Go libraries inside the binaries of Fedora's `restic`, `grype` and `betterleaks` (the section below), 67 are matches of old kernel CVEs by version number, and 7 are Fedora packages. `image-gate.sh` prints the same numbers by severity, by fix and by kind.
+The kernel matches come from the version range that the vulnerability database gives for each old CVE, not from a fix that is missing: all 67 are from 2023 or earlier, none has fix data, and the kernel is 7.3.9.
 
 ## Known findings that the gate accepts
 
