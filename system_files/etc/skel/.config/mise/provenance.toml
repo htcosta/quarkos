@@ -4,11 +4,11 @@
 #   checksum  a SHA-256 pinned in the lock file (from the publisher's checksum file or computed when the lock was made): the same bytes every time, nothing proves who published them
 #   none      no artifact hash: the integrity comes from the language ecosystem (npm, uv and Go dependency graphs pinned with hashes next to the lock file)
 # A tool not listed below needs the default. A new tool that is weaker than that is not accepted into the lock, so it cannot be installed, until you list it here on purpose.
-# State of the starting tools when this file was written (mise 2026.12.7, linux-x64).
+# State of the starting tools when this file was written (mise 2026.12.10, linux-x64).
 default = "signed"
 
 [tools]
-# signed by the publisher, nothing to list: openbao, talosctl (cosign)
+# signed by the publisher, nothing to list: sofka (GitHub attestation), fnox (packslip: the publisher signs the release manifest), yq (cosign)
 
 # checksum only: the upstream project publishes no signature mise can verify
 "kubectl" = { min = "checksum", why = "dl.k8s.io publishes SHA-256 hashes (the registry lists cosign, mise did not record it in the lock)" }

@@ -25,11 +25,11 @@ the way it is verified. quarkos makes that verification something you can read, 
 
 | File | Who writes it | What it is |
 |---|---|---|
-| `config.toml` | you | the tool list (`talosctl = "latest"`, ...) |
+| `config.toml` | you | the tool list (`kubectl = "latest"`, ...) |
 | `mise.lock` (and `locks/` once a Python or npm tool is added) | `quarkos-mise lock` | exact versions, checksums, download URLs and how each was verified; `locks/` holds the pinned dependency graphs of the npm and Python tools |
 | `provenance.toml` | you | the policy: the minimum verification each tool must have |
 
-A new account gets all three from `/etc/skel`, with a lock for the **4 starting tools**: `talosctl`, `kubectl`, `openbao` and `sofka`. `mise install` works at once.
+A new account gets all three from `/etc/skel`, with a lock for the **4 starting tools**: `kubectl`, `sofka`, `fnox` and `yq`. `mise install` works at once.
 
 ## What is global and what belongs to a project
 
@@ -52,7 +52,7 @@ mise records, for each locked tool, how its download was verified. `quarkos-mise
 
 | Level | Meaning | Starting tools |
 |---|---|---|
-| **signed** | a signature or attestation that mise verified (cosign, minisign, SLSA, GitHub attestations) | `sofka`, `openbao`, `talosctl` |
+| **signed** | a signature or attestation that mise verified (cosign, minisign, SLSA, GitHub attestations, or a manifest that the publisher signed with packslip) | `sofka` (GitHub attestation), `fnox` (packslip), `yq` (cosign) |
 | **checksum** | a SHA-256 in the lock, from the release or computed when it was locked | `kubectl` |
 | **none** | no check on the download itself; the ecosystem's own dependency graph is pinned by hash | none of the starting tools (`ansible`, `gopls` and the npm language servers are of this kind, in a project) |
 

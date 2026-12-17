@@ -5,8 +5,8 @@
 # To update: `quarkos-mise lock --bump` (it moves "latest" to the newest version that is at least 7 days old and checks every tool against provenance.toml; a tool weaker than the policy allows
 # is not accepted and the lock stays as it was), read what changed, `mise install`. A new tool: add it here, add it to provenance.toml if it is not signed, `quarkos-mise lock`, `mise install`.
 #
-# This list is small on purpose: the tools you use in every folder, whatever the project, and that have no language runtime behind them. starship and Yazi are NOT here: they are part of the image
-# (build_files/build.sh, pinned and checksum verified). Everything else belongs to the project that needs it, in the project's own mise.toml (it needs `mise trust`, waits for the same
+# This list is small on purpose: the tools you use in every folder, whatever the project, and that have no language runtime behind them. The command-line tools (starship, Yazi, ripgrep, fzf, restic and the others) are NOT here: they are part of the image
+# (build_files/tools, each from its developer's release, verified when the image is built). Everything else belongs to the project that needs it, in the project's own mise.toml (it needs `mise trust`, waits for the same
 # 7 day rule and gets its own mise.lock), for example:
 #
 #   [tools]
@@ -21,7 +21,7 @@
 #
 # Helix finds a language server only where its folder has the tool on the PATH, so open the project folder (hx --health <language> shows what it finds).
 [tools]
-talosctl = "latest"
 kubectl = "latest"
-openbao = "latest"
 sofka = "latest"
+fnox = "latest"
+yq = "latest"

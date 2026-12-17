@@ -8,7 +8,7 @@
 
 mise installs the global tools only from the lock file (locked = true in /etc/mise/config.toml), so a tool gets installed only after `quarkos-mise lock` accepted it.
 Policy file: ~/.config/mise/provenance.toml (yours, from /etc/skel). Levels, strongest first:
-  signed    a publisher signature or GitHub attestation that mise verified (cosign, minisign, slsa, github-attestations)
+  signed    a publisher signature or GitHub attestation that mise verified (cosign, minisign, slsa, github-attestations, or a packslip manifest signed by the publisher)
   checksum  a SHA-256 in the lock file (from the publisher's checksum file or computed when the lock was made): the same bytes every time, but nothing proves who published them
   none      no artifact hash: the integrity comes from the language ecosystem (npm, uv and Go dependency graphs pinned with hashes next to the lock file)
 """
@@ -31,7 +31,7 @@ SIGNED = {"cosign", "minisign", "slsa", "github-attestations", "github-attestati
 
 def level(provenance):
     p = (provenance or "none").strip().lower()
-    if p in SIGNED or p.startswith("slsa") or p.startswith("cosign"):
+    if p in SIGNED or p.startswith("slsa") or p.startswith("cosign") or p.startswith("packslip"):
         return "signed"
     if "checksum" in p:
         return "checksum"
@@ -70,10 +70,29 @@ def entries(target):
     return data
 
 
+def signers(target):
+    """tool -> signer, from the lock file. A tool installed by the packslip backend (the publisher signs a manifest and mise verifies it) is recorded there as `signer`,
+    while `mise lock --check` still calls it "checksum only"."""
+    path = LOCK if target is None else os.path.join(target, "mise.lock")
+    try:
+        with open(path, "rb") as f:
+            d = tomllib.load(f)
+    except (OSError, tomllib.TOMLDecodeError):
+        return {}
+    found = {}
+    for tool, v in (d.get("tools") or {}).items():
+        for e in (v if isinstance(v, list) else [v]):
+            for key, plat in e.items():
+                if key.startswith("platforms") and isinstance(plat, dict) and plat.get("signer"):
+                    found[tool] = plat["signer"]
+    return found
+
+
 def audit(target=None, quiet=False):
     pol = load_policy()
     bad = 0
     rows = []
+    signed_by = signers(target)
     for e in entries(target):
         problems = e.get("problems") or []
         tool = e.get("tool")
@@ -81,13 +100,16 @@ def audit(target=None, quiet=False):
             bad += 1
             rows.append(("-", "-", "-", "-", "-", "FAIL " + "; ".join(problems)))
             continue
-        lv = level(e.get("provenance"))
+        prov = e.get("provenance")
+        if level(prov) != "signed" and tool in signed_by:
+            prov = "packslip (signer " + signed_by[tool].split(":", 1)[-1].split("/.github")[0].replace("https://", "") + ")"
+        lv = level(prov)
         rule = pol["tools"].get(tool, {"min": pol["default"], "why": ""})
         ok = RANK[lv] >= RANK[rule["min"]] and not problems
         if not ok:
             bad += 1
         note = ("; ".join(problems)) if problems else rule["why"]
-        rows.append((tool, e.get("version") or "", e.get("provenance") or "none", lv, rule["min"], ("ok" if ok else "FAIL") + ((" " + note) if note else "")))
+        rows.append((tool, e.get("version") or "", prov or "none", lv, rule["min"], ("ok" if ok else "FAIL") + ((" " + note) if note else "")))
     if not quiet or bad:
         w = [max(len(str(r[i])) for r in rows + [("tool", "version", "provenance", "level", "needs", "")]) for i in range(5)]
         print("policy: %s (default: %s)" % (pol["source"], pol["default"]))
