@@ -162,7 +162,7 @@ func (e *Engine) readImageInfo(dir string) error {
 	return nil
 }
 
-// DisplayName is the image's name as a person reads it: "localhost/quarkos:latest" is "quarkos".
+// DisplayName is the image's name as a person reads it: "localhost/quarkos:dev" is "quarkos".
 // The registry, the path and the tag are how the image is stored and tagged here, not something to
 // choose between.
 func DisplayName(ref string) string {
@@ -540,7 +540,7 @@ func memTotal() uint64 {
 func (e *Engine) imageRef() string {
 	n := e.st.imageName
 	if n == "" || strings.ContainsAny(n, " \t") {
-		return "localhost/quarkos:latest"
+		return "localhost/quarkos:dev"
 	}
 	if !strings.Contains(n, "/") {
 		n = "localhost/" + n // what podman calls an image that has no registry

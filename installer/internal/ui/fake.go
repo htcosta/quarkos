@@ -102,7 +102,7 @@ func (f *Fake) Install(ctx context.Context, a answers.Answers, progress func(Pro
 			return engine.Result{}, fmt.Errorf("%s: bootc: error: No space left on device", n)
 		}
 	}
-	res := engine.Result{Image: "localhost/quarkos:latest"}
+	res := engine.Result{Image: "localhost/quarkos:dev"}
 	if a.Encryption.RecoveryKey {
 		res.RecoveryKey = "6C5V-DKH7-CN3R-7SWU-NB9G-4XG6-4S29-5N2R"
 	}

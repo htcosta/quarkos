@@ -1,17 +1,14 @@
 #!/bin/bash
-# Did Fedora publish something new? Two questions, answered in ci-out/base-watch.env for the
-# pipeline to act on:
-#   REBUILD=1        the Fedora image this repository builds on (the FROM line of the Containerfile)
-#     is not the one the published image was built from: build again
+# Did Fedora release a new version? Answered in ci-out/base-watch.env for the workflow to act on:
 #   NEW_RELEASE=N    a newer Fedora release than the one in the Containerfile is RELEASED (Bodhi
-#     says `current`; a tag that is only built from the development branch does not count): a person
-#     decides when to move (the Containerfile says how); N is its number
-#   IMAGE            the published repository, e.g. ghcr.io/htcosta/quarkos-tst
+#     says `current`; a tag that is only built from the development branch does not count): a
+#     person decides when to move (the Containerfile says how); N is its number
+# A new build of the Fedora base image is not reported: a release is cut by a person (a tag, see
+# ci/release-tag.sh), and the release takes the base that is current at that time.
 # tools: jq gh
 # apk: skopeo
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
-: "${IMAGE:?set IMAGE}"
 out="$CI_OUT/base-watch.env"
 : > "$out"
 
@@ -19,11 +16,7 @@ watch() {
   base=$(sed -n 's/^FROM \(quay.io\/fedora\/fedora-bootc:[^ ]*\).*/\1/p' Containerfile | head -1)
   repo=${base%:*}
   cur=${base##*:}
-  now=$(skopeo inspect --format '{{.Digest}}' "docker://$base")
-  built=$(skopeo inspect --format '{{index .Labels "org.opencontainers.image.base.digest"}}' "docker://$IMAGE:latest" 2> /dev/null || true)
-  echo "Containerfile builds on  $base  $now"
-  echo "published image built on ${built:-(no label: built before this check existed)}"
-  if [ "$now" != "$built" ]; then echo "REBUILD=1" >> "$out"; echo "-> Fedora's image changed: a new build is due"; else echo "-> up to date"; fi
+  echo "Containerfile builds on  $base"
   # A tag with a higher number exists as soon as Fedora starts building the next release from its
   # development branch (fedora-bootc:46 is built daily while 45 is the current release): that is not
   # a release to move to. Fedora's release system (Bodhi) says which releases are current; only one

@@ -127,8 +127,8 @@ func TestBrightness(t *testing.T) {
 }
 
 func TestUpdateStatusAndMise(t *testing.T) {
-	st := ParseOSStatus("checked=2026-12-13T14:20:00Z\nupdate=available\nimage=registry.example/quarkos:latest\nversion=45.20261209.0\nbuilt=2026-12-09T10:00:00Z\n")
-	if st.Update != "available" || st.Checked.Year() != 2026 || st.Image != "registry.example/quarkos:latest" || st.Version != "45.20261209.0" {
+	st := ParseOSStatus("checked=2026-12-13T14:20:00Z\nupdate=available\nimage=registry.example/quarkos:dev\nversion=45.20261209.0\nbuilt=2026-12-09T10:00:00Z\n")
+	if st.Update != "available" || st.Checked.Year() != 2026 || st.Image != "registry.example/quarkos:dev" || st.Version != "45.20261209.0" {
 		t.Fatalf("%+v", st)
 	}
 	if ParseOSStatus("garbage").Update != "unknown" {

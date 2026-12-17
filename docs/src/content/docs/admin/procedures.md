@@ -11,7 +11,7 @@ Everything here is run from the root of the repository. The tools it needs (shel
 
 ```bash
 v=dev-$(git rev-parse --short=8 HEAD)      # the version of a local build; the pipeline's releases are YYYYMMDD.N
-sudo podman build --no-cache --build-arg IMAGE_VERSION=$v -t localhost/quarkos:latest -f Containerfile .      # or: mise run build
+sudo podman build --no-cache --build-arg IMAGE_VERSION=$v -t localhost/quarkos:dev -f Containerfile .      # or: mise run build
 ```
 
 The build runs `build_files/build.sh` once and ends with `quarkos-audit --static`, which fails the build when a promised setting is missing, and `bootc container lint`. A failed audit prints the failing lines (`FAIL`) in the build log.
@@ -19,7 +19,7 @@ The build runs `build_files/build.sh` once and ends with `quarkos-audit --static
 Export the result as an archive named with its version, and keep a checksum next to it:
 
 ```bash
-sudo podman save --format oci-archive -o quarkos-$v.oci.tar localhost/quarkos:latest
+sudo podman save --format oci-archive -o quarkos-$v.oci.tar localhost/quarkos:dev
 sha256sum quarkos-$v.oci.tar > quarkos-$v.oci.tar.sha256
 ```
 

@@ -5,7 +5,7 @@ sidebar:
   order: 33
 ---
 
-The image is built, tested and released by GitHub Actions and published as **`ghcr.io/htcosta/quarkos-tst`**. A machine installed from quarkos follows the tag `latest` (`run0 bootc switch ghcr.io/htcosta/quarkos-tst:latest`, see [Updates](/guide/using/updates/)). How the image is named and numbered is under [Names and versions](#names-and-versions).
+The image is built, tested and released by GitHub Actions and published as **`ghcr.io/htcosta/quarkos-tst`**. A machine installed from quarkos follows the tag `stable` (`run0 bootc switch ghcr.io/htcosta/quarkos-tst:stable`, see [Updates](/guide/using/updates/)). How the image is named and numbered is under [Names and versions](#names-and-versions).
 
 ## The idea: the work is in scripts, the platform file only orders them
 
@@ -33,11 +33,22 @@ A red box in the run names the **stage**; the **job summary** of that stage list
 | **scan** | **syft** makes the SBOM of the candidate, **grype** reads that SBOM (accepted findings: `ci/policy/grype.yaml`), **grant** reports the licences. Every finding goes to the Security tab | a **critical** vulnerability with a fix; a **High** one with a fix in a **Fedora package**; the guards of the kernel exceptions (the kernel is not older than 6.7.12, `smc`, `rose` and `jfs` are still blocked). A vulnerability with no fix does not stop it |
 | **audit** | the image's own audit, run on the image that was **pushed** | a failure |
 | **posture** | **cnspec** on the repository's own settings (branch protection, secret scanning...) | nothing yet: a report, until its first results are read |
-| **release** | only on `main`, only when everything above passed: **cosign** signs the candidate, the signature is checked the way a machine does, the SBOM is attached as a signed attestation, **then** the version tag and `latest` are set on it and the GitHub release is published | no signing key; a signature that does not verify |
+| **release** | only for a version tag cut on `main` (see [Cutting a release](#cutting-a-release)), only when everything above passed: **cosign** signs the candidate, the signature is checked the way a machine does, the SBOM is attached as a signed attestation, **then** the version tag and `stable` are set on it and the GitHub release is published | no signing key; a signature that does not verify |
 
-The tag `latest` therefore never points at an image that was not tested and signed. The quick stages run at once (a few minutes); `build` waits for them and for `tools`, so a lint error does not cost a 40 minute build.
+The tag `stable` therefore never points at an image that was not tested and signed. A push to `main` builds, scans and audits the image as a candidate (`sha-<commit>`) and releases nothing. The quick stages run at once (a few minutes); `build` waits for them and for `tools`, so a lint error does not cost a 40 minute build.
 
 Where the output goes: the job summary (a table per stage, the end of the log of a failed tool), annotations on the file and line for what a tool names, the **Security tab** (xgrep's SAST and secret findings, grype's image findings, one category each), and the **artifacts** of the run (`ci-out-<stage>`: the logs, the SBOMs, the SARIF and JSON reports).
+
+## Cutting a release
+
+`main` holds the next release; a release is **a git tag on a commit of `main`**, named with the version. Releases are weekly, and at once when a security problem is fixed.
+
+```bash
+mise run release              # shows the next version and what it contains
+mise run release -- --push    # cuts the tag YYYYMMDD.N on main and pushes it
+```
+
+The script refuses unless you are on `main`, with nothing uncommitted and the same commit as `origin/main`. Pushing the tag starts the pipeline on it: the image is built **with that version** (in `os-release` and the labels), tested, scanned, audited, signed, and only then do the tags `<version>` and `stable` move to it and the GitHub release page appear. The release stage refuses a tag that is not on `main` and a version that already exists in the registry. Check that the pipeline of the commit on `main` is green before you cut the tag: the tag builds the commit again, on the packages of that moment.
 
 ## Names and versions
 
@@ -47,9 +58,9 @@ quarkos is a **rolling release**: there is no release number to move between, on
 |---|---|
 | Image | `ghcr.io/<owner>/quarkos` (here `quarkos-tst` until the project moves to its permanent repository). The name has no desktop and no Fedora number in it |
 | Version | `YYYYMMDD.N`, for example `20261217.0`: the UTC day of the build and a counter from 0 (a second release the same day is a fix that could not wait). The pipeline takes the next free number from the registry's tags |
-| Tags | `<version>` (never moves; a version that exists is not released again), `latest` (the newest release, the one machines follow), `sha-<commit>` (a candidate that is built and scanned but not released) |
+| Tags | `<version>` (never moves; a version that exists is not released again), `stable` (the newest release, the one machines follow; it moves only when a release is made), `sha-<commit>` (a candidate that is built and scanned but not released) |
 | Inside the image | `/usr/lib/os-release`: `NAME="quarkos"`, `PRETTY_NAME="quarkos"`, `IMAGE_ID=quarkos`, `IMAGE_VERSION` and `BUILD_ID` set to the version. `VERSION_ID` stays the Fedora release the packages come from, because vulnerability feeds and package tools read it (the MOTD scan, grype); it is not shown as the version of quarkos. The image labels carry `org.opencontainers.image.title`, `.version`, `.created`, `.revision`, `.source` and the base image's name and digest; `bootc status` shows the version |
-| Git tag and release page | the version, for example `20261217.0` |
+| Git tag and release page | the version, for example `20261217.0`: cutting the tag is what makes the release |
 | Files | `quarkos-<version>.oci.tar` and `quarkos-installer-<version>.iso`. A local build is `dev-<commit>` (for example `quarkos-dev-88d8706f.oci.tar`): not a release, and says so |
 
 ## Tools and versions
@@ -71,10 +82,10 @@ All containers are **Wolfi** (`cgr.dev/chainguard/wolfi-base`, pinned by digest 
 
 | Workflow | When | What it does |
 |---|---|---|
-| **base-watch** | every day | compares the digest of the Fedora bootc image in the Containerfile with the digest the published image was built on (a label), and starts the pipeline when Fedora rebuilt it. When a **newer Fedora release** is out it opens an issue, which GitHub mails to you: moving to a new release is a decision. A release counts only when Fedora's release system (Bodhi) says it is `current`: `fedora-bootc:46` is built every day from the development branch long before Fedora 46 is released, and does not count |
+| **base-watch** | every day | asks Fedora's release system whether a Fedora release newer than the one in the Containerfile is out, and opens an issue when it is, which GitHub mails to you: moving to a new release is a decision. A release counts only when Bodhi says it is `current`: `fedora-bootc:46` is built every day from the development branch long before Fedora 46 is released, and does not count. A new build of the base image starts nothing: the release takes the base that is current when it is cut |
 | **tools-watch** | weekly | lists the pipeline tools in `mise.toml` that have a newer version, in one issue (cosign is left out on purpose, see below). It does not look at the command-line tools of the image: those are fetched at their newest release on every build |
 | **Dependabot** | weekly, 7-day cooldown | Go modules of `control/` and `installer/`, the docs' npm packages, the actions (including the local action in `.github/actions`); grouped |
-| **pipeline** | every Monday as well | a rebuild on the current Fedora packages |
+| **pipeline** | every Monday as well | builds and tests `main` on the current Fedora packages, so that the weekly release can be cut when it is green. It releases nothing |
 
 Dependabot's alerts and security updates, dependency review on pull requests, CodeQL, secret scanning with push protection and private vulnerability reporting are on as well (`SECURITY.md`).
 

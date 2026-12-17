@@ -1,12 +1,11 @@
-# Did Fedora publish something new? Every day this asks the registry (ci/stages/base-watch.sh):
-#   - the Fedora bootc image that the Containerfile builds on has a new digest: Fedora rebuilt it
-#     (security fixes, new packages), so the pipeline is started
-#   - a newer Fedora release is released (Bodhi says `current`; a tag such as fedora-bootc:46 exists
-#     long before, built from the development branch): an issue is opened, which GitHub mails to
-#     you; moving to a new release is a
-#     decision (the Containerfile says how), not something that happens by itself
+# Did Fedora release a new version? Every day this asks Fedora's release system (Bodhi, see
+# ci/stages/base-watch.sh) whether a release newer than the one in the Containerfile is out (not a
+# tag such as fedora-bootc:46, which exists long before, built from the development branch). If so
+# an issue is opened, which GitHub mails to you: moving to a new release is a decision (the
+# Containerfile says how), not something that happens by itself.
+# A new build of the base image does not start anything: releases are tags that a person cuts.
 # Dependabot cannot do this for us: it does not know the "FROM" of a bootc image that follows a
-# rolling tag, and it would open a pull request for every digest.
+# rolling tag.
 name: base-watch
 
 on:
@@ -17,16 +16,12 @@ on:
 permissions:
   contents: read
 
-env:
-  IMAGE: ghcr.io/htcosta/quarkos-tst
-
 jobs:
   watch:
     name: base-watch
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      actions: write
       issues: write
     container: cgr.dev/chainguard/wolfi-base@sha256:349d1adbd25aa286f696c7b98fecf82e61949dffb6bc10f408958125ef678464
     steps:
@@ -37,13 +32,6 @@ jobs:
       - uses: ./.github/actions/stage
         with:
           stage: base-watch
-      - name: Start the pipeline when the base image changed
-        env:
-          MISE_DATA_DIR: /opt/mise
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          . ci-out/base-watch.env 2> /dev/null || true
-          if [ "${REBUILD:-0}" = 1 ]; then mise exec gh -- gh workflow run pipeline.yml --repo "$GITHUB_REPOSITORY" --ref main; fi
       - name: Open an issue when a newer Fedora release exists
         env:
           MISE_DATA_DIR: /opt/mise

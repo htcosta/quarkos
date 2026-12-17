@@ -35,8 +35,10 @@ Read this before changing anything. It is short on purpose.
 ## Names
 
 - The image is `quarkos`, a rolling release. The version is `YYYYMMDD.N`; the tags are the version
-  and `latest`. Neither the desktop (sway) nor the Fedora release goes into the image name or the
-  version. Program names such as `quarkos-sway-session` are not image names.
+  and `stable` (the one machines follow). A release is a git tag `YYYYMMDD.N` on main, cut by a
+  person with `mise run release`; a push to main never releases. Neither the desktop (sway) nor the
+  Fedora release goes into the image name or the version. Program names such as
+  `quarkos-sway-session` are not image names.
 - Sensitive software outside the image (VPN clients, password manager CLIs) is a recipe in
   `system_files/usr/share/quarkos/recipes`, taken from the developer. Developer tools come from
   mise.

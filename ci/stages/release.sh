@@ -1,8 +1,9 @@
 #!/bin/bash
 # Release an image that passed every gate: sign it (cosign), check the signature the way a machine
-# does, attach its SBOM as a signed attestation, and only then move the tags <version> (YYYYMMDD.N,
-# from the build) and "latest" to it. The tag "latest" never points at an image that was not tested
-# and signed; a version tag is never moved (a release that exists is not released again).
+# does, attach its SBOM as a signed attestation, and only then set the tags <version> (YYYYMMDD.N,
+# the name of the git tag that cut the release) and "stable" on it. The tag "stable" is what
+# machines follow and never points at an image that was not tested and signed; a version tag is
+# never moved (a release that exists is not released again). Only a commit of main is released.
 #   IMAGE, DIGEST, VERSION             what to release (the candidate that was scanned) and the
 #     version the build gave it
 #   COSIGN_PRIVATE_KEY, COSIGN_PASSWORD   the signing key (the public half is in
@@ -33,17 +34,21 @@ attest() {
   cosign verify-attestation --key "$PUB" --insecure-ignore-tlog=true --type cyclonedx "$IMAGE@$DIGEST" > /dev/null
 }
 tags() {
+  if ! git merge-base --is-ancestor "$(git rev-parse HEAD)" origin/main; then
+    echo "the commit of tag $tag is not on main: only main is released"
+    return 1
+  fi
   if skopeo inspect --authfile ~/.docker/config.json "docker://$IMAGE:$tag" > /dev/null 2>&1; then echo "version $tag already exists: a release is never replaced (a second release of the day gets the next number)"; return 1; fi
   skopeo copy --authfile ~/.docker/config.json --preserve-digests "docker://$IMAGE@$DIGEST" "docker://$IMAGE:$tag"
-  skopeo copy --authfile ~/.docker/config.json --preserve-digests "docker://$IMAGE@$DIGEST" "docker://$IMAGE:latest"
-  cosign verify --key "$PUB" --insecure-ignore-tlog=true "$IMAGE:latest" > /dev/null
+  skopeo copy --authfile ~/.docker/config.json --preserve-digests "docker://$IMAGE@$DIGEST" "docker://$IMAGE:stable"
+  cosign verify --key "$PUB" --insecure-ignore-tlog=true "$IMAGE:stable" > /dev/null
   echo "$tag" > "$CI_OUT/release-tag"
 }
 notes() {
   # the previous release
-  prev=$(git describe --tags --abbrev=0 --match '[0-9]*' 2> /dev/null || true)
+  prev=$(git describe --tags --abbrev=0 --match '[0-9]*' "$tag^" 2> /dev/null || true)
   {
-    echo "quarkos \`$tag\`: image \`$IMAGE:$tag\`, the tag \`latest\` follows it."
+    echo "quarkos \`$tag\`: image \`$IMAGE:$tag\`, the tag \`stable\` follows it."
     echo
     echo "Digest: \`$DIGEST\`"
     echo
@@ -53,7 +58,7 @@ notes() {
     echo "cosign verify --key cosign.pub --insecure-ignore-tlog=true $IMAGE@$DIGEST"
     echo '```'
     echo
-    echo "A machine installed from the quarkos installer follows it with: \`run0 bootc switch $IMAGE:latest\`"
+    echo "A machine installed from the quarkos installer follows it with: \`run0 bootc switch $IMAGE:stable\`"
     echo
     echo "Changes:"
     if [ -n "$prev" ] && git rev-parse -q --verify "refs/tags/$prev" > /dev/null 2>&1; then git log --no-merges --format='- %s (%h)' "$prev..HEAD" -n 30; else git log --no-merges --format='- %s (%h)' -n 30; fi

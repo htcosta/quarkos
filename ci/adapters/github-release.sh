@@ -6,4 +6,4 @@
 set -eu
 cd "$(dirname "$0")/../.."
 tag=$(cat "${CI_OUT:-ci-out}/release-tag")
-gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "quarkos $tag" --notes-file "${CI_OUT:-ci-out}/release-notes.md"
+gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --title "quarkos $tag" --notes-file "${CI_OUT:-ci-out}/release-notes.md"

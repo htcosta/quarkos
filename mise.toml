@@ -55,7 +55,7 @@ jobs = 1
 
 [tasks.build]
 description = "Build the image locally with podman"
-run = "podman build --pull=newer --build-arg IMAGE_VERSION=dev-$(git rev-parse --short=8 HEAD) -t localhost/${IMAGE_NAME}:latest -f Containerfile ."
+run = "podman build --pull=newer --build-arg IMAGE_VERSION=dev-$(git rev-parse --short=8 HEAD) -t localhost/${IMAGE_NAME}:dev -f Containerfile ."
 
 [tasks.script-test]
 description = "Test the shell scripts in system_files (quarkos-idle, quarkos-os-status, quarkos-update-notify) against fake programs (tests/scripts.sh)"
@@ -141,6 +141,10 @@ run = "ci/run.sh docs"
 [tasks.verify]
 description = "The quick stages of the pipeline, each in the pipeline's Wolfi container on a clean checkout"
 run = ["ci/local.sh lint", "ci/local.sh secrets", "ci/local.sh sast", "ci/local.sh deps", "ci/local.sh test-go", "ci/local.sh test-scripts", "ci/local.sh docs", "ci/local.sh tools"]
+
+[tasks.release]
+description = "Show the next release, or cut it with --push: the tag YYYYMMDD.N on main (a push to main never releases)"
+run = "ci/release-tag.sh"
 
 [tasks."verify:image"]
 description = "Build the image from a clean checkout, then scan it (syft, grype, grant), with the image's own audit in the build (about 15 minutes; PODMAN overrides the podman command)"

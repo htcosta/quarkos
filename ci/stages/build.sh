@@ -1,8 +1,8 @@
 #!/bin/bash
 # Build the image from the Containerfile (the build runs quarkos-audit and fails if a promised
 # setting is missing) and, with PUSH=1, push it as the candidate
-# $IMAGE:sha-<commit>. The candidate is NOT a release: it has no signature and the tag "latest" does
-# not move until the later stages pass.
+# $IMAGE:sha-<commit>. The candidate is NOT a release: it has no signature and the tag "stable" does
+# not move until a version tag is cut and the later stages pass.
 # The version of the build (YYYYMMDD.N, see image_version in ci/lib.sh) goes into the image
 # (os-release, labels) and into ci-out/version; the release stage tags with it.
 #   IMAGE           the repository, e.g. ghcr.io/htcosta/quarkos-tst

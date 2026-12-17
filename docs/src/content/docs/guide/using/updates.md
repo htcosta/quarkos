@@ -51,12 +51,12 @@ Your home folder and `/etc` are carried over; the image's own files under `/usr`
 
 ## Where the images come from
 
-The image is published at **`ghcr.io/htcosta/quarkos-tst`** (tag `latest`) by the GitHub workflow of the repository, which builds it, pushes it and signs it with cosign. The machine only accepts that repository **with a valid signature** (`/etc/containers/policy.json`, see [Container images](/admin/hardening/inventory/#j-supply-chain-the-image-and-what-it-runs)); an unsigned image, an image signed with another key and an image from any other registry are refused. Archives that you load by hand (`run0 bootc switch --transport oci-archive <file>`) and the local image store are accepted: they are files you chose.
+The image is published at **`ghcr.io/htcosta/quarkos-tst`** (tag `stable`) by the GitHub workflow of the repository, which builds it, pushes it and signs it with cosign. The machine only accepts that repository **with a valid signature** (`/etc/containers/policy.json`, see [Container images](/admin/hardening/inventory/#j-supply-chain-the-image-and-what-it-runs)); an unsigned image, an image signed with another key and an image from any other registry are refused. Archives that you load by hand (`run0 bootc switch --transport oci-archive <file>`) and the local image store are accepted: they are files you chose.
 
-A machine installed from the installer ISO still follows `localhost/quarkos:latest`, which exists nowhere. Point it at the registry once:
+A machine installed from the installer ISO still follows `localhost/quarkos:dev`, which exists nowhere. Point it at the registry once:
 
 ```bash
-run0 bootc switch ghcr.io/htcosta/quarkos-tst:latest
+run0 bootc switch ghcr.io/htcosta/quarkos-tst:stable
 ```
 
 After that `bootc upgrade` (and the daily staging described above) follow the registry. The first switch is made by a machine that has no policy yet, so it is the one pull that is not signature checked; the image it brings has the policy, and every later pull is.
