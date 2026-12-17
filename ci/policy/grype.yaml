@@ -68,6 +68,40 @@ ignore:
       name: golang.org/x/net
       version: v0.55.0   # fixed in 0.60.0
 
+# age 1.4.0 (upstream release, built with Go 1.27.0): two Critical findings in the Go standard library. govulncheck on the binaries (-mode=binary) reports age and
+# age-keygen as affected by none of them, i.e. the vulnerable code is not called; the fix comes with the next age release built with Go 1.27.2 or later.
+# Review: when age has a new release (tools-watch / the weekly run), and no later than 2027-01-15. The High and Medium findings of these binaries stay visible in the Security tab.
+  - vulnerability: GO-2026-6612
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6612
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6612
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6604
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6604
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6604
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+
 # libpcap: grype compares the installed version without its RPM epoch with a fixed version that has one (Fedora's libpcap has epoch 14), so the installed 1.11.1
 # looks older than the fixed 14:1.10.7. With the epoch on both it is newer: not vulnerable. A false positive of the version comparison.
   - vulnerability: CVE-2026-6554
