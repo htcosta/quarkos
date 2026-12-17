@@ -73,9 +73,10 @@ def entries(target):
 def signers(target):
     """tool -> signer, from the lock file. A tool installed by the packslip backend (the publisher signs a manifest and mise verifies it) is recorded there as `signer`,
     while `mise lock --check` still calls it "checksum only"."""
+    # the folder is the one the user names on the command line of their own program (quarkos-mise audit DIR): reading its mise.lock is the purpose
     path = LOCK if target is None else os.path.join(target, "mise.lock")
     try:
-        with open(path, "rb") as f:
+        with open(path, "rb") as f:  # nosemgrep: python-path-traversal
             d = tomllib.load(f)
     except (OSError, tomllib.TOMLDecodeError):
         return {}
