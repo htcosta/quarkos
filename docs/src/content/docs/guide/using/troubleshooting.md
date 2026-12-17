@@ -143,7 +143,7 @@ Keep a second terminal open (`Ctrl+Alt+F3`) when changing anything about passwor
 
 ## The bar shows a VPN entry in red, or none
 
-Red means the service is not running: `run0 systemctl status <name>.service` shows why (for Twingate before `twingate setup` it is expected). No entry at all means no client is installed: `quarkos-recipes list`, then `run0 quarkos-recipes install <name>`. See [VPN clients](/guide/using/recipes/).
+Red means the service is not running: `run0 systemctl status <name>.service` shows why (for Twingate before `twingate setup` it is expected; Tailscale shows yellow, "needs login", until `run0 tailscale up`). No entry at all means no client is installed: `quarkos-recipes list`, then `run0 quarkos-recipes install <name>`. See [VPN clients](/guide/using/recipes/).
 
 ## A VPN service says the client is too old
 

@@ -43,7 +43,7 @@ If you want to choose your own tools, quarkos is not for you, and that is a fair
 | Firewall | `nftables` | firewalld, iptables |
 | Names | `systemd-resolved`, DNS over TLS (`quarkos-dns` to change the mode) | plain unencrypted DNS as the default |
 | Time | `chrony` with NTS | unauthenticated time |
-| VPN | [`quarkos-recipes`](/guide/using/recipes/), which installs NetBird, Twingate and the password manager CLIs outside the image | clients baked into the image |
+| VPN | [`quarkos-recipes`](/guide/using/recipes/), which installs NetBird, Twingate, Tailscale and the password manager CLIs outside the image | clients baked into the image |
 | USB | USBGuard: a new device is blocked until you allow it | trusting every device that is plugged in, automounting |
 | Access control | SELinux, enforcing | AppArmor, permissive mode |
 | Escalate | `run0` (polkit); in zsh `sudo` is an alias for it | `sudo`, `su`, `pkexec` and the other setuid helpers |

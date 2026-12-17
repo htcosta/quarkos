@@ -16,7 +16,7 @@ The package list is short on purpose; anything that is not named here is not in 
 | Terminal and shell | kitty (tabs at the bottom, each a square button that floats inside the window: `~/.config/kitty/tab_bar.py`), zsh, starship, atuin, fzf, ripgrep, fd, jq, btop. A new account has **no bash dot files** (`.bashrc`, `.bash_profile`, `.bash_logout`, `.bashrc.d`): zsh is the shell, and a login bash still gets mise and the eza `ls` from `/etc/profile.d` |
 | Editor, files | Helix, Yazi (no icons), eza (the `ls` of the shell, in the theme colours, no icons) |
 | Browser | Brave Origin (confined, see [SELinux](/guide/security/selinux/)). It is the default browser system-wide (`/etc/xdg/mimeapps.list`), and its "make me the default browser" prompt is switched off by policy: that action runs `xdg-settings`, which writes `~/.config/mimeapps.list`, and the confined browser may not write there |
-| Network | NetworkManager, nftables, systemd-resolved (DNS over TLS), chrony (NTS). VPN clients (NetBird, Twingate) are installed by [`quarkos-recipes`](/guide/using/recipes/), not in the image |
+| Network | NetworkManager, nftables, systemd-resolved (DNS over TLS), chrony (NTS). VPN clients (NetBird, Twingate, Tailscale) are installed by [`quarkos-recipes`](/guide/using/recipes/), not in the image |
 | Hardware (and [`quarkos-control`](/guide/using/control/) to drive it) | PipeWire and WirePlumber, bluez, bolt, fwupd, brightnessctl, `ModemManager` removed by decision |
 | Security | USBGuard, SELinux (enforcing), YubiKey support (`pcscd`, `ykman`), grype and betterleaks scans |
 | Containers | podman |

@@ -35,7 +35,7 @@ A ThinkPad X220 (no Secure Boot) has also run the image; what only a machine wit
 
 Some changes are deliberately **not** in the image. Each has a reason and a test written down:
 
-- **Network sysctls (B1)** such as `rp_filter` and ARP hardening: wait for a test with NetBird and Twingate, which can break on them.
+- **Network sysctls (B1)** such as `rp_filter` and ARP hardening: wait for a test with NetBird, Twingate and Tailscale, which can break on them.
 - **IOMMU strict mode (A8)**: wait for real hardware; the cost is small but the quirks are device specific.
 - **The `9p` filesystem** stays allowed until its use with virtual machines is tested.
 - **hardened_malloc (E1)**: measured at 10 to 30 percent slower on the workloads tested, so it is kept in the repository but not enabled. See [hardened_malloc](/admin/hardening/hardened-malloc/).

@@ -68,7 +68,7 @@ secureblue ships 772 lines. Taken as a whole they would break things you use, so
 | C4 | Network filesystems: cifs, nfs and all nfs helpers, ksmbd, kafs, `9p` family, sunrpc | mounting a NAS or an SMB/NFS share, 9p file sharing with VMs | DECIDE (do you mount NAS shares or share folders with VMs? if not, APPLY) |
 | C5 | DMA buses: firewire (all), thunderbolt, thunderbolt_net | the ThinkPad dock, if it is Thunderbolt/USB4 (USB-C video and ethernet through a TB dock stop) | DECIDE (firewire APPLY; thunderbolt only if you do not use a dock) |
 | C6 | Bluetooth: `bluetooth`, `btusb` | all Bluetooth (headset, mouse). The image enables bluetooth and blueman today | DECIDE (default: skip; the whole group is then a conscious choice) |
-| C7 | IPsec and tunnels: esp4/6, ah4/6, xfrm_*, af_key, ip_vti, ipcomp, l2tp_* (also covers the "dirtyfrag" mitigation) | IPsec and L2TP VPNs. WireGuard, NetBird and Twingate are unaffected (they use WireGuard or userspace tunnels) | APPLY (DECIDE if you use an IPsec/L2TP VPN) |
+| C7 | IPsec and tunnels: esp4/6, ah4/6, xfrm_*, af_key, ip_vti, ipcomp, l2tp_* (also covers the "dirtyfrag" mitigation) | IPsec and L2TP VPNs. WireGuard, NetBird, Twingate and Tailscale are unaffected (they use WireGuard or userspace tunnels) | APPLY (DECIDE if you use an IPsec/L2TP VPN) |
 | C8 | Optical and misc: `cdrom`, `sr_mod`, gnss, `ath_pci`, x86-android-tablets, rxrpc | optical drive | APPLY |
 | C9 | Legacy interfaces: parport, lp, ppdev, floppy, gameport, joystick drivers (joydev and ~30 more) | game controllers (joydev) | MODIFY (apply, but keep `joydev` allowed) |
 | C10 | Debug and test modules: mce-inject, hwpoison-inject, aer_inject, scsi_debug, vkms, vimc, vivid, dummy_hcd, nandsim, netconsole, usb_debug | nothing | APPLY |

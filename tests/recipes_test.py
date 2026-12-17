@@ -175,12 +175,34 @@ class VendorKeyTests(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+class TailscaleProbeTests(unittest.TestCase):
+    """the bar's colour comes from `tailscale status --json` (BackendState); a fake command stands in for it"""
+    def probe(self, out):
+        tmp = tempfile.mkdtemp()
+        try:
+            fake = os.path.join(tmp, "tailscale")
+            with open(fake, "w") as fh:
+                fh.write("#!/bin/sh\ncat <<'EOF'\n%s\nEOF\n" % out)
+            os.chmod(fake, 0o755)
+            return load(os.path.join(tmp, "state"), os.path.join(tmp, "r")).probe_tailscale(fake)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_states(self):
+        self.assertEqual(self.probe('{"BackendState":"Running"}')[0], "connected")
+        self.assertEqual(self.probe('{"BackendState":"Starting"}')[0], "connecting")
+        self.assertEqual(self.probe('{"BackendState":"Stopped"}')[0], "disconnected")
+        self.assertEqual(self.probe('{"BackendState":"NeedsLogin"}')[0], "attention")
+        self.assertEqual(self.probe('{"BackendState":"NeedsMachineAuth"}')[0], "attention")
+        self.assertEqual(self.probe("not json")[0], "stopped")
+
+
 class ShippedRecipesTests(unittest.TestCase):
     def test_every_recipe_that_names_a_key_pins_its_fingerprint(self):
         import tomllib
         d = os.path.join(os.path.dirname(HERE), "system_files", "usr", "share", "quarkos", "recipes")
         names = sorted(f for f in os.listdir(d) if f.endswith(".toml"))
-        self.assertGreaterEqual(len(names), 4)
+        self.assertEqual(names, ["1password-cli.toml", "bitwarden-cli.toml", "netbird.toml", "tailscale.toml", "twingate.toml"])
         for f in names:
             with open(os.path.join(d, f), "rb") as fh:
                 r = tomllib.load(fh)
@@ -191,6 +213,11 @@ class ShippedRecipesTests(unittest.TestCase):
         with open(os.path.join(d, "1password-cli.toml"), "rb") as fh:
             op = tomllib.load(fh)["source"]
         self.assertEqual(op["gpg_fingerprint"], "3FEF9748469ADBE15DA7CA80AC2D62742012EA22", "the fingerprint 1Password publishes for its Linux packages")
+        with open(os.path.join(d, "tailscale.toml"), "rb") as fh:
+            ts = tomllib.load(fh)
+        self.assertEqual(ts["source"]["gpg_fingerprint"], "2596A99EAAB33821893C0A79458CA832957F5868", "the fingerprint of Tailscale's package signing key")
+        self.assertEqual(ts["status"]["driver"], "tailscale")
+        self.assertEqual(ts["unit"]["from_package"], "lib/systemd/system/tailscaled.service")
 
 
 if __name__ == "__main__":

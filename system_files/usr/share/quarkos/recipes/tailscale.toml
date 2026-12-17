@@ -1,0 +1,38 @@
+# Tailscale client (https://tailscale.com), installed by quarkos-recipes, not part of the image.
+#
+# Where it comes from: Tailscale's own RPM repository (pkgs.tailscale.com/stable/fedora), not Fedora's package, which is several releases behind. Tailscale signs both
+# the repository index (repomd.xml.asc) and every package with the key whose fingerprint is written below ("Tailscale Inc. (Package repository signing key)",
+# the one in the vendor's tailscale.repo: repo_gpgcheck=1 and gpgcheck=1). The recipe downloads the key, REFUSES it unless it has that fingerprint, checks the
+# signature of the index, then the hash chain from the index to the package, then the package's own signature.
+# Taken from the package: the daemon, the command, the vendor's own unit (pointed at the installed copy) and its settings file /etc/default/tailscaled
+# (copied when missing, never overwritten). Not taken: tailscale-wait-online and tailscale-online.target.
+name = "tailscale"
+title = "Tailscale"
+short = "TS"
+after_install = "run: run0 tailscale up   (it prints the login link; the bar shows TS once the service runs)"
+purge = ["/var/lib/tailscale", "/var/cache/tailscale", "/etc/default/tailscaled"]
+
+[source]
+type = "rpm-repo"
+base = "https://pkgs.tailscale.com/stable/fedora/x86_64/"
+package = "tailscale"
+gpg_key = "https://pkgs.tailscale.com/stable/fedora/repo.gpg"
+gpg_fingerprint = "2596A99EAAB33821893C0A79458CA832957F5868"
+
+[files]
+"usr/sbin/tailscaled" = "sbin/tailscaled"
+"usr/bin/tailscale" = "bin/tailscale"
+
+[seed]
+"etc/default/tailscaled" = "etc/default/tailscaled"
+
+[links]
+tailscale = "bin/tailscale"
+
+[status]
+driver = "tailscale"
+
+[unit]
+name = "tailscaled.service"
+from_package = "lib/systemd/system/tailscaled.service"     # the vendor's own unit: both /usr/sbin/tailscaled lines are pointed at the installed copy
+replace = [["/usr/sbin/tailscaled", "{current}/sbin/tailscaled"]]

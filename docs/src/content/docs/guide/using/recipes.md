@@ -6,7 +6,7 @@ sidebar:
 ---
 
 Some software must not wait for an image build and must not be baked into the image: a **VPN client** that a service refuses when it is a version behind, and a **password manager CLI** that receives security updates often and holds your credentials.
-`quarkos-recipes` installs them on the machine, from small **recipes** that say where the software comes from and how the download is checked. Today: **NetBird**, **Twingate**, the **1Password CLI** (`op`) and the **Bitwarden CLI** (`bw`).
+`quarkos-recipes` installs them on the machine, from small **recipes** that say where the software comes from and how the download is checked. Today: **NetBird**, **Twingate**, **Tailscale**, the **1Password CLI** (`op`) and the **Bitwarden CLI** (`bw`).
 
 ## Everyday use
 
@@ -20,7 +20,7 @@ run0 quarkos-recipes update                # the newest release of everything in
 run0 quarkos-recipes remove NAME           # remove (--purge also removes a service's settings and state)
 ```
 
-The commands (`op`, `bw`, `netbird`, `twingate`) are on your `PATH` (`/var/lib/quarkos/recipes/bin`). After installing, finish the vendor's own login: `op account add`, `bw login`, `netbird up` or `twingate setup`.
+The commands (`op`, `bw`, `netbird`, `tailscale`, `twingate`) are on your `PATH` (`/var/lib/quarkos/recipes/bin`). After installing, finish the vendor's own login: `op account add`, `bw login`, `netbird up`, `run0 tailscale up` or `twingate setup`.
 
 ## Where each one comes from, and what is checked
 
@@ -37,6 +37,7 @@ Every recipe is shown by `quarkos-recipes list` with one of three levels, and ev
 | `1password-cli` | 1Password's own RPM repository (`downloads.1password.com/linux/rpm`) | **signed** | the signature of `repomd.xml`, the hash chain to the package, and the package signature, all against the fingerprint `3FEF9748469ADBE15DA7CA80AC2D62742012EA22`, which 1Password publishes for its Linux packages. Any step failing installs nothing |
 | `bitwarden-cli` | the release assets of `github.com/bitwarden/clients` (tags `cli-v…`) | **checksum** | the SHA-256 that GitHub records for the asset must match the download, and Bitwarden's own download link must lead to the same release. **Bitwarden publishes no signature, no checksum file and no build attestation for the binary**, so this catches a corrupted or swapped download but does not prove who built the file |
 | `netbird` | the release of `github.com/netbirdio/netbird` | **checksum** | SHA-256 of the tarball against the checksum file of the same release; no signature is published |
+| `tailscale` | Tailscale's own RPM repository (`pkgs.tailscale.com/stable/fedora`), not Fedora's package, which is several releases behind | **signed** | the signature of `repomd.xml`, the hash chain to the package, and the package signature, all against the fingerprint `2596A99EAAB33821893C0A79458CA832957F5868` ("Tailscale Inc. (Package repository signing key)"), the key in the vendor's `tailscale.repo`. Any step failing installs nothing |
 | `twingate` | Twingate's RPM repository | **index** | SHA-256 against the repository index; the repository is unsigned |
 
 For the Bitwarden CLI the choice is yours: the recipe is a plain text file (see below), and a stricter source can replace it.
@@ -81,7 +82,7 @@ There are three slots. Commands without a service (`op`, `bw`) have no bar entry
 | Programs and versions | `/var/lib/quarkos/recipes/<name>/versions/<version>`, with `current` pointing at the running one, and `manifest.sha256` (the hashes `verify` uses) |
 | Unit files (services) | stored in `/var/lib/quarkos/recipes/<name>/unit`; a systemd generator (`/usr/lib/systemd/system-generators/quarkos-recipes-generator`) turns them into units at every boot and every `daemon-reload` |
 | Recipes | `/usr/share/quarkos/recipes` (the image's) and `/etc/quarkos/recipes.d` (yours; the same name replaces the image's) |
-| Settings of the software itself | its usual places: `~/.config/op`, `~/.config/Bitwarden CLI`, `/etc/twingate`, `/var/lib/netbird` |
+| Settings of the software itself | its usual places: `~/.config/op`, `~/.config/Bitwarden CLI`, `/etc/twingate`, `/var/lib/netbird`, `/var/lib/tailscale` |
 
 `/etc` belongs to one image deployment: after `bootc rollback` you get the older deployment's `/etc`. So nothing about the units is kept in `/etc`: the generator builds them from `/var`, which survives image updates and rollbacks. `/var/lib/quarkos/recipes` carries the SELinux label of programs (`bin_t`),
 so the root services can run from it. They never run from your home folder, which your own user could write.
@@ -94,7 +95,7 @@ Copy a file from `/usr/share/quarkos/recipes` to `/etc/quarkos/recipes.d/<name>.
 - `[source]`: `type = "github"` (a release tarball and its checksum file), `"github-digest"` (a release asset whose SHA-256 GitHub records, for projects with no checksum file), or `"rpm-repo"` (an RPM repository; add `gpg_key` and `gpg_fingerprint` to have the index and the package signature checked, **a recipe that names a key must name its fingerprint**),
 - `[files]`: which files of the archive go where, and `[links]`: which commands go on your `PATH`,
 - `[unit]`: only for a service: the systemd unit (written out, or taken from the vendor's package with the paths rewritten),
-- `[status]`: only for a service that should have a bar entry: `driver = "netbird"`, `"twingate"` or `"systemd"`.
+- `[status]`: only for a service that should have a bar entry: `driver = "netbird"`, `"tailscale"`, `"twingate"` or `"systemd"`.
 
 `quarkos-audit` checks the shipped recipes parse, and that a recipe with a key has its fingerprint.
 
@@ -103,4 +104,4 @@ Copy a file from `/usr/share/quarkos/recipes` to `/etc/quarkos/recipes.d/<name>.
 - A fresh install has none of these until you run `quarkos-recipes install`, which needs network. Wi-Fi works without it.
 - You own updating them; the list, the status box and the notification tell you when one is behind.
 - The 1Password CLI is installed without the desktop-app integration (the package's setgid group is not set up): sign in with `op account add` or a service account token.
-- Tried on the ThinkPad X220 in a scratch folder: the full 1Password signature chain and install, the Bitwarden download with its digest check, `verify` after a changed file, the list. Not yet tried: an install system-wide with `run0`, and a real login to a vault. NetBird and Twingate are unchanged from the earlier tool, which was tested in the virtual machine.
+- Tried on the ThinkPad X220 in a scratch folder: the full 1Password signature chain and install, the Bitwarden download with its digest check, `verify` after a changed file, the list. Not yet tried: an install system-wide with `run0`, and a real login to a vault. NetBird and Twingate are unchanged from the earlier tool, which was tested in the virtual machine. Tailscale: the install was run for real against Tailscale's repository in a scratch folder (key fingerprint, index signature, package signature, `verify`, the unit with the daemon path rewritten, `remove --purge`); not yet tried with systemd and a login on a machine.

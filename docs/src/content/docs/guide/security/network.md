@@ -47,7 +47,7 @@ IPv6 privacy addresses are on, and LLMNR and mDNS are off. Wi-Fi uses a **differ
 
 ## Not yet
 
-The sysctl set for the network stack (B1) and the NetworkManager sandbox (H5) are held back until they are tested with NetBird, Twingate and real Wi-Fi, see [Decisions, tests and open items](/admin/hardening/deferred/).
+The sysctl set for the network stack (B1) and the NetworkManager sandbox (H5) are held back until they are tested with NetBird, Twingate, Tailscale and real Wi-Fi, see [Decisions, tests and open items](/admin/hardening/deferred/).
 
 ## Wi-Fi: iwd instead of wpa_supplicant
 

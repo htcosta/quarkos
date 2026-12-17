@@ -777,6 +777,18 @@ def probe_twingate(binpath):
     return "disconnected", word or "offline"
 
 
+def probe_tailscale(binpath):
+    rc, out = run_out([binpath, "status", "--json"])
+    try:
+        s = json.loads(out).get("BackendState", "")
+    except ValueError:
+        return "stopped", "daemon not answering"
+    return {"Running": ("connected", "connected"), "Starting": ("connecting", "connecting"),
+            "Stopped": ("disconnected", "not connected (tailscale up)"), "NeedsLogin": ("attention", "needs login (tailscale up)"),
+            "NeedsMachineAuth": ("attention", "waiting for the admin to approve this machine")
+            }.get(s, ("disconnected", s or "unknown"))
+
+
 def probe_systemd(unit):
     return ("connected", "service active") if sysctl("is-active", "--quiet", unit) == 0 else ("stopped", "service not running")
 
@@ -790,6 +802,8 @@ def probe(r, st):
         return probe_netbird(os.path.join(ROOT, "bin", "netbird"))
     if driver == "twingate":
         return probe_twingate(os.path.join(ROOT, "bin", "twingate"))
+    if driver == "tailscale":
+        return probe_tailscale(os.path.join(ROOT, "bin", "tailscale"))
     return probe_systemd(unit_name(r))
 
 
