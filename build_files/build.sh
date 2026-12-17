@@ -199,7 +199,8 @@ dnf5 install -y --setopt=install_weak_deps=False \
     librsvg2-tools \
     nss-tools
 
-# YubiKey: smart-card daemon, USB CCID driver, ykman, pam_u2f (packages only, no PAM config)
+# YubiKey: smart-card daemon, USB CCID driver, ykman, pam_u2f (packages only, no PAM config). Kept in the image on purpose (decided 2026-12-17, after the
+# alternative was weighed: ykman has no source outside Fedora's package, and a recipe could only carry the Yubico Authenticator GUI).
 dnf5 install -y --setopt=install_weak_deps=False \
     pcsc-lite \
     pcsc-lite-ccid \

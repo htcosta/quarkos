@@ -113,7 +113,7 @@ Enabled today and not needed on a one-user laptop, per secureblue's disable/mask
 | G5 | Coredumps: `DumpCore=no` (system and user manager), `limits.d` core 0, `systemd-coredump` masked | see B9 | APPLY |
 | G6 | `ModemManager` (secureblue masks it) | the image has WWAN support on purpose (X1 with a modem) | DECIDE (keep if the laptop has a WWAN card) |
 | G7 | `bluetooth`, `geoclue`, `uresourced`, `low-memory-monitor`, `thermald` (secureblue masks them) | `thermald` helps Lenovo thermals, `bluetooth` follows C6 | SKIP (keep as is) |
-| G8 | `pcscd.socket` | smartcards; leave if you use a YubiKey | KEEP (decided 2026-12-13: a YubiKey is used with `ykman`) |
+| G8 | `pcscd.socket` | smartcards; leave if you use a YubiKey | KEEP (decided 2026-12-13: a YubiKey is used with `ykman`; confirmed 2026-12-17: the YubiKey tools stay in the image) |
 | G9 | `systemd-sysext`, `systemd-confext` | we do not use extensions | APPLY (disable) |
 | G10 | `fuse2` removal | not installed | nothing to do |
 | G11 | `geoclue.service` | a location service that only `xdg-desktop-portal` asks for; the Location portal now answers no (overrides the G7 decision for geoclue) | DONE 2026-12-13 (mask) |
