@@ -26,12 +26,14 @@
     border-radius: 0;
     min-height: 0;
 }
-/* the bar itself has no background and no line: the wallpaper shows through, and only the buttons are drawn */
+/* the bar itself has no background and no line: the wallpaper shows through, and only the buttons
+   are drawn */
 window#waybar {
     background: transparent;
     color: @text;
 }
-/* workspace numbers, the VPN slots, the battery and the control center button are the same kind of button: square, with the same space around each */
+/* workspace numbers, the VPN slots, the battery and the control center button are the same kind of
+   button: square, with the same space around each */
 #workspaces button, #custom-control, #battery, #custom-vpn1, #custom-vpn2, #custom-vpn3 {
     padding: 0 11px;
     margin: 3px 3px;
@@ -71,11 +73,13 @@ window#waybar {
     padding: 0 10px;
     color: @text;
 }
-/* the battery and the VPN buttons: the text in the normal colour; the state only changes the colour of the text (the VPN states are below) */
+/* the battery and the VPN buttons: the text in the normal colour; the state only changes the colour
+   of the text (the VPN states are below) */
 #battery, #custom-vpn1, #custom-vpn2, #custom-vpn3 {
     color: @text;
 }
-/* the clock is one button (group/clockbox) holding two modules: the date in the light text colour, the time in the accent colour */
+/* the clock is one button (group/clockbox) holding two modules: the date in the light text colour,
+   the time in the accent colour */
 #clockbox {
     background: @button;
     margin: 3px 3px;

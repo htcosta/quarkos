@@ -23,7 +23,8 @@ import tomllib
 
 CFG = os.path.expanduser("~/.config/mise")
 LOCK = os.path.join(CFG, "mise.lock")
-LOCKS = os.path.join(CFG, "locks")  # the dependency graphs (uv.lock, ...) that the lock file holds a digest of
+# the dependency graphs (uv.lock, ...) that the lock file holds a digest of
+LOCKS = os.path.join(CFG, "locks")
 POLICY = os.path.join(CFG, "provenance.toml")
 RANK = {"signed": 3, "checksum": 2, "none": 1}
 SIGNED = {"cosign", "minisign", "slsa", "github-attestations", "github-attestation", "slsa-provenance"}

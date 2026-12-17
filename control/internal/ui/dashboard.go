@@ -72,7 +72,8 @@ type (
 const dashHistory = 60
 
 type dashboard struct {
-	hardware                func() (string, bool) // what the Hardware section found, for the Devices strip
+	// what the Hardware section found, for the Devices strip
+	hardware                func() (string, bool)
 	cpu                     backend.CPUUsage
 	cpuHist, rxHist, txHist []float64
 	prevCPU                 backend.CPUTimes
@@ -141,7 +142,9 @@ func (t *dashboard) fast() tea.Cmd {
 }
 
 func (t *dashboard) slowLoad() tea.Cmd {
-	withJournal := t.slowRuns%30 == 0 // the journal (counts over 24 hours) is asked once at the start and then every five minutes, the rest every ten seconds
+	// the journal (counts over 24 hours) is asked once at the start and then every five minutes, the
+	// rest every ten seconds
+	withJournal := t.slowRuns%30 == 0
 	t.slowRuns++
 	return func() tea.Msg {
 		var m dashSlowMsg
@@ -670,7 +673,8 @@ func (t *dashboard) View(w, h int) string {
 	first := 0
 	if !showDevices {
 		visible = max(h/th, 1)
-		if visible < rowsN { // scroll: the focused tile's row stays in view; one line under the tiles says so
+		// scroll: the focused tile's row stays in view; one line under the tiles says so
+		if visible < rowsN {
 			visible = max((h-1)/th, 1)
 			fr := t.focus / cols
 			first = max(0, min(fr-visible+1, rowsN-visible))

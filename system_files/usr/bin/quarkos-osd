@@ -26,7 +26,8 @@ show() {
 # the level of an output or input as a whole number, and whether it is muted: "62 muted" or "62 on"
 level() {
     local out v
-    out="$("${WPCTL}" get-volume "$1" 2> /dev/null)" || return 1 # "Volume: 0.62" or "Volume: 0.62 [MUTED]"
+    # "Volume: 0.62" or "Volume: 0.62 [MUTED]"
+    out="$("${WPCTL}" get-volume "$1" 2> /dev/null)" || return 1
     v="$(sed -n 's/^Volume: *\([0-9.]*\).*/\1/p' <<< "${out}")"
     [ -n "${v}" ] || return 1
     case "${out}" in *MUTED*) echo "$(awk -v v="${v}" 'BEGIN { printf "%d", v * 100 + 0.5 }') muted" ;; *) echo "$(awk -v v="${v}" 'BEGIN { printf "%d", v * 100 + 0.5 }') on" ;; esac

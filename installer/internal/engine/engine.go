@@ -28,7 +28,9 @@ type Options struct {
 	// UEFI mode; every other check stays
 	TestDisk bool
 	WorkDir  string // where the target is mounted; default /run/quarkos-install
-	StoreDir string // where the scratch partition is mounted: podman's own storage location (default /var/lib/containers), so podman outside and inside the image agree
+	// where the scratch partition is mounted: podman's own storage location (default
+	// /var/lib/containers), so podman outside and inside the image agree
+	StoreDir string
 	Zoneinfo string // default /usr/share/zoneinfo
 	KbdMap   string // default /usr/share/systemd/kbd-model-map
 	LogFile  string // default /run/quarkos-install.log
@@ -81,16 +83,19 @@ type state struct {
 	imageDigest, imageName    string
 	imageBuilt                string
 	sbEnabled                 bool
-	scratch, store            string // the scratch partition that holds the unpacked image, and where it is mounted
-	storeMounted              bool
-	setfilesCheck             []string // -c <policy file>, for the labelling of the install log in finish
+	// the scratch partition that holds the unpacked image, and where it is mounted
+	scratch, store string
+	storeMounted   bool
+	// -c <policy file>, for the labelling of the install log in finish
+	setfilesCheck []string
 }
 
 // Result is what the interface shows at the end.
 type Result struct {
 	RecoveryKey string // empty when none was made
 	Image       string
-	Unlock      string // answers.UnlockPassphrase, UnlockTPM or UnlockTPMPIN: how the disk unlocks at start
+	// answers.UnlockPassphrase, UnlockTPM or UnlockTPMPIN: how the disk unlocks at start
+	Unlock string
 }
 
 // New returns an engine. A nil runner means the real machine (or a dry run when Options.DryRun is

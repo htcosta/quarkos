@@ -16,10 +16,11 @@ var (
 	accent = lipgloss.Color("#E88855")
 	selBg  = lipgloss.Color("#352F29") // the selected row, the same as the terminal's selection colour
 	muted  = lipgloss.Color("8")
-	rule   = lipgloss.Color("#3F3C36") // lines and borders only: far quieter than the muted text colour (design/earth.py, token "rule")
-	good   = lipgloss.Color("2")
-	warn   = lipgloss.Color("3")
-	bad    = lipgloss.Color("1")
+	// lines and borders only: far quieter than the muted text colour (design/earth.py, token "rule")
+	rule = lipgloss.Color("#3F3C36")
+	good = lipgloss.Color("2")
+	warn = lipgloss.Color("3")
+	bad  = lipgloss.Color("1")
 
 	styAccent = lipgloss.NewStyle().Foreground(accent)
 	styBold   = lipgloss.NewStyle().Bold(true)

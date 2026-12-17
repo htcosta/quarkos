@@ -80,7 +80,9 @@ def build(scheme):
         # the new tab page (when its background picture is off)
         "ntp_background": rgb(v("canvas")), "ntp_text": rgb(v("text")), "ntp_link": rgb(v("accent")), "ntp_section": rgb(v("window")),
     }
-    if scheme == "dark":  # a private window is darker still; the light theme leaves private windows to Brave's own dark one
+    # a private window is darker still; the light theme leaves private windows to Brave's own dark
+    # one
+    if scheme == "dark":
         colors.update({"frame_incognito": rgb("#0E0C0A"), "frame_incognito_inactive": rgb("#0E0C0A")})
     manifest = {
         "manifest_version": 3, "name": f"quarkos {scheme}", "version": VERSION,
@@ -91,15 +93,18 @@ def build(scheme):
     # --- CRX3: "Cr24", version 3, header length, CrxFileHeader (protobuf), the zip.
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        info = zipfile.ZipInfo("manifest.json", date_time=(2026, 1, 1, 0, 0, 0))  # fixed time: the output only changes when the colours do
+        # fixed time: the output only changes when the colours do
+        info = zipfile.ZipInfo("manifest.json", date_time=(2026, 1, 1, 0, 0, 0))
         info.compress_type = zipfile.ZIP_DEFLATED
         z.writestr(info, json.dumps(manifest, indent=2) + "\n")
     zip_bytes = buf.getvalue()
     signed_header = field(1, crx_id_bytes)                       # SignedData { crx_id }
     signed_data = b"CRX3 SignedData\x00" + struct.pack("<I", len(signed_header)) + signed_header + zip_bytes
     signature = openssl("dgst", "-sha256", "-sign", key, data=signed_data)
-    proof = field(1, pub_der) + field(2, signature)               # AsymmetricKeyProof { public_key, signature }
-    header = field(2, proof) + field(10000, signed_header)        # sha256_with_rsa, signed_header_data
+    # AsymmetricKeyProof { public_key, signature }
+    proof = field(1, pub_der) + field(2, signature)
+    # sha256_with_rsa, signed_header_data
+    header = field(2, proof) + field(10000, signed_header)
     crx = b"Cr24" + struct.pack("<II", 3, len(header)) + header + zip_bytes
     crx_path = f"/usr/share/quarkos/brave/quarkos-theme-{scheme}.crx"
     write(f"usr/share/quarkos/brave/quarkos-theme-{scheme}.crx", crx)
@@ -114,7 +119,9 @@ def build(scheme):
 
 
 policies = {s: build(s) for s in ("dark", "light")}
-write("etc/brave/policies/managed/10-quarkos-theme.json", policies["dark"])   # the image starts dark; quarkos-theme-switch swaps this file
-for old in ("usr/share/quarkos/brave/quarkos-theme.crx", "usr/share/quarkos/brave/update.xml"):   # the single theme of earlier builds
+# the image starts dark; quarkos-theme-switch swaps this file
+write("etc/brave/policies/managed/10-quarkos-theme.json", policies["dark"])
+# the single theme of earlier builds
+for old in ("usr/share/quarkos/brave/quarkos-theme.crx", "usr/share/quarkos/brave/update.xml"):
     if os.path.exists(os.path.join(SF, old)):
         os.remove(os.path.join(SF, old))

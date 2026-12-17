@@ -63,18 +63,19 @@ func SetProfile(name string) error {
 
 // Battery is the first battery's charge and state, and whether mains power is connected.
 type Battery struct {
-	Present    bool    `json:"present"`
-	Percent    int     `json:"percent"`
-	Status     string  `json:"status"` // Charging, Discharging, Full, Not charging
-	AC         bool    `json:"ac"`
-	PowerW     float64 `json:"power_w"`       // what it is giving or taking right now, 0 when unknown
-	NowWh      float64 `json:"now_wh"`        // energy in it now
-	FullWh     float64 `json:"full_wh"`       // energy when full today
-	DesignWh   float64 `json:"design_wh"`     // energy when full, new
-	Cycles     int     `json:"cycles"`        // charge cycles, -1 when the firmware does not say
-	StartLimit int     `json:"start_limit"`   // charging starts below this percent, -1 when not supported
-	StopLimit  int     `json:"stop_limit"`    // charging stops at this percent, -1 when not supported
-	Dir        string  `json:"dir,omitempty"` // the sysfs directory, for writing the limits
+	Present  bool    `json:"present"`
+	Percent  int     `json:"percent"`
+	Status   string  `json:"status"` // Charging, Discharging, Full, Not charging
+	AC       bool    `json:"ac"`
+	PowerW   float64 `json:"power_w"`   // what it is giving or taking right now, 0 when unknown
+	NowWh    float64 `json:"now_wh"`    // energy in it now
+	FullWh   float64 `json:"full_wh"`   // energy when full today
+	DesignWh float64 `json:"design_wh"` // energy when full, new
+	Cycles   int     `json:"cycles"`    // charge cycles, -1 when the firmware does not say
+	// charging starts below this percent, -1 when not supported
+	StartLimit int    `json:"start_limit"`
+	StopLimit  int    `json:"stop_limit"`    // charging stops at this percent, -1 when not supported
+	Dir        string `json:"dir,omitempty"` // the sysfs directory, for writing the limits
 }
 
 // Health is the full-charge energy as a percentage of the design energy, 0 when unknown.

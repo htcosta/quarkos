@@ -290,7 +290,8 @@ const (
 // starts on a MiB boundary.
 func sfdiskScript(totalSectors uint64) string {
 	scratch := uint64(scratchGiB) << 21
-	luks := totalSectors - sectorsMiB - uint64(espMiB+bootMiB)*sectorsMiB - scratch - sectorsMiB // a MiB in front, a MiB behind (the backup GPT lives there)
+	// a MiB in front, a MiB behind (the backup GPT lives there)
+	luks := totalSectors - sectorsMiB - uint64(espMiB+bootMiB)*sectorsMiB - scratch - sectorsMiB
 	luks -= luks % sectorsMiB
 	return fmt.Sprintf(`label: gpt
 size=%dMiB, type=U, name="quarkos-esp"
@@ -614,7 +615,9 @@ func (e *Engine) bootc(ctx context.Context) error {
 	args = append(args, imgArgs...)
 	target := e.A.Image.Target
 	if target == "" {
-		target = e.imageRef() // what the installed system follows for updates (until a registry exists, `bootc switch` points it somewhere real)
+		// what the installed system follows for updates (until a registry exists, `bootc switch` points
+		// it somewhere real)
+		target = e.imageRef()
 	}
 	args = append(args, "--target-imgref", target)
 	// --skip-finalize: by default bootc ends by mounting the new system read-only; the installer still
@@ -647,7 +650,9 @@ func (e *Engine) finish(ctx context.Context) error {
 			_ = os.WriteFile(e.st.varDir+"/log/quarkos-install.log", b, 0o600)
 			fc := filepath.Join(e.st.deploy, "etc/selinux/targeted/contexts/files/file_contexts")
 			if _, err := os.Stat(fc); err == nil {
-				e.cmd(ctx, "setfiles", append(append([]string{"-F"}, e.st.setfilesCheck...), "-r", e.st.stateroot, fc, e.st.varDir+"/log")...) // the folder too: made just now, it would be var_t and journald could not make /var/log/journal in it
+				// the folder too: made just now, it would be var_t and journald could not make /var/log/journal
+				// in it
+				e.cmd(ctx, "setfiles", append(append([]string{"-F"}, e.st.setfilesCheck...), "-r", e.st.stateroot, fc, e.st.varDir+"/log")...)
 			}
 		}
 	}
@@ -670,13 +675,15 @@ func (e *Engine) releaseScratch(ctx context.Context) {
 		e.st.storeMounted = false
 	}
 	d := e.st.disk
-	e.cmd(ctx, "blkdiscard", "-f", e.st.scratch) // not every disk can; the signature wipe below is what matters
+	// not every disk can; the signature wipe below is what matters
+	e.cmd(ctx, "blkdiscard", "-f", e.st.scratch)
 	e.cmd(ctx, "wipefs", "--all", "--force", e.st.scratch)
 	if _, err := e.cmd(ctx, "sfdisk", "--delete", "--no-reread", d, "4"); err != nil {
 		e.log("warning: could not remove the scratch partition (%v); its space stays unused", err)
 		return
 	}
-	e.cmd(ctx, "partx", "--delete", "--nr", "4", d) // the kernel still lists it, and it would overlap the grown partition 3
+	// the kernel still lists it, and it would overlap the grown partition 3
+	e.cmd(ctx, "partx", "--delete", "--nr", "4", d)
 	// grow partition 3 to the end of the disk: "size=+" is "as large as possible"
 	if _, err := e.run(ctx, sys.Cmd{Name: "sfdisk", Args: []string{"--no-reread", "-N", "3", d}, Stdin: ", +\n"}); err != nil {
 		e.log("warning: could not grow the encrypted partition (%v); the space stays unused", err)

@@ -34,14 +34,17 @@ type Progress struct {
 type Backend interface {
 	Disks(ctx context.Context) ([]disks.Disk, error)
 	Keymaps() []Choice
-	ApplyKeymap(name string) // best effort: the console of this live environment follows the choice, so the passphrase typed next is the one that will be typed at boot
+	// best effort: the console of this live environment follows the choice, so the passphrase typed
+	// next is the one that will be typed at boot
+	ApplyKeymap(name string)
 	Timezones() []Choice
 	WifiScan(ctx context.Context) ([]Wifi, error)
 	WifiConnect(ctx context.Context, ssid, password string, hidden bool) error
 	Image() (name, digest string)
 	ImageBuilt() string // the day the image was built, "" when unknown
 	SecureBoot() (enabled, known bool)
-	TPM2() bool // this computer has a TPM 2.0 (disk unlock by the TPM is then possible when Secure Boot is on too)
+	// this computer has a TPM 2.0 (disk unlock by the TPM is then possible when Secure Boot is on too)
+	TPM2() bool
 	CheckPassword(ctx context.Context, password, user string) error
 	Problems(ctx context.Context, a answers.Answers) []string
 	Install(ctx context.Context, a answers.Answers, progress func(Progress)) (engine.Result, error)

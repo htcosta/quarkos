@@ -28,7 +28,8 @@ def fit(C,H,L0,bgs,floor,dark):
         L+= .006 if dark else -.006
     raise SystemExit('cannot fit %s %s'%(C,H))
 HUES=dict(clay=(0.135,48),fig=(0.068,350),sage=(0.095,128),ochre=(0.11,82),slate=(0.075,245),teal=(0.07,190),brick=(0.14,26),amber=(0.12,66))
-SOFT_H={'success':142,'warning':97,'error':25,'info':255}   # hues of the tinted backgrounds of the four semantic colours (as in ANSI below)
+# hues of the tinted backgrounds of the four semantic colours (as in ANSI below)
+SOFT_H={'success':142,'warning':97,'error':25,'info':255}
 # grounds, hand-set. dark is darker than before and brown-black, not grey.
 D=dict(canvas='#14120F',window='#1B1815',raised='#25211D',selection='#352F29',line='#EFE6D81F',line_strong='#5A5248',rule='#3F3C36',text='#EDE4D3',muted='#A89E8E',on='#14120F')
 Lt=dict(canvas='#F4EEE4',window='#EBE4D8',raised='#FAF6F0',selection='#DDD3C3',line='#1D1A1720',line_strong='#A99E8C',rule='#C5BFB7',text='#1D1A17',muted='#5A5249',on='#FAF6F0')

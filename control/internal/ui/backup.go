@@ -70,8 +70,9 @@ type bkTab struct {
 	gen     int
 	focused bool
 
-	flow  adminFlow
-	tmp   string       // the file of the user's runtime folder that holds the keys for the one step that encrypts them
+	flow adminFlow
+	// the file of the user's runtime folder that holds the keys for the one step that encrypts them
+	tmp   string
 	after func() error // what is done once the administrator step succeeded (save the job, remove it)
 	card  []string     // the recovery card: shown once after the keys were encrypted
 }

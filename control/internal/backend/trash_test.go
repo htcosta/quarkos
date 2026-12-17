@@ -85,7 +85,8 @@ func TestRootTrashCommands(t *testing.T) {
 	if c.Args[0] != "run0" || c.Args[1] != "--background=" || c.Args[2] != "/bin/sh" || c.Args[len(c.Args)-2] != "/run/user/1000/x" || c.Args[len(c.Args)-1] != "1000" {
 		t.Fatal(c.Args)
 	}
-	if !strings.Contains(c.Args[4], "chown") || strings.Contains(c.Args[3], "/run/user") { // the path is an argument, never in the script text
+	// the path is an argument, never in the script text
+	if !strings.Contains(c.Args[4], "chown") || strings.Contains(c.Args[3], "/run/user") {
 		t.Fatal(c.Args[4])
 	}
 	if _, err := RootTrashActionCommand("purge", "a/b"); err == nil {

@@ -23,7 +23,7 @@ A red box in the run names the **stage**; the **job summary** of that stage list
 
 | Stage | Tools | What stops the release |
 |---|---|---|
-| **lint** | hadolint (Containerfile), shellcheck, actionlint, zizmor (workflow security), yamllint, taplo (TOML), typos (spelling), gofmt, and the repository's own rules (every workflow container is the Wolfi image pinned in `ci/wolfi-image`; the container policy is valid JSON) | any of them. Reports only, until they are clean: shfmt, golangci-lint, ruff, shellcheck on the programs without `.sh`, zizmor's lower findings |
+| **lint** | hadolint (Containerfile), shellcheck, actionlint, zizmor (workflow security), yamllint, taplo (TOML), typos (spelling), gofmt, and the repository's own rules (comments are at most 100 characters wide; every workflow container is the Wolfi image pinned in `ci/wolfi-image`; the container policy is valid JSON) | any of them. Reports only, until they are clean: shfmt, golangci-lint, ruff, shellcheck on the programs without `.sh`, zizmor's lower findings |
 | **secrets** | **betterleaks** on the git history and on the files, **xgrep**'s secret rules over every commit | a secret of medium or high confidence. Low confidence (the generic "key = value" rules, which hit the installer's demo mode and the tests) is only reported |
 | **sast** | **xgrep**, built-in rules, no account, no upload | an ERROR-level finding. A false positive gets an inline `# nosemgrep: <rule> (why)` where it is |
 | **deps** | **osv-scanner** (Go modules, the docs' lock file), **govulncheck** (only vulnerabilities whose function the code calls), **syft** + **grant** (SBOM of the source and its licences, reported) | CVSS 7 or more; a reachable Go vulnerability |

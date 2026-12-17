@@ -250,7 +250,8 @@ func (t *screensTab) keep() tea.Cmd {
 		if err == nil {
 			err = backend.RememberDisplays(outs)
 		}
-		if err == nil { // a mirror that is kept comes back at the next session, and so does the absence of one
+		// a mirror that is kept comes back at the next session, and so does the absence of one
+		if err == nil {
 			src, dst, on := backend.MirrorState()
 			err = backend.RememberMirror(outs, src, dst, on)
 		}

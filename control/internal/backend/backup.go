@@ -32,18 +32,19 @@ import (
 
 // BackupJob is one thing that is backed up to one repository.
 type BackupJob struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Paths       []string `json:"paths"`
-	Excludes    []string `json:"excludes"`
-	Endpoint    string   `json:"endpoint"` // s3.eu-central-1.amazonaws.com, or the host of any S3-compatible service
-	Bucket      string   `json:"bucket"`
-	Prefix      string   `json:"prefix"`
-	Time        string   `json:"time"` // HH:MM, every day
-	OnlyOnAC    bool     `json:"only_on_ac"`
-	KeepDaily   int      `json:"keep_daily"`
-	KeepWeekly  int      `json:"keep_weekly"`
-	KeepMonthly int      `json:"keep_monthly"`
+	ID       string   `json:"id"`
+	Name     string   `json:"name"`
+	Paths    []string `json:"paths"`
+	Excludes []string `json:"excludes"`
+	// s3.eu-central-1.amazonaws.com, or the host of any S3-compatible service
+	Endpoint    string `json:"endpoint"`
+	Bucket      string `json:"bucket"`
+	Prefix      string `json:"prefix"`
+	Time        string `json:"time"` // HH:MM, every day
+	OnlyOnAC    bool   `json:"only_on_ac"`
+	KeepDaily   int    `json:"keep_daily"`
+	KeepWeekly  int    `json:"keep_weekly"`
+	KeepMonthly int    `json:"keep_monthly"`
 }
 
 // DefaultJob is what "new job" starts from.

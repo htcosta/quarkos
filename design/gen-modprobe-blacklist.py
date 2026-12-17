@@ -11,6 +11,8 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from wrapcomments import wrap_comments  # noqa: E402
 OUT = os.path.join(HERE, "..", "system_files/usr/lib/modprobe.d/quarkos-blacklist.conf")
 
 ALLOWED = {
@@ -59,5 +61,5 @@ out += [
 for m in kept:
     out.append(f"blacklist {m}")
     out.append(f"install {m} /bin/false")
-open(OUT, "w").write("\n".join(out) + "\n")
+open(OUT, "w").write(wrap_comments("\n".join(out) + "\n"))
 print(f"{len(mods)} in secureblue, {len(kept)} blocked, {len(allowed)} kept allowed, {len(BUILTIN)} built into the kernel")

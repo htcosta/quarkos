@@ -174,9 +174,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // key is the keyboard of the whole program. One meaning per key, on every page:
 //
-//	Esc          one level up: closes what is open, then goes from a page to the dashboard (the dashboard is home)
+//	Esc          one level up: closes what is open, then goes from a page to the dashboard
 //	Tab, S-Tab   next and previous panel of the page, never another section
-//	← →          the panel to the left or right, where the page does not need them itself (a slider, a row of tabs)
+//	← →          the panel to the left or right, where the page does not need them itself
 //	[ ]          previous and next section
 //	!            the next section that has something to look at
 //	:            go to a section by name   ?  the keys of this page   q  quit

@@ -38,5 +38,6 @@ driver = "tailscale"
 
 [unit]
 name = "tailscaled.service"
-from_package = "lib/systemd/system/tailscaled.service"     # the vendor's own unit: both /usr/sbin/tailscaled lines are pointed at the installed copy
+# the vendor's own unit: both /usr/sbin/tailscaled lines are pointed at the installed copy
+from_package = "lib/systemd/system/tailscaled.service"
 replace = [["/usr/sbin/tailscaled", "{current}/sbin/tailscaled"]]

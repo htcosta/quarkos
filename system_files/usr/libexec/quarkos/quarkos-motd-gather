@@ -186,7 +186,8 @@ fi
 # only a config file, so the globs are turned into path regexes in a temporary config that extends
 # the default rules. --redact keeps the secret values out of the report; only the file, the rule and
 # the line are stored.
-glob_to_regex() { # the globs of the exclude files (** and *) as a regex that matches a path anywhere in it
+# the globs of the exclude files (** and *) as a regex that matches a path anywhere in it
+glob_to_regex() {
     local g="$1"
     g="${g//\./\\.}"; g="${g//\*\*/@@}"; g="${g//\*/[^/]*}"; g="${g//@@/.*}"
     printf '(^|/)%s(/|$)' "${g#.*/}"

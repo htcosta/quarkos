@@ -24,8 +24,9 @@ type OSStatus struct {
 	// Staging: quarkos-os-status downloads a newer image by itself (stage=on) and keeps it staged
 	// until the next restart.
 	StagedVersion string `json:"staged_version"`
-	Stage         string `json:"stage"`      // on or off (/etc/quarkos/updates.conf)
-	StageNote     string `json:"stage_note"` // "", metered (not downloaded on a metered connection) or failed
+	Stage         string `json:"stage"` // on or off (/etc/quarkos/updates.conf)
+	// "", metered (not downloaded on a metered connection) or failed
+	StageNote string `json:"stage_note"`
 }
 
 // ParseOSStatus reads the key=value file quarkos-os-status writes.

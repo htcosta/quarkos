@@ -40,7 +40,8 @@ tags() {
   echo "$tag" > "$CI_OUT/release-tag"
 }
 notes() {
-  prev=$(git describe --tags --abbrev=0 --match '[0-9]*' 2> /dev/null || true)  # the previous release
+  # the previous release
+  prev=$(git describe --tags --abbrev=0 --match '[0-9]*' 2> /dev/null || true)
   {
     echo "quarkos \`$tag\`: image \`$IMAGE:$tag\`, the tag \`latest\` follows it."
     echo

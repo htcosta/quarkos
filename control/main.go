@@ -2,8 +2,8 @@
 // firewall, sound, displays, power, security, SELinux, logs, hardware, updates and backup.
 //
 //	quarkos-control [section]        open the interface on that section
-//	quarkos-control session          the session menu: lock, log out, suspend, restart, shut down (Super+Shift+L)
-//	quarkos-control apply            put back the power profile and sound devices it remembers (run at login)
+//	quarkos-control session          the session menu: lock, log out, suspend, restart, shut down
+//	quarkos-control apply            put back the power profile and sound devices it remembers
 //	quarkos-control backup run JOB   run a backup job now (the systemd timer runs the same command)
 //	quarkos-control dump <area>      print what the backend sees as JSON (for debugging)
 package main

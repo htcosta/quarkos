@@ -78,7 +78,8 @@ func screen(m tea.Model) string { return m.View() }
 
 func want(t *testing.T, m tea.Model, sub string) {
 	t.Helper()
-	if os.Getenv("QUARKOS_DUMP") != "" { // QUARKOS_DUMP=1 go test -run TestWholeFlow -v: print every screen the flow shows
+	// QUARKOS_DUMP=1 go test -run TestWholeFlow -v: print every screen the flow shows
+	if os.Getenv("QUARKOS_DUMP") != "" {
 		fmt.Println(screen(m) + "\n" + strings.Repeat("=", 100))
 	}
 	if !strings.Contains(screen(m), sub) {
@@ -90,7 +91,8 @@ func newModel(t *testing.T, fb *Fake) (tea.Model, *model) {
 	t.Helper()
 	m := New(context.Background(), fb, answers.Defaults())
 	w, h := 100, 36
-	if sz := os.Getenv("QUARKOS_SIZE"); sz != "" { // for example 80x25: the same flow on another console
+	// for example 80x25: the same flow on another console
+	if sz := os.Getenv("QUARKOS_SIZE"); sz != "" {
 		fmt.Sscanf(sz, "%dx%d", &w, &h)
 	}
 	m, _ = m.Update(tea.WindowSizeMsg{Width: w, Height: h})
@@ -284,7 +286,8 @@ func TestInstallFailureCanRetry(t *testing.T) {
 	want(t, m, "No space left")
 	want(t, m, "left as it was")
 	m = key(t, m, "l")
-	if os.Getenv("QUARKOS_SIZE") == "" { // the log lines of the failure panel do not fit on a small console
+	// the log lines of the failure panel do not fit on a small console
+	if os.Getenv("QUARKOS_SIZE") == "" {
 		want(t, m, "bootc install to-filesystem")
 	}
 	m = key(t, m, "r")
@@ -476,7 +479,8 @@ func toEncryption(t *testing.T, fb *Fake) (tea.Model, *model) {
 func TestEncryptionOffersTheTPMOnlyWhenThereIsOne(t *testing.T) {
 	m, mm := toEncryption(t, &Fake{NoTPM: true})
 	want(t, m, "Disk passphrase")
-	if os.Getenv("QUARKOS_SIZE") == "" { // on a small console the extra panel does not fit and is cut off
+	// on a small console the extra panel does not fit and is cut off
+	if os.Getenv("QUARKOS_SIZE") == "" {
 		want(t, m, "not offered")
 	}
 	if strings.Contains(screen(m), "Unlock the disk with") {

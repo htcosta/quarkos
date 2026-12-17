@@ -114,7 +114,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m *model) View() string {
 	p := m.pages[m.cur]
 	panelPad = 1
-	if m.bodyRows() < 24 { // an 80x25 console: no blank lines inside the panels, so the longest page still fits
+	// an 80x25 console: no blank lines inside the panels, so the longest page still fits
+	if m.bodyRows() < 24 {
 		panelPad = 0
 	}
 	if m.confirmQuit {
@@ -139,7 +140,9 @@ func (m *model) fit(before, after int) int {
 }
 
 func (m *model) stepLabel() string {
-	n := len(m.pages) - 3 // steps run from the keyboard to the summary; the welcome page, the installation and the end are not counted
+	// steps run from the keyboard to the summary; the welcome page, the installation and the end are
+	// not counted
+	n := len(m.pages) - 3
 	if m.cur == 0 || m.cur > n {
 		return ""
 	}

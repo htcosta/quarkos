@@ -48,7 +48,8 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 ROOT = os.environ.get("QUARKOS_RECIPES_ROOT", "/var/lib/quarkos/recipes")
-OLD_ROOT = "/var/lib/quarkos/vpn"  # where the VPN clients lived before this tool was named quarkos-recipes
+# where the VPN clients lived before this tool was named quarkos-recipes
+OLD_ROOT = "/var/lib/quarkos/vpn"
 RECIPE_DIRS = os.environ.get("QUARKOS_RECIPES_DIRS", "/usr/share/quarkos/recipes:/etc/quarkos/recipes.d").split(":")
 ETC = os.environ.get("QUARKOS_RECIPES_ETC", "/etc")
 NO_SYSTEMCTL = bool(os.environ.get("QUARKOS_RECIPES_NO_SYSTEMCTL"))
@@ -76,7 +77,7 @@ def migrate_old_root():
     sysctl("daemon-reload")
 
 
-# -----------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
 # recipes
 def load_recipes():
     recipes = {}
@@ -109,7 +110,7 @@ def recipe_for(name):
     return r
 
 
-# -----------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
 # state
 def pdir(name):
     return os.path.join(ROOT, name)
@@ -168,7 +169,7 @@ class Lock:
         self.fh.close()
 
 
-# -----------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
 # download
 def fetch(url, binary=True):
     req = urllib.request.Request(url, headers={"User-Agent": UA})
@@ -439,7 +440,7 @@ def unpack(data, kind, dest):
     return out
 
 
-# -----------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
 # systemd
 def sysctl(*args, check=False):
     if NO_SYSTEMCTL:
@@ -507,7 +508,8 @@ def seed_etc(r):
             dst = os.path.join(ETC, rel)
             if not os.path.exists(dst):
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
-                shutil.copyfile(os.path.join(dp, f), dst)   # not copy2: that would carry the bin_t label of the /var copy
+                # not copy2: that would carry the bin_t label of the /var copy
+                shutil.copyfile(os.path.join(dp, f), dst)
                 shutil.copymode(os.path.join(dp, f), dst)
                 restorecon(dst)
 
@@ -522,7 +524,7 @@ def link_commands(r):
         os.symlink(os.path.join("..", r["name"], "current", rel), link)
 
 
-# -----------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
 # install
 def stage(r, version):
     """download and verify a version, put it in versions/<version>; returns (version dir, how it was verified)"""
@@ -694,7 +696,8 @@ def cmd_rollback(a):
         cp = os.path.join(pdir(a.name), "current")
         os.symlink(os.path.join("versions", prev), cp + ".new")
         os.replace(cp + ".new", cp)
-        st["auto"] = False  # a rollback means the newest release was not good: do not walk straight back into it
+        # a rollback means the newest release was not good: do not walk straight back into it
+        st["auto"] = False
         write_state(a.name, st)
         if has_unit(r):
             write_unit(r)
@@ -717,7 +720,8 @@ def cmd_auto(a):
 def cmd_remove(a):
     need_root()
     r = recipe_for(a.name) if a.name in load_recipes() else {"name": a.name}
-    if not has_unit(r) and os.path.isdir(os.path.join(pdir(a.name), "unit")):  # no recipe any more, but it was a service
+    # no recipe any more, but it was a service
+    if not has_unit(r) and os.path.isdir(os.path.join(pdir(a.name), "unit")):
         r["unit"] = {"name": a.name + ".service"}
     with Lock():
         if not read_state(a.name):
@@ -752,7 +756,7 @@ def cmd_sync(a):
     return 0
 
 
-# -----------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
 # status
 def run_out(cmd, timeout=3):
     try:

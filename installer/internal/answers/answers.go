@@ -40,14 +40,18 @@ type Disk struct {
 // How the disk is unlocked when the computer starts.
 const (
 	UnlockPassphrase = "passphrase" // the passphrase is typed at every start (the default)
-	UnlockTPM        = "tpm"        // the TPM 2.0 releases the key by itself as long as the Secure Boot state is unchanged
-	UnlockTPMPIN     = "tpm-pin"    // the same, and a PIN is typed: someone who starts the computer with another system, or takes the disk, still gets nothing
+	// the TPM 2.0 releases the key by itself as long as the Secure Boot state is unchanged
+	UnlockTPM = "tpm"
+	// the same, and a PIN is typed: someone who starts the computer with another system, or takes the
+	// disk, still gets nothing
+	UnlockTPMPIN = "tpm-pin"
 )
 
 type Encryption struct {
 	Passphrase     string `toml:"passphrase"`
 	PassphraseFile string `toml:"passphrase_file"`
-	RecoveryKey    bool   `toml:"recovery_key"` // add a second, generated key and show it once at the end
+	// add a second, generated key and show it once at the end
+	RecoveryKey bool `toml:"recovery_key"`
 	// Unlock is UnlockPassphrase, UnlockTPM or UnlockTPMPIN; empty means the passphrase. The
 	// passphrase is a key of the disk in every mode: it unlocks the disk when the TPM will not (a
 	// changed Secure Boot setting, another computer, a replaced board). The TPM modes need a TPM 2.0
@@ -71,19 +75,21 @@ type Host struct {
 }
 
 type Locale struct {
-	Keymap   string `toml:"keymap"`   // a console keymap from /usr/share/systemd/kbd-model-map ("us", "de-latin1", "us-intl")
+	// a console keymap from /usr/share/systemd/kbd-model-map ("us", "de-latin1", "us-intl")
+	Keymap   string `toml:"keymap"`
 	Timezone string `toml:"timezone"` // Europe/Amsterdam
 }
 
 type Network struct {
-	Mode         string   `toml:"mode"` // auto (wired, DHCP, nothing written), wifi, static (wired)
-	WifiSSID     string   `toml:"wifi_ssid"`
-	WifiPassword string   `toml:"wifi_password"`
-	WifiHidden   bool     `toml:"wifi_hidden"`
-	Interface    string   `toml:"interface"` // static: the wired interface name (empty: any ethernet)
-	Address      string   `toml:"address"`   // static: 192.168.1.20/24
-	Gateway      string   `toml:"gateway"`
-	DNS          []string `toml:"dns"` // static: the network's own DNS servers (only used while DNS mode is "off")
+	Mode         string `toml:"mode"` // auto (wired, DHCP, nothing written), wifi, static (wired)
+	WifiSSID     string `toml:"wifi_ssid"`
+	WifiPassword string `toml:"wifi_password"`
+	WifiHidden   bool   `toml:"wifi_hidden"`
+	Interface    string `toml:"interface"` // static: the wired interface name (empty: any ethernet)
+	Address      string `toml:"address"`   // static: 192.168.1.20/24
+	Gateway      string `toml:"gateway"`
+	// static: the network's own DNS servers (only used while DNS mode is "off")
+	DNS []string `toml:"dns"`
 }
 
 type DNS struct {

@@ -65,7 +65,8 @@ if [ ! -f "$SYSCTL" ]; then fail "missing $SYSCTL"; else
       key="${line%%=*}" want="${line#*=}"
       have=$(sysctl -n "$key" 2>/dev/null | tr -s '[:space:]' ' ' | sed 's/ $//') || have=""
       want=$(printf '%s' "$want" | tr -s '[:space:]' ' ' | sed 's/ $//')
-      [ "$key" = "fs.binfmt_misc.status" ] && [ "$have" = disabled ] && have=0   # the kernel prints "disabled" for 0
+      # the kernel prints "disabled" for 0
+      [ "$key" = "fs.binfmt_misc.status" ] && [ "$have" = disabled ] && have=0
       procf="/proc/sys/$(printf '%s' "$key" | tr . /)"
       if [ -z "$have" ] && [ -e "$procf" ] && [ ! -r "$procf" ]; then skip "$key is readable by root only (run: run0 quarkos-audit)"
       elif [ -z "$have" ]; then skip "$key (not present on this kernel yet)"
@@ -530,7 +531,8 @@ grep -q 'bindsym \$mod+Shift+l exec kitty --class quarkos-session .*quarkos-cont
 # they are (docs: Hardening, services)
 if command -v systemd-analyze > /dev/null 2>&1; then
   for u in thermald udisks2 systemd-rfkill bootc-generic-growpart dbus-broker systemd-ask-password-console systemd-ask-password-plymouth systemd-ask-password-wall plymouth-start; do
-    limit=7.0; [ "$u" = udisks2 ] && limit=7.5   # udisks2 cannot use any mount-namespace setting: its mounts would be invisible
+    # udisks2 cannot use any mount-namespace setting: its mounts would be invisible
+    limit=7.0; [ "$u" = udisks2 ] && limit=7.5
     if [ ! -f "$ROOT/usr/lib/systemd/system/$u.service.d/10-quarkos-sandbox.conf" ]; then fail "$u has no quarkos sandbox drop-in"; continue; fi
     score=$(systemd-analyze security --offline=true --no-pager ${ROOT:+--root="$ROOT"} "$u.service" 2> /dev/null | tail -n 1 | grep -o '[0-9]\+\.[0-9]' | head -n 1)
     if [ -z "$score" ]; then skip "$u: systemd-analyze gave no score"; elif awk -v s="$score" -v m="$limit" 'BEGIN{exit !(s < m)}'; then ok "$u is sandboxed (exposure $score)"; else fail "$u exposure is $score, expected below $limit"; fi

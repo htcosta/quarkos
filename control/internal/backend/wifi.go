@@ -14,7 +14,8 @@ type Network struct {
 	BSSID    string `json:"bssid"`
 	Signal   int    `json:"signal"`
 	Security string `json:"security"` // "", "WPA2", "WPA2 WPA3", "802.1X", ...
-	Saved    bool   `json:"saved"`    // NetworkManager has a connection profile for it (so it needs no password)
+	// NetworkManager has a connection profile for it (so it needs no password)
+	Saved bool `json:"saved"`
 }
 
 func (n Network) Open() bool       { return n.Security == "" }

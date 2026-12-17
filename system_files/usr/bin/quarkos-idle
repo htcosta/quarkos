@@ -17,7 +17,8 @@
 set -u
 CONF="${XDG_CONFIG_HOME:-${HOME}/.config}/quarkos/idle.conf"
 LOCK="quarkos-lock"
-POWER_SUPPLY="${QUARKOS_POWER_SUPPLY:-/sys/class/power_supply}" # (the tests point this at a fake folder)
+# (the tests point this at a fake folder)
+POWER_SUPPLY="${QUARKOS_POWER_SUPPLY:-/sys/class/power_supply}"
 POLL="${QUARKOS_IDLE_POLL:-5}"
 DIM_LEVEL=30 # percent of the full brightness while dimmed
 DIM_STATE="${XDG_RUNTIME_DIR:-/tmp}/quarkos-dim"

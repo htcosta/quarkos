@@ -17,7 +17,8 @@ package = "twingate-latest"
 "usr/sbin/twingated" = "sbin/twingated"
 "usr/bin/twingate-classic" = "bin/twingate-classic"
 
-[seed]                                            # default settings copied into /etc when missing, never overwritten
+# default settings copied into /etc when missing, never overwritten
+[seed]
 "etc/twingate/autostart.conf" = "etc/twingate/autostart.conf"
 "etc/twingate/config.json" = "etc/twingate/config.json"
 "etc/twingate/controller_url.conf" = "etc/twingate/controller_url.conf"
@@ -32,7 +33,8 @@ driver = "twingate"
 
 [unit]
 name = "twingate.service"
-from_package = "usr/lib/systemd/system/twingate.service"    # the vendor's own unit, with the daemon path pointed at the installed copy
+# the vendor's own unit, with the daemon path pointed at the installed copy
+from_package = "usr/lib/systemd/system/twingate.service"
 replace = [["/usr/sbin/twingated", "{current}/sbin/twingated"]]
 # Until `twingate setup` has been run, twingated exits at once and the vendor's RestartSec=2s
 # restarted it forever (214 failures in six minutes)

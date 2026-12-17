@@ -22,6 +22,7 @@ dir="/etc/brave/policies/managed"
 mkdir -p "$dir"
 tmp="$dir/.10-quarkos-theme.tmp"
 cp "$src" "$tmp"
-chmod 0644 "$tmp"   # Brave runs as the user and cannot read a root-only policy file: it is ignored without a word
+# Brave runs as the user and cannot read a root-only policy file: it is ignored without a word
+chmod 0644 "$tmp"
 mv -f "$tmp" "$dir/10-quarkos-theme.json"   # one atomic rename: Brave never sees half a file
 command -v restorecon > /dev/null 2>&1 && restorecon -F "$dir/10-quarkos-theme.json" 2> /dev/null || true

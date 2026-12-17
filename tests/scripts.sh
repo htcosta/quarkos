@@ -16,7 +16,7 @@ check() { # check NAME CONDITION-COMMAND...
 has() { case "$1" in *"$2"*) return 0 ;; esac; return 1; }
 hasnt() { ! has "$1" "$2"; }
 
-# ---------------------------------------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
 # quarkos-idle: the swayidle arguments, on mains power and on battery
 mkdir -p "${T}/bin"
 cat > "${T}/bin/swayidle" << 'X'
@@ -80,7 +80,7 @@ echo 600 > "${T}/bright"
 idle_do dim
 check "idle: a screen that is already darker than the dim level stays as it is" [ "$(cat "${T}/bright")" = 600 ]
 
-# ---------------------------------------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
 # quarkos-os-status: check, stage, metered, stage=off, failures (fake bootc and busctl)
 O="${T}/os"
 mkdir -p "${O}"
@@ -141,7 +141,7 @@ rm -f "${O}/checkrc"
 r="$(osrun staged)"
 check "os-status: an image that is already staged is reported" has "${r}" "update=staged"
 
-# ---------------------------------------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
 # quarkos-update-notify: one notification per staged image
 N="${T}/nt"
 mkdir -p "${N}"
@@ -165,7 +165,7 @@ notify false
 check "notify: a notification that failed is tried again later" [ "$(cat "${N}/state/update-notified")" = "sha256:bbb" ]
 
 
-# ---------------------------------------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
 # quarkos-osd: the volume, microphone and brightness keys, with a fake wpctl, brightnessctl and
 # notify-send
 W="${T}/osd"
@@ -217,7 +217,7 @@ osd bogus > /dev/null 2>&1
 check "osd: an unknown command is refused" [ "$?" = 2 ]
 
 
-# ---------------------------------------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
 # quarkos-battery-notify: two urgent notifications per discharge
 B="${T}/bat"
 mkdir -p "${B}/ps/BAT0"
@@ -258,7 +258,7 @@ QUARKOS_POWER_SUPPLY="${B}/ps" QUARKOS_BATTERY_STATE="${B}/state" NOTIFY="${B}/n
 check "battery: no battery, no notification, no error" [ "$?" = 0 ]
 
 
-# ---------------------------------------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
 # quarkos-health-notify: secrets, vulnerabilities and the disk, told only when something changes
 H="${T}/health"
 mkdir -p "${H}"
@@ -304,7 +304,7 @@ health $'secrets_available=true\nsecrets_findings=1\ngrype_available=true\ngrype
 check "health: after it fell below 85 percent it can be told again" has "$(tail -n1 "${H}/log")" "Disk 91% full"
 
 
-# ---------------------------------------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
 # quarkos-wifi-notify: a fake nmcli whose monitor plays a list of states
 F="${T}/wifi"
 mkdir -p "${F}"
@@ -340,7 +340,7 @@ wifi 60 "wifi:disconnected:" "wifi:connected:Home"
 check "wifi: the first connection after none is told" [ "$(wcount)" = 1 ]
 
 
-# ---------------------------------------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
 # quarkos-motd: the lines of the box are as long as its longest text line, and the hints have no
 # arrow
 M="${T}/motd"
@@ -381,13 +381,13 @@ check "motd: the key of a hint is in the accent colour" grep -q -E $'\033\\[38;2
 check "motd: the box is not wider than the terminal" [ "$(motd 60 | strip | head -n1 | wc -m)" -le 61 ]
 
 
-# ---------------------------------------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
 # quarkos-recipes (python unit tests, fake sources, nothing is downloaded)
 rtest="$(python3 "${SF%/system_files}/tests/recipes_test.py" 2>&1 > /dev/null | tail -n 3)"
 check "recipes: the unit tests pass" has "${rtest}" "OK"
 
 
-# ---------------------------------------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
 # recipes in the status box and the notification
 cat > "${M}/state2" << 'X'
 timestamp=2026-12-15T21:00:00Z

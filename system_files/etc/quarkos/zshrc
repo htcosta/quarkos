@@ -1,6 +1,7 @@
-# quarkos zsh defaults, sourced at the end of /etc/zshrc (so before the user's ~/.zshrc, which can override anything here).
-# From the dotfiles' zsh/zshrc: the generic parts. Personal parts (the Proton Pass SSH agent socket, pass-cli completions, the
-# MOTD, work aliases) stay in the user's own dotfiles.
+# quarkos zsh defaults, sourced at the end of /etc/zshrc (so before the user's ~/.zshrc, which can
+# override anything here).
+# From the dotfiles' zsh/zshrc: the generic parts. Personal parts (the Proton Pass SSH agent socket,
+# pass-cli completions, the MOTD, work aliases) stay in the user's own dotfiles.
 
 # ~/.local/bin isn't on PATH by default for zsh the way it is for bash login shells.
 [ -d "$HOME/.local/bin" ] && path=("$HOME/.local/bin" $path)
@@ -13,13 +14,15 @@
 autoload -Uz compinit && compinit
 
 # Activate mise: its tools and per-project versions (only once, a user's own zshrc may do it too).
-# (the activation runs mise's hook once itself, so that run is quiet too: an anonymous function keeps the log level to this one line)
+# (the activation runs mise's hook once itself, so that run is quiet too: an anonymous function
+# keeps the log level to this one line)
 [ -z "${MISE_SHELL:-}" ] && command -v mise >/dev/null && () { local -x MISE_LOG_LEVEL=error; eval "$(mise activate zsh)"; }
 
-# mise prints one warning per tool, each time it resolves the tool list (at the start of a shell, after a cd, after a config change), when the lock file lacks a tool
-# (a home that is older than the image, a tool you added).
-# The hook keeps only its errors; the status box says once what to do (quarkos-mise lock). Runs before mise's own precmd hook, so it also applies when
-# your own zshrc activated mise.
+# mise prints one warning per tool, each time it resolves the tool list (at the start of a shell,
+# after a cd, after a config change), when the lock file lacks a tool (a home that is older than the
+# image, a tool you added).
+# The hook keeps only its errors; the status box says once what to do (quarkos-mise lock). Runs
+# before mise's own precmd hook, so it also applies when your own zshrc activated mise.
 _quarkos_mise_quiet() {
   if (( $+functions[_mise_hook] )) && [[ "${functions[_mise_hook]}" != *MISE_LOG_LEVEL* ]]; then
     _mise_hook() { eval "$(MISE_LOG_LEVEL=error /usr/bin/mise hook-env --shell-pid $$ -s zsh "$@")"; }
@@ -30,16 +33,19 @@ precmd_functions=(_quarkos_mise_quiet $precmd_functions)
 # git commit, crontab -e, kubectl edit, ... use Helix.
 export EDITOR="hx" VISUAL="hx"
 
-# Ctrl+Left / Ctrl+Right jump a word (zsh binds them to nothing by default; kitty sends these sequences).
+# Ctrl+Left / Ctrl+Right jump a word (zsh binds them to nothing by default; kitty sends these
+# sequences).
 bindkey '^[[1;5C' forward-word
 bindkey '^[[1;5D' backward-word
 
 [ -f /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ] && \
     source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
 
-# Dark or light, for the things that cannot follow the terminal's 16 colors by themselves: the prompt (clay is not an ANSI color, so
-# there is one starship config per mode, /etc/quarkos/starship-dark.toml) and fzf (its --color options are fixed when it starts).
-# The mode is what quarkos-theme-switch last wrote to /tmp/theme_switcher.mode, read before every prompt without starting a process;
+# Dark or light, for the things that cannot follow the terminal's 16 colors by themselves: the
+# prompt (clay is not an ANSI color, so there is one starship config per mode,
+# /etc/quarkos/starship-dark.toml) and fzf (its --color options are fixed when it starts).
+# The mode is what quarkos-theme-switch last wrote to /tmp/theme_switcher.mode, read before every
+# prompt without starting a process;
 # until then dark. A starship.toml or an FZF_DEFAULT_OPTS of the user's own is left alone.
 _quarkos_mode0="dark"
 _quarkos_user_fzf=false
@@ -49,7 +55,8 @@ _quarkos_user_eza=false
 _quarkos_apply_mode() {
     local m="$1"
     [ -f "$HOME/.config/starship.toml" ] || export STARSHIP_CONFIG="/etc/quarkos/starship-${m}.toml"
-    # eza (the ls of this system): colours of the theme, in the same way; an EZA_COLORS of the user's own is left alone
+    # eza (the ls of this system): colours of the theme, in the same way; an EZA_COLORS of the
+    # user's own is left alone
     if [ "${_quarkos_user_eza}" = false ] && [ -r "/usr/share/quarkos/eza/quarkos-${m}.colors" ]; then
         export EZA_COLORS="$(< "/usr/share/quarkos/eza/quarkos-${m}.colors")"
     fi
@@ -68,11 +75,13 @@ precmd_functions+=(_quarkos_mode_hook)
 command -v starship >/dev/null && eval "$(starship init zsh)"
 command -v atuin >/dev/null && eval "$(atuin init zsh)"
 
-# The status box (disk, bootc image update, packages, scans): printed by every new interactive shell, so by every new terminal window
-# and tab. quarkos-motd only reads the file quarkos-motd-gather wrote on its timer, so it costs nothing.
+# The status box (disk, bootc image update, packages, scans): printed by every new interactive
+# shell, so by every new terminal window and tab. quarkos-motd only reads the file
+# quarkos-motd-gather wrote on its timer, so it costs nothing.
 [ -t 1 ] && [ "$EUID" != 0 ] && command -v quarkos-motd >/dev/null && quarkos-motd
 
-# Must stay last: zsh-syntax-highlighting installs a zle-line-pre-redraw hook, and hooks run in registration order, so anything
-# that binds keys or registers ZLE hooks (autosuggestions, starship, atuin above) has to come first.
+# Must stay last: zsh-syntax-highlighting installs a zle-line-pre-redraw hook, and hooks run in
+# registration order, so anything that binds keys or registers ZLE hooks (autosuggestions, starship,
+# atuin above) has to come first.
 [ -f /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ] && \
     source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh

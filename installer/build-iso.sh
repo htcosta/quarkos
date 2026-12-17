@@ -3,7 +3,8 @@
 # (live/Containerfile) with quarkos-install, and the quarkos image carried unpacked on the medium as
 # the payload that is installed.
 #   installer/build-iso.sh <quarkos-VERSION.oci.tar> [output.iso]
-# Env: PODMAN (default "sudo podman"), WORK (scratch, default /var/tmp/quarkos-isowork), OUTDIR (where the ISO is written, default the current folder).
+# Env: PODMAN (default "sudo podman"), WORK (scratch, default /var/tmp/quarkos-isowork), OUTDIR
+# (where the ISO is written, default the current folder).
 # Boots on UEFI only, with Secure Boot: Fedora's signed shim and GRUB, and the signed Fedora kernel
 # of the live root. Written to a stick with dd it boots too (the ISO carries a GPT with the EFI
 # partition).

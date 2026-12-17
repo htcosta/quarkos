@@ -11,7 +11,8 @@ import (
 // (see Output.ID), so it survives the connector name changing (DP-3 today, DP-5 behind another dock
 // port) and the screen being unplugged for weeks.
 type DisplaySetting struct {
-	Label     string  `json:"label"` // human name, for the list of screens that are remembered but not connected
+	// human name, for the list of screens that are remembered but not connected
+	Label     string  `json:"label"`
 	Enabled   bool    `json:"enabled"`
 	Mode      string  `json:"mode"` // "2880x1800@120.000Hz", empty: sway's preferred mode
 	Scale     float64 `json:"scale"`
@@ -26,13 +27,17 @@ type DisplaySetting struct {
 // profile and sound choices that `quarkos-control apply` puts back at login if the system lost
 // them.
 type State struct {
-	PowerProfile string                    `json:"power_profile,omitempty"`
-	AudioOutput  string                    `json:"audio_output,omitempty"` // description of the chosen sink
-	AudioInput   string                    `json:"audio_input,omitempty"`
-	Displays     map[string]DisplaySetting `json:"displays,omitempty"`
-	Mirror       *MirrorSetting            `json:"mirror,omitempty"`           // which screen is shown on which, by screen ID, restored at the start of a session
-	Reviewed     map[string]bool           `json:"selinux_reviewed,omitempty"` // SELinux denials marked as seen, by group key
-	Muted        []string                  `json:"log_muted,omitempty"`        // log patterns muted in the Logs section
+	PowerProfile string `json:"power_profile,omitempty"`
+	// description of the chosen sink
+	AudioOutput string                    `json:"audio_output,omitempty"`
+	AudioInput  string                    `json:"audio_input,omitempty"`
+	Displays    map[string]DisplaySetting `json:"displays,omitempty"`
+	// which screen is shown on which, by screen ID, restored at the start of a session
+	Mirror *MirrorSetting `json:"mirror,omitempty"`
+	// SELinux denials marked as seen, by group key
+	Reviewed map[string]bool `json:"selinux_reviewed,omitempty"`
+	// log patterns muted in the Logs section
+	Muted []string `json:"log_muted,omitempty"`
 }
 
 var stateMu sync.Mutex

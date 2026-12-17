@@ -1,11 +1,16 @@
-# quarkos Plymouth theme (the "script" plugin): the boot splash and the disk unlock screen. All the pictures are drawn by build_files/render-plymouth.py;
+# quarkos Plymouth theme (the "script" plugin): the boot splash and the disk unlock screen. All the
+# pictures are drawn by build_files/render-plymouth.py;
 # what is on the screen, where, and in which colours is decided here.
 #
-#   boot splash   the wordmark and a clay line sweeping across a hairline track (36 frames, each with the wordmark in it)
-#   unlock        the box of the login screen (square, field fill, clay border), one dot per typed character, and a line under it that
-#                 says what is asked: "TPM PIN" or "Disk passphrase" (the rest of what systemd asks is not shown), and a line for a refused attempt
+#   boot splash   the wordmark and a clay line sweeping across a hairline track (36 frames, each
+#     with the wordmark in it)
+#   unlock        the box of the login screen (square, field fill, clay border), one dot per typed
+#     character, and a line under it that
+#                 says what is asked: "TPM PIN" or "Disk passphrase" (the rest of what systemd asks
+#                 is not shown), and a line for a refused attempt
 #
-# Colours are the dark-theme tokens of design/earth.py (the boot screen is always dark): canvas #14120F, muted text #A89E8E, error #EA837B.
+# Colours are the dark-theme tokens of design/earth.py (the boot screen is always dark): canvas
+# #14120F, muted text #A89E8E, error #EA837B.
 
 Window.SetBackgroundTopColor(0.078, 0.071, 0.059);
 Window.SetBackgroundBottomColor(0.078, 0.071, 0.059);
@@ -70,7 +75,8 @@ for (i = 0; i < MAX_DOTS; i++) {
     dots[i].SetPosition(DOT_FIRST + i * DOT_STEP, box_y + box_h / 2 - dot_img.GetHeight() / 2, 12);
     dots[i].SetOpacity(0);
 }
-# the text of a question that is answered in the clear (plymouth ask-question); passwords never use it
+# the text of a question that is answered in the clear (plymouth ask-question); passwords never use
+# it
 typed = Sprite();
 typed.SetOpacity(0);
 
@@ -123,7 +129,8 @@ fun hide_box() {
     throbber.SetOpacity(1);
 }
 
-# a line from systemd or plymouth ("Sorry, try again"): under the box while it is there, at the bottom of the screen otherwise
+# a line from systemd or plymouth ("Sorry, try again"): under the box while it is there, at the
+# bottom of the screen otherwise
 fun display_message(text) {
     if (text == "") {
         notice.SetOpacity(0);
@@ -137,7 +144,8 @@ fun display_message(text) {
 fun show_label(prompt) {
     local.text = short_prompt(prompt);
     if (local.text != label_text) {
-        # the PIN was not accepted and systemd now asks for the passphrase: say so (display_message puts it under the box)
+        # the PIN was not accepted and systemd now asks for the passphrase: say so (display_message
+        # puts it under the box)
         if (label_text == "TPM PIN" && local.text == "Disk passphrase") {
             display_message("The PIN was not accepted. Type the disk passphrase.");
         }

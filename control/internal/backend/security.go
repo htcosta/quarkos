@@ -205,7 +205,8 @@ func LoadAudit() (AuditResult, bool) {
 func RunAudit() (AuditResult, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "quarkos-audit").Output() // exit status 1 means "something failed": the output is still the answer
+	// exit status 1 means "something failed": the output is still the answer
+	out, err := exec.CommandContext(ctx, "quarkos-audit").Output()
 	if len(out) == 0 && err != nil {
 		return AuditResult{}, err
 	}

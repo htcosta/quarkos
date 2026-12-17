@@ -139,7 +139,8 @@ class Greeter(Gtk.Window):
         self.msg.set_name("message")
         self.msg.set_xalign(0)
         self.msg.set_line_wrap(True)
-        self.msg.set_size_request(-1, int(18 * self.scale))  # the line is always there: a message does not move the card
+        # the line is always there: a message does not move the card
+        self.msg.set_size_request(-1, int(18 * self.scale))
         card.pack_start(self.msg, False, False, 0)
 
         # the time and the date under the fields (the lock screen shows the same), centred
@@ -164,13 +165,15 @@ class Greeter(Gtk.Window):
                 pass
         else:
             try:
-                os.remove(LAST_USER)  # a name kept by an earlier setting or image is forgotten, not just ignored
+                # a name kept by an earlier setting or image is forgotten, not just ignored
+                os.remove(LAST_USER)
             except OSError:
                 pass
         self.user.set_text(last)
         self.show_all()
         (self.pw if last else self.user).grab_focus()
-        self.user.select_region(0, 0)  # focus moving to the password field must not leave the user name selected
+        # focus moving to the password field must not leave the user name selected
+        self.user.select_region(0, 0)
 
     def tick(self):
         now = time.localtime()

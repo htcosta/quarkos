@@ -1,2 +1,3 @@
-# hadolint: the Containerfile. The build's own checks (quarkos-audit, bootc container lint) cover what a linter cannot see.
+# hadolint: the Containerfile. The build's own checks (quarkos-audit, bootc container lint) cover
+# what a linter cannot see.
 failure-threshold: error

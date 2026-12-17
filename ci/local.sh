@@ -17,11 +17,14 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 stage="${1:?usage: ci/local.sh STAGE [args]}"
 shift
 podman="${PODMAN:-podman}"
-base="${QUARKOS_CI_TMP:-${XDG_CACHE_HOME:-$HOME/.cache}/quarkos-ci}"  # not /tmp: it is often a small tmpfs, and the docs build alone needs 200 MB
+# not /tmp: it is often a small tmpfs, and the docs build alone needs 200 MB
+base="${QUARKOS_CI_TMP:-${XDG_CACHE_HOME:-$HOME/.cache}/quarkos-ci}"
 mkdir -p "$base/mise" "$base/out"
 tmp=$(mktemp -d "$base/run.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
-copy_back="${COPY_BACK:-}"   # paths of the clean checkout to copy into your working folder afterwards (the tools stage writes tools-out/ for the image build)
+# paths of the clean checkout to copy into your working folder afterwards (the tools stage writes
+# tools-out/ for the image build)
+copy_back="${COPY_BACK:-}"
 git clone -q --local --no-hardlinks "$here" "$tmp/work"
 (cd "$here" && git ls-files -z --cached | tar --null -T - -cf - --ignore-failed-read 2> /dev/null) | tar -xf - -C "$tmp/work"
 image=${WOLFI:-$(cat "$here/ci/wolfi-image")}

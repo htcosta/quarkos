@@ -10,8 +10,9 @@ import (
 
 // AudioNode is a sound output (sink) or input (source) from `wpctl status`.
 type AudioNode struct {
-	ID      int     `json:"id"`
-	Name    string  `json:"name"` // the description WirePlumber shows, e.g. "Built-in Audio Analog Stereo"
+	ID int `json:"id"`
+	// the description WirePlumber shows, e.g. "Built-in Audio Analog Stereo"
+	Name    string  `json:"name"`
 	Default bool    `json:"default"`
 	Volume  float64 `json:"volume"` // 1.0 is 100 %
 	Muted   bool    `json:"muted"`

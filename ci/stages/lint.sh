@@ -1,5 +1,6 @@
 #!/bin/bash
-# Lint: the Containerfile, the shell scripts, the workflows, Go, Python, YAML, TOML, spelling, and the repository's own rules.
+# Lint: the Containerfile, the shell scripts, the workflows, Go, Python, YAML, TOML, spelling, and
+# the repository's own rules.
 # tools: shellcheck shfmt actionlint zizmor hadolint golangci-lint ruff uv yamllint taplo typos go jq
 # apk: python-3.14
 # shellcheck source=../lib.sh
@@ -18,6 +19,7 @@ gate zizmor zizmor --no-progress --min-severity high .github
 gate yamllint yamllint -c ci/policy/yamllint.yaml .github ci/policy
 gate taplo taplo check mise.toml build_files/tools/*.toml
 gate typos typos --config ci/policy/typos.toml
+gate comment-width python3 ci/policy/comment-width.py
 gate gofmt bash -c 'test -z "$(gofmt -l control installer)" || { gofmt -l control installer; exit 1; }'
 
 rules() {

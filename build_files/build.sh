@@ -430,14 +430,16 @@ NAME="quarkos"
 PRETTY_NAME="quarkos"
 ID=quarkos
 ID_LIKE=fedora
-# The Fedora release the packages come from (what vulnerability feeds and package tools look at). Not the version of quarkos: that is IMAGE_VERSION.
+# The Fedora release the packages come from (what vulnerability feeds and package tools look at).
+# Not the version of quarkos: that is IMAGE_VERSION.
 VERSION_ID=${base_release}
 IMAGE_ID=quarkos
 IMAGE_VERSION=${IMAGE_VERSION}
 BUILD_ID=${IMAGE_VERSION}
 ANSI_COLOR="0;38;2;60;110;180"
 LOGO=quarkos-logo-icon
-# systemd reads DEFAULT_HOSTNAME: the hostname a fresh install gets when none was chosen (an existing /etc/hostname wins; use hostnamectl).
+# systemd reads DEFAULT_HOSTNAME: the hostname a fresh install gets when none was chosen (an
+# existing /etc/hostname wins; use hostnamectl).
 DEFAULT_HOSTNAME="quarkos"
 OSREL
 ln -sf ../usr/lib/os-release /etc/os-release

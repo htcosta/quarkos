@@ -12,7 +12,8 @@ script=ci/stages/$stage.sh
 header() { sed -n "s/^# $1: *//p" "$script" | head -1; }
 
 MISE_VERSION=v2026.12.10
-MISE_SHA256=9de5b9bcd0b7e06762581ec0294a6b3bca49da30833a63256287a6ef87572470  # linux-x64, from the release's SHASUMS256.txt
+# linux-x64, from the release's SHASUMS256.txt
+MISE_SHA256=9de5b9bcd0b7e06762581ec0294a6b3bca49da30833a63256287a6ef87572470
 
 if command -v apk > /dev/null 2>&1; then
   # shellcheck disable=SC2046

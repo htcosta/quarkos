@@ -4,11 +4,12 @@ Read this before changing anything. It is short on purpose.
 
 ## Writing rules
 
-- **Comments and text lines are at most 100 characters wide.** Wrap a longer comment onto the
-  next line. This applies to every comment you write or touch, in every kind of file (shell,
-  Containerfile, YAML, TOML, Python, Go). Many older files still have longer lines: they are being
-  cleaned up one file at a time. Wrap the comments of a file when you edit it, and do not reflow
-  code only to fix its width.
+- **Comments are at most 100 characters wide.** Wrap a longer comment onto the next line, and
+  move a comment that trails code onto its own line above it. This applies to every comment in every
+  kind of file (shell, Containerfile, YAML, TOML, Python, Go, configuration files). The lint stage
+  checks it (`ci/policy/comment-width.py`). Code and strings are not comments: do not reflow them
+  only to fix their width. The generated files get the same rule from the generators
+  (`design/wrapcomments.py`), so change the generator, not the output.
 - **No em-dashes** in chat, comments, commit messages or documentation. Use commas, colons or
   periods.
 - **Comments say why, not what**, and only what is true today. When the thing a comment describes

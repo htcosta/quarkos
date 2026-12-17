@@ -11,14 +11,20 @@
 # commit both files.
 # security
 betterleaks = "2.0.2"                             # secrets in the history and in the files
-"npm:@mondoohq/xgrep" = "0.146.0"                 # static analysis (SAST) and secrets, with its own rules
-osv-scanner = "2.7.1"                             # known vulnerabilities in go.mod and pnpm-lock.yaml
-"go:golang.org/x/vuln/cmd/govulncheck" = "1.11.0" # Go vulnerabilities, only the ones whose function is called
+# static analysis (SAST) and secrets, with its own rules
+"npm:@mondoohq/xgrep" = "0.146.0"
+# known vulnerabilities in go.mod and pnpm-lock.yaml
+osv-scanner = "2.7.1"
+# Go vulnerabilities, only the ones whose function is called
+"go:golang.org/x/vuln/cmd/govulncheck" = "1.11.0"
 syft = "1.57.2"                                   # the SBOM of the image
 grype = "0.122.1"                                 # vulnerabilities in the image, read from the SBOM
-"github:mondoohq/cnspec" = "14.22.0"              # security posture of the repository and of a running machine
+# security posture of the repository and of a running machine
+"github:mondoohq/cnspec" = "14.22.0"
 "github:anchore/grant" = "0.8.0"                  # licences in the SBOM
-cosign = "2.5.3"                                   # signs and verifies the image. NOT the newest (3.1.x): cosign 3 stores the signature in a form that podman and bootc (containers/image) do not read, so a machine would refuse the image
+# signs and verifies the image. NOT the newest (3.1.x): cosign 3 stores the signature in a form that
+# podman and bootc (containers/image) do not read, so a machine would refuse the image
+cosign = "2.5.3"
 # linters
 hadolint = "2.16.1"                               # the Containerfile
 shellcheck = "0.12.0"                             # shell scripts
@@ -91,7 +97,7 @@ run = "cd docs && pnpm install --frozen-lockfile && pnpm dev"
 description = "Build the documentation site (docs/) into docs/dist"
 run = "python3 design/gen-theme.py && cd docs && pnpm install --frozen-lockfile && pnpm build"
 
-# ---------------------------------------------------------------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
 # The pipeline. One script per stage in ci/stages/, and the same entry point everywhere: `ci/run.sh
 # STAGE` (the GitHub jobs call it too).
 #   mise run ci:lint          a stage, with this machine's tools

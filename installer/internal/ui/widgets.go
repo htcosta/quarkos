@@ -194,8 +194,9 @@ type field struct {
 	in       textinput.Model
 	validate func(string) error
 	err      string
-	live     string // feedback that follows what is typed (see trackMatch), shown when there is no error
-	liveKind int    // 0 neutral, 1 good, 2 bad
+	// feedback that follows what is typed (see trackMatch), shown when there is no error
+	live     string
+	liveKind int // 0 neutral, 1 good, 2 bad
 }
 
 func newField(label, hint string, secret bool, limit int) *field {
@@ -336,7 +337,8 @@ func (f *form) update(msg tea.Msg) (done bool, cmd tea.Cmd) {
 	before := x.in.Value()
 	x.in, c = x.in.Update(msg)
 	if x.in.Value() != before {
-		x.err = "" // an error belongs to the text it was about; once the text changes it is not true any more
+		// an error belongs to the text it was about; once the text changes it is not true any more
+		x.err = ""
 	}
 	return false, c
 }

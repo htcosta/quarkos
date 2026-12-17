@@ -229,7 +229,8 @@ func TestRunBackupSequence(t *testing.T) {
 	os.WriteFile(filepath.Join(bin, "restic"), []byte(script), 0o755)
 	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
 	var out strings.Builder
-	if err := RunBackup("home", &out, time.Date(2026, 12, 13, 2, 0, 0, 0, time.UTC)); err != nil { // a Sunday
+	// a Sunday
+	if err := RunBackup("home", &out, time.Date(2026, 12, 13, 2, 0, 0, 0, time.UTC)); err != nil {
 		t.Fatal(err, out.String())
 	}
 	b, _ := os.ReadFile(log)
@@ -244,7 +245,8 @@ func TestRunBackupSequence(t *testing.T) {
 		t.Fatal("the output must not carry the secrets")
 	}
 	os.Remove(log)
-	if err := RunBackup("home", &out, time.Date(2026, 12, 14, 2, 0, 0, 0, time.UTC)); err != nil { // a Monday
+	// a Monday
+	if err := RunBackup("home", &out, time.Date(2026, 12, 14, 2, 0, 0, 0, time.UTC)); err != nil {
 		t.Fatal(err)
 	}
 	b, _ = os.ReadFile(log)

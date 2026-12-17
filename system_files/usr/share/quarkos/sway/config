@@ -1,11 +1,15 @@
-# quarkos sway config, installed as /etc/sway/config (a ~/.config/sway/config of your own replaces it entirely; copy this file
-# there to start from it). Colors, the wallpaper and the bar/notification/lock styles are NOT in this file: they come
-# from ~/.config/quarkos/*, symlinks that quarkos-theme-switch points at the dark or light variant in /usr/share/quarkos/sway.
+# quarkos sway config, installed as /etc/sway/config (a ~/.config/sway/config of your own replaces
+# it entirely; copy this file there to start from it). Colors, the wallpaper and the
+# bar/notification/lock styles are NOT in this file: they come from ~/.config/quarkos/*, symlinks
+# that quarkos-theme-switch points at the dark or light variant in /usr/share/quarkos/sway.
 #
-# Keys follow the owner's GNOME setup: Super+Space terminal, Ctrl+Alt+Return xdg-terminal-exec, Super+Return browser,
-# Shift+Super+q close, Super+1..9 workspaces, Super+[ and ] previous/next workspace, Print screenshots, Shift+Super+l the session menu (lock, log out, suspend, restart, shut down).
-# Alt is left alone on purpose: kitty uses Alt+h/j/k/l/=/-/Space/digits (tmux's keys). Windows move with Super+Shift+h/j/k or the arrow keys (Super+Shift+l is
-# the session menu key, as in the GNOME setup); Super+Shift+[ and ] send a window to the previous/next workspace.
+# Keys follow the owner's GNOME setup: Super+Space terminal, Ctrl+Alt+Return xdg-terminal-exec,
+# Super+Return browser, Shift+Super+q close, Super+1..9 workspaces, Super+[ and ] previous/next
+# workspace, Print screenshots, Shift+Super+l the session menu (lock, log out, suspend, restart,
+# shut down).
+# Alt is left alone on purpose: kitty uses Alt+h/j/k/l/=/-/Space/digits (tmux's keys). Windows move
+# with Super+Shift+h/j/k or the arrow keys (Super+Shift+l is the session menu key, as in the GNOME
+# setup); Super+Shift+[ and ] send a window to the previous/next workspace.
 
 ### Variables
 set $mod Mod4
@@ -17,8 +21,9 @@ set $term kitty
 set $lock quarkos-lock
 
 font pango:Inter 10
-# No X server: every app here (kitty, Brave, the greeter) speaks Wayland, and the Xwayland package is not installed (tested: Brave runs as a native Wayland
-# window). An X11-only app would not start; to run one, add xorg-x11-server-Xwayland to build.sh and change this line to `xwayland enable`.
+# No X server: every app here (kitty, Brave, the greeter) speaks Wayland, and the Xwayland package
+# is not installed (tested: Brave runs as a native Wayland window). An X11-only app would not start;
+# to run one, add xorg-x11-server-Xwayland to build.sh and change this line to `xwayland enable`.
 xwayland disable
 
 ### Look (colors and wallpaper: see the header)
@@ -26,7 +31,8 @@ include $HOME/.config/quarkos/sway-colors.conf
 default_border pixel 1
 default_floating_border pixel 1
 titlebar_padding 6 3
-# The same space around a window whether it is alone or not (no smart_gaps, no smart_borders, no hide_edge_borders: those drop the gaps and the border of a single window).
+# The same space around a window whether it is alone or not (no smart_gaps, no smart_borders, no
+# hide_edge_borders: those drop the gaps and the border of a single window).
 gaps inner 8
 focus_follows_mouse yes
 floating_modifier $mod normal
@@ -117,9 +123,12 @@ bindsym $mod+Shift+bracketleft move container to workspace prev
 bindsym $mod+Shift+bracketright move container to workspace next
 bindsym $mod+Tab workspace back_and_forth
 
-# With an external screen, it is the main one: workspaces 1 to 5 live on it and 6 to 9 on the laptop panel. With no external screen the laptop has 1 to 9.
-# Each line lists the outputs in order and sway uses the first one that exists, so nothing is configured per machine: when an external screen is plugged in,
-# 1 to 5 move to it, and when it is unplugged they come back. Super+1 .. Super+5 go to the main screen and Super+6 .. Super+9 to the laptop, wherever the focus is.
+# With an external screen, it is the main one: workspaces 1 to 5 live on it and 6 to 9 on the laptop
+# panel. With no external screen the laptop has 1 to 9.
+# Each line lists the outputs in order and sway uses the first one that exists, so nothing is
+# configured per machine: when an external screen is plugged in, 1 to 5 move to it, and when it is
+# unplugged they come back. Super+1 .. Super+5 go to the main screen and Super+6 .. Super+9 to the
+# laptop, wherever the focus is.
 workspace 1 output DP-1 DP-2 DP-3 HDMI-A-1 HDMI-A-2 HDMI-A-3 VGA-1 eDP-1 LVDS-1
 workspace 2 output DP-1 DP-2 DP-3 HDMI-A-1 HDMI-A-2 HDMI-A-3 VGA-1 eDP-1 LVDS-1
 workspace 3 output DP-1 DP-2 DP-3 HDMI-A-1 HDMI-A-2 HDMI-A-3 VGA-1 eDP-1 LVDS-1
@@ -156,18 +165,21 @@ for_window [app_id="quarkos-session"] floating enable, resize set width 640 px h
 for_window [app_id="quarkos-control"] floating enable, resize set width 88 ppt height 88 ppt, move position center
 
 ### Startup
-# The session environment goes to D-Bus and the systemd user manager first, then sway-session.target (usr/lib/systemd/user) starts. That
-# target is what pulls in graphical-session.target, which xdg-desktop-portal requires: without it the portals (file chooser, screen
-# sharing) do not start at all.
+# The session environment goes to D-Bus and the systemd user manager first, then sway-session.target
+# (usr/lib/systemd/user) starts. That target is what pulls in graphical-session.target, which
+# xdg-desktop-portal requires: without it the portals (file chooser, screen sharing) do not start at
+# all.
 exec sh -c 'dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; exec systemctl --user start sway-session.target'
 exec quarkos-sway-scale
 exec waybar --config /usr/share/quarkos/sway/waybar-config.jsonc --style $HOME/.config/quarkos/waybar.css
 exec mako --config $HOME/.config/quarkos/mako.conf
 exec quarkos-idle
-# Puts back the power profile and sound devices quarkos-control remembers, once the audio and power daemons are up. (Screens are applied by sway
-# itself from ~/.config/sway/config.d/50-quarkos-outputs.conf, written by quarkos-control.)
+# Puts back the power profile and sound devices quarkos-control remembers, once the audio and power
+# daemons are up. (Screens are applied by sway itself from
+# ~/.config/sway/config.d/50-quarkos-outputs.conf, written by quarkos-control.)
 exec sh -c 'sleep 8; exec quarkos-control apply'
 
-# Local overrides: ~/.config/sway/config.d/*.conf (outputs, extra keys, ...) are read last. quarkos-sway-session creates the folder
-# with a placeholder file, because sway reports a glob that matches nothing as a config error.
+# Local overrides: ~/.config/sway/config.d/*.conf (outputs, extra keys, ...) are read last.
+# quarkos-sway-session creates the folder with a placeholder file, because sway reports a glob that
+# matches nothing as a config error.
 include $HOME/.config/sway/config.d/*.conf

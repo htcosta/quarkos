@@ -13,10 +13,12 @@ repo = "netbirdio/netbird"
 asset = "netbird_{version}_linux_amd64.tar.gz"
 checksums = "netbird_{version}_checksums.txt"     # verified against the release's own checksum file
 
-[files]                                           # path inside the archive = where it goes under the version folder
+# path inside the archive = where it goes under the version folder
+[files]
 "netbird" = "bin/netbird"
 
-[links]                                           # commands put on PATH (/var/lib/quarkos/recipes/bin)
+# commands put on PATH (/var/lib/quarkos/recipes/bin)
+[links]
 netbird = "bin/netbird"
 
 [status]

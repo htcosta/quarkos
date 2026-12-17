@@ -21,7 +21,8 @@ type Disk struct {
 	Transport string   // nvme, sata, usb
 	Content   []string // what is on it now: "ext4 boot", "ntfs Windows"...
 	Medium    bool     // the installer itself is running from it: never offered
-	Mounted   bool     // something on it is mounted or used as swap (it cannot be erased under a running system)
+	// something on it is mounted or used as swap (it cannot be erased under a running system)
+	Mounted bool
 }
 
 // AllowLoop makes loop devices count as disks. Only the test switch of the installer sets it

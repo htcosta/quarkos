@@ -1,4 +1,5 @@
-# typos: spelling in the code and the documentation. A word that is right but unusual here goes into [default.extend-words] (word = "word").
+# typos: spelling in the code and the documentation. A word that is right but unusual here goes into
+# [default.extend-words] (word = "word").
 [files]
 extend-exclude = ["*.png", "*.crx", "*.colors", "docs/pnpm-lock.yaml", "mise.lock", "ci/policy/grype.yaml", "system_files/usr/share/quarkos/selinux/*.te"]
 [default]

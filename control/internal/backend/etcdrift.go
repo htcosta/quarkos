@@ -9,8 +9,10 @@ import (
 
 // EtcDriftFile is the summary that quarkos-etc-drift writes (a root timer, world readable):
 //
-//	checked=<UTC time>  changed=<n>  watched=<n>  ---  then one line per file: "~ path" (changed or new) or "- path" (removed),
-//	with a "!" after the sign when the file is in a place that matters.
+//	checked=<UTC time>  changed=<n>  watched=<n>  ---
+//
+// then one line per file: "~ path" (changed or new) or "- path" (removed), with a "!" after the
+// sign when the file is in a place that matters.
 var EtcDriftFile = "/var/lib/quarkos/etc-drift"
 
 // EtcChange is one file of /etc that differs from the baseline.
