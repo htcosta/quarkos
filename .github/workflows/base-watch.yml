@@ -1,6 +1,6 @@
 # Did Fedora publish something new? Every day this asks the registry (ci/stages/base-watch.sh):
 #   - the Fedora bootc image that the Containerfile builds on has a new digest: Fedora rebuilt it (security fixes, new packages), so the pipeline is started
-#   - a newer Fedora release exists (fedora-bootc:46 while the Containerfile says 45): an issue is opened, which GitHub mails to you; moving to a new release is a
+#   - a newer Fedora release is released (Bodhi says `current`; a tag such as fedora-bootc:46 exists long before, built from the development branch): an issue is opened, which GitHub mails to you; moving to a new release is a
 #     decision (the Containerfile says how), not something that happens by itself
 # Dependabot cannot do this for us: it does not know the "FROM" of a bootc image that follows a rolling tag, and it would open a pull request for every digest.
 name: base-watch
@@ -51,5 +51,5 @@ jobs:
           open=$(mise exec gh -- gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq 'length')
           if [ "$open" = 0 ]; then
             mise exec gh -- gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
-              --body "The Containerfile builds on Fedora bootc $(sed -n 's/^FROM quay.io\/fedora\/fedora-bootc:\([0-9]*\).*/\1/p' Containerfile). Release ${NEW_RELEASE} is published. Moving is a decision: read the notes at the top of the Containerfile, change the FROM line, run \`mise run verify:image\`, then push."
+              --body "The Containerfile builds on Fedora bootc $(sed -n 's/^FROM quay.io\/fedora\/fedora-bootc:\([0-9]*\).*/\1/p' Containerfile). Release ${NEW_RELEASE} is released. Moving is a decision: read the notes at the top of the Containerfile, change the FROM line, run \`mise run verify:image\`, then push."
           fi

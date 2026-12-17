@@ -58,7 +58,7 @@ All containers are **Wolfi** (`cgr.dev/chainguard/wolfi-base`, pinned by digest 
 
 | Workflow | When | What it does |
 |---|---|---|
-| **base-watch** | every day | compares the digest of the Fedora bootc image in the Containerfile with the digest the published image was built on (a label), and starts the pipeline when Fedora rebuilt it. When a **newer Fedora release** exists (`fedora-bootc:46` while the Containerfile says 45) it opens an issue, which GitHub mails to you: moving to a new release is a decision |
+| **base-watch** | every day | compares the digest of the Fedora bootc image in the Containerfile with the digest the published image was built on (a label), and starts the pipeline when Fedora rebuilt it. When a **newer Fedora release** is out it opens an issue, which GitHub mails to you: moving to a new release is a decision. A release counts only when Fedora's release system (Bodhi) says it is `current`: `fedora-bootc:46` is built every day from the development branch long before Fedora 46 is released, and does not count |
 | **tools-watch** | weekly | lists the pipeline tools in `mise.toml` that have a newer version, in one issue (cosign is left out on purpose, see below). It does not look at the command-line tools of the image: those are fetched at their newest release on every build |
 | **Dependabot** | weekly, 7-day cooldown | Go modules of `control/` and `installer/`, the docs' npm packages, the actions (including the local action in `.github/actions`); grouped |
 | **pipeline** | every Monday as well | a rebuild on the current Fedora packages |
