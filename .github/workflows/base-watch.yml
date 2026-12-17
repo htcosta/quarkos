@@ -51,5 +51,5 @@ jobs:
           open=$(mise exec gh -- gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq 'length')
           if [ "$open" = 0 ]; then
             mise exec gh -- gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
-              --body "The Containerfile builds on Fedora bootc $(sed -n 's/^FROM quay.io\/fedora\/fedora-bootc:\([0-9]*\).*/\1/p' Containerfile). Release ${NEW_RELEASE} is released. Moving is a decision: read the notes at the top of the Containerfile, change the FROM line, run \`mise run verify:image\`, then push."
+              --body "The Containerfile builds on Fedora bootc $(sed -n 's/^FROM quay.io\/fedora\/fedora-bootc:\([0-9]*\).*/\1/p' Containerfile). Release ${NEW_RELEASE} is released. Moving is a decision: read the note above the FROM line of the Containerfile, change the number, run \`mise run verify:image\`, then push."
           fi

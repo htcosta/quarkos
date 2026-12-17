@@ -1,0 +1,41 @@
+# Instructions for AI agents (and people) working in this repository
+
+Read this before changing anything. It is short on purpose.
+
+## Writing rules
+
+- **Comments and text lines are at most 100 characters wide.** Wrap a longer comment onto the
+  next line. This applies to every comment you write or touch, in every kind of file (shell,
+  Containerfile, YAML, TOML, Python, Go). Many older files still have longer lines: they are being
+  cleaned up one file at a time. Wrap the comments of a file when you edit it, and do not reflow
+  code only to fix its width.
+- **No em-dashes** in chat, comments, commit messages or documentation. Use commas, colons or
+  periods.
+- **Comments say why, not what**, and only what is true today. When the thing a comment describes
+  changes, change the comment in the same commit.
+- Documentation is in `docs/src/content/docs`. A change of behavior is documented in the same
+  commit: search all the pages that cover the subject, not only the obvious one.
+
+## Commits
+
+- Commit messages are plain: a short subject line in the imperative, and a body only when the why
+  is not obvious. **No AI attribution lines** (no `Co-Authored-By`, no session links).
+- Never commit `ci-out/` or `tools-out/` (they are in `.gitignore`), tokens, private keys or
+  signing material.
+
+## Checking your work
+
+- `mise run verify` runs the quick pipeline stages (lint, secrets, sast, deps, tests, docs, tools)
+  in the same Wolfi container as GitHub, on a clean checkout. Run it before pushing.
+- The pipeline is the same on every platform: one script per stage in `ci/stages/`, started with
+  `ci/run.sh STAGE`. The workflow files only order the stages. See
+  `docs/src/content/docs/admin/build/pipeline.md`.
+
+## Names
+
+- The image is `quarkos`, a rolling release. The version is `YYYYMMDD.N`; the tags are the version
+  and `latest`. Neither the desktop (sway) nor the Fedora release goes into the image name or the
+  version. Program names such as `quarkos-sway-session` are not image names.
+- Sensitive software outside the image (VPN clients, password manager CLIs) is a recipe in
+  `system_files/usr/share/quarkos/recipes`, taken from the developer. Developer tools come from
+  mise.

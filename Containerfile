@@ -1,17 +1,18 @@
-# Build scripts and static files are mounted from this stage, not copied into the image.
+# Build context: the scripts and static files are mounted from this stage, not in the image.
 FROM scratch AS ctx
 COPY build_files /
 COPY system_files /system_files
 COPY control /control
-# The command-line tools, fetched and verified before the build (ci/run.sh tools; mise run verify:image does it first): the folder tools-out/
+# The command-line tools, fetched and verified before the build (ci/run.sh tools).
 COPY tools-out /tools_rootfs
 
-# Plain Fedora bootc base (~540 packages). ublue's base-main was dropped: it adds ~900 packages
-# (firefox, ffmpeg, cups, sane, firewalld, distrobox...) that this machine does not use.
-# Bump the Fedora release here. Pin by digest once the build is stable.
+# The Fedora release is chosen here. It is not pinned by digest on purpose: base-watch
+# (ci/stages/base-watch.sh) starts a rebuild when Fedora republishes this tag, and opens an issue
+# when a newer release is out. To move to it, change the number and run `mise run verify:image`.
 FROM quay.io/fedora/fedora-bootc:45
 
-# The version of this build (ci/stages/build.sh: YYYYMMDD.N for a release, dev-<commit> otherwise). It goes into /usr/lib/os-release (build.sh) and the image labels.
+# The version of this build: YYYYMMDD.N for a release, dev-<commit> otherwise (ci/stages/build.sh).
+# build.sh writes it into /usr/lib/os-release; the pipeline also sets it as an image label.
 ARG IMAGE_VERSION=dev
 
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
