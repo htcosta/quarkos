@@ -1,7 +1,7 @@
 #!/bin/bash
 # installer/build-iso.sh: builds the quarkos installer ISO: a small live environment (live/Containerfile) with quarkos-install, and the quarkos image carried
 # unpacked on the medium as the payload that is installed.
-#   installer/build-iso.sh <quarkos-sway-XXXXXXXX.oci.tar> [output.iso]
+#   installer/build-iso.sh <quarkos-VERSION.oci.tar> [output.iso]
 # Env: PODMAN (default "sudo podman"), WORK (scratch, default /var/tmp/quarkos-isowork), OUTDIR (where the ISO is written, default the current folder).
 # Boots on UEFI only, with Secure Boot: Fedora's signed shim and GRUB, and the signed Fedora kernel of the live root. Written to a stick with dd it boots too
 # (the ISO carries a GPT with the EFI partition).
@@ -72,8 +72,10 @@ $T sh -c "
     -appended_part_as_gpt -append_partition 2 0xef /work/efiboot.img \
     -e --interval:appended_partition_2:all:: -no-emul-boot -isohybrid-gpt-basdat /work/stage
 "
-sum="$(sha256sum "$WORK/out.iso" | cut -c1-8)"
-out="$OUTDIR/quarkos-installer-$sum.iso"
+# named after the image it carries: quarkos-<version>.oci.tar gives quarkos-installer-<version>.iso (a name that does not follow that shape keeps a hash of the ISO)
+ver="$(basename "$ARCHIVE")"; ver="${ver#quarkos-}"; ver="${ver%.oci.tar}"
+case "$(basename "$ARCHIVE")" in quarkos-?*.oci.tar) ;; *) ver="$(sha256sum "$WORK/out.iso" | cut -c1-8)" ;; esac
+out="$OUTDIR/quarkos-installer-$ver.iso"
 mv "$WORK/out.iso" "$out"
 (cd "$OUTDIR" && sha256sum "$(basename "$out")" > "$(basename "$out").sha256")
 echo "$out"

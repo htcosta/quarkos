@@ -23,7 +23,7 @@ func fakeImage(t *testing.T) string {
 		sum := sha256.Sum256([]byte(content))
 		os.WriteFile(filepath.Join(d, "blobs/sha256", hex.EncodeToString(sum[:])), []byte(content), 0o644)
 	}
-	os.WriteFile(filepath.Join(d, "index.json"), []byte(`{"schemaVersion":2,"manifests":[{"digest":"sha256:abc","annotations":{"org.opencontainers.image.ref.name":"quarkos:sway"}}]}`), 0o644)
+	os.WriteFile(filepath.Join(d, "index.json"), []byte(`{"schemaVersion":2,"manifests":[{"digest":"sha256:abc","annotations":{"org.opencontainers.image.ref.name":"quarkos:latest"}}]}`), 0o644)
 	return d
 }
 
@@ -226,7 +226,7 @@ func TestInstallSequence(t *testing.T) {
 		}
 	}
 	j := strings.Join(pod.Args, " ")
-	for _, w := range []string{"run --rm --privileged", "localhost/quarkos:sway bootc install to-filesystem", "--root-mount-spec UUID=2222-uuid", "--boot-mount-spec UUID=2222-uuid", "--karg rd.luks.uuid=1111-luks", "--karg vconsole.keymap=us-intl", "-v " + work + "/target:/target", " /target"} {
+	for _, w := range []string{"run --rm --privileged", "localhost/quarkos:latest bootc install to-filesystem", "--root-mount-spec UUID=2222-uuid", "--boot-mount-spec UUID=2222-uuid", "--karg rd.luks.uuid=1111-luks", "--karg vconsole.keymap=us-intl", "-v " + work + "/target:/target", " /target"} {
 		if !strings.Contains(j, w) {
 			t.Errorf("podman lacks %q: %s", w, j)
 		}
@@ -376,7 +376,7 @@ func TestCheckPasswordNeedsNoDictionary(t *testing.T) {
 }
 
 func TestDisplayName(t *testing.T) {
-	for in, want := range map[string]string{"localhost/quarkos:sway": "quarkos", "ghcr.io/x/quarkos:45": "quarkos", "quarkos": "quarkos", "": "quarkos"} {
+	for in, want := range map[string]string{"localhost/quarkos:latest": "quarkos", "ghcr.io/x/quarkos:45": "quarkos", "quarkos": "quarkos", "": "quarkos"} {
 		if got := DisplayName(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
 		}

@@ -5,7 +5,7 @@ sidebar:
   order: 40
 ---
 
-**Reviewed on 2026-12-16** against the kernel `7.3.9-300.fc45` of the image `quarkos-tst:sway`.
+**Reviewed on 2026-12-16** against the kernel `7.3.9-300.fc45` of the image released on that day.
 
 ## What was found, and why it needed a review
 

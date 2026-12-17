@@ -5,7 +5,7 @@ sidebar:
   order: 33
 ---
 
-The image is built, tested and released by GitHub Actions and published as **`ghcr.io/htcosta/quarkos-tst`**. A machine installed from quarkos follows the tag `sway` (`run0 bootc switch ghcr.io/htcosta/quarkos-tst:sway`, see [Updates](/guide/using/updates/)).
+The image is built, tested and released by GitHub Actions and published as **`ghcr.io/htcosta/quarkos-tst`**. A machine installed from quarkos follows the tag `latest` (`run0 bootc switch ghcr.io/htcosta/quarkos-tst:latest`, see [Updates](/guide/using/updates/)). How the image is named and numbered is under [Names and versions](#names-and-versions).
 
 ## The idea: the work is in scripts, the platform file only orders them
 
@@ -33,11 +33,24 @@ A red box in the run names the **stage**; the **job summary** of that stage list
 | **scan** | **syft** makes the SBOM of the candidate, **grype** reads that SBOM (accepted findings: `ci/policy/grype.yaml`), **grant** reports the licences. Every finding goes to the Security tab | a **critical** vulnerability with a fix; a **High** one with a fix in a **Fedora package**; the guards of the kernel exceptions (the kernel is not older than 6.7.12, `smc`, `rose` and `jfs` are still blocked). A vulnerability with no fix does not stop it |
 | **audit** | the image's own audit, run on the image that was **pushed** | a failure |
 | **posture** | **cnspec** on the repository's own settings (branch protection, secret scanning...) | nothing yet: a report, until its first results are read |
-| **release** | only on `main`, only when everything above passed: **cosign** signs the candidate, the signature is checked the way a machine does, the SBOM is attached as a signed attestation, **then** `sway` and `v<date>-<commit>` move to it and the GitHub release is published | no signing key; a signature that does not verify |
+| **release** | only on `main`, only when everything above passed: **cosign** signs the candidate, the signature is checked the way a machine does, the SBOM is attached as a signed attestation, **then** the version tag and `latest` are set on it and the GitHub release is published | no signing key; a signature that does not verify |
 
-The tag `sway` therefore never points at an image that was not tested and signed. The quick stages run at once (a few minutes); `build` waits for them and for `tools`, so a lint error does not cost a 40 minute build.
+The tag `latest` therefore never points at an image that was not tested and signed. The quick stages run at once (a few minutes); `build` waits for them and for `tools`, so a lint error does not cost a 40 minute build.
 
 Where the output goes: the job summary (a table per stage, the end of the log of a failed tool), annotations on the file and line for what a tool names, the **Security tab** (xgrep's SAST and secret findings, grype's image findings, one category each), and the **artifacts** of the run (`ci-out-<stage>`: the logs, the SBOMs, the SARIF and JSON reports).
+
+## Names and versions
+
+quarkos is a **rolling release**: there is no release number to move between, only newer builds. The Fedora release the packages come from is not part of the name or the version; when Fedora 46 is out the image is rebased on it and machines follow without a change.
+
+| What | Standard |
+|---|---|
+| Image | `ghcr.io/<owner>/quarkos` (here `quarkos-tst` until the project moves to its permanent repository). The name has no desktop and no Fedora number in it |
+| Version | `YYYYMMDD.N`, for example `20261217.0`: the UTC day of the build and a counter from 0 (a second release the same day is a fix that could not wait). The pipeline takes the next free number from the registry's tags |
+| Tags | `<version>` (never moves; a version that exists is not released again), `latest` (the newest release, the one machines follow), `sha-<commit>` (a candidate that is built and scanned but not released) |
+| Inside the image | `/usr/lib/os-release`: `NAME="quarkos"`, `PRETTY_NAME="quarkos"`, `IMAGE_ID=quarkos`, `IMAGE_VERSION` and `BUILD_ID` set to the version. `VERSION_ID` stays the Fedora release the packages come from, because vulnerability feeds and package tools read it (the MOTD scan, grype); it is not shown as the version of quarkos. The image labels carry `org.opencontainers.image.title`, `.version`, `.created`, `.revision`, `.source` and the base image's name and digest; `bootc status` shows the version |
+| Git tag and release page | the version, for example `20261217.0` |
+| Files | `quarkos-<version>.oci.tar` and `quarkos-installer-<version>.iso`. A local build is `dev-<commit>` (for example `quarkos-dev-88d8706f.oci.tar`): not a release, and says so |
 
 ## Tools and versions
 

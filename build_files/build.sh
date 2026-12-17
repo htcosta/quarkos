@@ -351,18 +351,23 @@ python3 /ctx/render-plymouth.py "${THEME}"
 # look for a Fedora-like system working. (Secure Boot still uses Fedora's signed shim and the EFI/fedora directory; that is invisible.)
 # rpm -e --nodeps because setup (and others) declare a dependency on system-release; nothing reads those files at run time. This comes
 # before the initramfs below, so the initramfs carries the quarkos name too, and after every dnf5 install: dnf5 needs the release data.
+# The Fedora release this image is built on, read BEFORE Fedora's files go: tools pick the vulnerability feed from VERSION_ID (the MOTD scan, grype on the image),
+# so it stays the Fedora number. quarkos is a rolling release: the name has no number, the version of a build is IMAGE_VERSION (YYYYMMDD.N).
+base_release="$(. /usr/lib/os-release && echo "${VERSION_ID}")"
+case "${base_release}" in '' | *[!0-9]*) echo "cannot read the Fedora release from /usr/lib/os-release: '${base_release}'" >&2; exit 1 ;; esac
 rpm -e --nodeps fedora-release fedora-release-common fedora-release-identity-basic
-cat > /usr/lib/os-release << 'OSREL'
+cat > /usr/lib/os-release << OSREL
 NAME="quarkos"
-PRETTY_NAME="quarkos 45"
+PRETTY_NAME="quarkos"
 ID=quarkos
 ID_LIKE=fedora
-VERSION="45"
-VERSION_ID=45
+# The Fedora release the packages come from (what vulnerability feeds and package tools look at). Not the version of quarkos: that is IMAGE_VERSION.
+VERSION_ID=${base_release}
+IMAGE_ID=quarkos
+IMAGE_VERSION=${IMAGE_VERSION}
+BUILD_ID=${IMAGE_VERSION}
 ANSI_COLOR="0;38;2;60;110;180"
 LOGO=quarkos-logo-icon
-# The Fedora release this image is built on stops being supported on this date.
-SUPPORT_END=2027-12-08
 # systemd reads DEFAULT_HOSTNAME: the hostname a fresh install gets when none was chosen (an existing /etc/hostname wins; use hostnamectl).
 DEFAULT_HOSTNAME="quarkos"
 OSREL
@@ -373,7 +378,9 @@ ln -sf ../usr/lib/issue /etc/issue
 ln -sf ../usr/lib/issue.net /etc/issue.net
 grep -q '^ID=quarkos$' /usr/lib/os-release
 grep -q '^DEFAULT_HOSTNAME="quarkos"$' /usr/lib/os-release
-grep -q '^PRETTY_NAME="quarkos 45"$' /usr/lib/os-release
+grep -q '^PRETTY_NAME="quarkos"$' /usr/lib/os-release
+grep -q "^IMAGE_VERSION=${IMAGE_VERSION}\$" /usr/lib/os-release
+grep -q "^VERSION_ID=${base_release}\$" /usr/lib/os-release
 
 # No package manager on the running system: the image is the only way software changes, so dnf5 and the Fedora repository definitions and
 # keys (which only dnf and rpm-ostree layering use) are removed, together with the repo files of Brave and mise (they

@@ -26,7 +26,7 @@ echo "==> build (the build runs the image audit and fails if a promised setting 
 flags=()
 [ "${NO_CACHE:-1}" = 1 ] && flags+=(--no-cache)
 # shellcheck disable=SC2086
-$podman build "${flags[@]}" -t localhost/quarkos:verify -f "$tmp/work/Containerfile" "$tmp/work"
+$podman build "${flags[@]}" --build-arg "IMAGE_VERSION=dev-$(git -C "$here" rev-parse --short=8 HEAD)" -t localhost/quarkos:verify -f "$tmp/work/Containerfile" "$tmp/work"
 # shellcheck disable=SC2086
 $podman save --format docker-archive -o "$tmp/image.tar" localhost/quarkos:verify
 [ -n "${PODMAN_CHOWN:-}" ] || sudo -n chown "$(id -u)" "$tmp/image.tar" 2> /dev/null || true

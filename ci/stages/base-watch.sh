@@ -16,7 +16,7 @@ watch() {
   repo=${base%:*}
   cur=${base##*:}
   now=$(skopeo inspect --format '{{.Digest}}' "docker://$base")
-  built=$(skopeo inspect --format '{{index .Labels "org.opencontainers.image.base.digest"}}' "docker://$IMAGE:sway" 2> /dev/null || true)
+  built=$(skopeo inspect --format '{{index .Labels "org.opencontainers.image.base.digest"}}' "docker://$IMAGE:latest" 2> /dev/null || true)
   echo "Containerfile builds on  $base  $now"
   echo "published image built on ${built:-(no label: built before this check existed)}"
   if [ "$now" != "$built" ]; then echo "REBUILD=1" >> "$out"; echo "-> Fedora's image changed: a new build is due"; else echo "-> up to date"; fi

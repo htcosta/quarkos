@@ -1,9 +1,11 @@
 #!/bin/bash
 # Build the image from the Containerfile (the build runs quarkos-audit and fails if a promised setting is missing) and, with PUSH=1, push it as the candidate
-# $IMAGE:sha-<commit>. The candidate is NOT a release: it has no signature and the tag "sway" does not move until the later stages pass.
+# $IMAGE:sha-<commit>. The candidate is NOT a release: it has no signature and the tag "latest" does not move until the later stages pass.
+# The version of the build (YYYYMMDD.N, see image_version in ci/lib.sh) goes into the image (os-release, labels) and into ci-out/version; the release stage tags with it.
 #   IMAGE           the repository, e.g. ghcr.io/htcosta/quarkos-tst
 #   PUSH=1          push (needs REGISTRY, REGISTRY_USER, REGISTRY_TOKEN)
-# Writes ci-out/digest (the digest of the pushed candidate).
+# Writes ci-out/digest (the digest of the pushed candidate) and ci-out/version.
+# tools: jq
 # apk: buildah skopeo
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
@@ -11,6 +13,9 @@
 commit=$(git rev-parse HEAD)
 tag="sha-${commit::8}"
 container_host
+version=$(image_version)
+echo "$version" > "$CI_OUT/version"
+echo "version $version"
 # the tools the image installs: made by the tools stage (ci/stages/tools.sh); in the pipeline they arrive as ci-out/tools-out.tar
 if [ ! -d tools-out ]; then
   [ -f "$CI_OUT/tools-out.tar" ] || { echo "tools-out/ is missing: run the tools stage first (ci/run.sh tools)"; exit 1; }
@@ -26,6 +31,8 @@ build() {
   buildah build --isolation chroot --no-cache \
     --label "org.opencontainers.image.base.name=$base" --label "org.opencontainers.image.base.digest=$base_digest" \
     --label "org.opencontainers.image.revision=$commit" --label "org.opencontainers.image.source=${SOURCE_URL:-}" \
+    --label "org.opencontainers.image.title=quarkos" --label "org.opencontainers.image.version=$version" --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    --build-arg "IMAGE_VERSION=$version" \
     -t "$IMAGE:candidate" -f Containerfile .
 }
 push() {

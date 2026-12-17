@@ -1,7 +1,8 @@
 #!/bin/bash
 # Release an image that passed every gate: sign it (cosign), check the signature the way a machine does, attach its SBOM as a signed attestation, and only then
-# move the tags "sway" and v<date>-<commit> to it. The tag "sway" never points at an image that was not tested and signed.
-#   IMAGE, DIGEST                      what to release (the candidate that was scanned)
+# move the tags <version> (YYYYMMDD.N, from the build) and "latest" to it. The tag "latest" never points at an image that was not tested and signed; a version tag is
+# never moved (a release that exists is not released again).
+#   IMAGE, DIGEST, VERSION             what to release (the candidate that was scanned) and the version the build gave it
 #   COSIGN_PRIVATE_KEY, COSIGN_PASSWORD   the signing key (the public half is in system_files/etc/pki/containers/quarkos-cosign.pub)
 #   REGISTRY, REGISTRY_USER, REGISTRY_TOKEN
 # Writes ci-out/release-notes.md and ci-out/release-tag; the platform's adapter (ci/adapters/) publishes the release page.
@@ -9,10 +10,9 @@
 # apk: skopeo
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
-: "${IMAGE:?}" "${DIGEST:?}"
+: "${IMAGE:?}" "${DIGEST:?}" "${VERSION:?}"
 PUB=system_files/etc/pki/containers/quarkos-cosign.pub
-commit=$(git rev-parse HEAD)
-tag="v$(date -u +%Y%m%d)-${commit::8}"
+tag="$VERSION"
 container_host
 
 sign() {
@@ -29,15 +29,16 @@ attest() {
   cosign verify-attestation --key "$PUB" --insecure-ignore-tlog=true --type cyclonedx "$IMAGE@$DIGEST" > /dev/null
 }
 tags() {
-  skopeo copy --authfile ~/.docker/config.json --preserve-digests "docker://$IMAGE@$DIGEST" "docker://$IMAGE:sway"
+  if skopeo inspect --authfile ~/.docker/config.json "docker://$IMAGE:$tag" > /dev/null 2>&1; then echo "version $tag already exists: a release is never replaced (a second release of the day gets the next number)"; return 1; fi
   skopeo copy --authfile ~/.docker/config.json --preserve-digests "docker://$IMAGE@$DIGEST" "docker://$IMAGE:$tag"
-  cosign verify --key "$PUB" --insecure-ignore-tlog=true "$IMAGE:sway" > /dev/null
+  skopeo copy --authfile ~/.docker/config.json --preserve-digests "docker://$IMAGE@$DIGEST" "docker://$IMAGE:latest"
+  cosign verify --key "$PUB" --insecure-ignore-tlog=true "$IMAGE:latest" > /dev/null
   echo "$tag" > "$CI_OUT/release-tag"
 }
 notes() {
-  prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2> /dev/null || true)  # the previous release
+  prev=$(git describe --tags --abbrev=0 --match '[0-9]*' 2> /dev/null || true)  # the previous release
   {
-    echo "quarkos image \`$IMAGE:$tag\`, tag \`sway\` follows it."
+    echo "quarkos \`$tag\`: image \`$IMAGE:$tag\`, the tag \`latest\` follows it."
     echo
     echo "Digest: \`$DIGEST\`"
     echo
@@ -47,7 +48,7 @@ notes() {
     echo "cosign verify --key cosign.pub --insecure-ignore-tlog=true $IMAGE@$DIGEST"
     echo '```'
     echo
-    echo "A machine installed from the quarkos installer follows it with: \`run0 bootc switch $IMAGE:sway\`"
+    echo "A machine installed from the quarkos installer follows it with: \`run0 bootc switch $IMAGE:latest\`"
     echo
     echo "Changes:"
     if [ -n "$prev" ] && git rev-parse -q --verify "refs/tags/$prev" > /dev/null 2>&1; then git log --no-merges --format='- %s (%h)' "$prev..HEAD" -n 30; else git log --no-merges --format='- %s (%h)' -n 30; fi

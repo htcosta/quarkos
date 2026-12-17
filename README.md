@@ -20,7 +20,7 @@ The documentation is a static site in `docs/` (`mise run docs-build`, or `mise r
 ## Build it
 
 ```bash
-sudo podman build -t localhost/quarkos:sway -f Containerfile .    # the image; the build runs the audit and fails if a promised setting is missing
+sudo podman build -t localhost/quarkos:latest -f Containerfile .    # the image; the build runs the audit and fails if a promised setting is missing
 installer/build-iso.sh <image archive>                            # the installer ISO (see the Admin guide: Operational procedures)
 ```
 

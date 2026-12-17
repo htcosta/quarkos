@@ -10,8 +10,8 @@
 #   scan       SBOM (syft), vulnerabilities (grype), licences (grant) of the candidate; the findings go to the Security tab
 #   audit      the image's own audit (quarkos-audit) on the candidate
 #   posture    the settings of this repository (cnspec); a report
-#   release    only on main, only when everything above passed: signs the candidate with cosign, attaches the SBOM, THEN moves the tag "sway" to it and
-#              publishes a GitHub release. The tag "sway" never points at an image that was not tested and signed
+#   release    only on main, only when everything above passed: signs the candidate with cosign, attaches the SBOM, THEN moves the tags <version> and "latest" to it and
+#              publishes a GitHub release. The tag "latest" never points at an image that was not tested and signed
 #
 # What it needs once, in the repository settings (Settings > Secrets and variables > Actions): COSIGN_PRIVATE_KEY and COSIGN_PASSWORD (the signing key; its public
 # half is system_files/etc/pki/containers/quarkos-cosign.pub). The image is published with the repository's own token, no other secret.
@@ -181,6 +181,7 @@ jobs:
       packages: write
     outputs:
       digest: ${{ steps.digest.outputs.digest }}
+      version: ${{ steps.digest.outputs.version }}
     env:
       PUSH: ${{ github.event_name != 'pull_request' && '1' || '0' }}
       REGISTRY: ghcr.io
@@ -207,7 +208,9 @@ jobs:
           stage: build
       - id: digest
         if: github.event_name != 'pull_request'
-        run: echo "digest=$(cat ci-out/digest)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "digest=$(cat ci-out/digest)" >> "$GITHUB_OUTPUT"
+          echo "version=$(cat ci-out/version)" >> "$GITHUB_OUTPUT"
 
   scan:
     name: scan
@@ -284,6 +287,7 @@ jobs:
       packages: write
     env:
       DIGEST: ${{ needs.build.outputs.digest }}
+      VERSION: ${{ needs.build.outputs.version }}
       REGISTRY: ghcr.io
       REGISTRY_USER: ${{ github.actor }}
       REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}

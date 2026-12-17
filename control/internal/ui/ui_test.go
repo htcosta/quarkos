@@ -509,10 +509,10 @@ func TestFirewallAddFormAndPause(t *testing.T) {
 
 func TestUpdatesSection(t *testing.T) {
 	u := newUpdates()
-	u.Update(updLoadMsg{os: backend.OSStatus{Update: "available", Image: "registry.example/quarkos:sway", Version: "45.1", Checked: time.Now().Add(-10 * time.Minute)}, have: true})
+	u.Update(updLoadMsg{os: backend.OSStatus{Update: "available", Image: "registry.example/quarkos:latest", Version: "45.1", Checked: time.Now().Add(-10 * time.Minute)}, have: true})
 	u.Update(updMiseMsg{tools: []backend.MiseTool{{Name: "go", Current: "1.27.4", Latest: "1.27.5", Requested: "latest"}, {Name: "node", Current: "26.1.0", Latest: "26.2.1", Requested: "latest"}}})
 	v := u.View(120, 30)
-	for _, want := range []string{"quarkos (the system image)", "A newer image is available", "registry.example/quarkos:sway", "mise tools", "go", "1.27.5", "node", "2 can be updated", "quarkos-mise lock --bump"} {
+	for _, want := range []string{"quarkos (the system image)", "A newer image is available", "registry.example/quarkos:latest", "mise tools", "go", "1.27.5", "node", "2 can be updated", "quarkos-mise lock --bump"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("Updates does not show %q:\n%s", want, v)
 		}
@@ -528,7 +528,7 @@ func TestUpdatesSection(t *testing.T) {
 		t.Fatalf("%s", v)
 	}
 	u.key("esc")
-	u.Update(updLoadMsg{os: backend.OSStatus{Update: "none", Image: "localhost/quarkos:sway"}, have: true})
+	u.Update(updLoadMsg{os: backend.OSStatus{Update: "none", Image: "localhost/quarkos:latest"}, have: true})
 	if v := u.View(120, 30); !strings.Contains(v, "Up to date") || !strings.Contains(v, "no update can be found") {
 		t.Fatalf("a system that follows a local image must say so:\n%s", v)
 	}

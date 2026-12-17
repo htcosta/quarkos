@@ -42,7 +42,7 @@ Regenerate the theme files after changing a design token: `python3 design/gen-th
 
 ## Output
 
-Image archives are exported as `quarkos-sway-<sha8>.oci.tar` with a `.sha256` next to it. The installer ISO is built from such an archive, see [Install](/guide/install/).
+Image archives are exported as `quarkos-<version>.oci.tar` with a `.sha256` next to it. The installer ISO is built from such an archive, see [Install](/guide/install/).
 
 :::note
 Building needs podman and a lot of disk (the layers, the Go cache, the previous image). Clean the Go cache and unused images before a build; a full disk during a build is the usual failure.

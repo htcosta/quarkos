@@ -11,6 +11,9 @@ COPY tools-out /tools_rootfs
 # Bump the Fedora release here. Pin by digest once the build is stable.
 FROM quay.io/fedora/fedora-bootc:45
 
+# The version of this build (ci/stages/build.sh: YYYYMMDD.N for a release, dev-<commit> otherwise). It goes into /usr/lib/os-release (build.sh) and the image labels.
+ARG IMAGE_VERSION=dev
+
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \

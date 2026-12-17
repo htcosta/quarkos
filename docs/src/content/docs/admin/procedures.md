@@ -10,17 +10,17 @@ Everything here is run from the root of the repository. The tools it needs (shel
 ## Build the image
 
 ```bash
-sudo podman build --no-cache -t localhost/quarkos:sway -f Containerfile .      # or: mise run build
+v=dev-$(git rev-parse --short=8 HEAD)      # the version of a local build; the pipeline's releases are YYYYMMDD.N
+sudo podman build --no-cache --build-arg IMAGE_VERSION=$v -t localhost/quarkos:latest -f Containerfile .      # or: mise run build
 ```
 
 The build runs `build_files/build.sh` once and ends with `quarkos-audit --static`, which fails the build when a promised setting is missing, and `bootc container lint`. A failed audit prints the failing lines (`FAIL`) in the build log.
 
-Export the result as an archive with a name that carries its hash, and keep a checksum next to it:
+Export the result as an archive named with its version, and keep a checksum next to it:
 
 ```bash
-sudo podman save --format oci-archive -o quarkos-sway-new.oci.tar localhost/quarkos:sway
-h=$(sha256sum quarkos-sway-new.oci.tar | cut -c1-8); mv quarkos-sway-new.oci.tar quarkos-sway-$h.oci.tar
-sha256sum quarkos-sway-$h.oci.tar > quarkos-sway-$h.oci.tar.sha256
+sudo podman save --format oci-archive -o quarkos-$v.oci.tar localhost/quarkos:latest
+sha256sum quarkos-$v.oci.tar > quarkos-$v.oci.tar.sha256
 ```
 
 Keep archives outside the repository.
@@ -28,10 +28,10 @@ Keep archives outside the repository.
 ## Build the installer ISO
 
 ```bash
-OUTDIR=/path/to/output installer/build-iso.sh /path/to/quarkos-sway-<hash>.oci.tar     # or: mise run installer-iso -- <archive>
+OUTDIR=/path/to/output installer/build-iso.sh /path/to/quarkos-<version>.oci.tar     # or: mise run installer-iso -- <archive>
 ```
 
-It builds the installer program, the live environment and the ISO, with the image archive unpacked on the medium. `WORK` is the scratch folder (default `/var/tmp/quarkos-isowork`) and `OUTDIR` where the ISO is written (default the current folder). The ISO is named `quarkos-installer-<hash>.iso`. It boots on UEFI with Secure Boot (Fedora's signed shim and GRUB) and can be written to a stick with `dd`.
+It builds the installer program, the live environment and the ISO, with the image archive unpacked on the medium. `WORK` is the scratch folder (default `/var/tmp/quarkos-isowork`) and `OUTDIR` where the ISO is written (default the current folder). The ISO is named `quarkos-installer-<version>.iso`, after the archive it carries. It boots on UEFI with Secure Boot (Fedora's signed shim and GRUB) and can be written to a stick with `dd`.
 
 ## Verify
 

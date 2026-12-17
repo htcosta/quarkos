@@ -154,7 +154,7 @@ func (e *Engine) readImageInfo(dir string) error {
 	return nil
 }
 
-// DisplayName is the image's name as a person reads it: "localhost/quarkos:sway" is "quarkos". The registry, the path and the tag are how the image is stored and
+// DisplayName is the image's name as a person reads it: "localhost/quarkos:latest" is "quarkos". The registry, the path and the tag are how the image is stored and
 // tagged here, not something to choose between.
 func DisplayName(ref string) string {
 	if i := strings.LastIndex(ref, "/"); i >= 0 {

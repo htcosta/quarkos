@@ -30,6 +30,17 @@ annotate() {
   done
 }
 
+# image_version: the version of a build. quarkos is a rolling release, so the version is the day and a counter, YYYYMMDD.N: N counts from 0 for the releases of the same UTC
+# day (a second one the same day is a security fix that could not wait). Pushed builds (PUSH=1, needs IMAGE) take the next free number from the registry's tags;
+# a build that is not pushed is dev-<commit>, which is not a release and says so.
+image_version() {
+  if [ "${PUSH:-0}" != 1 ]; then echo "dev-$(git rev-parse --short=8 HEAD)"; return; fi
+  local day n
+  day=$(date -u +%Y%m%d)
+  n=$(skopeo list-tags "docker://${IMAGE:?}" 2> /dev/null | jq -r --arg d "$day" '[.Tags[] | select(test("^" + $d + "\\.[0-9]+$")) | split(".")[1] | tonumber] | (max // -1) + 1' 2> /dev/null || true)
+  echo "$day.${n:-0}"
+}
+
 _run() {
   local mode=$1 name=$2 rc=0
   shift 2

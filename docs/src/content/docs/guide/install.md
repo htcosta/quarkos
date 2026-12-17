@@ -17,7 +17,7 @@ The installer has been run end to end in a virtual machine (UEFI with Secure Boo
 
 ```bash
 # from the repository root, with an image archive from the shared output folder
-mise run installer-iso -- output/quarkos-sway-XXXXXXXX.oci.tar
+mise run installer-iso -- output/quarkos-<version>.oci.tar
 ```
 
 The script builds the installer program, the live environment and the ISO (about ten minutes the first time, it downloads Fedora packages), and prints the path of
@@ -91,7 +91,7 @@ How the boot and login work is on [Boot and login](/guide/using/boot-and-login/)
 ## Known gaps
 
 - The Secure Boot path and the TPM choices of the installer have not run on physical hardware yet (see the checklist). The firmware's Secure Boot trust of the Fedora shim is the same as for the installed system.
-- After an install the system follows `localhost/quarkos:sway` for updates, which does not exist anywhere, so `bootc upgrade` has nothing to follow until a registry exists (see [Updates](/guide/using/updates/)). Run
+- After an install the system follows `localhost/quarkos:latest` for updates, which does not exist anywhere, so `bootc upgrade` has nothing to follow until a registry exists (see [Updates](/guide/using/updates/)). Run
   `run0 bootc switch <registry>/quarkos:<tag>` once then.
 - The Wi-Fi page handles networks with a password (WPA2/WPA3 personal). Open and enterprise networks are set up after the installation, with `quarkos-control` or `nmtui`.
 - Only `en_US.UTF-8`, one user, and the one disk layout. A second disk, dual boot and other layouts are not offered, on purpose.
