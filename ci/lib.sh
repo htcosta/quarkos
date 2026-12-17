@@ -3,9 +3,12 @@
 #
 # A stage runs its tools with `gate` or `report`:
 #   gate NAME CMD...     the stage FAILS if CMD fails
-#   report NAME CMD...   the result is listed, the stage does not fail (a tool that is not clean yet; flip it to `gate` when it is)
-# Every tool runs even when an earlier one failed, so one run shows everything that is wrong. `finish` at the end of a stage prints the table, writes it to the job
-# summary on GitHub, and exits 1 if a gate failed. The output of each tool is kept in $CI_OUT (ci-out/), which the pipeline uploads.
+#   report NAME CMD...   the result is listed, the stage does not fail (a tool that is not clean
+#     yet; flip it to `gate` when it is)
+# Every tool runs even when an earlier one failed, so one run shows everything that is wrong.
+# `finish` at the end of a stage prints the table, writes it to the job summary on GitHub, and exits
+# 1 if a gate failed. The output of each tool is kept in $CI_OUT (ci-out/), which the pipeline
+# uploads.
 set -eu
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 STAGE=$(basename "${0%.sh}")
@@ -20,7 +23,8 @@ step() { printf '\n==> %s\n' "$*"; }
 _group() { if on_github; then echo "::group::$1"; else printf '\n==> %s\n' "$1"; fi; }
 _endgroup() { if on_github; then echo "::endgroup::"; fi; }
 
-# annotate LEVEL: reads lines "path:line:col: message" (or "path:line: message") and shows them on the file in the pull request and on the run page (GitHub only)
+# annotate LEVEL: reads lines "path:line:col: message" (or "path:line: message") and shows them on
+# the file in the pull request and on the run page (GitHub only)
 annotate() {
   local level=$1 l
   while IFS= read -r l; do
@@ -30,8 +34,10 @@ annotate() {
   done
 }
 
-# image_version: the version of a build. quarkos is a rolling release, so the version is the day and a counter, YYYYMMDD.N: N counts from 0 for the releases of the same UTC
-# day (a second one the same day is a security fix that could not wait). Pushed builds (PUSH=1, needs IMAGE) take the next free number from the registry's tags;
+# image_version: the version of a build. quarkos is a rolling release, so the version is the day and
+# a counter, YYYYMMDD.N: N counts from 0 for the releases of the same UTC day (a second one the same
+# day is a security fix that could not wait). Pushed builds (PUSH=1, needs IMAGE) take the next free
+# number from the registry's tags;
 # a build that is not pushed is dev-<commit>, which is not a release and says so.
 image_version() {
   if [ "${PUSH:-0}" != 1 ]; then echo "dev-$(git rev-parse --short=8 HEAD)"; return; fi
@@ -102,8 +108,9 @@ summary() {
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then printf '%s\n' "$*" >> "$GITHUB_STEP_SUMMARY"; fi
 }
 
-# container_host: in a pipeline job, keep the image storage on the big second disk (/mnt) and accept any image the build host pulls (the signature policy of the
-# quarkos image is for machines, not for this host)
+# container_host: in a pipeline job, keep the image storage on the big second disk (/mnt) and accept
+# any image the build host pulls (the signature policy of the quarkos image is for machines, not for
+# this host)
 container_host() {
   [ -n "${CI:-}" ] || return 0
   mkdir -p /etc/containers
@@ -114,7 +121,8 @@ container_host() {
   echo '{"default":[{"type":"insecureAcceptAnything"}]}' > /etc/containers/policy.json
 }
 
-# registry_login TOOL: log buildah or skopeo in to the registry with REGISTRY_USER and REGISTRY_TOKEN (set by the pipeline from its own secrets)
+# registry_login TOOL: log buildah or skopeo in to the registry with REGISTRY_USER and
+# REGISTRY_TOKEN (set by the pipeline from its own secrets)
 registry_login() {
   : "${REGISTRY:?}" "${REGISTRY_USER:?}" "${REGISTRY_TOKEN:?}"
   mkdir -p ~/.docker

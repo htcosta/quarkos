@@ -13,9 +13,11 @@ import (
 	"quarkos/control/internal/backend"
 )
 
-// Trash: what `rm` (an alias for trash-it) moved aside. Your own trash is read at once. Root's lives in /root/.trash and only root can read it, so it
-// stays locked until the owner presses "u": that runs one run0 command (the password prompt of the system, with this interface suspended) which writes
-// root's report to a file in the user's own runtime folder; root's folder is never opened to the account.
+// Trash: what `rm` (an alias for trash-it) moved aside. Your own trash is read at once. Root's
+// lives in /root/.trash and only root can read it, so it stays locked until the owner presses "u":
+// that runs one run0 command (the password prompt of the system, with this interface suspended)
+// which writes root's report to a file in the user's own runtime folder; root's folder is never
+// opened to the account.
 
 type (
 	tsLoadMsg struct {
@@ -80,7 +82,8 @@ func (t *trashTab) tick() tea.Cmd {
 	return tea.Tick(20*time.Second, func(time.Time) tea.Msg { return tsTickMsg{gen} })
 }
 
-// unlock asks for the administrator and reads root's report from the file that the elevated command writes.
+// unlock asks for the administrator and reads root's report from the file that the elevated command
+// writes.
 func (t *trashTab) unlock() tea.Cmd {
 	dir := os.Getenv("XDG_RUNTIME_DIR")
 	if dir == "" {

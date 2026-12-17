@@ -7,8 +7,9 @@ import (
 	"quarkos/control/internal/backend"
 )
 
-// arrangement draws the active screens as boxes in their real proportions and positions, w cells wide and at most h high, as a list of
-// lines. A terminal cell is about twice as high as wide, which the drawing allows for. The selected screen is drawn in the accent colour.
+// arrangement draws the active screens as boxes in their real proportions and positions, w cells
+// wide and at most h high, as a list of lines. A terminal cell is about twice as high as wide,
+// which the drawing allows for. The selected screen is drawn in the accent colour.
 func arrangement(outs []backend.Output, selected string, w, h int) []string {
 	type box struct {
 		name       string

@@ -1,9 +1,14 @@
-# quarkos kitty tab bar: every tab is a square button (a space inside on each side), with one cell of bar between the tabs, and one cell of bar before the
-# first tab, so the bar floats inside the window and never touches its border (the same space below it comes from tab_bar_margin_height in kitty.conf;
-# kitty's own tab_bar_margin_width is 0: with this drawing it painted the first cell in the tab's colour).
-# It draws with the colours kitty already chose for the tab (active_tab_*, inactive_tab_* of the current dark or light theme file), so it follows the theme.
+# quarkos kitty tab bar: every tab is a square button (a space inside on each side), with one cell
+# of bar between the tabs, and one cell of bar before the first tab, so the bar floats inside the
+# window and never touches its border (the same space below it comes from tab_bar_margin_height in
+# kitty.conf;
+# kitty's own tab_bar_margin_width is 0: with this drawing it painted the first cell in the tab's
+# colour).
+# It draws with the colours kitty already chose for the tab (active_tab_*, inactive_tab_* of the
+# current dark or light theme file), so it follows the theme.
 # kitty.conf has `tab_bar_style custom`; without this file kitty falls back to its "fade" style.
-# kitty calls draw_tab twice: once to measure (for_layout, with all the room there is) and once to draw, with exactly the width the first call used.
+# kitty calls draw_tab twice: once to measure (for_layout, with all the room there is) and once to
+# draw, with exactly the width the first call used.
 from kitty.fast_data_types import Screen
 from kitty.tab_bar import DrawData, ExtraData, TabBarData, draw_title
 

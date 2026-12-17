@@ -222,7 +222,8 @@ func TestRunBackupSequence(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	bin := t.TempDir()
 	log := filepath.Join(bin, "calls")
-	// a restic that logs what it was asked and the environment it got; "cat config" fails until "init" has run
+	// a restic that logs what it was asked and the environment it got; "cat config" fails until "init"
+	// has run
 	script := "#!/bin/sh\necho \"$* | repo=$RESTIC_REPOSITORY key=$AWS_ACCESS_KEY_ID pw=$RESTIC_PASSWORD\" >> " + log + "\n" +
 		"if [ \"$1\" = cat ] && [ ! -f " + bin + "/inited ]; then exit 1; fi\nif [ \"$1\" = init ]; then touch " + bin + "/inited; fi\nif [ \"$1\" = snapshots ]; then echo '[]'; fi\nexit 0\n"
 	os.WriteFile(filepath.Join(bin, "restic"), []byte(script), 0o755)

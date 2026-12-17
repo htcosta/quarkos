@@ -24,7 +24,8 @@ const (
 	scrConfirmForget
 )
 
-// confirmSeconds is how long a changed screen setting stays before it is reverted unless it is kept.
+// confirmSeconds is how long a changed screen setting stays before it is reverted unless it is
+// kept.
 const confirmSeconds = 10
 
 type (
@@ -56,14 +57,16 @@ type scrRow struct {
 	connected bool
 }
 
-// brightInfo is the brightness of one screen: a laptop panel through its backlight, an external monitor through DDC/CI. why says what is wrong when it is not known.
+// brightInfo is the brightness of one screen: a laptop panel through its backlight, an external
+// monitor through DDC/CI. why says what is wrong when it is not known.
 type brightInfo struct {
 	percent int
 	ok      bool
 	why     string
 }
 
-// layoutChoice is one line of the layout list: put this screen next to another one, show another one on it (mirror), use it alone, or stop mirroring.
+// layoutChoice is one line of the layout list: put this screen next to another one, show another
+// one on it (mirror), use it alone, or stop mirroring.
 type layoutChoice struct {
 	label string
 	kind  string // extend, mirror, only, stop
@@ -185,7 +188,8 @@ func (t *screensTab) Update(msg tea.Msg) (tab, tea.Cmd) {
 		t.buildRows()
 		var cmds []tea.Cmd
 		if !t.seeded {
-			// every screen seen for the first time is remembered as it is, so it comes back the same next time
+			// every screen seen for the first time is remembered as it is, so it comes back the same next
+			// time
 			t.seeded = true
 			known := backend.LoadState().Displays
 			for _, o := range t.outs {
@@ -456,8 +460,9 @@ func (t *screensTab) key(m tea.KeyMsg) (tab, tea.Cmd) {
 	return t, nil
 }
 
-// layoutChoices lists what can be done with the arrangement from the point of view of the screen o: extend the desktop onto it from each side of another
-// screen, show another screen on it (mirror), use it alone, or stop a mirror that runs.
+// layoutChoices lists what can be done with the arrangement from the point of view of the screen o:
+// extend the desktop onto it from each side of another screen, show another screen on it (mirror),
+// use it alone, or stop a mirror that runs.
 func (t *screensTab) layoutChoices(o backend.Output) []layoutChoice {
 	var out []layoutChoice
 	var others []backend.Output
@@ -484,7 +489,8 @@ func (t *screensTab) layoutChoices(o backend.Output) []layoutChoice {
 	return out
 }
 
-// applyLayout runs one entry of the layout list, as a change that is kept or reverted like any other.
+// applyLayout runs one entry of the layout list, as a change that is kept or reverted like any
+// other.
 func (t *screensTab) applyLayout(o backend.Output, c layoutChoice) tea.Cmd {
 	wasOn, wasSrc, wasDst := t.mirOn, t.mirSrc, t.mirDst
 	restoreMirror := func() error {

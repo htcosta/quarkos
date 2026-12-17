@@ -1,11 +1,15 @@
 # Tailscale client (https://tailscale.com), installed by quarkos-recipes, not part of the image.
 #
-# Where it comes from: Tailscale's own RPM repository (pkgs.tailscale.com/stable/fedora), not Fedora's package, which is several releases behind. Tailscale signs both
-# the repository index (repomd.xml.asc) and every package with the key whose fingerprint is written below ("Tailscale Inc. (Package repository signing key)",
-# the one in the vendor's tailscale.repo: repo_gpgcheck=1 and gpgcheck=1). The recipe downloads the key, REFUSES it unless it has that fingerprint, checks the
-# signature of the index, then the hash chain from the index to the package, then the package's own signature.
-# Taken from the package: the daemon, the command, the vendor's own unit (pointed at the installed copy) and its settings file /etc/default/tailscaled
-# (copied when missing, never overwritten). Not taken: tailscale-wait-online and tailscale-online.target.
+# Where it comes from: Tailscale's own RPM repository (pkgs.tailscale.com/stable/fedora), not
+# Fedora's package, which is several releases behind. Tailscale signs both the repository index
+# (repomd.xml.asc) and every package with the key whose fingerprint is written below ("Tailscale
+# Inc. (Package repository signing key)", the one in the vendor's tailscale.repo: repo_gpgcheck=1
+# and gpgcheck=1). The recipe downloads the key, REFUSES it unless it has that fingerprint, checks
+# the signature of the index, then the hash chain from the index to the package, then the package's
+# own signature.
+# Taken from the package: the daemon, the command, the vendor's own unit (pointed at the installed
+# copy) and its settings file /etc/default/tailscaled (copied when missing, never overwritten). Not
+# taken: tailscale-wait-online and tailscale-online.target.
 name = "tailscale"
 title = "Tailscale"
 short = "TS"

@@ -1,4 +1,6 @@
-# Kernel arguments for the root file system. They live in the image, not in the installer, so that every install and every update (also on systems installed
-# earlier) gets them: bootc applies the kargs.d files of the new image at each update. The root is btrfs: zstd level 1 compression (as Fedora does by default;
+# Kernel arguments for the root file system. They live in the image, not in the installer, so that
+# every install and every update (also on systems installed earlier) gets them: bootc applies the
+# kargs.d files of the new image at each update. The root is btrfs: zstd level 1 compression (as
+# Fedora does by default;
 # less writing to the disk, little CPU) and no access-time writes.
 kargs = ["rootflags=compress=zstd:1,noatime"]

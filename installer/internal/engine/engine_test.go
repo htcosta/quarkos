@@ -218,7 +218,8 @@ func TestInstallSequence(t *testing.T) {
 	if pos != len(want) {
 		t.Fatalf("commands out of order; stopped before %q in:\n%s", want[pos], strings.Join(names, "\n"))
 	}
-	// bootc runs inside the image and gets the unlock and keyboard kernel arguments and the right mount specs
+	// bootc runs inside the image and gets the unlock and keyboard kernel arguments and the right
+	// mount specs
 	var pod sys.Cmd
 	for _, c := range r.Cmds {
 		if c.Name == "podman" {
@@ -436,8 +437,10 @@ func TestRootFileSystemIsCompressedAndHasNoAccessTimes(t *testing.T) {
 	}
 }
 
-// What the installer puts on the kernel command line is only what belongs to this one machine (which disk, which keyboard). Everything else is in the image
-// (usr/lib/bootc/kargs.d), because bootc applies the image's kargs.d at every update, and the installer's arguments never reach a system that is already installed.
+// What the installer puts on the kernel command line is only what belongs to this one machine
+// (which disk, which keyboard). Everything else is in the image (usr/lib/bootc/kargs.d), because
+// bootc applies the image's kargs.d at every update, and the installer's arguments never reach a
+// system that is already installed.
 func TestInstallerPassesOnlyMachineSpecificKernelArguments(t *testing.T) {
 	for _, mode := range []string{answers.UnlockPassphrase, answers.UnlockTPM} {
 		a := good(t)
@@ -512,7 +515,8 @@ func TestTPMUnlockSealsTheKeyAndSetsTheKernelArgument(t *testing.T) {
 		} else if len(enroll.Env) != 0 {
 			t.Errorf("no environment without a PIN: %v", enroll.Env)
 		}
-		// the key is sealed after luksFormat and before the volume is opened, and the kernel is told to try the TPM
+		// the key is sealed after luksFormat and before the volume is opened, and the kernel is told to
+		// try the TPM
 		fmtAt, enrollAt, openAt := -1, -1, -1
 		for i, n := range order {
 			switch {

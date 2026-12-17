@@ -1,23 +1,36 @@
-# The quarkos pipeline: lint, secrets, static analysis, dependencies, tests, build, image scan, release (hardening inventory J1, J2, J3).
+# The quarkos pipeline: lint, secrets, static analysis, dependencies, tests, build, image scan,
+# release (hardening inventory J1, J2, J3).
 #
-# The work is in scripts, not here: every job runs one stage, `ci/run.sh STAGE` (ci/stages/), the same way on your machine (`mise run ci:STAGE`, or
-# `mise run verify` in the pipeline's container). This file only says in which order the stages run and what each one may touch, so a red box in the run
-# names the stage, and the job summary names the tool. The tools and their versions are in mise.toml and mise.lock.
+# The work is in scripts, not here: every job runs one stage, `ci/run.sh STAGE` (ci/stages/), the
+# same way on your machine (`mise run ci:STAGE`, or `mise run verify` in the pipeline's container).
+# This file only says in which order the stages run and what each one may touch, so a red box in the
+# run names the stage, and the job summary names the tool. The tools and their versions are in
+# mise.toml and mise.lock.
 #
-#   lint, secrets, sast, deps, test-go, test-scripts, docs   at once, on every push and pull request (a few minutes)
-#   tools      the command-line tools of the image: the newest release of each project, verified (a signature where the project has one), laid out as a file tree
-#   build      builds the image (with that file tree) and pushes the candidate ghcr.io/htcosta/quarkos-tst:sha-<commit> (a pull request builds, pushes nothing)
-#   scan       SBOM (syft), vulnerabilities (grype), licences (grant) of the candidate; the findings go to the Security tab
+#   lint, secrets, sast, deps, test-go, test-scripts, docs   at once, on every push and pull request
+#     (a few minutes)
+#   tools      the command-line tools of the image: the newest release of each project, verified (a
+#     signature where the project has one), laid out as a file tree
+#   build      builds the image (with that file tree) and pushes the candidate
+#     ghcr.io/htcosta/quarkos-tst:sha-<commit> (a pull request builds, pushes nothing)
+#   scan       SBOM (syft), vulnerabilities (grype), licences (grant) of the candidate; the findings
+#     go to the Security tab
 #   audit      the image's own audit (quarkos-audit) on the candidate
 #   posture    the settings of this repository (cnspec); a report
-#   release    only on main, only when everything above passed: signs the candidate with cosign, attaches the SBOM, THEN moves the tags <version> and "latest" to it and
-#              publishes a GitHub release. The tag "latest" never points at an image that was not tested and signed
+#   release    only on main, only when everything above passed: signs the candidate with cosign,
+#     attaches the SBOM, THEN moves the tags <version> and "latest" to it and
+#              publishes a GitHub release. The tag "latest" never points at an image that was not
+#              tested and signed
 #
-# What it needs once, in the repository settings (Settings > Secrets and variables > Actions): COSIGN_PRIVATE_KEY and COSIGN_PASSWORD (the signing key; its public
-# half is system_files/etc/pki/containers/quarkos-cosign.pub). The image is published with the repository's own token, no other secret.
+# What it needs once, in the repository settings (Settings > Secrets and variables > Actions):
+# COSIGN_PRIVATE_KEY and COSIGN_PASSWORD (the signing key; its public half is
+# system_files/etc/pki/containers/quarkos-cosign.pub). The image is published with the repository's
+# own token, no other secret.
 #
-# Every job runs in a Wolfi container (Chainguard's glibc "undistro", pinned by digest in ci/wolfi-image); the GitHub-hosted machine only lends its kernel and disk.
-# The jobs that build or open an image are privileged and keep its storage on the machine's second disk (/mnt).
+# Every job runs in a Wolfi container (Chainguard's glibc "undistro", pinned by digest in
+# ci/wolfi-image); the GitHub-hosted machine only lends its kernel and disk.
+# The jobs that build or open an image are privileged and keep its storage on the machine's second
+# disk (/mnt).
 name: pipeline
 
 on:

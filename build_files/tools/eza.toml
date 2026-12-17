@@ -1,4 +1,5 @@
-# eza: the ls of the shell (https://github.com/eza-community/eza). The musl build is static; the completions are a second file of the release.
+# eza: the ls of the shell (https://github.com/eza-community/eza). The musl build is static; the
+# completions are a second file of the release.
 # Checked: GitHub's recorded SHA-256 of both files (the project publishes nothing else).
 name = "eza"
 repo = "eza-community/eza"

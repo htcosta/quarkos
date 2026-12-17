@@ -10,9 +10,11 @@ import (
 	"time"
 )
 
-// The trash: rm is an alias for trash-it, which moves what is deleted to ~/.trash (and /root/.trash for root) and keeps a small record of where it came
-// from. This file reads it through trash-it itself (--report), so what quarkos-control shows and what the command says cannot disagree. Root's trash
-// can only be read by root: the interface asks for the administrator (run0) when the owner presses the key for it, see RootTrashCommand.
+// The trash: rm is an alias for trash-it, which moves what is deleted to ~/.trash (and /root/.trash
+// for root) and keeps a small record of where it came from. This file reads it through trash-it
+// itself (--report), so what quarkos-control shows and what the command says cannot disagree.
+// Root's trash can only be read by root: the interface asks for the administrator (run0) when the
+// owner presses the key for it, see RootTrashCommand.
 
 // TrashTool is the command that owns the trash.
 const TrashTool = "trash-it"
@@ -32,7 +34,8 @@ type Trash struct {
 	Items []TrashItem
 }
 
-// ParseTrash reads the output of `trash-it --report`: a "total<TAB>bytes<TAB>count" line and one "item<TAB>name<TAB>bytes<TAB>epoch<TAB>path" per item.
+// ParseTrash reads the output of `trash-it --report`: a "total<TAB>bytes<TAB>count" line and one
+// "item<TAB>name<TAB>bytes<TAB>epoch<TAB>path" per item.
 func ParseTrash(out string) (Trash, error) {
 	var t Trash
 	seen := false
@@ -71,8 +74,8 @@ func ReadTrash() (Trash, error) {
 	return ParseTrash(out)
 }
 
-// TrashStat is the quick answer: the two numbers trash-it keeps in ~/.trash/.stat, read without walking the folder. ok is false when there is no
-// trash yet.
+// TrashStat is the quick answer: the two numbers trash-it keeps in ~/.trash/.stat, read without
+// walking the folder. ok is false when there is no trash yet.
 func TrashStat() (bytes uint64, count int, ok bool) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -101,7 +104,8 @@ func readTrashStat(path string) (bytes uint64, count int, ok bool) {
 	return bytes, count, true
 }
 
-// TrashAction runs one trash-it action for the account: "restore", "purge" (one item, by name) or "empty" (name ignored).
+// TrashAction runs one trash-it action for the account: "restore", "purge" (one item, by name) or
+// "empty" (name ignored).
 func TrashAction(action, name string) error {
 	var args []string
 	switch action {
@@ -119,14 +123,17 @@ func TrashAction(action, name string) error {
 	return err
 }
 
-// RootTrashCommand is the run0 command that writes root's report to out, a file in the caller's own runtime folder that is handed over to uid, so the
-// answer does not depend on how run0 treats the terminal. The caller runs it with the interface suspended (the password prompt), reads out and removes it.
+// RootTrashCommand is the run0 command that writes root's report to out, a file in the caller's own
+// runtime folder that is handed over to uid, so the answer does not depend on how run0 treats the
+// terminal. The caller runs it with the interface suspended (the password prompt), reads out and
+// removes it.
 func RootTrashCommand(out string, uid int) *exec.Cmd {
 	script := `umask 077; /usr/bin/trash-it --report > "$1" && chown "$2" "$1"`
 	return exec.Command("run0", "--background=", "/bin/sh", "-c", script, "sh", out, strconv.Itoa(uid))
 }
 
-// RootTrashActionCommand is the run0 command for one action on root's trash: "restore" and "purge" with a name, "empty" without.
+// RootTrashActionCommand is the run0 command for one action on root's trash: "restore" and "purge"
+// with a name, "empty" without.
 func RootTrashActionCommand(action, name string) (*exec.Cmd, error) {
 	switch action {
 	case "restore", "purge":

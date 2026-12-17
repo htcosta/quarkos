@@ -1,9 +1,11 @@
 #!/bin/bash
-# quarkos-sway-scale: picks a starting scale for the laptop panel at login, because sway does not scale by itself. A heuristic on
-# the panel's pixel width only (the physical size is not known here): 2800 px or wider (the ThinkPad X1's 2880x1800) gets 2, 2000 px or
-# wider gets 1.5, anything else is left alone. External monitors are never touched. Change it any time with
-# `swaymsg output eDP-1 scale 1.75`, or put the output line in ~/.config/sway/config.d/outputs.conf to make it stick (this script
-# does nothing for an output that has a scale there: it only runs when no such file exists).
+# quarkos-sway-scale: picks a starting scale for the laptop panel at login, because sway does not
+# scale by itself. A heuristic on the panel's pixel width only (the physical size is not known
+# here): 2800 px or wider (the ThinkPad X1's 2880x1800) gets 2, 2000 px or wider gets 1.5, anything
+# else is left alone. External monitors are never touched. Change it any time with `swaymsg output
+# eDP-1 scale 1.75`, or put the output line in ~/.config/sway/config.d/outputs.conf to make it stick
+# (this script does nothing for an output that has a scale there: it only runs when no such file
+# exists).
 set -u
 ls "${HOME}"/.config/sway/config.d/*.conf > /dev/null 2>&1 && grep -qs '^output' "${HOME}"/.config/sway/config.d/*.conf && exit 0
 swaymsg -t get_outputs -r | jq -r '.[] | select(.active and (.name | test("^eDP"))) | "\(.name) \(.current_mode.width)"' | while read -r name width; do

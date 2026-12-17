@@ -10,9 +10,10 @@ import (
 	"strings"
 )
 
-// The settings of the Power section that are not the power profile: when the screen locks, switches off and the computer suspends (a file
-// in the user's own folder, read by quarkos-idle), and what closing the lid, pressing the power button and the battery charge limit do
-// (system files, written through run0).
+// The settings of the Power section that are not the power profile: when the screen locks, switches
+// off and the computer suspends (a file in the user's own folder, read by quarkos-idle), and what
+// closing the lid, pressing the power button and the battery charge limit do (system files, written
+// through run0).
 
 // IdleConfig holds idle timeouts in seconds, 0 meaning never, for each power source.
 type IdleConfig struct {
@@ -43,8 +44,8 @@ func (c *IdleConfig) fields() map[string]*int {
 	}
 }
 
-// ParseIdle reads key=value lines on top of the defaults. Unknown keys and bad numbers are ignored, so a hand-edited file cannot break the
-// session.
+// ParseIdle reads key=value lines on top of the defaults. Unknown keys and bad numbers are ignored,
+// so a hand-edited file cannot break the session.
 func ParseIdle(s string) IdleConfig {
 	c := DefaultIdle
 	f := c.fields()
@@ -146,15 +147,17 @@ func (c LidConfig) Render() string {
 		c.Lid, c.LidAC, c.Docked, c.PowerKey)
 }
 
-// ChargeLimitFile renders the tmpfiles.d lines that set the limit at every boot: the stop level first (the start level still has its
-// default of 0 then, so it is always below it), then charging resumes 5 points below. Both lines are "w-": a computer without one of the
-// two thresholds skips that line instead of failing.
+// ChargeLimitFile renders the tmpfiles.d lines that set the limit at every boot: the stop level
+// first (the start level still has its default of 0 then, so it is always below it), then charging
+// resumes 5 points below. Both lines are "w-": a computer without one of the two thresholds skips
+// that line instead of failing.
 func ChargeLimitFile(dir string, stop int) string {
 	return fmt.Sprintf("# Written by quarkos-control (Power): stop charging at %d%%.\nw- %s/charge_control_end_threshold - - - - %d\nw- %s/charge_control_start_threshold - - - - %d\n",
 		stop, dir, stop, dir, max(stop-5, 0))
 }
 
-// AdminStep is one thing that needs the administrator: what it does in words, and the shell that does it.
+// AdminStep is one thing that needs the administrator: what it does in words, and the shell that
+// does it.
 type AdminStep struct {
 	Title  string
 	File   string // the file it writes, if any
@@ -173,7 +176,8 @@ func WriteFileStep(title, path, content, after string) AdminStep {
 
 func shq(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
-// AdminCommand runs the steps in one shell as root through run0, so the administrator password is asked for once.
+// AdminCommand runs the steps in one shell as root through run0, so the administrator password is
+// asked for once.
 func AdminCommand(steps []AdminStep) *exec.Cmd {
 	var b strings.Builder
 	b.WriteString("set -e\n")
@@ -183,13 +187,16 @@ func AdminCommand(steps []AdminStep) *exec.Cmd {
 	return exec.Command("run0", "--background=", "sh", "-c", b.String())
 }
 
-// ReloadLogind is what makes logind read the new file (a hangup, not a restart, so the session is untouched).
+// ReloadLogind is what makes logind read the new file (a hangup, not a restart, so the session is
+// untouched).
 const ReloadLogind = "systemctl kill -s HUP systemd-logind"
 
-// ChargeLimitStep sets the limit now and at every boot; 100 removes the file and restores the firmware's own behaviour. Changing the limit
-// at run time sets the start level to 0 first, because the firmware refuses a start level at or above the stop level.
+// ChargeLimitStep sets the limit now and at every boot; 100 removes the file and restores the
+// firmware's own behaviour. Changing the limit at run time sets the start level to 0 first, because
+// the firmware refuses a start level at or above the stop level.
 func ChargeLimitStep(dir string, stop int) AdminStep {
-	// "if", not "[ ] &&": under set -e a last line that is a false test would make the whole command look failed
+	// "if", not "[ ] &&": under set -e a last line that is a false test would make the whole command
+	// look failed
 	startSet := func(v int) string {
 		return fmt.Sprintf("if [ -w %[1]s/charge_control_start_threshold ]; then echo %[2]d > %[1]s/charge_control_start_threshold; fi\n", dir, v)
 	}

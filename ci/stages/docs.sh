@@ -1,5 +1,6 @@
 #!/bin/bash
-# The documentation site builds: no broken link, no missing page. The result is docs/dist (the pipeline publishes it from main).
+# The documentation site builds: no broken link, no missing page. The result is docs/dist (the
+# pipeline publishes it from main).
 # tools: node pnpm
 # apk: python-3.14
 # shellcheck source=../lib.sh

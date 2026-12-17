@@ -1,5 +1,6 @@
-// Package ui is the full-screen interface of the installer: one page per question, each with its own checks, ending in a summary that has to be
-// confirmed before anything is written. It only fills in an answers.Answers; the engine does the work. Everything that touches the machine goes
+// Package ui is the full-screen interface of the installer: one page per question, each with its
+// own checks, ending in a summary that has to be confirmed before anything is written. It only
+// fills in an answers.Answers; the engine does the work. Everything that touches the machine goes
 // through Backend, so the pages can be tested with a fake one.
 package ui
 

@@ -13,7 +13,8 @@ import (
 	"quarkos/installer/internal/engine"
 )
 
-// Fake is a backend that touches nothing: for the demo mode (quarkos-install --demo), screenshots and tests.
+// Fake is a backend that touches nothing: for the demo mode (quarkos-install --demo), screenshots
+// and tests.
 type Fake struct {
 	Delay      time.Duration // how long each simulated step takes
 	FailAt     int           // make this install step (1-based) fail the first time

@@ -10,9 +10,10 @@ import (
 	"strings"
 )
 
-// The Network section: the connections NetworkManager has (cable and Wi-Fi), how each gets its address, and the three system-wide things
-// next to them: DNS, time servers and the host name. Connection changes need no administrator (NetworkManager lets the person at the
-// keyboard change them); the others write system files through run0 (see AdminStep).
+// The Network section: the connections NetworkManager has (cable and Wi-Fi), how each gets its
+// address, and the three system-wide things next to them: DNS, time servers and the host name.
+// Connection changes need no administrator (NetworkManager lets the person at the keyboard change
+// them); the others write system files through run0 (see AdminStep).
 
 // Conn is one NetworkManager connection profile of a kind the section edits.
 type Conn struct {
@@ -58,7 +59,8 @@ type IPConfig struct {
 	IPv6Off bool   `json:"ipv6_off"`
 }
 
-// ParseIPConfig reads `nmcli -t -f ipv4.method,ipv4.addresses,ipv4.gateway,ipv6.method connection show id NAME`.
+// ParseIPConfig reads `nmcli -t -f ipv4.method,ipv4.addresses,ipv4.gateway,ipv6.method connection
+// show id NAME`.
 func ParseIPConfig(out string) IPConfig {
 	c := IPConfig{Auto: true}
 	for _, l := range strings.Split(out, "\n") {
@@ -121,8 +123,9 @@ func (c IPConfig) Validate() error {
 	return nil
 }
 
-// ApplyIPConfig changes the connection and, when up is true (it is the one in use), brings it up again with the new settings. A connection
-// that is not in use is only changed: bringing it up would switch the computer to another network.
+// ApplyIPConfig changes the connection and, when up is true (it is the one in use), brings it up
+// again with the new settings. A connection that is not in use is only changed: bringing it up
+// would switch the computer to another network.
 func ApplyIPConfig(name string, c IPConfig, up bool) error {
 	if err := c.Validate(); err != nil {
 		return err
@@ -155,7 +158,8 @@ const (
 	DNSServersFile = "/etc/systemd/resolved.conf.d/91-quarkos-servers.conf"
 )
 
-// DNSPresets are the choices of the installer's DNS page, under the same names. "" is the image's own (Cloudflare 1.1.1.2, security).
+// DNSPresets are the choices of the installer's DNS page, under the same names. "" is the image's
+// own (Cloudflare 1.1.1.2, security).
 var DNSPresets = []struct{ Key, Label string }{
 	{"", "Cloudflare security (the default)"}, {"cloudflare", "Cloudflare"}, {"quad9", "Quad9"},
 }
@@ -165,14 +169,16 @@ var dnsServers = map[string][]string{
 	"quad9":      {"9.9.9.9#dns.quad9.net", "149.112.112.112#dns.quad9.net", "2620:fe::fe#dns.quad9.net", "2620:fe::9#dns.quad9.net"},
 }
 
-// DNS is the resolver setup: the mode quarkos-dns knows (strict, opportunistic, off) and which servers.
+// DNS is the resolver setup: the mode quarkos-dns knows (strict, opportunistic, off) and which
+// servers.
 type DNS struct {
 	Mode    string   `json:"mode"`
 	Preset  string   `json:"preset"`  // "", cloudflare, quad9, custom
 	Servers []string `json:"servers"` // the servers in use, with their certificate names
 }
 
-// ParseDNS works out the setup from the contents of the two drop-in files ("" when a file does not exist) and the image's default servers.
+// ParseDNS works out the setup from the contents of the two drop-in files ("" when a file does not
+// exist) and the image's default servers.
 func ParseDNS(mode, servers string) DNS {
 	d := DNS{Mode: "strict"}
 	switch {
@@ -204,7 +210,8 @@ func ReadDNS() DNS {
 	return ParseDNS(string(m), string(s))
 }
 
-// DNSSteps are the administrator steps that turn the current setup into the wanted one; empty when nothing differs.
+// DNSSteps are the administrator steps that turn the current setup into the wanted one; empty when
+// nothing differs.
 func DNSSteps(cur, want DNS) []AdminStep {
 	var steps []AdminStep
 	if want.Preset != cur.Preset {
@@ -250,8 +257,9 @@ func ParseTimeServers(conf string) TimeServers {
 // DefaultTimeServers are the image's three NTS servers.
 var DefaultTimeServers = TimeServers{Servers: []string{"time.cloudflare.com", "nts.netnod.se", "ptbtime1.ptb.de"}, NTS: true}
 
-// ChronyWithServers replaces the server lines of conf (the first takes the place of all, the others are dropped). With one server
-// minsources is lowered to 1, as chrony would never trust a single source otherwise.
+// ChronyWithServers replaces the server lines of conf (the first takes the place of all, the others
+// are dropped). With one server minsources is lowered to 1, as chrony would never trust a single
+// source otherwise.
 func ChronyWithServers(conf string, servers []string, nts bool) string {
 	if len(servers) == 0 {
 		return conf

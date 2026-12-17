@@ -1,4 +1,5 @@
-# fzf: the fuzzy finder (https://github.com/junegunn/fzf). The release file holds only the program. Its shell integration is `fzf --zsh`, which
+# fzf: the fuzzy finder (https://github.com/junegunn/fzf). The release file holds only the program.
+# Its shell integration is `fzf --zsh`, which
 # /usr/share/quarkos/fzf and the zsh config use; no completion file is installed.
 # Checked: the checksum list of the same release (not signed), and GitHub's recorded SHA-256.
 name = "fzf"

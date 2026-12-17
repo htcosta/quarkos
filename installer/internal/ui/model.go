@@ -11,7 +11,8 @@ import (
 	"quarkos/installer/internal/engine"
 )
 
-// page is one screen: it is entered, handles messages (and says whether to go on or back), and draws itself.
+// page is one screen: it is entered, handles messages (and says whether to go on or back), and
+// draws itself.
 type page interface {
 	name() string
 	enter(m *model) tea.Cmd
@@ -70,13 +71,15 @@ func (m *model) goTo(i int) tea.Cmd {
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch t := msg.(type) {
 	case tea.WindowSizeMsg:
-		// the console can change size under the installer (the font is chosen when the display driver appears): repaint every cell, not only the changed lines
+		// the console can change size under the installer (the font is chosen when the display driver
+		// appears): repaint every cell, not only the changed lines
 		m.w, m.h = t.Width, t.Height
 		return m, tea.ClearScreen
 	case tickMsg:
 		m.tick++
 		cmd := tickCmd()
-		// the pages see ticks too (spinners), but they must not be the only thing that keeps the clock running
+		// the pages see ticks too (spinners), but they must not be the only thing that keeps the clock
+		// running
 		_, _, c := m.pages[m.cur].update(m, msg)
 		return m, tea.Batch(cmd, c)
 	case tea.KeyMsg:
@@ -122,7 +125,8 @@ func (m *model) View() string {
 	return m.frame(p.view(m, m.mainW()), p.hints())
 }
 
-// fit returns how many list rows fit in the page when it has `before` lines above the list and `after` below it.
+// fit returns how many list rows fit in the page when it has `before` lines above the list and
+// `after` below it.
 func (m *model) fit(before, after int) int {
 	r := m.bodyRows() - before - after
 	if r < 3 {

@@ -1,5 +1,6 @@
 #!/bin/bash
-# quarkos-screenshot area|screen|window: saves a PNG to ~/downloads/screenshots, copies it to the clipboard, notifies.
+# quarkos-screenshot area|screen|window: saves a PNG to ~/downloads/screenshots, copies it to the
+# clipboard, notifies.
 set -euo pipefail
 dir="$(xdg-user-dir DOWNLOAD 2>/dev/null || echo "${HOME}/downloads")/screenshots"
 mkdir -p "${dir}"

@@ -1,5 +1,6 @@
 #!/bin/bash
-# walk.sh BINARY: drives quarkos-control in tmux against the fake tools in testdata/fakes and prints the screen after each step.
+# walk.sh BINARY: drives quarkos-control in tmux against the fake tools in testdata/fakes and prints
+# the screen after each step.
 set -u
 BIN=${1:-/tmp/quarkos-control}; HERE=$(cd "$(dirname "$0")" && pwd)
 export FAKE_DIR=$(mktemp -d) HOME=$(mktemp -d); export PATH=$HERE/fakes:$PATH

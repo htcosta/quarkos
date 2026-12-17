@@ -5,8 +5,10 @@
 #   mise run build  build the image locally (needs podman)
 
 [tools]
-# The tools of the pipeline and of this machine's checks. The versions are exact and `mise.lock` holds their checksums, so the same tools run on this machine and in the
-# GitHub pipeline (in a Wolfi container: `mise install` there reads this file). Change a version here, run `mise lock`, commit both files.
+# The tools of the pipeline and of this machine's checks. The versions are exact and `mise.lock`
+# holds their checksums, so the same tools run on this machine and in the GitHub pipeline (in a
+# Wolfi container: `mise install` there reads this file). Change a version here, run `mise lock`,
+# commit both files.
 # security
 betterleaks = "2.0.2"                             # secrets in the history and in the files
 "npm:@mondoohq/xgrep" = "0.146.0"                 # static analysis (SAST) and secrets, with its own rules
@@ -40,7 +42,8 @@ lefthook = "2.3.3"
 [env]
 IMAGE_NAME = "quarkos"
 
-# The verify tasks start containers and builds; one at a time keeps a small machine from running out of disk and memory.
+# The verify tasks start containers and builds; one at a time keeps a small machine from running out
+# of disk and memory.
 [settings]
 jobs = 1
 
@@ -89,10 +92,13 @@ description = "Build the documentation site (docs/) into docs/dist"
 run = "python3 design/gen-theme.py && cd docs && pnpm install --frozen-lockfile && pnpm build"
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------------------
-# The pipeline. One script per stage in ci/stages/, and the same entry point everywhere: `ci/run.sh STAGE` (the GitHub jobs call it too).
+# The pipeline. One script per stage in ci/stages/, and the same entry point everywhere: `ci/run.sh
+# STAGE` (the GitHub jobs call it too).
 #   mise run ci:lint          a stage, with this machine's tools
-#   mise run verify           all the quick stages, each in the pipeline's own Wolfi container on a clean checkout (ci/local.sh), one after the other
-#   mise run verify:image     builds the image from a clean checkout, then scans it (about 15 minutes)
+#   mise run verify           all the quick stages, each in the pipeline's own Wolfi container on a
+#     clean checkout (ci/local.sh), one after the other
+#   mise run verify:image     builds the image from a clean checkout, then scans it (about 15
+#     minutes)
 
 [tasks."ci:lint"]
 description = "Lint: the Containerfile, shell, workflows, Go, Python, YAML, TOML, spelling"

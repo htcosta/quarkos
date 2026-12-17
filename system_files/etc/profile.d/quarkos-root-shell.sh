@@ -1,6 +1,8 @@
-# quarkos: `run0 -i` (and `sudo -i`) opens root's login shell, which Fedora makes bash. Hand that over to zsh, so root gets the same shell, prompt (starship) and
-# editor setup as the account. Only for an interactive login that run0 started (it sets SUDO_USER): the emergency shell, a console login and scripts stay bash,
-# so a broken zsh setup cannot lock anyone out of recovery. Also drops run0's prompt prefix (an emoji the font cannot draw); the red "root" of the prompt replaces it.
+# quarkos: `run0 -i` (and `sudo -i`) opens root's login shell, which Fedora makes bash. Hand that
+# over to zsh, so root gets the same shell, prompt (starship) and editor setup as the account. Only
+# for an interactive login that run0 started (it sets SUDO_USER): the emergency shell, a console
+# login and scripts stay bash, so a broken zsh setup cannot lock anyone out of recovery. Also drops
+# run0's prompt prefix (an emoji the font cannot draw); the red "root" of the prompt replaces it.
 if [ -n "${BASH_VERSION-}" ] && [ "$(id -u)" = 0 ] && [ -n "${SUDO_USER-}" ] && [ -x /usr/bin/zsh ]; then
     case "$-" in
     *i*)

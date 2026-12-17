@@ -1,10 +1,14 @@
 policy_module(quarkos, 1.0.0)
 
-# quarkos SELinux additions (docs/src/content/docs/admin/hardening/inventory.md F3 and F4). Built into quarkos.pp at image build time (build.sh) and loaded with the other policy modules.
+# quarkos SELinux additions (docs/src/content/docs/admin/hardening/inventory.md F3 and F4). Built
+# into quarkos.pp at image build time (build.sh) and loaded with the other policy modules.
 #
-# Brave Origin gets its own domain, brave_t. Today it runs as unconfined_t like every program the user starts. brave_t starts as unconfined as the user's programs, with one
-# difference that matters: creating a user namespace (the Chromium sandbox needs it) is allowed here and, in quarkos-userns.cil, no longer for the user's other programs.
-# It is also the place where Brave can be confined further (F4): rules removed from brave_t, see docs/src/content/docs/admin/hardening/deferred.md.
+# Brave Origin gets its own domain, brave_t. Today it runs as unconfined_t like every program the
+# user starts. brave_t starts as unconfined as the user's programs, with one difference that
+# matters: creating a user namespace (the Chromium sandbox needs it) is allowed here and, in
+# quarkos-userns.cil, no longer for the user's other programs.
+# It is also the place where Brave can be confined further (F4): rules removed from brave_t, see
+# docs/src/content/docs/admin/hardening/deferred.md.
 gen_require(`
 	type unconfined_t;
 	role unconfined_r;
@@ -18,15 +22,21 @@ application_domain(brave_t, brave_exec_t)
 unconfined_domain(brave_t)
 role unconfined_r types brave_t;
 
-# the other attributes the user's own domain has and that Brave uses too: name service lookups, syslog, reading the user's home, network labels
+# the other attributes the user's own domain has and that Brave uses too: name service lookups,
+# syslog, reading the user's home, network labels
 typeattribute brave_t nsswitch_domain, syslog_client_type, userdom_home_reader_type, netlabel_peer_type;
 
-# a program started from the user's session (the brave-origin wrapper script, a launcher, the shell) enters the Brave domain when it runs the browser binary
+# a program started from the user's session (the brave-origin wrapper script, a launcher, the shell)
+# enters the Brave domain when it runs the browser binary
 domain_auto_trans(unconfined_t, brave_exec_t, brave_t)
 
-# Brave's own files and the one folder it may use for the user's files. Everything else in the home folder is taken away from brave_t in quarkos-brave.cil.
-#   brave_home_t         ~/.config/BraveSoftware, ~/.cache/BraveSoftware (profile, cache) and ~/.local/share/pki (the certificate store Chromium keeps there): created with this label when Brave makes the folder
-#   quarkos_downloads_t  ~/downloads (and ~/downloads/screenshots): what Brave saves to and uploads from
+# Brave's own files and the one folder it may use for the user's files. Everything else in the home
+# folder is taken away from brave_t in quarkos-brave.cil.
+#   brave_home_t         ~/.config/BraveSoftware, ~/.cache/BraveSoftware (profile, cache) and
+#     ~/.local/share/pki (the certificate store Chromium keeps there): created with this label when
+#     Brave makes the folder
+#   quarkos_downloads_t  ~/downloads (and ~/downloads/screenshots): what Brave saves to and uploads
+#     from
 type brave_home_t;
 userdom_user_home_content(brave_home_t)
 type quarkos_downloads_t;
@@ -38,9 +48,12 @@ filetrans_pattern(brave_t, data_home_t, brave_home_t, dir, "pki")
 filetrans_pattern(unconfined_t, user_home_dir_t, quarkos_downloads_t, dir, "downloads")
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------------------
-# iwd: the Wi-Fi daemon NetworkManager drives (owner decision 2026-12-13, docs/src/content/docs/guide/security/network.md). Fedora's policy has no domain for it, so without this it would
-# run as unconfined_service_t. iwd does its Wi-Fi cryptography through the kernel's AF_ALG sockets; quarkos-sockets.cil takes those away from every domain except
-# bluetooth_t and this one. Written from what iwd needs on a test run with a simulated radio (mac80211_hwsim), see docs/src/content/docs/admin/hardening/test-record.md.
+# iwd: the Wi-Fi daemon NetworkManager drives (owner decision 2026-12-13,
+# docs/src/content/docs/guide/security/network.md). Fedora's policy has no domain for it, so without
+# this it would run as unconfined_service_t. iwd does its Wi-Fi cryptography through the kernel's
+# AF_ALG sockets; quarkos-sockets.cil takes those away from every domain except bluetooth_t and this
+# one. Written from what iwd needs on a test run with a simulated radio (mac80211_hwsim), see
+# docs/src/content/docs/admin/hardening/test-record.md.
 gen_require(`
 	type NetworkManager_t;
 ')
@@ -51,7 +64,8 @@ init_daemon_domain(iwd_t, iwd_exec_t)
 # iwd.service sets NoNewPrivileges=true; a domain transition under it needs this permission
 init_nnp_daemon_domain(iwd_t)
 
-# /var/lib/iwd: the networks iwd has saved (it keeps no passwords here: NetworkManager owns them) and its state
+# /var/lib/iwd: the networks iwd has saved (it keeps no passwords here: NetworkManager owns them)
+# and its state
 type iwd_var_lib_t;
 files_type(iwd_var_lib_t)
 manage_dirs_pattern(iwd_t, iwd_var_lib_t, iwd_var_lib_t)
@@ -70,13 +84,15 @@ allow iwd_t self:netlink_generic_socket create_socket_perms;
 allow iwd_t self:netlink_socket create_socket_perms;
 # hotplug: radios appearing and disappearing arrive as kernel uevents
 allow iwd_t self:netlink_kobject_uevent_socket create_socket_perms;
-# the kernel crypto interface and keyring, which is why this domain exists next to bluetooth_t in quarkos-sockets.cil
+# the kernel crypto interface and keyring, which is why this domain exists next to bluetooth_t in
+# quarkos-sockets.cil
 allow iwd_t self:alg_socket { create_socket_perms accept };
 allow iwd_t self:key { create search view read write setattr link };
 
 kernel_read_system_state(iwd_t)
 kernel_read_network_state(iwd_t)
-# iwd sets arp_evict_nocarrier, ndisc_evict_nocarrier and drop_gratuitous_arp on its interface (roaming); SELinux cannot tell network sysctls apart, and iwd has CAP_NET_ADMIN anyway
+# iwd sets arp_evict_nocarrier, ndisc_evict_nocarrier and drop_gratuitous_arp on its interface
+# (roaming); SELinux cannot tell network sysctls apart, and iwd has CAP_NET_ADMIN anyway
 kernel_rw_net_sysctls(iwd_t)
 systemd_hwdb_mmap_config(iwd_t)
 systemd_hwdb_read_config(iwd_t)
@@ -95,28 +111,37 @@ allow NetworkManager_t iwd_t:dbus send_msg;
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------------------
-# Updates that bring new SELinux types. `bootc upgrade` (and `switch`) writes the labels of the NEW image onto its files while the OLD policy is still the one
-# running, so a type the new image introduces (iwd_t was one) is unknown to the kernel: setting it needs the mac_admin capability, or the write fails with
-# "fsetxattr(security.selinux): Invalid argument" and the update stops. bootc runs its work in a transient unit, which is unconfined_service_t, and that domain has
-# no mac_admin in Fedora's policy (bootc even probes for it with `chcon -t invalid_bootcinstall_testlabel_t`). The same goes for initrc_t, the domain of a shell that systemd
-# starts directly (a unit with ExecStart=/bin/sh -c "bootc upgrade ..."). mac_admin only allows labels the policy does not define; changing between defined labels is governed
-# by other permissions, and both domains are unconfined anyway. It takes effect for the update AFTER the one that carries it. The interactive `run0 bootc upgrade` never needed it.
+# Updates that bring new SELinux types. `bootc upgrade` (and `switch`) writes the labels of the NEW
+# image onto its files while the OLD policy is still the one running, so a type the new image
+# introduces (iwd_t was one) is unknown to the kernel: setting it needs the mac_admin capability, or
+# the write fails with "fsetxattr(security.selinux): Invalid argument" and the update stops. bootc
+# runs its work in a transient unit, which is unconfined_service_t, and that domain has no mac_admin
+# in Fedora's policy (bootc even probes for it with `chcon -t invalid_bootcinstall_testlabel_t`).
+# The same goes for initrc_t, the domain of a shell that systemd starts directly (a unit with
+# ExecStart=/bin/sh -c "bootc upgrade ..."). mac_admin only allows labels the policy does not
+# define; changing between defined labels is governed by other permissions, and both domains are
+# unconfined anyway. It takes effect for the update AFTER the one that carries it. The interactive
+# `run0 bootc upgrade` never needed it.
 gen_require(`
 	type unconfined_service_t, initrc_t;
 ')
 allow unconfined_service_t self:capability2 mac_admin;
 allow initrc_t self:capability2 mac_admin;
 
-# power-profiles-daemon looks the user up in /etc/passwd (for polkit) and the base policy does not let powerprofiles_t read it: one AVC at every start (found on the X220,
-# the daemon still works). Reading the user database is what every service that resolves a user name may do.
+# power-profiles-daemon looks the user up in /etc/passwd (for polkit) and the base policy does not
+# let powerprofiles_t read it: one AVC at every start (found on the X220, the daemon still works).
+# Reading the user database is what every service that resolves a user name may do.
 gen_require(`
 	type powerprofiles_t, passwd_file_t;
 ')
 allow powerprofiles_t passwd_file_t:file { getattr open read };
 
-# `run0 chronyc tracking` printed nothing: run0 starts the command with the user's own context fixed to unconfined_t, so there is no transition into chronyc_t, and Fedora's
-# policy lets neither unconfined_t enter chronyc_exec_t (AVC entrypoint, the exec fails with "Permission denied") nor chronyd_t answer a datagram to unconfined_t (sendto). The
-# first rule lets chronyc start, the second lets chronyd reply on the command socket (/run/chrony, root and chrony only: cmdport is 0). Found on the X220, tried with runcon.
+# `run0 chronyc tracking` printed nothing: run0 starts the command with the user's own context fixed
+# to unconfined_t, so there is no transition into chronyc_t, and Fedora's policy lets neither
+# unconfined_t enter chronyc_exec_t (AVC entrypoint, the exec fails with "Permission denied") nor
+# chronyd_t answer a datagram to unconfined_t (sendto). The first rule lets chronyc start, the
+# second lets chronyd reply on the command socket (/run/chrony, root and chrony only: cmdport is 0).
+# Found on the X220, tried with runcon.
 gen_require(`
 	type chronyd_t, chronyc_exec_t;
 ')

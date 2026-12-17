@@ -1,7 +1,9 @@
 #!/bin/bash
-# The security settings of the repository itself (branch protection, secret scanning, who can push, the workflows' permissions...), assessed by cnspec.
-# A report for now: read the first results, then decide which of them become gates. Needs GITHUB_TOKEN (the pipeline's own token reads little; a token with
-# repository administration read access shows more).
+# The security settings of the repository itself (branch protection, secret scanning, who can push,
+# the workflows' permissions...), assessed by cnspec.
+# A report for now: read the first results, then decide which of them become gates. Needs
+# GITHUB_TOKEN (the pipeline's own token reads little; a token with repository administration read
+# access shows more).
 # tools: github:mondoohq/cnspec
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"

@@ -1,4 +1,5 @@
-# Are the tools of the pipeline behind? Every week this lists the ones that have a newer version (ci/stages/tools-watch.sh) in one issue, which GitHub mails to you.
+# Are the tools of the pipeline behind? Every week this lists the ones that have a newer version
+# (ci/stages/tools-watch.sh) in one issue, which GitHub mails to you.
 # The tools are pinned in mise.toml, so an update is a decision; Dependabot does not read mise.toml.
 name: tools-watch
 

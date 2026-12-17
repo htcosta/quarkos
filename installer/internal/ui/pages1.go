@@ -298,8 +298,9 @@ func (p *accountPage) view(m *model, w int) string {
 
 // ---------------------------------------------------------------- disk encryption
 
-// The stages of the page: how the disk unlocks (only when there is a TPM 2.0 and Secure Boot is on), the passphrase, the PIN (TPM with a PIN), and the
-// recovery key. The passphrase is a key of the disk in every mode.
+// The stages of the page: how the disk unlocks (only when there is a TPM 2.0 and Secure Boot is
+// on), the passphrase, the PIN (TPM with a PIN), and the recovery key. The passphrase is a key of
+// the disk in every mode.
 const (
 	cryptHow = iota
 	cryptPass

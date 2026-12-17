@@ -19,7 +19,8 @@ inputs:
 runs:
   using: composite
   steps:
-    # the tools the stage installs (ci/bootstrap.sh, versions and checksums from mise.toml and mise.lock) are kept between runs
+    # the tools the stage installs (ci/bootstrap.sh, versions and checksums from mise.toml and
+    # mise.lock) are kept between runs
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
       with:
         path: /opt/mise

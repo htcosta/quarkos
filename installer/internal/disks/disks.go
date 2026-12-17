@@ -1,4 +1,5 @@
-// Package disks lists the disks the system can be installed on, from lsblk (the tool the rest of the system trusts for this).
+// Package disks lists the disks the system can be installed on, from lsblk (the tool the rest of
+// the system trusts for this).
 package disks
 
 import (
@@ -23,15 +24,18 @@ type Disk struct {
 	Mounted   bool     // something on it is mounted or used as swap (it cannot be erased under a running system)
 }
 
-// AllowLoop makes loop devices count as disks. Only the test switch of the installer sets it (installing onto a disk image file in a VM or container).
+// AllowLoop makes loop devices count as disks. Only the test switch of the installer sets it
+// (installing onto a disk image file in a VM or container).
 var AllowLoop bool
 
-// MinSize is the least a disk can be: 512 MiB ESP + 1 GiB boot + 12 GiB of scratch space during the installation + 16 GiB for the system and its encrypted volume.
+// MinSize is the least a disk can be: 512 MiB ESP + 1 GiB boot + 12 GiB of scratch space during the
+// installation + 16 GiB for the system and its encrypted volume.
 const MinSize = 30 << 30
 
 func (d Disk) Human() string { return Bytes(d.Size) }
 
-// Bytes formats a size the way disk vendors do (powers of 1000 look wrong next to what the installer says about space, so GiB it is).
+// Bytes formats a size the way disk vendors do (powers of 1000 look wrong next to what the
+// installer says about space, so GiB it is).
 func Bytes(n uint64) string {
 	const g = 1 << 30
 	switch {
@@ -66,8 +70,8 @@ type node struct {
 // mediaMounts are where the live environment mounts what it booted from.
 var mediaMounts = []string{"/run/initramfs/live", "/run/media/quarkos", "/run/install", "/run/rootfsbase"}
 
-// List returns the installable disks, largest last. Disks that are too small or read-only are left out; the one the installer booted from is
-// marked Medium (and Install refuses it).
+// List returns the installable disks, largest last. Disks that are too small or read-only are left
+// out; the one the installer booted from is marked Medium (and Install refuses it).
 func List(ctx context.Context, r sys.Runner) ([]Disk, error) {
 	out, err := r.Run(ctx, sys.Cmd{Name: "lsblk", Args: []string{"-J", "-b", "-o", "NAME,PATH,TYPE,SIZE,MODEL,SERIAL,RM,RO,TRAN,FSTYPE,LABEL,MOUNTPOINTS"}})
 	if err != nil {

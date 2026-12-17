@@ -1,7 +1,10 @@
 #!/usr/bin/bash
-# Writes the first USBGuard rules: every USB device that is connected right now is allowed (the dock, a keyboard or mouse, a YubiKey that were plugged in when
-# the system was installed and first started). Runs once (the unit has ConditionPathExists on the file written here); a new device plugged in later is blocked
-# unless 20-quarkos-internal.conf or 30-quarkos-storage.conf allow it (the rule files are read in file name order, the first match wins), or you allow it with `usbguard allow-device <id> -p`.
+# Writes the first USBGuard rules: every USB device that is connected right now is allowed (the
+# dock, a keyboard or mouse, a YubiKey that were plugged in when the system was installed and first
+# started). Runs once (the unit has ConditionPathExists on the file written here); a new device
+# plugged in later is blocked unless 20-quarkos-internal.conf or 30-quarkos-storage.conf allow it
+# (the rule files are read in file name order, the first match wins), or you allow it with `usbguard
+# allow-device <id> -p`.
 set -euo pipefail
 out=/etc/usbguard/rules.d/10-present-devices.conf
 umask 077

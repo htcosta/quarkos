@@ -1,4 +1,5 @@
-# On a pull request: refuse a change that brings in a dependency with a known high or critical vulnerability (GitHub's dependency graph).
+# On a pull request: refuse a change that brings in a dependency with a known high or critical
+# vulnerability (GitHub's dependency graph).
 name: dependency-review
 
 on:

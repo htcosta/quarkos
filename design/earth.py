@@ -1,4 +1,5 @@
-# quarkos earth palette: OKLCH-fitted so every text colour clears its contrast floor on the grounds it sits on.
+# quarkos earth palette: OKLCH-fitted so every text colour clears its contrast floor on the grounds
+# it sits on.
 import math, json
 def lab2lin(L,a,b):
     l=(L+0.3963377774*a+0.2158037573*b)**3; m=(L-0.1055613458*a-0.0638541728*b)**3; s=(L-0.0894841775*a-1.2914855480*b)**3
@@ -31,10 +32,13 @@ SOFT_H={'success':142,'warning':97,'error':25,'info':255}   # hues of the tinted
 # grounds, hand-set. dark is darker than before and brown-black, not grey.
 D=dict(canvas='#14120F',window='#1B1815',raised='#25211D',selection='#352F29',line='#EFE6D81F',line_strong='#5A5248',rule='#3F3C36',text='#EDE4D3',muted='#A89E8E',on='#14120F')
 Lt=dict(canvas='#F4EEE4',window='#EBE4D8',raised='#FAF6F0',selection='#DDD3C3',line='#1D1A1720',line_strong='#A99E8C',rule='#C5BFB7',text='#1D1A17',muted='#5A5249',on='#FAF6F0')
-# The terminal colours (ANSI) and, built from the same fits, the semantic colours: red, orange, yellow, green, cyan, blue, magenta, each as (start lightness,
-# chroma, hue) in OKLCH; fit() then moves the lightness away from the ground until the contrast floor (4.5:1) is met. The hues are at least 40 degrees apart and the
-# chroma is high enough that no two of the seven are closer than about 7 (OKLab distance x100) in either theme; the bright ones are further from the ground
-# (darker on light, lighter on dark) and a little stronger. The first set had one lightness (0.46) and low chroma for every colour on the light ground:
+# The terminal colours (ANSI) and, built from the same fits, the semantic colours: red, orange,
+# yellow, green, cyan, blue, magenta, each as (start lightness, chroma, hue) in OKLCH; fit() then
+# moves the lightness away from the ground until the contrast floor (4.5:1) is met. The hues are at
+# least 40 degrees apart and the chroma is high enough that no two of the seven are closer than
+# about 7 (OKLab distance x100) in either theme; the bright ones are further from the ground (darker
+# on light, lighter on dark) and a little stronger. The first set had one lightness (0.46) and low
+# chroma for every colour on the light ground:
 # orange and yellow were 3.0 apart (see the colour study in project/log.md).
 ANSI_K = 0.8   # chroma scale chosen in the study ("Soft")
 ANSI = {
@@ -56,7 +60,8 @@ def build(dark):
     f=lambda n,floor=4.5,bg=bgs2,L=Lbase,dl=0: fit(HUES[n][0],HUES[n][1],L+dl,bg,floor,dark)
     a={}
     a['accent']=fit(*HUES['clay'],0.72 if dark else .50,bgs,4.5,dark)
-    # fill: dark theme uses the brighter clay with dark ink on it; light theme a deeper clay with paper on it
+    # fill: dark theme uses the brighter clay with dark ink on it; light theme a deeper clay with
+    # paper on it
     if dark:
         a['solid']=CLAY[500]; a['solid_hover']=CLAY[400]
     else:
@@ -71,7 +76,8 @@ def build(dark):
     br={k:fit(C*ANSI_K,H,L,bgs2,4.5,dark) for k,(L,C,H) in sp['bright'].items()}
     for k in ('red','green','yellow','blue','cyan','magenta'): a[k]=nm[k]; a['b'+k]=br[k]
     a['orange']=nm['orange']
-    # the semantic colours are the same fits: red for an error, green for success, yellow for a warning, blue for information
+    # the semantic colours are the same fits: red for an error, green for success, yellow for a
+    # warning, blue for information
     for k,n in (('success','green'),('warning','yellow'),('error','red'),('info','blue')): a[k]=nm[n]
     a['ansi_black']=g['line_strong'] if dark else g['text']
     if dark:

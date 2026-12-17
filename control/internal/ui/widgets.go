@@ -13,7 +13,8 @@ type tab interface {
 	Update(msg tea.Msg) (tab, tea.Cmd)
 	View(w, h int) string
 	Help() string
-	// Capturing is true while the tab has a text input or a dialog open, so the global keys (tab, digits, q) go to it instead.
+	// Capturing is true while the tab has a text input or a dialog open, so the global keys (tab,
+	// digits, q) go to it instead.
 	Capturing() bool
 }
 

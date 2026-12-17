@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
-# quarkos-home [status|apply]: brings an EXISTING home folder to the quarkos layout (a new account gets it from /etc/skel). The layout: ~/downloads (with ~/downloads/screenshots
-# inside) and ~/data, and no Desktop, Documents, Music, Pictures, Public, Templates, Videos or Projects folder. `apply` is careful:
-#   - ~/.config/user-dirs.dirs is replaced by the one from /etc/skel (the old one is kept as user-dirs.dirs.bak),
-#   - ~/Downloads is renamed to ~/downloads (merged when both exist), ~/Pictures/Screenshots moves into ~/downloads/screenshots,
-#   - the old XDG folders are removed ONLY when they are empty; a folder with files in it is left alone and listed, move the files to ~/data yourself.
+# quarkos-home [status|apply]: brings an EXISTING home folder to the quarkos layout (a new account
+# gets it from /etc/skel). The layout: ~/downloads (with ~/downloads/screenshots inside) and ~/data,
+# and no Desktop, Documents, Music, Pictures, Public, Templates, Videos or Projects folder. `apply`
+# is careful:
+#   - ~/.config/user-dirs.dirs is replaced by the one from /etc/skel (the old one is kept as
+#     user-dirs.dirs.bak),
+#   - ~/Downloads is renamed to ~/downloads (merged when both exist), ~/Pictures/Screenshots moves
+#     into ~/downloads/screenshots,
+#   - the old XDG folders are removed ONLY when they are empty; a folder with files in it is left
+#     alone and listed, move the files to ~/data yourself.
 set -euo pipefail
 skel=/etc/skel/.config/user-dirs.dirs
 old=(Desktop Documents Music Pictures Public Templates Videos Projects)
@@ -37,7 +42,8 @@ fi
 if [ -d Downloads ] && [ ! -e downloads ]; then
     mv Downloads downloads && echo "renamed ~/Downloads to ~/downloads"
 elif [ -d Downloads ] && [ -d downloads ]; then
-    # merge without overwriting; what cannot move (same name) stays in ~/Downloads and is reported below
+    # merge without overwriting; what cannot move (same name) stays in ~/Downloads and is reported
+    # below
     find Downloads -mindepth 1 -maxdepth 1 -exec mv -n {} downloads/ \; 2> /dev/null || true
     rmdir Downloads 2> /dev/null && echo "merged ~/Downloads into ~/downloads" || true
 fi

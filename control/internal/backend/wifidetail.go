@@ -7,8 +7,9 @@ import (
 	"time"
 )
 
-// What the Wi-Fi section shows beyond the list of networks: the connection in use (address, gateway, DNS, channel, speed) and the saved
-// profiles with their auto-connect setting and priority.
+// What the Wi-Fi section shows beyond the list of networks: the connection in use (address,
+// gateway, DNS, channel, speed) and the saved profiles with their auto-connect setting and
+// priority.
 
 // ActiveWifi is the network the adapter is connected to.
 type ActiveWifi struct {
@@ -47,7 +48,8 @@ func leadingInt(s string) int {
 	return n
 }
 
-// ParseWifiActive reads `nmcli -t -f IN-USE,CHAN,FREQ,RATE,SIGNAL,SECURITY,SSID dev wifi list` and returns the row in use.
+// ParseWifiActive reads `nmcli -t -f IN-USE,CHAN,FREQ,RATE,SIGNAL,SECURITY,SSID dev wifi list` and
+// returns the row in use.
 func ParseWifiActive(out string) (ActiveWifi, bool) {
 	for _, line := range strings.Split(out, "\n") {
 		f := splitTerse(line)
@@ -63,7 +65,8 @@ func ParseWifiActive(out string) (ActiveWifi, bool) {
 	return ActiveWifi{}, false
 }
 
-// ParseDeviceShow reads `nmcli -t -f GENERAL.CONNECTION,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS device show DEV` (first address and first DNS).
+// ParseDeviceShow reads `nmcli -t -f GENERAL.CONNECTION,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS device show
+// DEV` (first address and first DNS).
 func ParseDeviceShow(out string) (conn, ip, gw, dns string) {
 	for _, line := range strings.Split(out, "\n") {
 		k, v, ok := strings.Cut(line, ":")
@@ -109,8 +112,8 @@ type SavedWifi struct {
 	LastUsed time.Time `json:"last_used"` // zero when never
 }
 
-// ParseSavedDetails reads `nmcli -t -f NAME,TYPE,AUTOCONNECT,AUTOCONNECT-PRIORITY,TIMESTAMP connection show`: the Wi-Fi profiles, those
-// used most recently first.
+// ParseSavedDetails reads `nmcli -t -f NAME,TYPE,AUTOCONNECT,AUTOCONNECT-PRIORITY,TIMESTAMP
+// connection show`: the Wi-Fi profiles, those used most recently first.
 func ParseSavedDetails(out string) []SavedWifi {
 	var s []SavedWifi
 	for _, line := range strings.Split(out, "\n") {

@@ -13,7 +13,8 @@ import (
 	"strings"
 )
 
-// Mode is one resolution/refresh combination a screen offers. Refresh is in millihertz, as sway reports it.
+// Mode is one resolution/refresh combination a screen offers. Refresh is in millihertz, as sway
+// reports it.
 type Mode struct {
 	Width   int `json:"width"`
 	Height  int `json:"height"`
@@ -50,7 +51,8 @@ type Output struct {
 	Focused     bool    `json:"focused"`
 }
 
-// ID is what quarkos-control remembers a screen by, and what sway accepts instead of a connector name: "Make Model Serial".
+// ID is what quarkos-control remembers a screen by, and what sway accepts instead of a connector
+// name: "Make Model Serial".
 func (o Output) ID() string {
 	return strings.NewReplacer(`"`, "", "\n", " ").Replace(strings.Join([]string{o.Make, o.Model, o.Serial}, " "))
 }
@@ -64,7 +66,8 @@ func (o Output) Label() string {
 	return l + " (" + o.Name + ")"
 }
 
-// LogicalSize is the size on the desktop: pixels divided by the scale, width and height swapped for a rotated screen.
+// LogicalSize is the size on the desktop: pixels divided by the scale, width and height swapped for
+// a rotated screen.
 func (o Output) LogicalSize() (int, int) {
 	if o.Rect.Width > 0 && o.Active {
 		return o.Rect.Width, o.Rect.Height
@@ -195,7 +198,8 @@ const (
 	Below   Side = "below"
 )
 
-// Place returns the position that puts o next to ref on the given side, top-aligned (or left-aligned).
+// Place returns the position that puts o next to ref on the given side, top-aligned (or
+// left-aligned).
 func Place(o, ref Output, side Side) (int, int) {
 	ow, oh := o.LogicalSize()
 	switch side {
@@ -241,7 +245,8 @@ func OutputConfigLine(id string, s DisplaySetting) string {
 	return strings.Join(parts, " ")
 }
 
-// ConfigPath is the file sway includes (from ~/.config/sway/config.d/*.conf) to apply the remembered screens whenever one appears.
+// ConfigPath is the file sway includes (from ~/.config/sway/config.d/*.conf) to apply the
+// remembered screens whenever one appears.
 var ConfigPath = func() string {
 	base := os.Getenv("XDG_CONFIG_HOME")
 	if base == "" {
@@ -270,8 +275,8 @@ func RenderOutputsConfig(displays map[string]DisplaySetting) string {
 	return b.String()
 }
 
-// RememberDisplays stores the current settings of the given outputs (merged with what is already remembered, so screens that are not
-// connected now keep theirs) and rewrites the sway include.
+// RememberDisplays stores the current settings of the given outputs (merged with what is already
+// remembered, so screens that are not connected now keep theirs) and rewrites the sway include.
 func RememberDisplays(outs []Output) error {
 	var all map[string]DisplaySetting
 	err := UpdateState(func(s *State) {
@@ -302,7 +307,8 @@ func ForgetDisplay(id string) error {
 	return writeFileAtomic(ConfigPath(), []byte(RenderOutputsConfig(all)), 0o644)
 }
 
-// ScaleChoice is one entry of the scale list: the factor and what it leaves you as room on the desktop.
+// ScaleChoice is one entry of the scale list: the factor and what it leaves you as room on the
+// desktop.
 type ScaleChoice struct {
 	Scale         float64
 	Width, Height int // the size of the desktop at that scale, in logical pixels
@@ -311,7 +317,8 @@ type ScaleChoice struct {
 // Percent is how the list names it ("150%").
 func (c ScaleChoice) Percent() string { return fmt.Sprintf("%.0f%%", c.Scale*100) }
 
-// ScaleChoices lists the scales for an output with the logical size each one gives. A rotated screen swaps width and height.
+// ScaleChoices lists the scales for an output with the logical size each one gives. A rotated
+// screen swaps width and height.
 func ScaleChoices(o Output) []ScaleChoice {
 	w, h := 0, 0
 	if o.CurrentMode != nil {
@@ -327,7 +334,8 @@ func ScaleChoices(o Output) []ScaleChoice {
 	return out
 }
 
-// Mirroring. sway cannot show one screen on another by itself; wl-mirror does: it copies an output into a full screen window on another output.
+// Mirroring. sway cannot show one screen on another by itself; wl-mirror does: it copies an output
+// into a full screen window on another output.
 
 var outputNameRe = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
@@ -337,7 +345,8 @@ func MirrorAvailable() bool {
 	return err == nil
 }
 
-// ParseMirror reads `pgrep -a -x wl-mirror` ("63084 wl-mirror -F --fullscreen-output DP-1 LVDS-1"): src is shown on dst.
+// ParseMirror reads `pgrep -a -x wl-mirror` ("63084 wl-mirror -F --fullscreen-output DP-1 LVDS-1"):
+// src is shown on dst.
 func ParseMirror(out string) (src, dst string, running bool) {
 	for _, l := range strings.Split(out, "\n") {
 		f := strings.Fields(l)
@@ -398,15 +407,16 @@ func StopMirror() error {
 	return err
 }
 
-// MirrorSetting is a remembered mirror: the screen Src is shown on the screen Dst. Screens are named by ID (make, model, serial), not by connector,
-// because the connector of a monitor can change from one plug to the next.
+// MirrorSetting is a remembered mirror: the screen Src is shown on the screen Dst. Screens are
+// named by ID (make, model, serial), not by connector, because the connector of a monitor can
+// change from one plug to the next.
 type MirrorSetting struct {
 	Src string `json:"src"`
 	Dst string `json:"dst"`
 }
 
-// RememberMirror stores the mirror that runs now (src is shown on dst, connector names) so that it comes back at the next session; with no mirror running
-// it forgets the stored one.
+// RememberMirror stores the mirror that runs now (src is shown on dst, connector names) so that it
+// comes back at the next session; with no mirror running it forgets the stored one.
 func RememberMirror(outs []Output, src, dst string, running bool) error {
 	var m *MirrorSetting
 	if running {
@@ -426,7 +436,8 @@ func RememberMirror(outs []Output, src, dst string, running bool) error {
 	return UpdateState(func(s *State) { s.Mirror = m })
 }
 
-// MirrorToRestore says which connectors to mirror when a session starts: the remembered pair, if both screens are on and nothing is mirrored yet.
+// MirrorToRestore says which connectors to mirror when a session starts: the remembered pair, if
+// both screens are on and nothing is mirrored yet.
 func MirrorToRestore(outs []Output, st State) (src, dst string, ok bool) {
 	if st.Mirror == nil {
 		return "", "", false

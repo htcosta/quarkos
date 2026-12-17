@@ -1,7 +1,10 @@
 #!/bin/bash
-# Build the image from the Containerfile (the build runs quarkos-audit and fails if a promised setting is missing) and, with PUSH=1, push it as the candidate
-# $IMAGE:sha-<commit>. The candidate is NOT a release: it has no signature and the tag "latest" does not move until the later stages pass.
-# The version of the build (YYYYMMDD.N, see image_version in ci/lib.sh) goes into the image (os-release, labels) and into ci-out/version; the release stage tags with it.
+# Build the image from the Containerfile (the build runs quarkos-audit and fails if a promised
+# setting is missing) and, with PUSH=1, push it as the candidate
+# $IMAGE:sha-<commit>. The candidate is NOT a release: it has no signature and the tag "latest" does
+# not move until the later stages pass.
+# The version of the build (YYYYMMDD.N, see image_version in ci/lib.sh) goes into the image
+# (os-release, labels) and into ci-out/version; the release stage tags with it.
 #   IMAGE           the repository, e.g. ghcr.io/htcosta/quarkos-tst
 #   PUSH=1          push (needs REGISTRY, REGISTRY_USER, REGISTRY_TOKEN)
 # Writes ci-out/digest (the digest of the pushed candidate) and ci-out/version.
@@ -16,7 +19,8 @@ container_host
 version=$(image_version)
 echo "$version" > "$CI_OUT/version"
 echo "version $version"
-# the tools the image installs: made by the tools stage (ci/stages/tools.sh); in the pipeline they arrive as ci-out/tools-out.tar
+# the tools the image installs: made by the tools stage (ci/stages/tools.sh); in the pipeline they
+# arrive as ci-out/tools-out.tar
 if [ ! -d tools-out ]; then
   [ -f "$CI_OUT/tools-out.tar" ] || { echo "tools-out/ is missing: run the tools stage first (ci/run.sh tools)"; exit 1; }
   mkdir tools-out
@@ -24,7 +28,8 @@ if [ ! -d tools-out ]; then
 fi
 
 build() {
-  # the Fedora image this is built on: its digest goes into the image as a label, so the base-watch stage can tell when Fedora has published a newer one
+  # the Fedora image this is built on: its digest goes into the image as a label, so the base-watch
+  # stage can tell when Fedora has published a newer one
   base=$(sed -n 's/^FROM \(quay.io\/fedora\/fedora-bootc:[^ ]*\).*/\1/p' Containerfile | head -1)
   base_digest=$(skopeo inspect --format '{{.Digest}}' "docker://$base")
   echo "base $base $base_digest"

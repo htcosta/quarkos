@@ -1,5 +1,7 @@
-# grype: the vulnerability scanner of the MOTD (https://github.com/anchore/grype). Fedora's package is 17 releases behind and brings old Go libraries with it.
-# Checked: the release's checksum list is signed (sigstore, keyless) by grype's own release workflow.
+# grype: the vulnerability scanner of the MOTD (https://github.com/anchore/grype). Fedora's package
+# is 17 releases behind and brings old Go libraries with it.
+# Checked: the release's checksum list is signed (sigstore, keyless) by grype's own release
+# workflow.
 name = "grype"
 repo = "anchore/grype"
 asset = "grype_{version}_linux_amd64.tar.gz"

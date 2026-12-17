@@ -5,14 +5,18 @@ set -ouex pipefail
 # Trim the Fedora bootc base down to what this laptop needs. This runs first so a removal can
 # never take a package installed below with it; anything still required gets pulled back in.
 
-# Firmware for hardware a ThinkPad does not have: Broadcom, NXP and TI radios and the NPU. The linux-firmware
-# main package STAYS: besides misc firmware it holds what ThinkPads need that no vendor subpackage has (TI TAS2781 speaker amplifiers
-# for Lenovo laptops, the SDCA/SoundWire audio firmware of newer models, the LENOVO directory, Realtek NIC firmware for docks and USB
-# ethernet, card readers). Everything else the hardware needs is named explicitly in the hardware block below. Never remove the
-# linux-firmware metapackage: dnf then auto-removes every firmware subpackage nothing else needs.
-# AMD and NVIDIA graphics are supported (owner decision 2026-12-16), so amd-gpu-firmware (amdgpu), nvidia-gpu-firmware (nouveau with the GSP firmware) and
-# amd-ucode-firmware (AMD CPU microcode, a security item) are KEPT: they were removed here while the image was only for Intel machines. Not tested on that
-# hardware yet, see docs/src/content/docs/guide/hardware.md and the proposal in docs/src/content/docs/admin/hardening/deferred.md.
+# Firmware for hardware a ThinkPad does not have: Broadcom, NXP and TI radios and the NPU. The
+# linux-firmware main package STAYS: besides misc firmware it holds what ThinkPads need that no
+# vendor subpackage has (TI TAS2781 speaker amplifiers for Lenovo laptops, the SDCA/SoundWire audio
+# firmware of newer models, the LENOVO directory, Realtek NIC firmware for docks and USB ethernet,
+# card readers). Everything else the hardware needs is named explicitly in the hardware block below.
+# Never remove the linux-firmware metapackage: dnf then auto-removes every firmware subpackage
+# nothing else needs.
+# AMD and NVIDIA graphics are supported (owner decision 2026-12-16), so amd-gpu-firmware (amdgpu),
+# nvidia-gpu-firmware (nouveau with the GSP firmware) and amd-ucode-firmware (AMD CPU microcode, a
+# security item) are KEPT: they were removed here while the image was only for Intel machines. Not
+# tested on that hardware yet, see docs/src/content/docs/guide/hardware.md and the proposal in
+# docs/src/content/docs/admin/hardening/deferred.md.
 dnf5 remove -y \
     brcmfmac-firmware nxpwireless-firmware tiwilink-firmware intel-npu-firmware
 
@@ -22,9 +26,11 @@ dnf5 remove -y \
     nfs-utils nfs-client-utils nfs-common-utils nfsv3-client-utils nfsv4-client-utils \
     clevis clevis-dracut clevis-luks clevis-pin-tpm2 clevis-systemd luksmeta tpm2-tools
 
-# No LVM and no software RAID (G4): the installer (installer/) lays the disk out as LUKS + btrfs, so neither is used, and their udev rules would run
-# lvm and mdadm on any disk with such metadata that is plugged in. mdadm is removed without its dependents: libblockdev-mdraid and udisks2 (the USB
-# automounter) list it as a requirement but only call it for an actual RAID. device-mapper itself stays, LUKS needs it.
+# No LVM and no software RAID (G4): the installer (installer/) lays the disk out as LUKS + btrfs, so
+# neither is used, and their udev rules would run lvm and mdadm on any disk with such metadata that
+# is plugged in. mdadm is removed without its dependents: libblockdev-mdraid and udisks2 (the USB
+# automounter) list it as a requirement but only call it for an actual RAID. device-mapper itself
+# stays, LUKS needs it.
 # No modem stack (G6, owner decision): the base ships the libraries, nothing here needs them.
 dnf5 remove -y lvm2 lvm2-libs device-mapper-event device-mapper-event-libs device-mapper-persistent-data \
     libqmi libmbim ModemManager-glib qcom-wwan-firmware
@@ -40,9 +46,11 @@ dnf5 remove -y \
     'console-login-helper-messages*' kmscon sos socat whois-nls \
     iptables-services rdma-core-common sg3_utils nvme-cli
 
-# Things the base ships that a one-person laptop never uses: 7zip, the mDNS daemon (avahi), the stock editors (nano and vim: the
-# editor is Helix, installed below, EDITOR=hx), toolbox and the Flatpak session helper that only toolbox wanted (there is no Flatpak in this image), and passim
-# (it shares firmware metadata with other machines on the local network; fwupd works without it, tested)
+# Things the base ships that a one-person laptop never uses: 7zip, the mDNS daemon (avahi), the
+# stock editors (nano and vim: the editor is Helix, installed below, EDITOR=hx), toolbox and the
+# Flatpak session helper that only toolbox wanted (there is no Flatpak in this image), and passim
+# (it shares firmware metadata with other machines on the local network; fwupd works without it,
+# tested)
 dnf5 remove -y 7zip avahi nano nano-default-editor vim-minimal vim-data toolbox flatpak-session-helper passim
 
 # Filesystems this machine does not use, and the unused AWS SDK with its python leftovers
@@ -52,23 +60,27 @@ dnf5 remove -y \
     python3-requests python3-urllib3 'python3-urllib3+socks' python3-pysocks python3-idna \
     python3-charset-normalizer python3-html2text python3-pexpect python3-ptyprocess python3-six
 
-# Copy system_files/ to / first: the vendor repo files below are needed by the installs. Ownership is
-# not preserved: stamping root onto an existing /usr/bin makes rpm reject packages that write through
-# the /usr/sbin symlink ("Unsafe symlink", seen with Twingate).
+# Copy system_files/ to / first: the vendor repo files below are needed by the installs. Ownership
+# is not preserved: stamping root onto an existing /usr/bin makes rpm reject packages that write
+# through the /usr/sbin symlink ("Unsafe symlink", seen with Twingate).
 cp -avf --no-preserve=ownership /ctx/system_files/. /
-# The repo checkout has umask-dependent modes (0775 directories, 0664 files). Normalize what was just copied.
+# The repo checkout has umask-dependent modes (0775 directories, 0664 files). Normalize what was
+# just copied.
 find /ctx/system_files -mindepth 1 -type d -printf '%P\0' | xargs -0 -r -I{} chmod 0755 "/{}"
 find /ctx/system_files -type f -perm -u+x -printf '%P\0' | xargs -0 -r -I{} chmod 0755 "/{}"
 find /ctx/system_files -type f ! -perm -u+x -printf '%P\0' | xargs -0 -r -I{} chmod 0644 "/{}"
-# Empty directories are not kept by git, so a clean checkout (the GitHub build) does not have them: the folders a new account starts with, and the ones Brave
-# is confined to (quarkos-brave.cil, quarkos.fc), are made here.
+# Empty directories are not kept by git, so a clean checkout (the GitHub build) does not have them:
+# the folders a new account starts with, and the ones Brave is confined to (quarkos-brave.cil,
+# quarkos.fc), are made here.
 mkdir -p /etc/skel/data /etc/skel/downloads/screenshots /etc/skel/.cache/BraveSoftware /etc/skel/.config/BraveSoftware /etc/skel/.local/share/pki
 chmod 0755 /etc/skel/data /etc/skel/downloads /etc/skel/downloads/screenshots /etc/skel/.cache/BraveSoftware /etc/skel/.config/BraveSoftware /etc/skel/.local/share/pki
 
-# Sway desktop: compositor, bar, launcher, notifications, lock and idle, screenshots, clipboard, and the login screen (greetd runs
-# quarkos-greeter, a small GTK program, inside cage). Nothing else: no file manager, no keyring, no tray applets, no polkit agent,
-# no media-player control (add those when they are wanted). Weak deps are off, so everything the session needs is listed.
-# sway-config-minimal satisfies sway's config requirement without Fedora's full sway-config-fedora (the real config is
+# Sway desktop: compositor, bar, launcher, notifications, lock and idle, screenshots, clipboard, and
+# the login screen (greetd runs quarkos-greeter, a small GTK program, inside cage). Nothing else: no
+# file manager, no keyring, no tray applets, no polkit agent, no media-player control (add those
+# when they are wanted). Weak deps are off, so everything the session needs is listed.
+# sway-config-minimal satisfies sway's config requirement without Fedora's full sway-config-fedora
+# (the real config is
 # /etc/sway/config, installed from system_files at the end of this script).
 dnf5 install -y --setopt=install_weak_deps=False \
     sway \
@@ -102,13 +114,21 @@ dnf5 install -y --setopt=install_weak_deps=False \
     rsms-inter-fonts \
     glibc-langpack-en
 
-# Network and radios, on any ThinkPad X1 (no radio, camera, audio or reader may be left out, see docs/src/content/docs/guide/hardware.md):
-#  - Wi-Fi: NetworkManager with iwd as its Wi-Fi backend (owner decision 2026-12-13: WPA2 and WPA3 personal are all that is needed, and iwd is a much smaller daemon than
-#    wpa_supplicant; it needs the kernel's AF_ALG sockets, which quarkos-sockets.cil allows for iwd_t only, see quarkos.te); Intel (mvm for AX, mld for BE), Realtek, MediaTek and Qualcomm/Atheros firmware
-#  - Bluetooth: bluez and the Intel Bluetooth firmware (Realtek/MediaTek ones are in their packages). No NetworkManager-bluetooth: it requires
-#    NetworkManager-wwan and so ModemManager; Bluetooth devices (audio, mouse) work through bluez, only NetworkManager-managed Bluetooth tethering is gone
-#  - WWAN: none, on purpose (owner decision 2026-12-12: the phone is the gateway, as a Wi-Fi hotspot). No ModemManager, NetworkManager-wwan, libqmi or libmbim
-#    (removed above), no FCC unlock scripts, no modem firmware. Wi-Fi hotspot and USB tethering (cdc_ether, rndis_host, ipheth) need none of it.
+# Network and radios, on any ThinkPad X1 (no radio, camera, audio or reader may be left out, see
+# docs/src/content/docs/guide/hardware.md):
+#  - Wi-Fi: NetworkManager with iwd as its Wi-Fi backend (owner decision 2026-12-13: WPA2 and WPA3
+#    personal are all that is needed, and iwd is a much smaller daemon than
+#    wpa_supplicant; it needs the kernel's AF_ALG sockets, which quarkos-sockets.cil allows for
+#    iwd_t only, see quarkos.te); Intel (mvm for AX, mld for BE), Realtek, MediaTek and
+#    Qualcomm/Atheros firmware
+#  - Bluetooth: bluez and the Intel Bluetooth firmware (Realtek/MediaTek ones are in their
+#    packages). No NetworkManager-bluetooth: it requires
+#    NetworkManager-wwan and so ModemManager; Bluetooth devices (audio, mouse) work through bluez,
+#    only NetworkManager-managed Bluetooth tethering is gone
+#  - WWAN: none, on purpose (owner decision 2026-12-12: the phone is the gateway, as a Wi-Fi
+#    hotspot). No ModemManager, NetworkManager-wwan, libqmi or libmbim
+#    (removed above), no FCC unlock scripts, no modem firmware. Wi-Fi hotspot and USB tethering
+#    (cdc_ether, rndis_host, ipheth) need none of it.
 #  - sound: SOF + ALSA UCM (Intel), audio amplifier firmware (Cirrus), the Intel audio DSP firmware
 dnf5 install -y --setopt=install_weak_deps=False \
     iwd \
@@ -126,13 +146,17 @@ dnf5 install -y --setopt=install_weak_deps=False \
     intel-audio-firmware \
     cirrus-audio-firmware
 
-# wpa_supplicant came with NetworkManager-wifi (its dependency is "wpa_supplicant or iwd", and iwd is installed above, so rpm lets it go). Gone with it: 802.1X
-# on wired networks and MACsec (a corporate dock port); Wi-Fi enterprise (802.1X) still works through iwd's own files, personal WPA2 and WPA3 through NetworkManager.
+# wpa_supplicant came with NetworkManager-wifi (its dependency is "wpa_supplicant or iwd", and iwd
+# is installed above, so rpm lets it go). Gone with it: 802.1X on wired networks and MACsec (a
+# corporate dock port); Wi-Fi enterprise (802.1X) still works through iwd's own files, personal WPA2
+# and WPA3 through NetworkManager.
 rpm -q wpa_supplicant > /dev/null 2>&1 && rpm -e wpa_supplicant
 
-# Camera and hardware diagnostics. UVC webcams need nothing but the kernel; the MIPI cameras of newer X1 Carbon/Nano
-# models need Intel's VSC firmware and libcamera, which PipeWire exposes to browsers through the camera portal. There is NO fingerprint stack on purpose
-# (owner decision 2026-12-13: a fingerprint is not a secret and would skip the 14-character password rule; the YubiKey is the second factor).
+# Camera and hardware diagnostics. UVC webcams need nothing but the kernel; the MIPI cameras of
+# newer X1 Carbon/Nano models need Intel's VSC firmware and libcamera, which PipeWire exposes to
+# browsers through the camera portal. There is NO fingerprint stack on purpose (owner decision
+# 2026-12-13: a fingerprint is not a secret and would skip the 14-character password rule; the
+# YubiKey is the second factor).
 # pciutils/usbutils/v4l-utils/alsa-utils are the tools you reach for when a device does not show up.
 dnf5 install -y --setopt=install_weak_deps=False \
     intel-vsc-firmware \
@@ -144,16 +168,21 @@ dnf5 install -y --setopt=install_weak_deps=False \
     usbutils \
     alsa-utils
 
-# Network diagnostics: dig/nslookup (bind-utils was in the base image and is no longer removed above), traceroute, mtr
+# Network diagnostics: dig/nslookup (bind-utils was in the base image and is no longer removed
+# above), traceroute, mtr
 dnf5 install -y --setopt=install_weak_deps=False \
     bind-utils \
     traceroute \
     mtr
 
-# Graphics and laptop power. Mesa's gallium drivers are all in mesa-dri-drivers (checked on Fedora 45, Mesa 26.3): iris and crocus for Intel, radeonsi for AMD, nouveau
-# for NVIDIA, with the VA-API video decoders of each (radeonsi_drv_video.so, nouveau_drv_video.so; Fedora 45 has no separate mesa-va-drivers or libva-mesa-driver).
-# Vulkan (RADV, NVK) is mesa-vulkan-drivers, 180 MiB for every vendor: not installed, sway and the browser need OpenGL only. The firmware of the three vendors is
-# in intel-gpu-firmware here and amd-gpu-firmware and nvidia-gpu-firmware from the base. zram-generator-defaults: compressed swap in RAM (the stock Fedora setup; without it there is no swap at all).
+# Graphics and laptop power. Mesa's gallium drivers are all in mesa-dri-drivers (checked on Fedora
+# 45, Mesa 26.3): iris and crocus for Intel, radeonsi for AMD, nouveau for NVIDIA, with the VA-API
+# video decoders of each (radeonsi_drv_video.so, nouveau_drv_video.so; Fedora 45 has no separate
+# mesa-va-drivers or libva-mesa-driver).
+# Vulkan (RADV, NVK) is mesa-vulkan-drivers, 180 MiB for every vendor: not installed, sway and the
+# browser need OpenGL only. The firmware of the three vendors is in intel-gpu-firmware here and
+# amd-gpu-firmware and nvidia-gpu-firmware from the base. zram-generator-defaults: compressed swap
+# in RAM (the stock Fedora setup; without it there is no swap at all).
 dnf5 install -y --setopt=install_weak_deps=False \
     mesa-dri-drivers \
     libva-intel-media-driver \
@@ -165,10 +194,12 @@ dnf5 install -y --setopt=install_weak_deps=False \
     bolt \
     fwupd
 
-# QEMU/KVM for virtual machines, without libvirt: the x86 system emulator with KVM, qemu-img, the virtio GPU and the GTK window (GTK3 is
-# already here for Brave), PipeWire audio, USB host passthrough, UEFI firmware for guests (edk2-ovmf comes with the core package), swtpm for
-# a guest TPM and virtiofsd for shared folders. Not installed: the other architectures, spice/rdp/curses/sdl UIs, block backends (ceph,
-# gluster, iscsi, ...), guest agent. /dev/kvm is open to the logged-in user by udev. Run: qemu-system-x86_64 -enable-kvm -cpu host ...
+# QEMU/KVM for virtual machines, without libvirt: the x86 system emulator with KVM, qemu-img, the
+# virtio GPU and the GTK window (GTK3 is already here for Brave), PipeWire audio, USB host
+# passthrough, UEFI firmware for guests (edk2-ovmf comes with the core package), swtpm for a guest
+# TPM and virtiofsd for shared folders. Not installed: the other architectures, spice/rdp/curses/sdl
+# UIs, block backends (ceph, gluster, iscsi, ...), guest agent. /dev/kvm is open to the logged-in
+# user by udev. Run: qemu-system-x86_64 -enable-kvm -cpu host ...
 dnf5 install -y --setopt=install_weak_deps=False \
     qemu-system-x86-core \
     qemu-img \
@@ -181,12 +212,17 @@ dnf5 install -y --setopt=install_weak_deps=False \
     swtpm \
     virtiofsd
 
-# Shell and developer tooling from Fedora: git, zsh and its plugins, jq, curl, unzip and the libraries. The command-line tools (grype, betterleaks, restic, atuin, age,
-# fzf, fd, ripgrep, eza, lazygit, btop, helix, starship, Yazi) are NOT Fedora packages: they come from their developers' own releases, verified before the build, and
-# are laid into the image below (build_files/tools/*.toml, build_files/fetch-tools.py). There is no C compiler, make or Rust in the image on purpose (owner's
-# decision 2026-12-11): nothing here builds from source. libatomic is the one runtime library of gcc that is still needed: the Node.js
-# binaries mise downloads link against libatomic.so.1 (without it node, and so every npm language server, fails to start). Language servers are not packages: Helix only has the client, the servers
-# come from mise (~/.config/mise/config.toml, which /etc/skel gives a new user; system_files/etc/skel/.config/mise/config.toml in this repo).
+# Shell and developer tooling from Fedora: git, zsh and its plugins, jq, curl, unzip and the
+# libraries. The command-line tools (grype, betterleaks, restic, atuin, age, fzf, fd, ripgrep, eza,
+# lazygit, btop, helix, starship, Yazi) are NOT Fedora packages: they come from their developers'
+# own releases, verified before the build, and are laid into the image below
+# (build_files/tools/*.toml, build_files/fetch-tools.py). There is no C compiler, make or Rust in
+# the image on purpose (owner's decision 2026-12-11): nothing here builds from source. libatomic is
+# the one runtime library of gcc that is still needed: the Node.js binaries mise downloads link
+# against libatomic.so.1 (without it node, and so every npm language server, fails to start).
+# Language servers are not packages: Helix only has the client, the servers come from mise
+# (~/.config/mise/config.toml, which /etc/skel gives a new user;
+# system_files/etc/skel/.config/mise/config.toml in this repo).
 dnf5 install -y --setopt=install_weak_deps=False \
     git-core \
     libatomic \
@@ -199,8 +235,9 @@ dnf5 install -y --setopt=install_weak_deps=False \
     librsvg2-tools \
     nss-tools
 
-# YubiKey: smart-card daemon, USB CCID driver, ykman, pam_u2f (packages only, no PAM config). Kept in the image on purpose (decided 2026-12-17, after the
-# alternative was weighed: ykman has no source outside Fedora's package, and a recipe could only carry the Yubico Authenticator GUI).
+# YubiKey: smart-card daemon, USB CCID driver, ykman, pam_u2f (packages only, no PAM config). Kept
+# in the image on purpose (decided 2026-12-17, after the alternative was weighed: ykman has no
+# source outside Fedora's package, and a recipe could only carry the Yubico Authenticator GUI).
 dnf5 install -y --setopt=install_weak_deps=False \
     pcsc-lite \
     pcsc-lite-ccid \
@@ -209,9 +246,12 @@ dnf5 install -y --setopt=install_weak_deps=False \
 
 # Brave Origin from its own repo (see system_files/etc/yum.repos.d).
 # Brave installs under /opt, which is a normal read-only directory in this image.
-# The VPN clients (NetBird, Twingate) and the password manager CLIs (1Password, Bitwarden) are NOT in the image: quarkos-recipes installs, checks and updates them on the machine, so changing provider or
-# updating a client never needs an image build (docs/src/content/docs/guide/using/recipes.md).
-# A package host is sometimes unreachable for a few minutes (it failed two builds): retry the install.
+# The VPN clients (NetBird, Twingate) and the password manager CLIs (1Password, Bitwarden) are NOT
+# in the image: quarkos-recipes installs, checks and updates them on the machine, so changing
+# provider or updating a client never needs an image build
+# (docs/src/content/docs/guide/using/recipes.md).
+# A package host is sometimes unreachable for a few minutes (it failed two builds): retry the
+# install.
 for attempt in 1 2 3 4 5 6; do
     if dnf5 install -y --setopt=install_weak_deps=False --setopt=retries=5 brave-origin; then
         break
@@ -221,15 +261,22 @@ for attempt in 1 2 3 4 5 6; do
     sleep 120
 done
 rm -f /etc/cron.daily/brave-*
-# the command the package and its desktop entries start is replaced by quarkos's launcher (it sets GSETTINGS_BACKEND=memory, see the file)
+# the command the package and its desktop entries start is replaced by quarkos's launcher (it sets
+# GSETTINGS_BACKEND=memory, see the file)
 ln -sfn /usr/libexec/quarkos/brave-origin /usr/bin/brave-origin-stable
-# USBGuard (docs/src/content/docs/admin/hardening/inventory.md I4): the daemon that blocks every USB device that no rule allows. usbguard-selinux confines the daemon. Not installed: usbguard-notifier and
-# usbguard-dbus, they pull in cairo, gdk-pixbuf, glycin and fonts (about 40 MB) that the image deliberately does not have; quarkos-usbguard-notify (a small user service with
-# notify-send and mako) does the notifying. Rules: system_files/etc/usbguard/rules.d, first boot: quarkos-usbguard-init.service.
+# USBGuard (docs/src/content/docs/admin/hardening/inventory.md I4): the daemon that blocks every USB
+# device that no rule allows. usbguard-selinux confines the daemon. Not installed: usbguard-notifier
+# and usbguard-dbus, they pull in cairo, gdk-pixbuf, glycin and fonts (about 40 MB) that the image
+# deliberately does not have; quarkos-usbguard-notify (a small user service with notify-send and
+# mako) does the notifying. Rules: system_files/etc/usbguard/rules.d, first boot:
+# quarkos-usbguard-init.service.
 dnf5 install -y --setopt=install_weak_deps=False usbguard usbguard-selinux
 
-# quarkos SELinux policy (docs/src/content/docs/admin/hardening/inventory.md F2 F3 F4): quarkos.pp (the Brave domain and the labels of its folders, source in /usr/share/quarkos/selinux, compiled here with selinux-policy-devel) and
-# three CIL modules (no AF_ALG/CAN/XDP/MCTP sockets; no user namespaces for the user's own programs and unconfined services; what the Brave domain may not touch in the home folder).
+# quarkos SELinux policy (docs/src/content/docs/admin/hardening/inventory.md F2 F3 F4): quarkos.pp
+# (the Brave domain and the labels of its folders, source in /usr/share/quarkos/selinux, compiled
+# here with selinux-policy-devel) and three CIL modules (no AF_ALG/CAN/XDP/MCTP sockets; no user
+# namespaces for the user's own programs and unconfined services; what the Brave domain may not
+# touch in the home folder).
 # The development packages are removed again.
 rpm -qa --qf '%{NAME}\n' | sort > /tmp/selinux-before.txt
 dnf5 install -y --setopt=install_weak_deps=False selinux-policy-devel make
@@ -243,9 +290,11 @@ rpm -qa --qf '%{NAME}\n' | sort > /tmp/selinux-after.txt
 dnf5 remove -y $(comm -13 /tmp/selinux-before.txt /tmp/selinux-after.txt)
 rm -f /tmp/selinux-before.txt /tmp/selinux-after.txt
 
-# mise, from its own signed RPM repo (system_files/etc/yum.repos.d/mise.repo). Only mise itself: the tools stay
-# per user (the dotfiles' sync-global-tools.sh). starship and Yazi are not mise tools: they are installed below.
-# mise's package host is sometimes unreachable for a few minutes too: retry like the Brave install above
+# mise, from its own signed RPM repo (system_files/etc/yum.repos.d/mise.repo). Only mise itself: the
+# tools stay per user (the dotfiles' sync-global-tools.sh). starship and Yazi are not mise tools:
+# they are installed below.
+# mise's package host is sometimes unreachable for a few minutes too: retry like the Brave install
+# above
 for attempt in 1 2 3 4 5 6; do
     if dnf5 install -y --setopt=install_weak_deps=False --setopt=retries=5 mise; then
         break
@@ -255,13 +304,17 @@ for attempt in 1 2 3 4 5 6; do
     sleep 120
 done
 
-# The command-line tools: grype, betterleaks, restic, atuin, age, fzf, fd, ripgrep, eza, lazygit, btop, Helix, starship and Yazi, each from its developer's own
-# GitHub release. They were fetched and verified BEFORE this build (ci/stages/tools.sh runs build_files/fetch-tools.py; the checks per tool are in
-# build_files/tools/*.toml: a signature of the project where it publishes one, otherwise its checksum list, otherwise the SHA-256 that GitHub recorded) and
-# arrive as a ready file tree, with the zsh completions and licences. tools.lock.json says which version of each was taken and how it was checked.
+# The command-line tools: grype, betterleaks, restic, atuin, age, fzf, fd, ripgrep, eza, lazygit,
+# btop, Helix, starship and Yazi, each from its developer's own GitHub release. They were fetched
+# and verified BEFORE this build (ci/stages/tools.sh runs build_files/fetch-tools.py; the checks per
+# tool are in build_files/tools/*.toml: a signature of the project where it publishes one, otherwise
+# its checksum list, otherwise the SHA-256 that GitHub recorded) and arrive as a ready file tree,
+# with the zsh completions and licences. tools.lock.json says which version of each was taken and
+# how it was checked.
 cp -a --no-preserve=ownership /ctx/tools_rootfs/usr/. /usr/
 install -Dm 0644 /ctx/tools_rootfs/tools.lock.json /usr/share/quarkos/tools.lock.json
-# every program must run here (static builds, or the libraries of this Fedora), and Helix must find its runtime folder
+# every program must run here (static builds, or the libraries of this Fedora), and Helix must find
+# its runtime folder
 for tool in grype betterleaks atuin age age-keygen fzf fd rg eza lazygit btop starship yazi ya; do
     "${tool}" --version > /dev/null 2>&1 || "${tool}" version > /dev/null 2>&1 || { echo "${tool} does not run" >&2; exit 1; }
 done
@@ -269,16 +322,18 @@ restic version > /dev/null
 case "$(hx --health 2>&1)" in *'/usr/lib64/helix/runtime'*) ;; *) echo "Helix does not find its runtime folder" >&2; exit 1 ;; esac
 
 
-# JetBrainsMono Nerd Font Mono, the font of the owner's terminal config. Fedora only packages the plain JetBrains Mono (no Nerd
-# icon glyphs, different family name), so this is the official release, pinned and checksum verified. Only the styles the
-# config uses (Regular, SemiBold, Italic, Bold Italic) plus Bold.
+# JetBrainsMono Nerd Font Mono, the font of the owner's terminal config. Fedora only packages the
+# plain JetBrains Mono (no Nerd icon glyphs, different family name), so this is the official
+# release, pinned and checksum verified. Only the styles the config uses (Regular, SemiBold, Italic,
+# Bold Italic) plus Bold.
 NERD_FONTS_VERSION=v3.5.1
 NERD_FONTS_JETBRAINSMONO_SHA256=04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf
 curl -fsSLo /tmp/jetbrainsmono.tar.xz \
     "https://github.com/ryanoasis/nerd-fonts/releases/download/${NERD_FONTS_VERSION}/JetBrainsMono.tar.xz"
 echo "${NERD_FONTS_JETBRAINSMONO_SHA256}  /tmp/jetbrainsmono.tar.xz" | sha256sum -c -
 mkdir -p /usr/share/fonts/jetbrains-mono-nerd
-# --no-same-owner: as root, tar would keep the owner recorded in the archive (uid 1001) instead of root.
+# --no-same-owner: as root, tar would keep the owner recorded in the archive (uid 1001) instead of
+# root.
 tar -xJf /tmp/jetbrainsmono.tar.xz --no-same-owner -C /usr/share/fonts/jetbrains-mono-nerd --wildcards \
     'JetBrainsMonoNerdFontMono-Regular.ttf' 'JetBrainsMonoNerdFontMono-SemiBold.ttf' \
     'JetBrainsMonoNerdFontMono-Italic.ttf' 'JetBrainsMonoNerdFontMono-BoldItalic.ttf' \
@@ -286,10 +341,11 @@ tar -xJf /tmp/jetbrainsmono.tar.xz --no-same-owner -C /usr/share/fonts/jetbrains
 rm -f /tmp/jetbrainsmono.tar.xz
 fc-cache -f /usr/share/fonts/jetbrains-mono-nerd
 
-# quarkos-control (control/): the terminal interface for Wi-Fi, Bluetooth, screens, power profile and sound. It is a static Go binary, built here
-# with Fedora's Go toolchain, which is installed and removed again inside this one RUN, so it leaves nothing in the image. Module
-# versions are pinned by control/go.sum (-mod=readonly: a mismatch fails the build instead of changing the binary). The proxy is retried
-# like the other third-party downloads in this file.
+# quarkos-control (control/): the terminal interface for Wi-Fi, Bluetooth, screens, power profile
+# and sound. It is a static Go binary, built here with Fedora's Go toolchain, which is installed and
+# removed again inside this one RUN, so it leaves nothing in the image. Module versions are pinned
+# by control/go.sum (-mod=readonly: a mismatch fails the build instead of changing the binary). The
+# proxy is retried like the other third-party downloads in this file.
 dnf5 install -y --setopt=install_weak_deps=False golang
 CONTROL_BUILD=/tmp/control-build
 mkdir -p "${CONTROL_BUILD}"
@@ -312,16 +368,22 @@ unset GOCACHE GOMODCACHE GOPATH GOTOOLCHAIN GOFLAGS CGO_ENABLED
 /usr/bin/quarkos-control --version
 ln -s quarkos-control /usr/bin/qctl
 
-# quarkos look: the wallpapers are rendered from SVG here (sway's swaybg and the gtklock CSS read PNG).
-# Boot splash and disk unlock screen: Plymouth's script plugin (themes/quarkos/quarkos.script lays out the quarkos graphics: wordmark, unlock box, dots, labels), drawn on the firmware framebuffer
-# through simpledrm (UseSimpledrm=1) first and moves to the real display when the driver loads after the disk is unlocked (no graphics driver is in the initramfs, see etc/dracut.conf.d/90-quarkos.conf).
-# plymouth-plugin-label is what draws text for the script (Image.Text): the line under the unlock box that says what is asked ("TPM PIN" or
-# "Disk passphrase", worked out from the prompt systemd sends). dracut puts its label-freetype plugin and the default font (Inter) in the initramfs.
+# quarkos look: the wallpapers are rendered from SVG here (sway's swaybg and the gtklock CSS read
+# PNG).
+# Boot splash and disk unlock screen: Plymouth's script plugin (themes/quarkos/quarkos.script lays
+# out the quarkos graphics: wordmark, unlock box, dots, labels), drawn on the firmware framebuffer
+# through simpledrm (UseSimpledrm=1) first and moves to the real display when the driver loads after
+# the disk is unlocked (no graphics driver is in the initramfs, see
+# etc/dracut.conf.d/90-quarkos.conf).
+# plymouth-plugin-label is what draws text for the script (Image.Text): the line under the unlock
+# box that says what is asked ("TPM PIN" or "Disk passphrase", worked out from the prompt systemd
+# sends). dracut puts its label-freetype plugin and the default font (Inter) in the initramfs.
 dnf5 install -y --setopt=install_weak_deps=False \
     plymouth \
     plymouth-plugin-script \
     plymouth-plugin-label
-# dracut reads this file (not /etc/plymouth) to decide between the drm and the simpledrm module when it is not building host-only.
+# dracut reads this file (not /etc/plymouth) to decide between the drm and the simpledrm module when
+# it is not building host-only.
 if grep -q '^UseSimpledrm=' /usr/share/plymouth/plymouthd.defaults; then
     sed -i 's/^UseSimpledrm=.*/UseSimpledrm=1/' /usr/share/plymouth/plymouthd.defaults
 else
@@ -329,15 +391,18 @@ else
 fi
 
 mkdir -p /usr/share/backgrounds/quarkos
-# Every wallpaper (design/wallpapers.py: quarkos = Contours, strata, ridges, lattice) as NAME-dark.png and NAME-light.png; quarkos-wallpaper picks one.
+# Every wallpaper (design/wallpapers.py: quarkos = Contours, strata, ridges, lattice) as
+# NAME-dark.png and NAME-light.png; quarkos-wallpaper picks one.
 for svg in /usr/share/quarkos/wallpapers/*.svg; do
     rsvg-convert -w 2880 -h 1800 "${svg}" -o "/usr/share/backgrounds/quarkos/$(basename "${svg}" .svg).png"
 done
-# The wallpaper in use: two links in /etc (kept over updates; quarkos-wallpaper changes them). sway, gtklock and the greeter read only these.
+# The wallpaper in use: two links in /etc (kept over updates; quarkos-wallpaper changes them). sway,
+# gtklock and the greeter read only these.
 mkdir -p /etc/quarkos/background
 ln -sfn /usr/share/backgrounds/quarkos/quarkos-dark.png /etc/quarkos/background/dark.png
 ln -sfn /usr/share/backgrounds/quarkos/quarkos-light.png /etc/quarkos/background/light.png
-# The greeter (gtkgreet) draws the wordmark as the background image of its login box (see /etc/greetd/gtkgreet.css).
+# The greeter (gtkgreet) draws the wordmark as the background image of its login box (see
+# /etc/greetd/gtkgreet.css).
 rsvg-convert -h 96 /usr/share/quarkos/quarkos-wordmark-sand.svg -o /usr/share/quarkos/quarkos-wordmark-sand.png
 
 # The monogram as the icon os-release's LOGO= names (what other tools that look it up show).
@@ -347,12 +412,16 @@ gtk-update-icon-cache -f /usr/share/icons/hicolor > /dev/null 2>&1 || true
 THEME=/usr/share/plymouth/themes/quarkos
 python3 /ctx/render-plymouth.py "${THEME}"
 
-# quarkos is its own distribution: its identity files are written here, and Fedora's release packages go. ID_LIKE=fedora keeps tools that
-# look for a Fedora-like system working. (Secure Boot still uses Fedora's signed shim and the EFI/fedora directory; that is invisible.)
-# rpm -e --nodeps because setup (and others) declare a dependency on system-release; nothing reads those files at run time. This comes
-# before the initramfs below, so the initramfs carries the quarkos name too, and after every dnf5 install: dnf5 needs the release data.
-# The Fedora release this image is built on, read BEFORE Fedora's files go: tools pick the vulnerability feed from VERSION_ID (the MOTD scan, grype on the image),
-# so it stays the Fedora number. quarkos is a rolling release: the name has no number, the version of a build is IMAGE_VERSION (YYYYMMDD.N).
+# quarkos is its own distribution: its identity files are written here, and Fedora's release
+# packages go. ID_LIKE=fedora keeps tools that look for a Fedora-like system working. (Secure Boot
+# still uses Fedora's signed shim and the EFI/fedora directory; that is invisible.) rpm -e --nodeps
+# because setup (and others) declare a dependency on system-release; nothing reads those files at
+# run time. This comes before the initramfs below, so the initramfs carries the quarkos name too,
+# and after every dnf5 install: dnf5 needs the release data.
+# The Fedora release this image is built on, read BEFORE Fedora's files go: tools pick the
+# vulnerability feed from VERSION_ID (the MOTD scan, grype on the image), so it stays the Fedora
+# number. quarkos is a rolling release: the name has no number, the version of a build is
+# IMAGE_VERSION (YYYYMMDD.N).
 base_release="$(. /usr/lib/os-release && echo "${VERSION_ID}")"
 case "${base_release}" in '' | *[!0-9]*) echo "cannot read the Fedora release from /usr/lib/os-release: '${base_release}'" >&2; exit 1 ;; esac
 rpm -e --nodeps fedora-release fedora-release-common fedora-release-identity-basic
@@ -382,36 +451,46 @@ grep -q '^PRETTY_NAME="quarkos"$' /usr/lib/os-release
 grep -q "^IMAGE_VERSION=${IMAGE_VERSION}\$" /usr/lib/os-release
 grep -q "^VERSION_ID=${base_release}\$" /usr/lib/os-release
 
-# No package manager on the running system: the image is the only way software changes, so dnf5 and the Fedora repository definitions and
-# keys (which only dnf and rpm-ostree layering use) are removed, together with the repo files of Brave and mise (they
-# were only needed by the installs above). rpm itself stays: the MOTD counts packages and grype reads the rpm database. fedora-logos is only
-# pulled in by Plymouth's system-logos requirement and the boot splash is the quarkos theme. rpm-ostree and bootc do not use dnf5.
+# No package manager on the running system: the image is the only way software changes, so dnf5 and
+# the Fedora repository definitions and keys (which only dnf and rpm-ostree layering use) are
+# removed, together with the repo files of Brave and mise (they were only needed by the installs
+# above). rpm itself stays: the MOTD counts packages and grype reads the rpm database. fedora-logos
+# is only pulled in by Plymouth's system-logos requirement and the boot splash is the quarkos theme.
+# rpm-ostree and bootc do not use dnf5.
 rpm -e --nodeps dnf5 libdnf5 libdnf5-cli python3-libdnf5 libdnf5-plugin-expired-pgp-keys libdnf5-plugin-systemd-inhibit \
     fedora-repos fedora-repos-archive fedora-gpg-keys fedora-logos
 rm -rf /etc/dnf /var/lib/dnf /var/cache/libdnf5 /var/cache/dnf /usr/share/dnf5 /run/dnf
 rm -f /etc/yum.repos.d/*.repo
 
-# The initramfs is rebuilt to contain Plymouth and the theme (same dracut config as the base, /usr/lib/dracut/dracut.conf.d, plus
-# /etc/dracut.conf.d/90-quarkos.conf), and to match the trimmed system. clevis and the TPM tools were removed above, so their dracut
-# modules are left out (the TPM unlock is systemd-cryptsetup with the tpm2 token plugin, which needs the tpm2-tss dracut module: the base asks for it, but its own check() wants the tpm2 command of tpm2-tools, which was removed above, so system_files carries a replacement of that module without the check; the
-# drivers of the TPM are built into the kernel). lvm, mdraid and dmraid are left out as well (LVM and mdadm are removed, G4; bootc's own dracut config adds lvm by name, which fails without lvm2). It keeps systemd-vconsole-setup and the console fonts for the text fallback.
+# The initramfs is rebuilt to contain Plymouth and the theme (same dracut config as the base,
+# /usr/lib/dracut/dracut.conf.d, plus
+# /etc/dracut.conf.d/90-quarkos.conf), and to match the trimmed system. clevis and the TPM tools
+# were removed above, so their dracut
+# modules are left out (the TPM unlock is systemd-cryptsetup with the tpm2 token plugin, which needs
+# the tpm2-tss dracut module: the base asks for it, but its own check() wants the tpm2 command of
+# tpm2-tools, which was removed above, so system_files carries a replacement of that module without
+# the check; the drivers of the TPM are built into the kernel). lvm, mdraid and dmraid are left out
+# as well (LVM and mdadm are removed, G4; bootc's own dracut config adds lvm by name, which fails
+# without lvm2). It keeps systemd-vconsole-setup and the console fonts for the text fallback.
 KVER="$(find /usr/lib/modules -mindepth 1 -maxdepth 1 -printf '%f\n' | head -n 1)"
 # /root is a symlink to /var/roothome, which does not exist in a build; dracut wants to install it.
 mkdir -p /var/roothome
-# dracut records the owner of every file it copies. When the build environment shows files as owned by
-# someone other than root (it did: uid 1000, from a container store created by a rootless podman), the
-# initramfs inherits those owners, the setuid /usr/bin/mount then runs as that uid, and mounting /sysroot
-# fails with "must be superuser to use mount": the boot drops into emergency mode. So the archive step is
-# told to record root:root for everything.
+# dracut records the owner of every file it copies. When the build environment shows files as owned
+# by someone other than root (it did: uid 1000, from a container store created by a rootless
+# podman), the initramfs inherits those owners, the setuid /usr/bin/mount then runs as that uid, and
+# mounting /sysroot fails with "must be superuser to use mount": the boot drops into emergency mode.
+# So the archive step is told to record root:root for everything.
 CPIO_DIR="$(mktemp -d)"
-# (the next line writes a wrapper that passes its own arguments on to cpio; the scanner reads the "$@" in it as untrusted input)
+# (the next line writes a wrapper that passes its own arguments on to cpio; the scanner reads the
+# "$@" in it as untrusted input)
 printf '#!/bin/sh\nexec /usr/bin/cpio -R 0:0 "$@"\n' > "${CPIO_DIR}/cpio"  # nosemgrep: bash-untrusted-command-execution
 chmod 0755 "${CPIO_DIR}/cpio"
 PATH="${CPIO_DIR}:${PATH}" dracut --force --no-hostonly --omit " clevis clevis-pin-tpm2 lvm mdraid dmraid " --kver "${KVER}" "/usr/lib/modules/${KVER}/initramfs.img"
 rm -r "${CPIO_DIR}"
 rmdir /var/roothome
 
-# Fail the build rather than ship an initramfs that cannot unlock the disk with the TPM: the plugin that reads the TPM token of the LUKS header, and the TPM libraries.
+# Fail the build rather than ship an initramfs that cannot unlock the disk with the TPM: the plugin
+# that reads the TPM token of the LUKS header, and the TPM libraries.
 INITRD_LIST="$(lsinitrd "/usr/lib/modules/${KVER}/initramfs.img")"
 for need in libcryptsetup-token-systemd-tpm2.so libtss2-esys.so libtss2-tcti-device.so systemd-cryptsetup; do
     if ! grep -q "${need}" <<< "${INITRD_LIST}"; then
@@ -419,7 +498,8 @@ for need in libcryptsetup-token-systemd-tpm2.so libtss2-esys.so libtss2-tcti-dev
         exit 1
     fi
 done
-# the text under the passphrase box (what is asked: passphrase or PIN) needs the label plugin and the font in the initramfs
+# the text under the passphrase box (what is asked: passphrase or PIN) needs the label plugin and
+# the font in the initramfs
 for need in plymouth/script.so plymouth/label-freetype.so usr/share/fonts/Plymouth.ttf quarkos/quarkos.script; do
     if ! grep -q "${need}" <<< "${INITRD_LIST}"; then
         echo "initramfs lacks ${need}: Plymouth could not say what it asks for" >&2
@@ -435,33 +515,39 @@ if [ -n "${NOT_ROOT}" ]; then
     exit 1
 fi
 
-# quarkos's zsh defaults (starship prompt, mise, atuin, aliases) are sourced at the end of Fedora's /etc/zshrc, so a user's own
-# ~/.zshrc runs after them and can override anything.
+# quarkos's zsh defaults (starship prompt, mise, atuin, aliases) are sourced at the end of Fedora's
+# /etc/zshrc, so a user's own ~/.zshrc runs after them and can override anything.
 printf '\n# quarkos defaults (starship prompt, mise, atuin, aliases)\n[ -r /etc/quarkos/zshrc ] && . /etc/quarkos/zshrc\n' >> /etc/zshrc
 
-# zsh's first-run wizard (zsh-newuser-install) appears in any home without zsh startup files, which is every home that was not
-# created from /etc/skel (an installer-made user, say) and would greet that user in each terminal. An empty function of that
-# name in /etc/zshenv switches it off; it has to be there, /etc/zshrc is read after the check. Tested with a real pty.
+# zsh's first-run wizard (zsh-newuser-install) appears in any home without zsh startup files, which
+# is every home that was not created from /etc/skel (an installer-made user, say) and would greet
+# that user in each terminal. An empty function of that name in /etc/zshenv switches it off; it has
+# to be there, /etc/zshrc is read after the check. Tested with a real pty.
 printf '\n# quarkos: no first-run wizard, the defaults come from /etc/quarkos/zshrc\nzsh-newuser-install() { :; }\n' >> /etc/zshenv
 
-# Hide launcher entries that are settings plumbing of dependencies, not apps (they would show up in a launcher).
+# Hide launcher entries that are settings plumbing of dependencies, not apps (they would show up in
+# a launcher).
 for f in panel-preferences blueman-adapters thunar-settings thunar-bulk-rename; do
     if [ -f "/usr/share/applications/${f}.desktop" ]; then
         sed -i '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "/usr/share/applications/${f}.desktop"
     fi
 done
 
-# mako's package ships its D-Bus activation file as fr.emersion.mako.service for the name org.freedesktop.Notifications. dbus-broker ignores a
-# file whose name does not match its bus name and logs a warning for it at every login. It was ignored anyway; sway starts mako itself, with
-# the quarkos config (a D-Bus activated mako would read ~/.config/mako instead), so the file goes.
+# mako's package ships its D-Bus activation file as fr.emersion.mako.service for the name
+# org.freedesktop.Notifications. dbus-broker ignores a file whose name does not match its bus name
+# and logs a warning for it at every login. It was ignored anyway; sway starts mako itself, with the
+# quarkos config (a D-Bus activated mako would read ~/.config/mako instead), so the file goes.
 rm -f /usr/share/dbus-1/services/fr.emersion.mako.service
-# clevis was removed above, but the base image still has the dangling link that wanted its askpass unit when a disk is unlocked.
+# clevis was removed above, but the base image still has the dangling link that wanted its askpass
+# unit when a disk is unlocked.
 rm -f /etc/systemd/system/cryptsetup.target.wants/clevis-luks-askpass.path
 
-# The real sway config. Installed here, after the packages, because sway-config-minimal owns /etc/sway/config and would replace
-# a file copied from system_files at the start. greetd's own config.toml and the greeter files are in system_files/etc/greetd.
+# The real sway config. Installed here, after the packages, because sway-config-minimal owns
+# /etc/sway/config and would replace a file copied from system_files at the start. greetd's own
+# config.toml and the greeter files are in system_files/etc/greetd.
 install -Dm0644 /usr/share/quarkos/sway/config /etc/sway/config
-# greetd's package ships its own config.toml; ours (copied at the start) wins, and rpm leaves its version beside it.
+# greetd's package ships its own config.toml; ours (copied at the start) wins, and rpm leaves its
+# version beside it.
 rm -f /etc/greetd/config.toml.rpmnew
 
 # Bake the dconf defaults into the system database
@@ -472,13 +558,16 @@ systemctl enable NetworkManager.service
 systemctl enable bluetooth.service
 systemctl enable power-profiles-daemon.service
 systemctl enable thermald.service
-# The firewall is nftables only (no firewalld): one ruleset, /etc/nftables/quarkos.nft, loaded by nftables.service (docs/src/content/docs/admin/hardening/inventory.md H1).
+# The firewall is nftables only (no firewalld): one ruleset, /etc/nftables/quarkos.nft, loaded by
+# nftables.service (docs/src/content/docs/admin/hardening/inventory.md H1).
 rpm -q nftables nftables-services > /dev/null
 systemctl enable nftables.service
 systemctl enable usbguard.service
 # a user service, started in every user's session: notifies when USBGuard blocked a device
 systemctl --global enable quarkos-usbguard-notify.service
-# Software installed on the machine with quarkos-recipes (VPN clients, password manager CLIs): their units come from a systemd generator (nothing to enable here); the timer looks for new releases daily (updates only for those switched on with `auto`)
+# Software installed on the machine with quarkos-recipes (VPN clients, password manager CLIs): their
+# units come from a systemd generator (nothing to enable here); the timer looks for new releases
+# daily (updates only for those switched on with `auto`)
 systemctl enable quarkos-recipes-update.timer
 systemctl enable quarkos-setup.service
 systemctl enable quarkos-os-status.timer quarkos-etc-drift.timer
@@ -491,13 +580,16 @@ systemctl --global enable quarkos-battery-notify.timer
 # a user service: the notification that says which Wi-Fi network was joined
 systemctl --global enable quarkos-wifi-notify.service
 systemctl enable pcscd.socket
-# iwd has to be running when NetworkManager starts: NetworkManager does not start it by itself (tested), and without it there is no Wi-Fi device at all
+# iwd has to be running when NetworkManager starts: NetworkManager does not start it by itself
+# (tested), and without it there is no Wi-Fi device at all
 systemctl enable iwd.service
 systemctl set-default graphical.target
 
-# Hardening, phase 1 (docs/src/content/docs/admin/hardening/inventory.md). The kernel arguments, sysctl values, blocked modules, nftables ruleset, NetworkManager and
-# resolved settings are plain files in system_files. What needs a command is here:
-# - units that are masked (the list is /usr/share/quarkos/hardening/masked-units, so quarkos-audit checks the same list) or disabled
+# Hardening, phase 1 (docs/src/content/docs/admin/hardening/inventory.md). The kernel arguments,
+# sysctl values, blocked modules, nftables ruleset, NetworkManager and resolved settings are plain
+# files in system_files. What needs a command is here:
+# - units that are masked (the list is /usr/share/quarkos/hardening/masked-units, so quarkos-audit
+#   checks the same list) or disabled
 while IFS= read -r unit; do
     if [ -e "/usr/lib/systemd/system/${unit}" ]; then systemctl mask "${unit}"; else echo "note: ${unit} is not in this image, nothing to mask"; fi
 done < <(sed -e 's/[[:space:]]*#.*$//' -e '/^[[:space:]]*$/d' /usr/share/quarkos/hardening/masked-units)
@@ -508,70 +600,94 @@ done < <(sed -e 's/[[:space:]]*#.*$//' -e '/^[[:space:]]*$/d' /usr/share/quarkos
 sed -i -E 's/^UMASK[[:space:]]+[0-9]+/UMASK\t\t027/' /etc/login.defs
 sed -i -E '/^#?[[:space:]]*YESCRYPT_COST_FACTOR/d' /etc/login.defs
 printf 'YESCRYPT_COST_FACTOR 8\n' >> /etc/login.defs
-# - I1: the faillock PAM feature (settings in /etc/security/faillock.conf); I2 pwquality needs no command (/etc/security/pwquality.conf.d)
+# - I1: the faillock PAM feature (settings in /etc/security/faillock.conf); I2 pwquality needs no
+#   command (/etc/security/pwquality.conf.d)
 authselect enable-feature with-faillock
 grep -q pam_faillock /etc/pam.d/system-auth
-# authselect keeps a checksum of its generated files in /var, which the image must not ship (bootc lint: var-tmpfiles); without it `authselect check` is still valid
-# and authselect-apply-changes.service writes it again at boot (tested)
+# authselect keeps a checksum of its generated files in /var, which the image must not ship (bootc
+# lint: var-tmpfiles); without it `authselect check` is still valid and
+# authselect-apply-changes.service writes it again at boot (tested)
 rm -rf /var/lib/authselect
-# - F1: nothing may ptrace another process, not even root (container processes included); the SELinux boolean is stored in the policy store
+# - F1: nothing may ptrace another process, not even root (container processes included); the
+#   SELinux boolean is stored in the policy store
 setsebool -P deny_ptrace=on
-# - J3: firmware metadata (LVFS) is refreshed by a timer; the bootc auto-apply-and-reboot timer is masked above, updates are applied when the owner reboots
+# - J3: firmware metadata (LVFS) is refreshed by a timer; the bootc auto-apply-and-reboot timer is
+#   masked above, updates are applied when the owner reboots
 systemctl enable fwupd-refresh.timer
-# - H8: system-wide crypto policy FUTURE:RSA2048 (TLS 1.2+, SHA-2 only, AES-256 and ChaCha20, RSA from 2048 bit; module in system_files/usr/share/crypto-policies).
-#   The default-config file decides what a fresh install gets, update-crypto-policies what this image uses now.
+# - H8: system-wide crypto policy FUTURE:RSA2048 (TLS 1.2+, SHA-2 only, AES-256 and ChaCha20, RSA
+#   from 2048 bit; module in system_files/usr/share/crypto-policies).
+#   The default-config file decides what a fresh install gets, update-crypto-policies what this
+#   image uses now.
 sed -i 's/^DEFAULT$/FUTURE:RSA2048/' /usr/share/crypto-policies/default-config
 update-crypto-policies --set FUTURE:RSA2048
 [ "$(update-crypto-policies --show)" = "FUTURE:RSA2048" ]
-# - D1 D2 D3: no setuid or setgid file under /usr (except qemu-bridge-helper) and no sudo, su, pkexec, chsh, chfn: administration is `run0` (systemd, authenticated by polkit; the user
-#   made in the installer is in wheel). sudo goes with --nodeps in case a package still lists it as a requirement. Two helpers still need a privilege and get
-#   it as a file capability instead of a setuid bit: fusermount3 (FUSE mounts) and unix_chkpwd (pam_unix checking the password for the lock screen, gtklock).
-#   polkit's agent helper is started by a systemd socket instead of being setuid. `passwd` then needs run0 (`run0 passwd <user>`).
+# - D1 D2 D3: no setuid or setgid file under /usr (except qemu-bridge-helper) and no sudo, su,
+#   pkexec, chsh, chfn: administration is `run0` (systemd, authenticated by polkit; the user
+#   made in the installer is in wheel). sudo goes with --nodeps in case a package still lists it as
+#   a requirement. Two helpers still need a privilege and get
+#   it as a file capability instead of a setuid bit: fusermount3 (FUSE mounts) and unix_chkpwd
+#   (pam_unix checking the password for the lock screen, gtklock).
+#   polkit's agent helper is started by a systemd socket instead of being setuid. `passwd` then
+#   needs run0 (`run0 passwd <user>`).
 rpm -q sudo > /dev/null 2>&1 && rpm -e --nodeps sudo
 rpm -q sudo-python-plugin > /dev/null 2>&1 && rpm -e --nodeps sudo-python-plugin
 rm -f /usr/bin/su /usr/bin/pkexec /usr/bin/chsh /usr/bin/chfn
-# qemu-bridge-helper stays setuid (owner decision: bridged VM networking is needed); it only attaches tap devices to bridges listed in /etc/qemu/bridge.conf
+# qemu-bridge-helper stays setuid (owner decision: bridged VM networking is needed); it only
+# attaches tap devices to bridges listed in /etc/qemu/bridge.conf
 find /usr -type f -perm /6000 ! -path /usr/libexec/qemu-bridge-helper -print -exec chmod ug-s {} +
 setcap cap_sys_admin=ep /usr/bin/fusermount3
 setcap cap_dac_read_search,cap_audit_write=ep /usr/sbin/unix_chkpwd
 systemctl enable polkit-agent-helper.socket
-# - systemd-homed is masked (G1); dbus would still try to start it when something asks for org.freedesktop.home1 (every login does) and log an error each time.
+# - systemd-homed is masked (G1); dbus would still try to start it when something asks for
+#   org.freedesktop.home1 (every login does) and log an error each time.
 #   Without the activation file the name is simply unknown.
 rm -f /usr/share/dbus-1/system-services/org.freedesktop.home1.service
 # - I4: USBGuard rule files are root-only, like the daemon's own rules.conf
 chmod 0600 /etc/usbguard/rules.d/*.conf
-# - the home folder has "downloads" and "data" only: nothing creates the XDG folders (system_files/etc/xdg/user-dirs.conf, the user service is masked in etc/systemd/user,
-#   the autostart entry of the package is removed, quarkos-sway-session does not call xdg-user-dirs-update)
+# - the home folder has "downloads" and "data" only: nothing creates the XDG folders
+#   (system_files/etc/xdg/user-dirs.conf, the user service is masked in etc/systemd/user,
+#   the autostart entry of the package is removed, quarkos-sway-session does not call
+#   xdg-user-dirs-update)
 rm -f /etc/xdg/autostart/xdg-user-dirs.desktop
-# - no bash dot files for a new account: every account's shell is zsh (/etc/quarkos/zshrc, the skeleton has .zshrc and .zprofile), and the bash settings
-#   (mise, eza, the root shell hand-over) are in /etc/profile.d, so an interactive bash still gets them. bash itself ships these three files in /etc/skel.
+# - no bash dot files for a new account: every account's shell is zsh (/etc/quarkos/zshrc, the
+#   skeleton has .zshrc and .zprofile), and the bash settings
+#   (mise, eza, the root shell hand-over) are in /etc/profile.d, so an interactive bash still gets
+#   them. bash itself ships these three files in /etc/skel.
 rm -f /etc/skel/.bashrc /etc/skel/.bash_profile /etc/skel/.bash_logout
-# - mise: the lock file and policy a new account gets must agree with its tool list and with each other (a copy of /etc/skel is the home for this check, mise writes state files into $HOME)
+# - mise: the lock file and policy a new account gets must agree with its tool list and with each
+#   other (a copy of /etc/skel is the home for this check, mise writes state files into $HOME)
 SKELHOME="$(mktemp -d)" && cp -a /etc/skel/. "${SKELHOME}/" && HOME="${SKELHOME}" /usr/bin/quarkos-mise audit && rm -rf "${SKELHOME}"
-# - fail the build when any of it is missing (the same check runs on the booted system: quarkos-audit)
-# /usr/local is a real folder of the image (not a link to /var), and tmpfiles.d/rpm-ostree-0-integration.conf makes its subfolders at every boot: the one that is missing
-# (sbin) turned into an error in the journal at every boot ("Failed to create directory /usr/local/sbin: Read-only file system").
+# - fail the build when any of it is missing (the same check runs on the booted system:
+#   quarkos-audit)
+# /usr/local is a real folder of the image (not a link to /var), and
+# tmpfiles.d/rpm-ostree-0-integration.conf makes its subfolders at every boot: the one that is
+# missing
+# (sbin) turned into an error in the journal at every boot ("Failed to create directory
+# /usr/local/sbin: Read-only file system").
 install -d -m 0755 /usr/local/sbin
 
 /usr/bin/quarkos-audit --static
 
-# Fonts: Inter, JetBrainsMono Nerd Font Mono and Liberation (Brave asks for it) are the text fonts; fontconfig's defaults (Cantarell, Noto
-# Sans) and the Adwaita fonts are not needed (system_files/etc/fonts/local.conf names the ones above). rpm -e --nodeps, because
-# fontconfig only wants *some* font that provides lang=en, and Inter does.
+# Fonts: Inter, JetBrainsMono Nerd Font Mono and Liberation (Brave asks for it) are the text fonts;
+# fontconfig's defaults (Cantarell, Noto Sans) and the Adwaita fonts are not needed
+# (system_files/etc/fonts/local.conf names the ones above). rpm -e --nodeps, because fontconfig only
+# wants *some* font that provides lang=en, and Inter does.
 # (wget2 is pulled in by a dependency; curl is the downloader here.)
 for pkg in default-fonts-core-sans abattis-cantarell-vf-fonts abattis-cantarell-fonts google-noto-sans-vf-fonts adwaita-mono-fonts adwaita-sans-fonts wget2-wget wget2 wget2-libs gnutls-dane; do
     rpm -q "${pkg}" > /dev/null 2>&1 && rpm -e --nodeps "${pkg}"
 done
 fc-cache -f
 
-# Translations, package docs and man pages are not read on a one-person English system (the owner reads the manuals online): ~260 MB of locale files,
-# ~80 MB of docs, ~20 MB of man pages. man-db goes with them (nothing requires it; its cache timer and the `man` command are gone).
+# Translations, package docs and man pages are not read on a one-person English system (the owner
+# reads the manuals online): ~260 MB of locale files, ~80 MB of docs, ~20 MB of man pages. man-db
+# goes with them (nothing requires it; its cache timer and the `man` command are gone).
 find /usr/share/locale -mindepth 1 -maxdepth 1 ! -name 'en*' ! -name 'locale.alias' -exec rm -rf {} +
 rpm -e man-db
 rm -rf /usr/share/doc/* /usr/share/info/* /usr/share/man/* /var/cache/man
 
 # Drop leftovers so bootc container lint stays quiet
 rm -rf /run/dnf /run/selinux-policy
-# The iwd package ships empty state folders in /var; iwd.service creates /var/lib/iwd itself (StateDirectory=), and ead (masked) is not used. Without this the lint warns
-# "var-tmpfiles": content in /var that no tmpfiles.d entry creates.
+# The iwd package ships empty state folders in /var; iwd.service creates /var/lib/iwd itself
+# (StateDirectory=), and ead (masked) is not used. Without this the lint warns "var-tmpfiles":
+# content in /var that no tmpfiles.d entry creates.
 rmdir /var/lib/iwd /var/lib/ead 2> /dev/null || true

@@ -1,9 +1,14 @@
 #!/usr/bin/bash
-# Called by `usbguard watch --exec` for every USBGuard event (see quarkos-usbguard-notify.service). Shows a notification when a device was blocked.
-# The event data arrives in USBGUARD_* environment variables (USBGUARD_IPC_SIGNAL, USBGUARD_DEVICE_ID, USBGUARD_DEVICE_TARGET_NEW, USBGUARD_DEVICE_RULE).
-# The device name comes from the device itself (it can say anything), so it is passed to notify-send only as an argument, never evaluated, and cleaned first.
-# The "Insert" event of every device says target=block (before the rules are applied), a stick that is allowed a moment later included. Only the event that tells
-# the outcome of the rules counts: Device.PolicyApplied with the new target block (tested in the VM with a stick, a keyboard, a hub and an audio device).
+# Called by `usbguard watch --exec` for every USBGuard event (see quarkos-usbguard-notify.service).
+# Shows a notification when a device was blocked.
+# The event data arrives in USBGUARD_* environment variables (USBGUARD_IPC_SIGNAL,
+# USBGUARD_DEVICE_ID, USBGUARD_DEVICE_TARGET_NEW, USBGUARD_DEVICE_RULE).
+# The device name comes from the device itself (it can say anything), so it is passed to notify-send
+# only as an argument, never evaluated, and cleaned first.
+# The "Insert" event of every device says target=block (before the rules are applied), a stick that
+# is allowed a moment later included. Only the event that tells the outcome of the rules counts:
+# Device.PolicyApplied with the new target block (tested in the VM with a stick, a keyboard, a hub
+# and an audio device).
 [ "${USBGUARD_IPC_SIGNAL:-}" = Device.PolicyApplied ] || exit 0
 [ "${USBGUARD_DEVICE_TARGET_NEW:-}" = block ] || exit 0
 rule="${USBGUARD_DEVICE_RULE:-}"

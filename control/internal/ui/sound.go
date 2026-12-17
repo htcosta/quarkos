@@ -212,5 +212,6 @@ func (t *soundTab) onSink() bool {
 	return t.cur < len(t.rows) && t.rows[t.cur].sink
 }
 
-// UsesLeft: this page keeps the Left key for its own values, so Esc takes the focus to the list of sections.
+// UsesLeft: this page keeps the Left key for its own values, so Esc takes the focus to the list of
+// sections.
 func (t *soundTab) UsesLeft() bool { return true }

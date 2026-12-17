@@ -1,5 +1,7 @@
-# The brightness of an external monitor is set over the DDC wires of its cable (quarkos-control, Displays: + and -). Those wires are an I2C bus, /dev/i2c-N, and the
-# kernel makes them readable by root only. This gives the logged-in user (the seat's active session, through the uaccess tag) access to the buses that belong to a
-# graphics card (PCI class 0x03xxxx), which are the buses of the video connectors, and to no other I2C bus (not the system management bus, not sensors).
+# The brightness of an external monitor is set over the DDC wires of its cable (quarkos-control,
+# Displays: + and -). Those wires are an I2C bus, /dev/i2c-N, and the kernel makes them readable by
+# root only. This gives the logged-in user (the seat's active session, through the uaccess tag)
+# access to the buses that belong to a graphics card (PCI class 0x03xxxx), which are the buses of
+# the video connectors, and to no other I2C bus (not the system management bus, not sensors).
 # The same condition as ddcutil's own rule (60-ddcutil-i2c.rules).
 SUBSYSTEM=="i2c-dev", ATTRS{class}=="0x03*", TAG+="uaccess"

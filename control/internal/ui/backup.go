@@ -85,8 +85,9 @@ func newBackup() *bkTab {
 func (t *bkTab) Title() string     { return "Backup" }
 func (t *bkTab) SelfPaneled() bool { return true }
 
-// Two panels move with Tab and the arrows: the list of jobs and the snapshots. The edit form is not a panel: it opens over the details (e, Enter or n), takes every
-// key while it is open and closes with Esc, so the page never opens inside it.
+// Two panels move with Tab and the arrows: the list of jobs and the snapshots. The edit form is not
+// a panel: it opens over the details (e, Enter or n), takes every key while it is open and closes
+// with Esc, so the page never opens inside it.
 func (t *bkTab) Panels() int { return 2 }
 func (t *bkTab) PanelIndex() int {
 	if t.focus == bpSnaps {
@@ -235,7 +236,8 @@ func (t *bkTab) Update(msg tea.Msg) (tab, tea.Cmd) {
 	return t, nil
 }
 
-// inTerminal runs a command with the interface suspended, so its output is read, and waits for Enter.
+// inTerminal runs a command with the interface suspended, so its output is read, and waits for
+// Enter.
 func (t *bkTab) inTerminal(j backend.BackupJob, script string) tea.Cmd {
 	c := exec.Command("sh", "-c", script+`; rc=$?; echo; printf 'Press Enter to go back to quarkos-control... '; read _; exit $rc`)
 	return tea.ExecProcess(c, func(err error) tea.Msg { return bkDoneMsg{err} })
@@ -431,7 +433,8 @@ func (t *bkTab) removeTmp() {
 	}
 }
 
-// migrate moves the keys of a job from the old plain file into the encrypted store and installs the system schedule in the place of the user timer.
+// migrate moves the keys of a job from the old plain file into the encrypted store and installs the
+// system schedule in the place of the user timer.
 func (t *bkTab) migrate(j backend.BackupJob) (tab, tea.Cmd) {
 	sec, ok := backend.LoadSecrets(j.ID)
 	if !ok || !sec.Complete() {

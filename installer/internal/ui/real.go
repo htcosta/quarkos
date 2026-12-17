@@ -82,10 +82,12 @@ func (r *Real) LogTail(n int) []string {
 func (r *Real) Reboot() error   { return exec.Command("systemctl", "reboot").Run() }
 func (r *Real) Poweroff() error { return exec.Command("systemctl", "poweroff").Run() }
 
-// ApplyKeymap loads the keymap into this console (loadkeys); a keyboard that does not change is better reported by the test field than by an error here.
+// ApplyKeymap loads the keymap into this console (loadkeys); a keyboard that does not change is
+// better reported by the test field than by an error here.
 func (r *Real) ApplyKeymap(name string) { _ = exec.Command("loadkeys", name).Run() }
 
-// Keymaps lists the console keymaps systemd knows (kbd-model-map), described by the X11 layout and variant names of xkeyboard-config.
+// Keymaps lists the console keymaps systemd knows (kbd-model-map), described by the X11 layout and
+// variant names of xkeyboard-config.
 func (r *Real) Keymaps() []Choice {
 	desc := r.xkbNames()
 	f, err := os.Open(r.KbdMap)
@@ -121,7 +123,8 @@ func (r *Real) Keymaps() []Choice {
 	return out
 }
 
-// xkbNames reads base.lst: "! layout" entries are "  us   English (US)", "! variant" entries "  intl   us: English (US, intl., with dead keys)".
+// xkbNames reads base.lst. A "! layout" entry is "  us   English (US)", and a "! variant"
+// entry is "  intl   us: English (US, intl., with dead keys)".
 func (r *Real) xkbNames() map[string]string {
 	m := map[string]string{}
 	f, err := os.Open(r.BaseLst)
@@ -193,7 +196,8 @@ func (r *Real) Timezones() []Choice {
 	return out
 }
 
-// WifiScan lists the visible networks, the strongest signal per name, from nmcli's terse output (":" inside a field is written "\:").
+// WifiScan lists the visible networks, the strongest signal per name, from nmcli's terse output
+// (":" inside a field is written "\:").
 func (r *Real) WifiScan(ctx context.Context) ([]Wifi, error) {
 	out, err := r.R.Run(ctx, sys.Cmd{Name: "nmcli", Args: []string{"-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "yes"}})
 	if err != nil {
@@ -254,8 +258,8 @@ func splitTerse(l string) []string {
 	return append(out, cur.String())
 }
 
-// WifiConnect connects this live environment to the network to prove the password is right; --ask makes nmcli read the password from stdin, so it is
-// never on a command line.
+// WifiConnect connects this live environment to the network to prove the password is right; --ask
+// makes nmcli read the password from stdin, so it is never on a command line.
 func (r *Real) WifiConnect(ctx context.Context, ssid, password string, hidden bool) error {
 	args := []string{"--ask", "device", "wifi", "connect", ssid}
 	if hidden {

@@ -21,8 +21,10 @@ ALLOWED = {
     "C9 joydev (game controllers)": "joydev",
 }
 
-# Compiled into the Fedora 7.3 kernel (found in a VM boot with modules.builtin): a modprobe block line cannot stop them, so they are not listed.
-# cdrom and sr_mod therefore keep physical optical drives working; xfrm_algo and xfrm_user stay as IPsec plumbing; can as CAN bus support.
+# Compiled into the Fedora 7.3 kernel (found in a VM boot with modules.builtin): a modprobe block
+# line cannot stop them, so they are not listed.
+# cdrom and sr_mod therefore keep physical optical drives working; xfrm_algo and xfrm_user stay as
+# IPsec plumbing; can as CAN bus support.
 BUILTIN = set("cdrom sr_mod xfrm_algo xfrm_user can".split())
 
 src = sys.argv[1]
@@ -50,8 +52,10 @@ out += [
     "# To allow one again put a file in /etc/modprobe.d/ with:  install <module> /sbin/modprobe --ignore-install <module>   (a file there overrides this one).",
     "",
 ]
-# "blacklist" stops udev from trying to load a module by hardware alias (without it the install line below makes udev log an error for every such attempt, for example
-# for the parallel port a virtual machine pretends to have); "install ... /bin/false" stops every other way of loading it (modprobe by name, requests from the kernel).
+# "blacklist" stops udev from trying to load a module by hardware alias (without it the install line
+# below makes udev log an error for every such attempt, for example for the parallel port a virtual
+# machine pretends to have); "install ... /bin/false" stops every other way of loading it (modprobe
+# by name, requests from the kernel).
 for m in kept:
     out.append(f"blacklist {m}")
     out.append(f"install {m} /bin/false")

@@ -15,7 +15,8 @@ for m in json.load(open(report)).get("ignoredMatches") or []:
         p = r.get("package") or {}
         used.add((r.get("vulnerability", ""), p.get("location", ""), p.get("name", ""), p.get("version", ""), p.get("type", "")))
 
-# the file is one flat list of {vulnerability, package: {location, name, version, type}}, written by hand: no YAML library needed
+# the file is one flat list of {vulnerability, package: {location, name, version, type}}, written by
+# hand: no YAML library needed
 rules, cur = [], None
 for line in open(policy):
     line = re.sub(r"\s+#.*$", "", line.rstrip("\n"))

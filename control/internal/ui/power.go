@@ -237,8 +237,8 @@ func (t *powerTab) key(k string) (tab, tea.Cmd) {
 	return t, nil
 }
 
-// stepOpt moves to the next (+1) or previous (-1) value of opts, staying at the ends. A value that is not in the list (a hand-edited
-// file) is treated as the nearest earlier one.
+// stepOpt moves to the next (+1) or previous (-1) value of opts, staying at the ends. A value that
+// is not in the list (a hand-edited file) is treated as the nearest earlier one.
 func stepOpt(opts []int, cur, d int) int {
 	i := -1
 	for n, o := range opts {
@@ -256,7 +256,8 @@ func stepOpt(opts []int, cur, d int) int {
 	return opts[i]
 }
 
-// cycleOpt moves through opts and wraps around: never is the last value, so one more press from never goes back to the shortest.
+// cycleOpt moves through opts and wraps around: never is the last value, so one more press from
+// never goes back to the shortest.
 func cycleOpt(opts []int, cur, d int) int {
 	i := -1
 	for n, o := range opts {
@@ -564,5 +565,6 @@ func (t *powerTab) View(w, h int) string {
 	return row1 + "\n" + t.settingsPanel(w, max(h-top, 5))
 }
 
-// UsesLeft: this page keeps the Left key for its own values, so Esc takes the focus to the list of sections.
+// UsesLeft: this page keeps the Left key for its own values, so Esc takes the focus to the list of
+// sections.
 func (t *powerTab) UsesLeft() bool { return true }

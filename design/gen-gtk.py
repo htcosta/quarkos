@@ -39,11 +39,13 @@ def css(mode):
     accent, asolid, ahover, onacc = v("accent"), v("accent-solid"), v("accent-solid-hover"), v("on-accent")
     err, ok, warn = v("error"), v("success"), v("warning")
     base = "gtk-contained-dark.css" if mode == "dark" else "gtk-contained.css"
-    # the hover tone of a row (between the window and the selection colour) and the colour of a pressed primary button (a deeper clay)
+    # the hover tone of a row (between the window and the selection colour) and the colour of a
+    # pressed primary button (a deeper clay)
     hov = mix(selection, window, 0.55)
     apress = "#BB6A3F" if mode == "dark" else "#7A3401"
 
-    # ---- generated: the states of the buttons (see the comment above {states} in the template) ----
+    # ---- generated: the states of the buttons (see the comment above {states} in the template)
+    # ----
     def sel(prefixes, base, states):
         return ",\n".join(f"{pf}{base}{st}" for pf in prefixes for st in states)
 
@@ -62,7 +64,8 @@ def css(mode):
         (sel(where, prim, n_hover), f"background-color: {ahover}; color: {onacc}; border-color: {ahover};"),
         (sel(where, prim, n_press), f"background-color: {apress}; color: {onacc}; border-color: {apress};"),
         (sel(where, prim, n_off), f"background-color: {selection}; color: {muted}; border-color: {line};"),
-        # the other buttons (Cancel, the filter, the location): the raised colour, the selection colour on hover, accent text and border pressed
+        # the other buttons (Cancel, the filter, the location): the raised colour, the selection
+        # colour on hover, accent text and border pressed
         (sel(where[:3], sec, n_normal), f"background-color: {raised}; color: {text}; border-color: {strong};"),
         (sel(where[:3], sec, n_hover), f"background-color: {selection}; color: {text}; border-color: {strong};"),
         (sel(where[:3], sec, n_press), f"background-color: {selection}; color: {accent}; border-color: {accent};"),

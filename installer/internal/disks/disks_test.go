@@ -48,7 +48,8 @@ func TestPartPath(t *testing.T) {
 	}
 }
 
-// lsblk prints a flat list instead of a tree when the first column is not NAME; the installer must ask for NAME first or it cannot see partitions.
+// lsblk prints a flat list instead of a tree when the first column is not NAME; the installer must
+// ask for NAME first or it cannot see partitions.
 func TestListAsksForATree(t *testing.T) {
 	r := &sys.Recorder{Answers: map[string]string{"lsblk": sample}}
 	if _, err := List(context.Background(), r); err != nil {

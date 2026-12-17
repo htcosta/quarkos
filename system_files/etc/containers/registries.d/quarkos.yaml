@@ -1,4 +1,5 @@
-# The signatures of the quarkos image are stored next to it in the registry (cosign's tag convention), so the policy can check them (J1, J2).
+# The signatures of the quarkos image are stored next to it in the registry (cosign's tag
+# convention), so the policy can check them (J1, J2).
 docker:
   ghcr.io/htcosta/quarkos-tst:
     use-sigstore-attachments: true

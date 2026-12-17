@@ -1,13 +1,19 @@
 #!/bin/bash
-# Machine-state fixes that an image cannot carry, applied once the image is booted. Safe to run any number of times (it runs at every
-# boot of an image-based system).
+# Machine-state fixes that an image cannot carry, applied once the image is booted. Safe to run any
+# number of times (it runs at every boot of an image-based system).
 #
-#  1. A Silverblue-installed machine has a live "/" line in /etc/fstab. On an image-based system the image mounts "/"
-#     itself, so that line only makes systemd-remount-fs fail. It is commented out (original kept as fstab.quarkos-orig).
-#  2. Flatpak is not part of the image any more. A machine that came from Silverblue (or an earlier quarkos) still has the Flatpak apps and
-#     runtimes in /var/lib/flatpak (gigabytes), per-user installs in ~/.local/share/flatpak and app data in ~/.var/app, and nothing left that
-#     could remove them. They are deleted ONCE (stamp /var/lib/quarkos/flatpak-cleaned), together with the old remembered-ids lists. Nothing is
-#     touched while a `flatpak` command exists (an image that brings Flatpak back must not lose the user's apps), and only on an image-based system.
+#  1. A Silverblue-installed machine has a live "/" line in /etc/fstab. On an image-based system the
+#     image mounts "/"
+#     itself, so that line only makes systemd-remount-fs fail. It is commented out (original kept as
+#     fstab.quarkos-orig).
+#  2. Flatpak is not part of the image any more. A machine that came from Silverblue (or an earlier
+#     quarkos) still has the Flatpak apps and
+#     runtimes in /var/lib/flatpak (gigabytes), per-user installs in ~/.local/share/flatpak and app
+#     data in ~/.var/app, and nothing left that
+#     could remove them. They are deleted ONCE (stamp /var/lib/quarkos/flatpak-cleaned), together
+#     with the old remembered-ids lists. Nothing is
+#     touched while a `flatpak` command exists (an image that brings Flatpak back must not lose the
+#     user's apps), and only on an image-based system.
 #
 # Paths can be overridden through the QUARKOS_* variables (used by the tests).
 set -uo pipefail
@@ -64,7 +70,8 @@ cleanup_flatpak() {
     mkdir -p "${STATE}" && touch "${FLATPAK_STAMP}"
 }
 
-# Carry over the state kept under the old name of this image (aurora): the fstab backup (and its state directory).
+# Carry over the state kept under the old name of this image (aurora): the fstab backup (and its
+# state directory).
 if [ -d /var/lib/aurora ] && [ ! -e "${STATE}" ] && [ "${STATE}" = /var/lib/quarkos ]; then
     cp -a /var/lib/aurora "${STATE}"
 fi

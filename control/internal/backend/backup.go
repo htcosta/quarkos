@@ -19,12 +19,16 @@ import (
 	"time"
 )
 
-// The Backup section: restic to an S3 bucket, nothing else. A job is a small JSON file entry in the home folder. The keys of the bucket and the repository
-// password (the encryption key of the backup) are NOT kept in a file you can read: they are encrypted with systemd-creds into
-// /var/lib/quarkos/backup/<job>.cred, with the machine's own key, which only root can read. A system timer starts a system service that runs as you and has
-// LoadCredentialEncrypted=: systemd decrypts the file for that service alone, in memory, and the service runs `quarkos-control backup run JOB`, which reads the
-// plain text from $CREDENTIALS_DIRECTORY and hands it to restic in its environment. The Run key starts the same service, and check, prune and restore start
-// the same kind of service, so all of them do exactly the same thing.
+// The Backup section: restic to an S3 bucket, nothing else. A job is a small JSON file entry in the
+// home folder. The keys of the bucket and the repository password (the encryption key of the
+// backup) are NOT kept in a file you can read: they are encrypted with systemd-creds into
+// /var/lib/quarkos/backup/<job>.cred, with the machine's own key, which only root can read. A
+// system timer starts a system service that runs as you and has
+// LoadCredentialEncrypted=: systemd decrypts the file for that service alone, in memory, and the
+// service runs `quarkos-control backup run JOB`, which reads the plain text from
+// $CREDENTIALS_DIRECTORY and hands it to restic in its environment. The Run key starts the same
+// service, and check, prune and restore start the same kind of service, so all of them do exactly
+// the same thing.
 
 // BackupJob is one thing that is backed up to one repository.
 type BackupJob struct {
@@ -148,24 +152,29 @@ type Secrets struct{ AccessKey, SecretKey, Password string }
 
 func (s Secrets) Complete() bool { return s.AccessKey != "" && s.SecretKey != "" && s.Password != "" }
 
-// CredentialName is the name of the credential inside the service; the encrypted file carries it, so it cannot be used under another name.
+// CredentialName is the name of the credential inside the service; the encrypted file carries it,
+// so it cannot be used under another name.
 const CredentialName = "restic-env"
 
-// CredentialDir is overridable for tests. It is in /var, which an image update and a rollback keep (/etc would be the one of one deployment).
+// CredentialDir is overridable for tests. It is in /var, which an image update and a rollback keep
+// (/etc would be the one of one deployment).
 var CredentialDir = "/var/lib/quarkos/backup"
 
 func CredentialFile(id string) string { return filepath.Join(CredentialDir, id+".cred") }
 
-// legacySecretsPath is where the keys were kept in plain text before they were encrypted: a file of the home folder, mode 0600.
+// legacySecretsPath is where the keys were kept in plain text before they were encrypted: a file of
+// the home folder, mode 0600.
 func legacySecretsPath(id string) string { return filepath.Join(BackupDir(), id+".env") }
 
-// HasCredential is true when the keys of the job are in the encrypted store (only the existence of the file can be told: only the service can read it).
+// HasCredential is true when the keys of the job are in the encrypted store (only the existence of
+// the file can be told: only the service can read it).
 func HasCredential(id string) bool {
 	_, err := os.Stat(CredentialFile(id))
 	return err == nil
 }
 
-// HasLegacySecrets is true for a job that still has its keys in the plain file: it works, and Backup offers to move them.
+// HasLegacySecrets is true for a job that still has its keys in the plain file: it works, and
+// Backup offers to move them.
 func HasLegacySecrets(id string) bool {
 	s, ok := LoadSecrets(id)
 	return ok && s.Complete()
@@ -190,7 +199,8 @@ func ParseSecrets(text string) Secrets {
 	return s
 }
 
-// LoadSecrets reads the OLD plain file (it only exists for a job that was made before the keys were encrypted).
+// LoadSecrets reads the OLD plain file (it only exists for a job that was made before the keys were
+// encrypted).
 func LoadSecrets(id string) (Secrets, bool) {
 	b, err := os.ReadFile(legacySecretsPath(id))
 	if err != nil {
@@ -199,7 +209,8 @@ func LoadSecrets(id string) (Secrets, bool) {
 	return ParseSecrets(string(b)), true
 }
 
-// runtimeSecrets is what restic gets: the credential that systemd decrypted for this service, or the old plain file of a job that was not moved yet.
+// runtimeSecrets is what restic gets: the credential that systemd decrypted for this service, or
+// the old plain file of a job that was not moved yet.
 func runtimeSecrets(id string) (Secrets, bool) {
 	if d := os.Getenv("CREDENTIALS_DIRECTORY"); d != "" {
 		if b, err := os.ReadFile(filepath.Join(d, CredentialName)); err == nil {
@@ -228,8 +239,9 @@ func (s Secrets) Validate() error {
 	return nil
 }
 
-// WriteSecretsTemp puts the keys in a file of the user's runtime folder (memory, mode 0600) for the one administrator step that encrypts them; the step removes it
-// and the interface removes it again, whatever happened.
+// WriteSecretsTemp puts the keys in a file of the user's runtime folder (memory, mode 0600) for the
+// one administrator step that encrypts them; the step removes it and the interface removes it
+// again, whatever happened.
 func WriteSecretsTemp(id string, s Secrets) (string, error) {
 	if err := s.Validate(); err != nil {
 		return "", err
@@ -251,8 +263,10 @@ func GeneratePassword() string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-// EncryptStep encrypts the keys of a job with the machine's key (systemd-creds: the TPM too where there is a TPM 2.0), from the temporary file, into the
-// credential file, and removes the temporary file. oldPlain, when it is not empty, is the plain file of an earlier version, removed once the new one is there.
+// EncryptStep encrypts the keys of a job with the machine's key (systemd-creds: the TPM too where
+// there is a TPM 2.0), from the temporary file, into the credential file, and removes the temporary
+// file. oldPlain, when it is not empty, is the plain file of an earlier version, removed once the
+// new one is there.
 func EncryptStep(id, tmp, oldPlain string) AdminStep {
 	dest := CredentialFile(id)
 	sc := fmt.Sprintf("install -d -m 0755 %s && systemd-creds encrypt --name=%s %s %s && chmod 0600 %s && rm -f %s\n", shq(filepath.Dir(dest)), CredentialName, shq(tmp), shq(dest), shq(dest), shq(tmp))
@@ -264,7 +278,8 @@ func EncryptStep(id, tmp, oldPlain string) AdminStep {
 	return AdminStep{Title: "Keep the keys and the repository password encrypted with this machine's key", File: dest, Body: body, Script: sc}
 }
 
-// RecoveryCard is what to keep somewhere else: the keys, the password and the command that restores without this machine.
+// RecoveryCard is what to keep somewhere else: the keys, the password and the command that restores
+// without this machine.
 func RecoveryCard(j BackupJob, s Secrets) []string {
 	return []string{
 		"Keep this in your password manager now. It is not shown again, and without the repository password the backup cannot be opened by anyone.",
@@ -318,8 +333,8 @@ func (j BackupJob) ForgetArgs(prune bool) []string {
 	return a
 }
 
-// RunBackup is `quarkos-control backup run JOB`: init the repository when it does not exist yet, back up, apply the retention (and prune on
-// Sundays). Output goes to the terminal or the journal.
+// RunBackup is `quarkos-control backup run JOB`: init the repository when it does not exist yet,
+// back up, apply the retention (and prune on Sundays). Output goes to the terminal or the journal.
 func RunBackup(id string, out io.Writer, now time.Time) error {
 	var job *BackupJob
 	for _, j := range LoadJobs() {
@@ -357,15 +372,17 @@ func RunBackup(id string, out io.Writer, now time.Time) error {
 	if err := do(job.ForgetArgs(now.Weekday() == time.Sunday)...); err != nil {
 		return err
 	}
-	// the list of snapshots for quarkos-control, which cannot decrypt the keys itself: made here, where they are available (a failure here is not a failed backup)
+	// the list of snapshots for quarkos-control, which cannot decrypt the keys itself: made here,
+	// where they are available (a failure here is not a failed backup)
 	if err := RefreshSnapshots(*job); err != nil {
 		fmt.Fprintln(out, "The list of snapshots could not be saved:", err)
 	}
 	return nil
 }
 
-// ResticExec runs restic for a job with its settings and keys in the environment, standard input and output as they are (`quarkos-control backup restic JOB -- args`,
-// which is what check, prune, restore and the listing of a snapshot start as a service that has the keys).
+// ResticExec runs restic for a job with its settings and keys in the environment, standard input
+// and output as they are (`quarkos-control backup restic JOB -- args`, which is what check, prune,
+// restore and the listing of a snapshot start as a service that has the keys).
 func ResticExec(id string, args []string, in io.Reader, out, errw io.Writer) error {
 	for _, j := range LoadJobs() {
 		if j.ID == id {
@@ -442,7 +459,8 @@ func ParseSnapshots(js string) ([]Snapshot, error) {
 	return ss, nil
 }
 
-// ReadSnapshots reads the list that the last backup (or a refresh) kept: no keys are needed to look at it.
+// ReadSnapshots reads the list that the last backup (or a refresh) kept: no keys are needed to look
+// at it.
 func ReadSnapshots(j BackupJob) ([]Snapshot, error) {
 	b, err := os.ReadFile(snapshotsCachePath(j.ID))
 	if err != nil {
@@ -451,15 +469,18 @@ func ReadSnapshots(j BackupJob) ([]Snapshot, error) {
 	return ParseSnapshots(string(b))
 }
 
-// ---- the schedule: a system timer and a system service that runs as you and is handed the decrypted keys ----
+// ---- the schedule: a system timer and a system service that runs as you and is handed the
+// decrypted keys ----
 
-// SystemUnitDir is where the units are written. It is /etc: after `bootc rollback` the older deployment's /etc has no such units, and the job (in your home
-// folder) and the encrypted keys (in /var) are still there, so enabling the schedule again writes them back.
+// SystemUnitDir is where the units are written. It is /etc: after `bootc rollback` the older
+// deployment's /etc has no such units, and the job (in your home folder) and the encrypted keys (in
+// /var) are still there, so enabling the schedule again writes them back.
 const SystemUnitDir = "/etc/systemd/system"
 
 func (j BackupJob) UnitName() string { return "quarkos-backup-" + j.ID }
 
-// ServiceUnit is the unit for the account that owns the job. LoadCredentialEncrypted makes systemd decrypt the keys for this service alone.
+// ServiceUnit is the unit for the account that owns the job. LoadCredentialEncrypted makes systemd
+// decrypt the keys for this service alone.
 func (j BackupJob) ServiceUnit(user string) string {
 	cond := ""
 	if j.OnlyOnAC {
@@ -505,7 +526,8 @@ WantedBy=timers.target
 `, j.Name, j.Time, j.Time)
 }
 
-// ScheduleSteps writes the two units and enables the timer (or disables it, when paused): one administrator command.
+// ScheduleSteps writes the two units and enables the timer (or disables it, when paused): one
+// administrator command.
 func ScheduleSteps(j BackupJob, user string, enabled bool) ([]AdminStep, error) {
 	if err := j.Validate(); err != nil {
 		return nil, err
@@ -531,14 +553,16 @@ func RemoveSteps(j BackupJob) []AdminStep {
 		Script: fmt.Sprintf("systemctl disable --now %s 2>/dev/null || true\nrm -f %s\nsystemctl daemon-reload\n", shq(j.UnitName()+".timer"), strings.Join(q, " "))}}
 }
 
-// ServiceScript starts the backup service and waits for it, then shows the end of its log. It is shell for the terminal; run0 asks for the password.
+// ServiceScript starts the backup service and waits for it, then shows the end of its log. It is
+// shell for the terminal; run0 asks for the password.
 func (j BackupJob) ServiceScript() string {
 	inner := fmt.Sprintf("systemctl start --wait %[1]s; rc=$?; journalctl -u %[1]s -n 40 --no-pager -o cat; exit $rc", shq(j.UnitName()+".service"))
 	return "run0 --background= sh -c " + shq(inner)
 }
 
-// viaService is shell that runs `quarkos-control <sub...>` as a service that is handed the decrypted keys of the job, with the terminal attached (so a listing can
-// go to a pager and a restore can print). run0 asks for the password.
+// viaService is shell that runs `quarkos-control <sub...>` as a service that is handed the
+// decrypted keys of the job, with the terminal attached (so a listing can go to a pager and a
+// restore can print). run0 asks for the password.
 func (j BackupJob) viaService(self, user string, sub ...string) string {
 	var q []string
 	for _, a := range sub {
@@ -558,7 +582,8 @@ func (j BackupJob) SnapshotsScript(self, user string) string {
 	return j.viaService(self, user, "backup", "snapshots", j.ID)
 }
 
-// RemoveLegacyUserUnits stops and deletes the user timer and service that an earlier version made for the job (the schedule is a system timer now).
+// RemoveLegacyUserUnits stops and deletes the user timer and service that an earlier version made
+// for the job (the schedule is a system timer now).
 func RemoveLegacyUserUnits(j BackupJob) {
 	_, _ = run("systemctl", "--user", "disable", "--now", j.UnitName()+".timer")
 	base := os.Getenv("XDG_CONFIG_HOME")
@@ -582,7 +607,8 @@ type Schedule struct {
 	Result  string    `json:"result"` // success, exit-code, ... ("" never ran)
 }
 
-// ParseSchedule reads `systemctl --user show` of the timer and the service (key=value lines of both, concatenated).
+// ParseSchedule reads `systemctl --user show` of the timer and the service (key=value lines of
+// both, concatenated).
 func ParseSchedule(timer, service string) Schedule {
 	var s Schedule
 	us := func(v string) time.Time {

@@ -99,7 +99,8 @@ func (t *updTab) tick() tea.Cmd {
 	return tea.Tick(30*time.Second, func(time.Time) tea.Msg { return updTickMsg{gen} })
 }
 
-// runInTerminal runs a user command with the interface suspended, so its output and questions are visible, and waits for Enter.
+// runInTerminal runs a user command with the interface suspended, so its output and questions are
+// visible, and waits for Enter.
 func runInTerminal(script string) tea.Cmd {
 	c := exec.Command("sh", "-c", script+`; echo; printf 'Press Enter to go back to quarkos-control... '; read _`)
 	return tea.ExecProcess(c, func(err error) tea.Msg { return updUserDoneMsg{err} })

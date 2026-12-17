@@ -1,10 +1,12 @@
 #!/bin/bash
-# installer/build-iso.sh: builds the quarkos installer ISO: a small live environment (live/Containerfile) with quarkos-install, and the quarkos image carried
-# unpacked on the medium as the payload that is installed.
+# installer/build-iso.sh: builds the quarkos installer ISO: a small live environment
+# (live/Containerfile) with quarkos-install, and the quarkos image carried unpacked on the medium as
+# the payload that is installed.
 #   installer/build-iso.sh <quarkos-VERSION.oci.tar> [output.iso]
 # Env: PODMAN (default "sudo podman"), WORK (scratch, default /var/tmp/quarkos-isowork), OUTDIR (where the ISO is written, default the current folder).
-# Boots on UEFI only, with Secure Boot: Fedora's signed shim and GRUB, and the signed Fedora kernel of the live root. Written to a stick with dd it boots too
-# (the ISO carries a GPT with the EFI partition).
+# Boots on UEFI only, with Secure Boot: Fedora's signed shim and GRUB, and the signed Fedora kernel
+# of the live root. Written to a stick with dd it boots too (the ISO carries a GPT with the EFI
+# partition).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ARCHIVE="$(readlink -f "${1:?usage: build-iso.sh <image.oci.tar> [output.iso]}")"
@@ -36,10 +38,12 @@ efi="$WORK/livefs/boot/efi/EFI/fedora"
 sudo -n cp "$efi/shimx64.efi" "$WORK/efi/EFI/BOOT/BOOTX64.EFI"
 sudo -n cp "$efi/grubx64.efi" "$efi/mmx64.efi" "$WORK/efi/EFI/BOOT/"
 sudo -n chmod 644 "$WORK"/efi/EFI/BOOT/*
-# the payload: an oci-archive is a tarred OCI layout, unpacked here so the installer reads the blobs in place from the medium
+# the payload: an oci-archive is a tarred OCI layout, unpacked here so the installer reads the blobs
+# in place from the medium
 tar -xf "$ARCHIVE" -C "$WORK/stage/quarkos-oci"
 
-# the quarkos console palette (same colours as the installed system) and what the live root needs on its command line
+# the quarkos console palette (same colours as the installed system) and what the live root needs on
+# its command line
 CMDLINE="root=live:CDLABEL=$LABEL rd.live.image rd.overlay ro quiet loglevel=3 rd.udev.log_level=3 systemd.show_status=false rd.systemd.show_status=false consoleblank=0 enforcing=0 systemd.firstboot=off vconsole.font=latarcyrheb-sun32 vt.default_red=20,233,153,225,131,198,123,207,143,255,175,248,149,225,148,237 vt.default_grn=18,121,183,183,176,147,192,198,134,149,210,211,202,172,218,228 vt.default_blu=15,112,117,103,215,171,187,182,120,146,132,128,248,196,213,211"
 cat > "$WORK/efi/EFI/BOOT/grub.cfg" <<GRUB
 set default=0
@@ -72,7 +76,8 @@ $T sh -c "
     -appended_part_as_gpt -append_partition 2 0xef /work/efiboot.img \
     -e --interval:appended_partition_2:all:: -no-emul-boot -isohybrid-gpt-basdat /work/stage
 "
-# named after the image it carries: quarkos-<version>.oci.tar gives quarkos-installer-<version>.iso (a name that does not follow that shape keeps a hash of the ISO)
+# named after the image it carries: quarkos-<version>.oci.tar gives quarkos-installer-<version>.iso
+# (a name that does not follow that shape keeps a hash of the ISO)
 ver="$(basename "$ARCHIVE")"; ver="${ver#quarkos-}"; ver="${ver%.oci.tar}"
 case "$(basename "$ARCHIVE")" in quarkos-?*.oci.tar) ;; *) ver="$(sha256sum "$WORK/out.iso" | cut -c1-8)" ;; esac
 out="$OUTDIR/quarkos-installer-$ver.iso"

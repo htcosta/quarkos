@@ -77,8 +77,8 @@ func ParseEtcDrift(text string) EtcDrift {
 	return d
 }
 
-// EtcDriftAcceptCommand is the command that takes the present state of /etc as the new baseline; it asks for the administrator password (run0), so it
-// is run with the interface suspended.
+// EtcDriftAcceptCommand is the command that takes the present state of /etc as the new baseline; it
+// asks for the administrator password (run0), so it is run with the interface suspended.
 func EtcDriftAcceptCommand() *exec.Cmd {
 	return exec.Command("run0", "--background=", "/usr/bin/quarkos-etc-drift", "accept")
 }

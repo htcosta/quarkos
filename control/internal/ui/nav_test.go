@@ -18,7 +18,8 @@ func sized(name string, w, h int) *App {
 	return a
 }
 
-// Option C: there is no list of sections. The dashboard is home, Enter on a tile opens a section, Esc comes back to the same tile.
+// Option C: there is no list of sections. The dashboard is home, Enter on a tile opens a section,
+// Esc comes back to the same tile.
 func TestEscGoesHomeToTheSameTile(t *testing.T) {
 	a := sized("", 120, 30)
 	d := a.secs[0].t.(*dashboard)
@@ -216,7 +217,8 @@ func TestNoBigHeaderAndNoLogo(t *testing.T) {
 	}
 }
 
-// On a small window every tile is still visible: they turn compact (one line each) instead of being cut off.
+// On a small window every tile is still visible: they turn compact (one line each) instead of being
+// cut off.
 func TestDashboardShowsEveryTileInASmallWindow(t *testing.T) {
 	v := sized("", 108, 29).View()
 	for _, name := range []string{"CPU", "Memory", "Disk", "Power", "Wi-Fi", "Traffic", "Firewall", "Updates", "Security", "SELinux", "Logs", "Backup", "Devices"} {

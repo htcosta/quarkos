@@ -1,21 +1,29 @@
 #!/bin/sh
-# quarkos-wallpaper: chooses the one wallpaper that the desktop, the lock screen and the login screen all show.
+# quarkos-wallpaper: chooses the one wallpaper that the desktop, the lock screen and the login
+# screen all show.
 #
 #   quarkos-wallpaper              the current one and the list (same as: list)
 #   quarkos-wallpaper list         the wallpapers in the image, the current one marked with *
 #   quarkos-wallpaper current      only the name of the current one
-#   quarkos-wallpaper set NAME     use NAME everywhere (asks for the administrator password, run0: it is one setting for the whole machine)
+#   quarkos-wallpaper set NAME     use NAME everywhere (asks for the administrator password, run0:
+#     it is one setting for the whole machine)
 #
-# Every wallpaper is a pair of pictures in /usr/share/backgrounds/quarkos: NAME-dark.png and NAME-light.png (made from the SVGs in
-# /usr/share/quarkos/wallpapers when the image is built). The choice is two links in /etc/quarkos/background:
-#   dark.png  -> NAME-dark.png     used by sway in the dark theme, by the lock screen in the dark theme, and ALWAYS by the login screen
+# Every wallpaper is a pair of pictures in /usr/share/backgrounds/quarkos: NAME-dark.png and
+# NAME-light.png (made from the SVGs in
+# /usr/share/quarkos/wallpapers when the image is built). The choice is two links in
+# /etc/quarkos/background:
+#   dark.png  -> NAME-dark.png     used by sway in the dark theme, by the lock screen in the dark
+#     theme, and ALWAYS by the login screen
 #   light.png -> NAME-light.png    used by sway and the lock screen in the light theme
-# Nothing else names a wallpaper file: sway (sway-colors-*.conf), gtklock (gtklock-*.css) and the greeter (greeter.css) all read those two links, so they
-# cannot drift apart, and the theme switch changes the picture by itself because each theme reads its own link. /etc is kept over image updates, so the
-# choice stays. The running desktop is told to show the new picture at once; the lock and login screens read it the next time they appear.
+# Nothing else names a wallpaper file: sway (sway-colors-*.conf), gtklock (gtklock-*.css) and the
+# greeter (greeter.css) all read those two links, so they cannot drift apart, and the theme switch
+# changes the picture by itself because each theme reads its own link. /etc is kept over image
+# updates, so the choice stays. The running desktop is told to show the new picture at once; the
+# lock and login screens read it the next time they appear.
 set -eu
 
-# (the two variables can be overridden to try the script in a scratch folder: QUARKOS_WALLPAPER_DIR, QUARKOS_WALLPAPER_LINKS)
+# (the two variables can be overridden to try the script in a scratch folder: QUARKOS_WALLPAPER_DIR,
+# QUARKOS_WALLPAPER_LINKS)
 DIR=${QUARKOS_WALLPAPER_DIR:-/usr/share/backgrounds/quarkos}
 LINKS=${QUARKOS_WALLPAPER_LINKS:-/etc/quarkos/background}
 
@@ -52,9 +60,11 @@ case "${1:-list}" in
         else
             "$0" _link "$name"
         fi
-        # The running desktop: sway only reads the link when it loads its configuration, so tell it to show the new picture.
+        # The running desktop: sway only reads the link when it loads its configuration, so tell it
+        # to show the new picture.
         if [ -n "${SWAYSOCK:-}" ] && command -v swaymsg > /dev/null 2>&1; then
-            # the same rule as quarkos-theme-switch: only 'prefer-dark' is the dark theme (the light theme is the scheme 'default', which has no "light" in it)
+            # the same rule as quarkos-theme-switch: only 'prefer-dark' is the dark theme (the light
+            # theme is the scheme 'default', which has no "light" in it)
             case "$(gsettings get org.gnome.desktop.interface color-scheme 2> /dev/null)" in
                 *prefer-dark*) mode=dark ;;
                 *) mode=light ;;

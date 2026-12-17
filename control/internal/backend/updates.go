@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// The Updates section: the quarkos image (what quarkos-os-status.timer found out as root and wrote down) and the mise tools of the
-// person at the keyboard.
+// The Updates section: the quarkos image (what quarkos-os-status.timer found out as root and wrote
+// down) and the mise tools of the person at the keyboard.
 
 // OSStatusFile is overridable for tests.
 var OSStatusFile = "/var/lib/quarkos/os-status"
@@ -21,7 +21,8 @@ type OSStatus struct {
 	Image   string    `json:"image"`
 	Version string    `json:"version"`
 	Built   string    `json:"built"`
-	// Staging: quarkos-os-status downloads a newer image by itself (stage=on) and keeps it staged until the next restart.
+	// Staging: quarkos-os-status downloads a newer image by itself (stage=on) and keeps it staged
+	// until the next restart.
 	StagedVersion string `json:"staged_version"`
 	Stage         string `json:"stage"`      // on or off (/etc/quarkos/updates.conf)
 	StageNote     string `json:"stage_note"` // "", metered (not downloaded on a metered connection) or failed
@@ -66,8 +67,9 @@ func ReadOSStatus() (OSStatus, bool) {
 	return ParseOSStatus(string(b)), true
 }
 
-// MiseTool is one tool of the global list whose installed version is behind, or which is not installed at all (Missing). mise already compares with the newest
-// release that is old enough for minimum_release_age (7 days), so a newer release that is younger does not show up here.
+// MiseTool is one tool of the global list whose installed version is behind, or which is not
+// installed at all (Missing). mise already compares with the newest release that is old enough for
+// minimum_release_age (7 days), so a newer release that is younger does not show up here.
 type MiseTool struct {
 	Name      string `json:"name"`
 	Current   string `json:"current"`
@@ -102,7 +104,8 @@ func ParseMiseOutdated(js string) ([]MiseTool, error) {
 func MiseOutdated() ([]MiseTool, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	// from the home folder: mise answers for the config of the folder it is in, and this is about the global one
+	// from the home folder: mise answers for the config of the folder it is in, and this is about the
+	// global one
 	out, err := Run(ctx, "", "sh", "-c", `cd "$HOME" && exec mise outdated --json --no-header`)
 	if err != nil && strings.TrimSpace(out) == "" {
 		return nil, err

@@ -6,15 +6,17 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// actionItem is one line of an actions list: the key it stands for (the key the page already has for that action), what it does, and whether it destroys something.
+// actionItem is one line of an actions list: the key it stands for (the key the page already has
+// for that action), what it does, and whether it destroys something.
 type actionItem struct {
 	key    string // "enter", "d", "+" ...
 	label  string
 	danger bool
 }
 
-// actionMenu is the list that m opens on a row: every action of the row with its letter, so the letters are learned by seeing them and still work without the
-// list. Choosing a line presses that key on the page, which keeps one implementation for each action.
+// actionMenu is the list that m opens on a row: every action of the row with its letter, so the
+// letters are learned by seeing them and still work without the list. Choosing a line presses that
+// key on the page, which keeps one implementation for each action.
 type actionMenu struct {
 	title string
 	items []actionItem
@@ -36,7 +38,8 @@ func press(k string) tea.KeyMsg {
 	return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}
 }
 
-// handle moves in the list. done is true when the list closes; run is the key to press on the page (empty when the list was only closed).
+// handle moves in the list. done is true when the list closes; run is the key to press on the page
+// (empty when the list was only closed).
 func (m *actionMenu) handle(k string) (done bool, run string) {
 	switch {
 	case k == "esc" || (k == "m" && !m.has("m")):
@@ -68,8 +71,10 @@ func (m *actionMenu) has(key string) bool {
 	return false
 }
 
-// actioner is a page that has a list of actions for what is selected. The program opens it with m (or the key the page names with ActionsKey, when the page needs m
-// itself), draws it over the page, and presses the chosen key on the page: the list is only a way to see and reach the keys the page already has.
+// actioner is a page that has a list of actions for what is selected. The program opens it with m
+// (or the key the page names with ActionsKey, when the page needs m itself), draws it over the
+// page, and presses the chosen key on the page: the list is only a way to see and reach the keys
+// the page already has.
 type actioner interface {
 	Actions() *actionMenu
 }
@@ -111,8 +116,9 @@ func (m *actionMenu) view(w int) (string, int, int) {
 	return panel(strings.TrimSpace(m.title), "", strings.Join(rows, "\n"), bw, bh, true), bw, bh
 }
 
-// The lists of actions of the pages. Each lists the keys the page already has, for what is selected now, in the order of how often they are used; a line in red
-// deletes or is hard to undo (the page asks again before it does it).
+// The lists of actions of the pages. Each lists the keys the page already has, for what is selected
+// now, in the order of how often they are used; a line in red deletes or is hard to undo (the page
+// asks again before it does it).
 
 func (t *fwTab) Actions() *actionMenu {
 	items := []actionItem{{"a", "Add a rule…", false}}
@@ -219,7 +225,8 @@ func (t *hwTab) Actions() *actionMenu {
 	return newActionMenu("Hardware", actionItem{"r", "Refresh", false})
 }
 
-// ActionsKey: the Displays page uses m for the resolution, so its list opens with Enter (which only repeated e).
+// ActionsKey: the Displays page uses m for the resolution, so its list opens with Enter (which only
+// repeated e).
 func (t *screensTab) ActionsKey() string { return "enter" }
 
 func (t *screensTab) Actions() *actionMenu {

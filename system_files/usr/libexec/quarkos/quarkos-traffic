@@ -1,9 +1,14 @@
 #!/bin/bash
-# quarkos-traffic: the collector behind the Traffic section of quarkos-control (quarkos-traffic.service, started by the person, never by default).
-# It does two things as root, because only root can see every program's sockets and ask systemd-resolved for its queries:
-#   - every 2 seconds: `ss -tunapi` into /run/quarkos-traffic/ss.txt (every connection with its program and its byte counters)
-#   - the questions systemd-resolved is asked, from `resolvectl monitor`, into /run/quarkos-traffic/dns.log (a unix time, a tab, the line)
-# Both files are world readable and live in memory (/run): they are gone after a restart. Nothing is captured from the wire and no packet is read.
+# quarkos-traffic: the collector behind the Traffic section of quarkos-control
+# (quarkos-traffic.service, started by the person, never by default).
+# It does two things as root, because only root can see every program's sockets and ask
+# systemd-resolved for its queries:
+#   - every 2 seconds: `ss -tunapi` into /run/quarkos-traffic/ss.txt (every connection with its
+#     program and its byte counters)
+#   - the questions systemd-resolved is asked, from `resolvectl monitor`, into
+#     /run/quarkos-traffic/dns.log (a unix time, a tab, the line)
+# Both files are world readable and live in memory (/run): they are gone after a restart. Nothing is
+# captured from the wire and no packet is read.
 set -u
 D=/run/quarkos-traffic
 LOG="${D}/dns.log"
@@ -34,6 +39,7 @@ dns_questions() {
 
 snapshots &
 dns_questions &
-# systemctl stop sends TERM: stop the two loops and leave with status 0, so the unit ends "inactive", not "failed"
+# systemctl stop sends TERM: stop the two loops and leave with status 0, so the unit ends
+# "inactive", not "failed"
 trap 'kill $(jobs -p) 2> /dev/null; exit 0' EXIT TERM INT
 wait

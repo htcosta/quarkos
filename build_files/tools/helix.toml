@@ -1,6 +1,7 @@
-# Helix: the editor (https://helix-editor.com). The tags have no "v". The archive holds the program and its runtime folder (grammars, queries, themes), so the
-# helix-parsers package is not needed. The program finds the runtime folder next to itself, so both go to /usr/lib64/helix (the place Fedora's package used, which
-# the quarkos Helix config names) and /usr/bin/hx is a link to it.
+# Helix: the editor (https://helix-editor.com). The tags have no "v". The archive holds the program
+# and its runtime folder (grammars, queries, themes), so the helix-parsers package is not needed.
+# The program finds the runtime folder next to itself, so both go to /usr/lib64/helix (the place
+# Fedora's package used, which the quarkos Helix config names) and /usr/bin/hx is a link to it.
 # Checked: GitHub's recorded SHA-256 only (the project publishes nothing else).
 name = "helix"
 repo = "helix-editor/helix"

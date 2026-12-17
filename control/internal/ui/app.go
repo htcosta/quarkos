@@ -11,8 +11,8 @@ import (
 	"quarkos/control/internal/backend"
 )
 
-// section is one screen of quarkos-control: a name (the command-line word and what ":" matches), the group it sits in on the left,
-// and the tab that draws it.
+// section is one screen of quarkos-control: a name (the command-line word and what ":" matches),
+// the group it sits in on the left, and the tab that draws it.
 type section struct {
 	name    string
 	group   string
@@ -25,8 +25,9 @@ var groupOrder = []string{"", "connect", "devices", "security", "system"}
 
 type clearStatusMsg struct{ id int }
 
-// App is the whole of quarkos-control. There is no list of sections on the screen: the dashboard is the home level, a tile opens its section (Enter), the palette
-// (:) goes to any section, [ and ] step through them, and Esc from a page comes back to the dashboard.
+// App is the whole of quarkos-control. There is no list of sections on the screen: the dashboard is
+// the home level, a tile opens its section (Enter), the palette (:) goes to any section, [ and ]
+// step through them, and Esc from a page comes back to the dashboard.
 type App struct {
 	secs      []section
 	active    int
@@ -45,7 +46,8 @@ const (
 	minW, minH = 40, 12
 )
 
-// New builds quarkos-control with the section of the given name selected (empty or unknown: the dashboard).
+// New builds quarkos-control with the section of the given name selected (empty or unknown: the
+// dashboard).
 func New(start string) *App {
 	a := &App{host: backend.ReadHost()}
 	a.secs = []section{
@@ -159,7 +161,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if f, ok := msg.(focusMsg); ok { // the start-up focus is for the section that starts selected only
 		return a, a.forward(f)
 	}
-	// everything else (results of commands, ticks) goes to every section; each ignores what is not its own
+	// everything else (results of commands, ticks) goes to every section; each ignores what is not its
+	// own
 	var cmds []tea.Cmd
 	for i := range a.secs {
 		var c tea.Cmd
@@ -266,10 +269,12 @@ func (a *App) home() tea.Cmd {
 	return c
 }
 
-// attention are the sections whose state says that something needs looking at, and that the top line and "!" point to.
+// attention are the sections whose state says that something needs looking at, and that the top
+// line and "!" point to.
 var attention = map[string]bool{"security": true, "selinux": true, "logs": true, "backup": true, "updates": true, "hardware": true, "firewall": true}
 
-// alert is the word for a section that needs looking at ("Logs 2 fatal"), in the colour of its badge; ok is false when everything is fine.
+// alert is the word for a section that needs looking at ("Logs 2 fatal"), in the colour of its
+// badge; ok is false when everything is fine.
 func (a *App) alert(i int) (string, lipgloss.Style, bool) {
 	s := a.secs[i]
 	if !attention[s.name] {
@@ -289,7 +294,8 @@ func (a *App) alert(i int) (string, lipgloss.Style, bool) {
 	return s.t.Title() + " " + text, st, true
 }
 
-// nextAlert goes to the next section after the current one that has something to look at, round the list; a status line says so when there is none.
+// nextAlert goes to the next section after the current one that has something to look at, round the
+// list; a status line says so when there is none.
 func (a *App) nextAlert() tea.Cmd {
 	for n := 1; n < len(a.secs); n++ {
 		i := (a.active + n) % len(a.secs)
@@ -330,10 +336,12 @@ func (a *App) mouse(m tea.MouseMsg) tea.Cmd {
 	return nil
 }
 
-// selfPaneled sections draw their own panels; the others get one panel with their name as the title.
+// selfPaneled sections draw their own panels; the others get one panel with their name as the
+// title.
 type selfPaneled interface{ SelfPaneled() bool }
 
-// badger sections show one word of state: in the palette and, for the ones that need looking at, on the top line.
+// badger sections show one word of state: in the palette and, for the ones that need looking at, on
+// the top line.
 type badger interface {
 	Badge() (string, lipgloss.Style)
 }
@@ -360,8 +368,9 @@ func (a *App) View() string {
 	return a.topLine() + "\n" + body + "\n" + a.footer()
 }
 
-// topLine is the one line above the page. Left: where you are (on the dashboard the machine, the person and the uptime; on a page the way here, then what
-// needs looking at in the other sections). Right, fully aligned: that the numbers are live, and the program.
+// topLine is the one line above the page. Left: where you are (on the dashboard the machine, the
+// person and the uptime; on a page the way here, then what needs looking at in the other sections).
+// Right, fully aligned: that the numbers are live, and the program.
 func (a *App) topLine() string {
 	right := styGood.Render("●") + styMuted.Render(" live") + "  " + styAccent.Bold(true).Render("quarkos-control")
 	var left string
@@ -393,7 +402,8 @@ func (a *App) topLine() string {
 	return left + strings.Repeat(" ", max(1, a.w-lipgloss.Width(left)-lipgloss.Width(right))) + right
 }
 
-// usesLeft is true for a section that needs the Left key itself (a value that goes down, a column to the left): ← and → do not move between its panels.
+// usesLeft is true for a section that needs the Left key itself (a value that goes down, a column
+// to the left): ← and → do not move between its panels.
 func usesLeft(t tab) bool {
 	l, ok := t.(interface{ UsesLeft() bool })
 	return ok && l.UsesLeft()
@@ -414,8 +424,9 @@ func (a *App) bodyPanel(w, h int) string {
 	return panel(t.Title(), "", t.View(w-4, h-2), w, h, true)
 }
 
-// footer has two zones. Left: the keys of this page, most used first; when the window is too narrow the last ones go and "? more" takes their place, so the line
-// is never cut in the middle of a word. Right, the same on every page: how to leave, the key list, go to, quit.
+// footer has two zones. Left: the keys of this page, most used first; when the window is too narrow
+// the last ones go and "? more" takes their place, so the line is never cut in the middle of a
+// word. Right, the same on every page: how to leave, the key list, go to, quit.
 func (a *App) footer() string {
 	if a.statusTxt != "" {
 		if a.statusErr {
@@ -495,8 +506,9 @@ func placeBox(body, box string, bw, bh, w, h int) string {
 	return strings.Join(lines, "\n")
 }
 
-// palette is the ":" box: type a few letters of a section, enter goes there. Every section is in it with its word of state, so what the list of sections
-// used to show (2 fatal, 6 denials) is still readable in one place.
+// palette is the ":" box: type a few letters of a section, enter goes there. Every section is in it
+// with its word of state, so what the list of sections used to show (2 fatal, 6 denials) is still
+// readable in one place.
 type palette struct {
 	in   textinput.Model
 	secs []section
@@ -558,7 +570,8 @@ func (a *App) palKey(m tea.KeyMsg) tea.Cmd {
 	return c
 }
 
-// overlay draws the palette in the middle of the body: the sections in their groups, each with its word of state, and the group names only while nothing is typed.
+// overlay draws the palette in the middle of the body: the sections in their groups, each with its
+// word of state, and the group names only while nothing is typed.
 func (p *palette) overlay(body string, w, h int) string {
 	ms := p.matches()
 	bw := min(56, w-4)

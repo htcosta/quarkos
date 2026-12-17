@@ -1,6 +1,7 @@
 #!/bin/bash
-# Tests of the shell scripts in system_files (run: mise run script-test). Each script is run against fake programs and fake folders, nothing on the machine
-# is touched. A failed check prints FAIL and the exit status is 1.
+# Tests of the shell scripts in system_files (run: mise run script-test). Each script is run against
+# fake programs and fake folders, nothing on the machine is touched. A failed check prints FAIL and
+# the exit status is 1.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 SF="$PWD/system_files"
@@ -165,7 +166,8 @@ check "notify: a notification that failed is tried again later" [ "$(cat "${N}/s
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
-# quarkos-osd: the volume, microphone and brightness keys, with a fake wpctl, brightnessctl and notify-send
+# quarkos-osd: the volume, microphone and brightness keys, with a fake wpctl, brightnessctl and
+# notify-send
 W="${T}/osd"
 mkdir -p "${W}"
 cat > "${W}/wpctl" << 'X'
@@ -339,7 +341,8 @@ check "wifi: the first connection after none is told" [ "$(wcount)" = 1 ]
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
-# quarkos-motd: the lines of the box are as long as its longest text line, and the hints have no arrow
+# quarkos-motd: the lines of the box are as long as its longest text line, and the hints have no
+# arrow
 M="${T}/motd"
 mkdir -p "${M}"
 cat > "${M}/state" << 'X'

@@ -308,7 +308,8 @@ func (t *wifiTab) savedKey(k string) (tab, tea.Cmd) {
 	return t, nil
 }
 
-// Actions lists what can be done with the selected row: the same keys the page has, with their names.
+// Actions lists what can be done with the selected row: the same keys the page has, with their
+// names.
 func (t *wifiTab) Actions() *actionMenu {
 	if t.focus == 1 {
 		if len(t.saved) == 0 {

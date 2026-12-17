@@ -12,10 +12,12 @@ import (
 	"strings"
 )
 
-// The Firewall section. quarkos has one nftables table ("inet quarkos") whose input chain drops everything that is not allowed; its base
-// rules are in /etc/nftables/quarkos.nft and include every file of /etc/nftables/user.d/. A rule you add here is one such file: a line
-// of JSON in a comment (what you chose, in your words) and the nftables lines made from it. Pausing comments the lines out and keeps the
-// file; removing deletes it. Every change is checked with `nft -c` before anything is loaded, and nothing outgoing is ever filtered.
+// The Firewall section. quarkos has one nftables table ("inet quarkos") whose input chain drops
+// everything that is not allowed; its base rules are in /etc/nftables/quarkos.nft and include every
+// file of /etc/nftables/user.d/. A rule you add here is one such file: a line of JSON in a comment
+// (what you chose, in your words) and the nftables lines made from it. Pausing comments the lines
+// out and keeps the file; removing deletes it. Every change is checked with `nft -c` before
+// anything is loaded, and nothing outgoing is ever filtered.
 
 const (
 	UserRulesDir = "/etc/nftables/user.d"
@@ -158,7 +160,8 @@ func ParseRule(id, content string) (Rule, bool) {
 // RulesDir is overridable for tests.
 var RulesDir = UserRulesDir
 
-// ListRules returns our rules (oldest first) and the names of other files in the folder, which are left alone.
+// ListRules returns our rules (oldest first) and the names of other files in the folder, which are
+// left alone.
 func ListRules() (rules []Rule, foreign []string) {
 	ents, _ := os.ReadDir(RulesDir)
 	for _, e := range ents {
@@ -202,7 +205,8 @@ func NewRuleID(existing []Rule, name string) string {
 
 func rulePath(id string) string { return filepath.Join(UserRulesDir, id+".nft") }
 
-// checkAndReload is the end of every firewall change: ask nft to check the whole configuration, undo with undo if it refuses, else load it.
+// checkAndReload is the end of every firewall change: ask nft to check the whole configuration,
+// undo with undo if it refuses, else load it.
 func checkAndReload(undo string) string {
 	return fmt.Sprintf("if ! nft -c -f %s; then\n%sexit 1\nfi\nsystemctl reload nftables.service\n", shq(NftMain), undo)
 }

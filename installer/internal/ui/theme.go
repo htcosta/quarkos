@@ -6,8 +6,9 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// The look follows the terminal: text and the semantic colours are the terminal's own palette (on the console the kernel command line carries the
-// quarkos palette), and only the accent is fixed: the clay of the quarkos design. Symbols are plain ASCII so the Linux console font has them all.
+// The look follows the terminal: text and the semantic colours are the terminal's own palette (on
+// the console the kernel command line carries the quarkos palette), and only the accent is fixed:
+// the clay of the quarkos design. Symbols are plain ASCII so the Linux console font has them all.
 var (
 	accent = lipgloss.Color("#E88855")
 	muted  = lipgloss.Color("8")

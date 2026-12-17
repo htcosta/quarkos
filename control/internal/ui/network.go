@@ -470,7 +470,8 @@ func (t *netTab) finishEdit() (tab, tea.Cmd) {
 	return t, nil
 }
 
-// apply: in the connection form it changes the connection (and asks to keep it); elsewhere it gathers every system change that is staged.
+// apply: in the connection form it changes the connection (and asks to keep it); elsewhere it
+// gathers every system change that is staged.
 func (t *netTab) apply() (tab, tea.Cmd) {
 	if t.focus == npEdit {
 		c, ok := t.selected()
@@ -733,5 +734,6 @@ func (t *netTab) View(w, h int) string {
 	return top + "\n" + bot
 }
 
-// UsesLeft: this page keeps the Left key for its own values, so Esc takes the focus to the list of sections.
+// UsesLeft: this page keeps the Left key for its own values, so Esc takes the focus to the list of
+// sections.
 func (t *netTab) UsesLeft() bool { return true }

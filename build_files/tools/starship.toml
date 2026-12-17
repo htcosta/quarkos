@@ -1,4 +1,5 @@
-# starship: the prompt (https://starship.rs). The musl build is static. Replaces the hand-pinned download in build.sh.
+# starship: the prompt (https://starship.rs). The musl build is static. Replaces the hand-pinned
+# download in build.sh.
 # Checked: the .sha256 file of the same release, and GitHub's recorded SHA-256. Not signed.
 name = "starship"
 repo = "starship/starship"

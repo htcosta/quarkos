@@ -1,6 +1,7 @@
-// Package backend wraps the tools the system already uses (NetworkManager, BlueZ, sway, power-profiles-daemon, WirePlumber) and
-// parses their output. Nothing here talks to a daemon directly: the tools stay the single source of truth, so what quarkos-control shows and
-// what a script or another tool does can never disagree.
+// Package backend wraps the tools the system already uses (NetworkManager, BlueZ, sway,
+// power-profiles-daemon, WirePlumber) and parses their output. Nothing here talks to a daemon
+// directly: the tools stay the single source of truth, so what quarkos-control shows and what a
+// script or another tool does can never disagree.
 package backend
 
 import (
@@ -13,8 +14,9 @@ import (
 	"time"
 )
 
-// Run executes a command and returns its standard output. It is a variable so tests can replace it. On failure the error text is the
-// command's own message (stderr, or stdout when stderr is empty), not just "exit status 1".
+// Run executes a command and returns its standard output. It is a variable so tests can replace it.
+// On failure the error text is the command's own message (stderr, or stdout when stderr is empty),
+// not just "exit status 1".
 var Run = func(ctx context.Context, stdin, name string, args ...string) (string, error) {
 	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
 		var cancel context.CancelFunc
@@ -54,10 +56,12 @@ func firstLine(s string) string {
 	return s
 }
 
-// RunLines runs a command and hands each line of its standard output to fn as it arrives, keeping none of it: the journal can answer with hundreds of thousands of
-// lines (a Bluetooth controller that fails every few milliseconds did), and holding them all took 400 MB. A line longer than a megabyte is skipped. It is a
-// variable so tests can replace it. The error is the command's own message, as for Run; a command that exits with a status after printing is not an error here
-// when the caller says so with ok.
+// RunLines runs a command and hands each line of its standard output to fn as it arrives, keeping
+// none of it: the journal can answer with hundreds of thousands of lines (a Bluetooth controller
+// that fails every few milliseconds did), and holding them all took 400 MB. A line longer than a
+// megabyte is skipped. It is a variable so tests can replace it. The error is the command's own
+// message, as for Run; a command that exits with a status after printing is not an error here when
+// the caller says so with ok.
 var RunLines = func(ctx context.Context, name string, args []string, fn func(line []byte)) error {
 	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
 		var cancel context.CancelFunc

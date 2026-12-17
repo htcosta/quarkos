@@ -25,8 +25,9 @@ type Audio struct {
 
 var audioLine = regexp.MustCompile(`^[\s│├└─]*(\*)?\s*(\d+)\.\s+(.+?)\s+\[vol: ([0-9.]+)( MUTED)?\]\s*$`)
 
-// ParseAudio reads the Sinks and Sources of the Audio section of `wpctl status`. Everything else (devices, filters, streams, video)
-// is ignored, and so are the "Sink endpoints"-style subsections of older versions.
+// ParseAudio reads the Sinks and Sources of the Audio section of `wpctl status`. Everything else
+// (devices, filters, streams, video) is ignored, and so are the "Sink endpoints"-style subsections
+// of older versions.
 func ParseAudio(out string) Audio {
 	var a Audio
 	inAudio := false
@@ -83,8 +84,8 @@ func ReadAudio() (Audio, error) {
 	return ParseAudio(out), nil
 }
 
-// SetDefaultAudio makes the node the default output/input and remembers its name; WirePlumber also keeps the choice itself and
-// switches back to it whenever that device reappears.
+// SetDefaultAudio makes the node the default output/input and remembers its name; WirePlumber also
+// keeps the choice itself and switches back to it whenever that device reappears.
 func SetDefaultAudio(n AudioNode, sink bool) error {
 	if _, err := run("wpctl", "set-default", strconv.Itoa(n.ID)); err != nil {
 		return err
@@ -113,8 +114,9 @@ func ToggleMute(id int) error {
 	return err
 }
 
-// Apply puts back what quarkos-control remembers if the system does not have it: the power profile, and the sound devices by name when they
-// are present. It returns what it changed, one line each. Screens are not here: sway applies them from the include file itself.
+// Apply puts back what quarkos-control remembers if the system does not have it: the power profile,
+// and the sound devices by name when they are present. It returns what it changed, one line each.
+// Screens are not here: sway applies them from the include file itself.
 func Apply() ([]string, error) {
 	st := LoadState()
 	var done []string

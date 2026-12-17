@@ -10,21 +10,25 @@ import (
 	"time"
 )
 
-// DDC/CI: the brightness of an external monitor, set over the DDC wires of its cable (VCP feature 0x10, "luminance"). A laptop panel has a backlight
-// that brightnessctl drives; a monitor has none, it listens on the I2C bus that the graphics driver exposes for the connector.
+// DDC/CI: the brightness of an external monitor, set over the DDC wires of its cable (VCP feature
+// 0x10, "luminance"). A laptop panel has a backlight that brightnessctl drives; a monitor has none,
+// it listens on the I2C bus that the graphics driver exposes for the connector.
 //
-// The bus is the file /dev/i2c-N, and the connector names it: /sys/class/drm/cardX-DP-1/ddc points at i2c-N. Opening it takes the udev rule
-// 60-quarkos-ddc.rules (the logged-in user gets access to the buses that belong to the graphics card and to nothing else).
+// The bus is the file /dev/i2c-N, and the connector names it: /sys/class/drm/cardX-DP-1/ddc points
+// at i2c-N. Opening it takes the udev rule 60-quarkos-ddc.rules (the logged-in user gets access to
+// the buses that belong to the graphics card and to nothing else).
 const (
 	i2cSlave      = 0x0703 // I2C_SLAVE ioctl
 	ddcAddr       = 0x37   // the address every DDC/CI monitor listens on
 	vcpBrightness = 0x10
 )
 
-// ErrNoDDC is returned when the connector has no I2C bus or the monitor does not answer: the monitor's own buttons are the only way then.
+// ErrNoDDC is returned when the connector has no I2C bus or the monitor does not answer: the
+// monitor's own buttons are the only way then.
 var ErrNoDDC = errors.New("this monitor does not answer on its DDC wires (DDC/CI may be off in its menu)")
 
-// ddcChecksum is the XOR of the seed (the destination or source address byte) and every byte of the message.
+// ddcChecksum is the XOR of the seed (the destination or source address byte) and every byte of the
+// message.
 func ddcChecksum(seed byte, b []byte) byte {
 	c := seed
 	for _, x := range b {
@@ -45,7 +49,8 @@ func ddcSetRequest(code byte, v uint16) []byte {
 	return append(m, ddcChecksum(0x6E, m))
 }
 
-// ddcParseReply reads the answer to a get request: 6E 88 02 result code type maxHi maxLo curHi curLo checksum.
+// ddcParseReply reads the answer to a get request: 6E 88 02 result code type maxHi maxLo curHi
+// curLo checksum.
 // A monitor that is not ready answers "6E 80 BE", a message with no data: the caller asks again.
 func ddcParseReply(code byte, r []byte) (cur, max int, ready bool, err error) {
 	if len(r) >= 3 && r[1] == 0x80 {
@@ -187,7 +192,8 @@ func SetDDCBrightness(connector string, percent int) error {
 	return nil
 }
 
-// StepDDCBrightness moves an external monitor's brightness by delta percent points and returns the new value.
+// StepDDCBrightness moves an external monitor's brightness by delta percent points and returns the
+// new value.
 func StepDDCBrightness(connector string, delta int) (int, error) {
 	cur, err := ReadDDCBrightness(connector)
 	if err != nil {

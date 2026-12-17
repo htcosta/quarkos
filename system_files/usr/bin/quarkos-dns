@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# quarkos-dns: shows or changes how this machine resolves names. Needs root for changes (run0 quarkos-dns <mode>); `quarkos-dns` alone shows the state.
-#   strict          (default) DNS over TLS to the servers in /usr/lib/systemd/resolved.conf.d/20-quarkos-dot.conf; if TLS does not work there is no DNS
+# quarkos-dns: shows or changes how this machine resolves names. Needs root for changes (run0
+# quarkos-dns <mode>); `quarkos-dns` alone shows the state.
+#   strict          (default) DNS over TLS to the servers in
+#     /usr/lib/systemd/resolved.conf.d/20-quarkos-dot.conf; if TLS does not work there is no DNS
 #   opportunistic   the same servers, TLS when possible, plain DNS to them when port 853 is blocked
-#   off             no DoT servers: the network's own DNS (DHCP) answers everything, plain; use it on a captive portal or when port 853 is blocked, then go back to strict
+#   off             no DoT servers: the network's own DNS (DHCP) answers everything, plain; use it
+#     on a captive portal or when port 853 is blocked, then go back to strict
 # Writes or removes /etc/systemd/resolved.conf.d/90-quarkos-mode.conf and restarts systemd-resolved.
 set -euo pipefail
 conf=/etc/systemd/resolved.conf.d/90-quarkos-mode.conf
@@ -22,7 +25,8 @@ case "${1:-status}" in
 esac
 
 [ "$(id -u)" = 0 ] || { echo "run it as root: run0 quarkos-dns $1" >&2; exit 1; }
-# files in /etc/systemd/resolved.conf.d must be readable by systemd-resolve (the login umask of this system is 027)
+# files in /etc/systemd/resolved.conf.d must be readable by systemd-resolve (the login umask of this
+# system is 027)
 umask 022
 mkdir -p /etc/systemd/resolved.conf.d
 chmod 755 /etc/systemd/resolved.conf.d

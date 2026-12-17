@@ -67,7 +67,8 @@ def build(scheme):
     ext_id = "".join(chr(ord("a") + int(c, 16)) for c in crx_id_bytes.hex())
     v = lambda k: g.val(scheme, k)
     colors = {
-        # tab strip and everything behind the tabs; the active tab, toolbar and bookmarks bar are the "window" ground, the address field is raised
+        # tab strip and everything behind the tabs; the active tab, toolbar and bookmarks bar are
+        # the "window" ground, the address field is raised
         "frame": rgb(v("canvas")), "frame_inactive": rgb(v("canvas")),
         "toolbar": rgb(v("window")),
         "tab_text": rgb(v("text")),

@@ -1,5 +1,6 @@
-// Package engine installs quarkos from an answers structure: it checks the machine and the answers, partitions the disk, encrypts it, installs the
-// image with bootc and configures the installed system. It never asks anything; the interface (or an answers file) has already done that.
+// Package engine installs quarkos from an answers structure: it checks the machine and the answers,
+// partitions the disk, encrypts it, installs the image with bootc and configures the installed
+// system. It never asks anything; the interface (or an answers file) has already done that.
 package engine
 
 import (
@@ -20,16 +21,19 @@ import (
 type Options struct {
 	DryRun     bool
 	SkipVerify bool // do not hash every blob of the image first (tests)
-	// SkipHostChecks leaves out the checks of the machine itself (root, UEFI, tools): tests run as a normal user on a machine that is not the target
+	// SkipHostChecks leaves out the checks of the machine itself (root, UEFI, tools): tests run as a
+	// normal user on a machine that is not the target
 	SkipHostChecks bool
-	// TestDisk is for installing onto a disk image (a loop device) on a machine that did not boot in UEFI mode; every other check stays
+	// TestDisk is for installing onto a disk image (a loop device) on a machine that did not boot in
+	// UEFI mode; every other check stays
 	TestDisk bool
 	WorkDir  string // where the target is mounted; default /run/quarkos-install
 	StoreDir string // where the scratch partition is mounted: podman's own storage location (default /var/lib/containers), so podman outside and inside the image agree
 	Zoneinfo string // default /usr/share/zoneinfo
 	KbdMap   string // default /usr/share/systemd/kbd-model-map
 	LogFile  string // default /run/quarkos-install.log
-	// Log gets every line of the installation log; Progress is told when a step starts (1-based) and how many there are.
+	// Log gets every line of the installation log; Progress is told when a step starts (1-based) and
+	// how many there are.
 	Log      func(string)
 	Progress func(n, total int, name string)
 }
@@ -89,7 +93,8 @@ type Result struct {
 	Unlock      string // answers.UnlockPassphrase, UnlockTPM or UnlockTPMPIN: how the disk unlocks at start
 }
 
-// New returns an engine. A nil runner means the real machine (or a dry run when Options.DryRun is set).
+// New returns an engine. A nil runner means the real machine (or a dry run when Options.DryRun is
+// set).
 func New(a answers.Answers, r sys.Runner, o Options) *Engine {
 	o.defaults()
 	if r == nil {
@@ -129,7 +134,8 @@ func (e *Engine) cmd(ctx context.Context, name string, args ...string) (string, 
 	return e.run(ctx, sys.Cmd{Name: name, Args: args})
 }
 
-// Problems lists what is wrong with the answers, in plain words; an empty list means the engine can start. It checks only the answers, not the machine.
+// Problems lists what is wrong with the answers, in plain words; an empty list means the engine can
+// start. It checks only the answers, not the machine.
 func (e *Engine) Problems(ctx context.Context) []string {
 	a := e.A
 	var p []string
@@ -203,8 +209,9 @@ func (e *Engine) password(ctx context.Context, pw, user string) error {
 	return CheckPassword(ctx, pw, user)
 }
 
-// CheckPassword is the rule of the installed system for a password: the length and user-name rule in Go, then libpwquality (pwscore) for the dictionary
-// check when it is installed. An empty user skips the user-name rule.
+// CheckPassword is the rule of the installed system for a password: the length and user-name rule
+// in Go, then libpwquality (pwscore) for the dictionary check when it is installed. An empty user
+// skips the user-name rule.
 func CheckPassword(ctx context.Context, pw, user string) error {
 	if err := policy.Password(pw, user); err != nil {
 		return err
@@ -213,7 +220,8 @@ func CheckPassword(ctx context.Context, pw, user string) error {
 	if user != "" {
 		args = append(args, user)
 	}
-	// pwscore prints the score on success and the reason on failure; its absence is not an error (the Go rule above has already passed)
+	// pwscore prints the score on success and the reason on failure; its absence is not an error (the
+	// Go rule above has already passed)
 	_, err := (sys.Real{}).Run(ctx, sys.Cmd{Name: "pwscore", Args: args, Stdin: pw + "\n"})
 	if err == nil {
 		return nil
@@ -222,7 +230,8 @@ func CheckPassword(ctx context.Context, pw, user string) error {
 	if strings.Contains(msg, "executable file not found") || strings.Contains(msg, "error loading dictionary") {
 		return nil // no dictionary on this machine: the rule in Go above still applies
 	}
-	// pwscore says "Password quality check failed:\n The password fails the dictionary check - it is based on a dictionary word"
+	// pwscore says "Password quality check failed:\n The password fails the dictionary check - it is
+	// based on a dictionary word"
 	last := strings.TrimSpace(msg[strings.LastIndex(msg, "\n")+1:])
 	last = strings.TrimPrefix(last, "The password ")
 	if last == "" {
@@ -250,7 +259,8 @@ func (e *Engine) checkKeymap(km string) error {
 
 var errRefused = errors.New("refused")
 
-// Install runs every step. On failure it unmounts and closes what it opened, so the machine is left as clean as it can be, and returns the error of the step that failed.
+// Install runs every step. On failure it unmounts and closes what it opened, so the machine is left
+// as clean as it can be, and returns the error of the step that failed.
 func (e *Engine) Install(ctx context.Context) (res Result, err error) {
 	if !e.O.DryRun {
 		if f, ferr := os.OpenFile(e.O.LogFile, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); ferr == nil {

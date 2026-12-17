@@ -47,8 +47,9 @@ func unnamed(name, mac string) bool {
 	return name == "" || strings.EqualFold(name, strings.ReplaceAll(mac, ":", "-"))
 }
 
-// MergeDevices builds the device list from the four `bluetoothctl devices [filter]` outputs. Devices that never announced a name are
-// left out: they are almost always other people's phones and beacons, and cannot be told apart anyway.
+// MergeDevices builds the device list from the four `bluetoothctl devices [filter]` outputs.
+// Devices that never announced a name are left out: they are almost always other people's phones
+// and beacons, and cannot be told apart anyway.
 func MergeDevices(all, paired, trusted, connected string) []Device {
 	pa, tr, co := parseDeviceLines(paired), parseDeviceLines(trusted), parseDeviceLines(connected)
 	var devs []Device
@@ -93,12 +94,13 @@ func ParseBtShow(out string) BtStatus {
 	return st
 }
 
-// ErrNoBluez is what a Bluetooth query reports when BlueZ does not answer: bluetooth.service only starts when an adapter exists, and
-// without it bluetoothctl waits for BlueZ forever instead of failing.
+// ErrNoBluez is what a Bluetooth query reports when BlueZ does not answer: bluetooth.service only
+// starts when an adapter exists, and without it bluetoothctl waits for BlueZ forever instead of
+// failing.
 const ErrNoBluez = "Bluetooth is not available (no adapter, or bluetooth.service is not running)"
 
-// btQuick runs a bluetoothctl query that BlueZ answers at once. It gets a few seconds, and a timeout is reported as ErrNoBluez
-// instead of "bluetoothctl timed out" after the 30 s default.
+// btQuick runs a bluetoothctl query that BlueZ answers at once. It gets a few seconds, and a
+// timeout is reported as ErrNoBluez instead of "bluetoothctl timed out" after the 30 s default.
 func btQuick(args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), btQueryTimeout)
 	defer cancel()
@@ -130,7 +132,8 @@ func ListDevices() ([]Device, error) {
 	return MergeDevices(all, paired, trusted, connected), nil
 }
 
-// ScanBluetooth discovers devices for the given number of seconds. New devices appear in ListDevices while it runs.
+// ScanBluetooth discovers devices for the given number of seconds. New devices appear in
+// ListDevices while it runs.
 func ScanBluetooth(seconds int) error {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(seconds+10)*time.Second)
 	defer cancel()
@@ -191,9 +194,9 @@ type PairEvent struct {
 	Text string
 }
 
-// PairSession drives one interactive `bluetoothctl`: it registers an agent, pairs, trusts and connects, and turns the agent's questions
-// into events. Pairing needs a running agent to answer "confirm passkey" and PIN requests, which the one-shot bluetoothctl commands do
-// not provide.
+// PairSession drives one interactive `bluetoothctl`: it registers an agent, pairs, trusts and
+// connects, and turns the agent's questions into events. Pairing needs a running agent to answer
+// "confirm passkey" and PIN requests, which the one-shot bluetoothctl commands do not provide.
 type PairSession struct {
 	Events chan PairEvent
 	stdin  io.WriteCloser
@@ -236,7 +239,8 @@ func ClassifyPairLine(line string) (PairEvent, bool) {
 	return PairEvent{}, false
 }
 
-// StartPair pairs with mac. Read Events until a "done" or "fail"; answer "confirm" and "pin" events with Reply.
+// StartPair pairs with mac. Read Events until a "done" or "fail"; answer "confirm" and "pin" events
+// with Reply.
 func StartPair(mac string) (*PairSession, error) {
 	cmd := exec.Command("bluetoothctl")
 	stdin, err := cmd.StdinPipe()

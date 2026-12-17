@@ -22,17 +22,22 @@ import (
 
 const mapperName = "quarkos-root"
 
-// requiredTools must be in the live environment; the install stops before touching a disk when one is missing.
-// rootMountOptions: the btrfs options of the root file system while the installer writes it. Every later start gets the same options from the image itself
-// (usr/lib/bootc/kargs.d/30-quarkos-storage.toml), so that they also reach systems that were installed earlier; the installer must not pass them again.
+// requiredTools must be in the live environment; the install stops before touching a disk when one
+// is missing.
+// rootMountOptions: the btrfs options of the root file system while the installer writes it. Every
+// later start gets the same options from the image itself
+// (usr/lib/bootc/kargs.d/30-quarkos-storage.toml), so that they also reach systems that were
+// installed earlier; the installer must not pass them again.
 const rootMountOptions = "compress=zstd:1,noatime"
 
 var requiredTools = []string{"sfdisk", "blockdev", "btrfs", "wipefs", "udevadm", "cryptsetup", "mkfs.btrfs", "mkfs.ext4", "mkfs.vfat", "blkid", "mount", "umount", "podman", "skopeo", "partx", "useradd", "usermod", "openssl", "setfiles"}
 
-// minMemory is what the live environment needs: it runs from memory (its root, podman, skopeo, bootc). A 2 GiB computer reports a little less.
+// minMemory is what the live environment needs: it runs from memory (its root, podman, skopeo,
+// bootc). A 2 GiB computer reports a little less.
 const minMemory = 2 << 30
 
-// imageDir returns the directory of an oci: source ("oci:/path" or "oci:/path:tag"), and false for any other kind of reference.
+// imageDir returns the directory of an oci: source ("oci:/path" or "oci:/path:tag"), and false for
+// any other kind of reference.
 func imageDir(src string) (string, bool) {
 	rest, ok := strings.CutPrefix(src, "oci:")
 	if !ok {
@@ -69,7 +74,8 @@ func (e *Engine) preflight(ctx context.Context) error {
 		e.log("warning: Secure Boot is not enabled in the firmware; the boot chain only protects the machine when it is")
 	}
 	if e.A.Encryption.UsesTPM() {
-		// TPM unlock seals the disk key to the Secure Boot state: without Secure Boot there is nothing to seal it to, and without a TPM 2.0 there is no TPM
+		// TPM unlock seals the disk key to the Secure Boot state: without Secure Boot there is nothing to
+		// seal it to, and without a TPM 2.0 there is no TPM
 		if !e.O.DryRun && !e.O.SkipHostChecks {
 			if !TPM2Present() {
 				return errors.New("disk unlock by the TPM was chosen, but this computer has no TPM 2.0 (use the passphrase)")
@@ -111,7 +117,8 @@ func (e *Engine) preflight(ctx context.Context) error {
 	return nil
 }
 
-// ImageInfo returns the name and digest of the image in an OCI directory source, for the welcome screen.
+// ImageInfo returns the name and digest of the image in an OCI directory source, for the welcome
+// screen.
 func ImageInfo(src string) (name, digest string) {
 	dir, ok := imageDir(src)
 	if !ok {
@@ -124,7 +131,8 @@ func ImageInfo(src string) (name, digest string) {
 	return DisplayName(e.st.imageName), e.st.imageDigest
 }
 
-// readImageInfo fills in the image name and digest from the OCI layout, for the log and the final screen.
+// readImageInfo fills in the image name and digest from the OCI layout, for the log and the final
+// screen.
 func (e *Engine) readImageInfo(dir string) error {
 	b, err := os.ReadFile(filepath.Join(dir, "index.json"))
 	if err != nil {
@@ -154,8 +162,9 @@ func (e *Engine) readImageInfo(dir string) error {
 	return nil
 }
 
-// DisplayName is the image's name as a person reads it: "localhost/quarkos:latest" is "quarkos". The registry, the path and the tag are how the image is stored and
-// tagged here, not something to choose between.
+// DisplayName is the image's name as a person reads it: "localhost/quarkos:latest" is "quarkos".
+// The registry, the path and the tag are how the image is stored and tagged here, not something to
+// choose between.
 func DisplayName(ref string) string {
 	if i := strings.LastIndex(ref, "/"); i >= 0 {
 		ref = ref[i+1:]
@@ -169,7 +178,8 @@ func DisplayName(ref string) string {
 	return ref
 }
 
-// imageBuilt is the day the image was built (YYYY-MM-DD), read from the image's config in the OCI directory; "" when it is not there.
+// imageBuilt is the day the image was built (YYYY-MM-DD), read from the image's config in the OCI
+// directory; "" when it is not there.
 func imageBuilt(dir, manifestDigest string) string {
 	blob := func(digest string) []byte {
 		_, hex, ok := strings.Cut(digest, ":")
@@ -196,7 +206,8 @@ func imageBuilt(dir, manifestDigest string) string {
 	return cfg.Created[:10]
 }
 
-// ImageBuilt is the build day of the image in an OCI directory source, for the welcome screen ("" when unknown).
+// ImageBuilt is the build day of the image in an OCI directory source, for the welcome screen (""
+// when unknown).
 func ImageBuilt(src string) string {
 	dir, ok := imageDir(src)
 	if !ok {
@@ -209,7 +220,8 @@ func ImageBuilt(src string) string {
 	return e.st.imageBuilt
 }
 
-// verifyImage hashes every blob of the OCI layout and compares it with the digest in its file name: the payload on the medium is the payload that was built.
+// verifyImage hashes every blob of the OCI layout and compares it with the digest in its file name:
+// the payload on the medium is the payload that was built.
 func (e *Engine) verifyImage(ctx context.Context) error {
 	dir, ok := imageDir(e.A.Image.Source)
 	if !ok || e.O.SkipVerify || e.O.DryRun {
@@ -263,9 +275,10 @@ func (e *Engine) verifyImage(ctx context.Context) error {
 	return nil
 }
 
-// The one fixed layout: an EFI system partition, an unencrypted /boot (GRUB cannot open argon2id LUKS2), the encrypted rest, and, at the very end, a scratch
-// partition that only exists during the installation: the system image is unpacked there so bootc can run from it. It is wiped and removed at the end and the
-// encrypted volume grows into its place.
+// The one fixed layout: an EFI system partition, an unencrypted /boot (GRUB cannot open argon2id
+// LUKS2), the encrypted rest, and, at the very end, a scratch partition that only exists during the
+// installation: the system image is unpacked there so bootc can run from it. It is wiped and
+// removed at the end and the encrypted volume grows into its place.
 const (
 	espMiB     = 512
 	bootMiB    = 1024
@@ -273,7 +286,8 @@ const (
 	sectorsMiB = 2048
 )
 
-// sfdiskScript lays the disk out for a disk of totalSectors 512-byte sectors; every partition starts on a MiB boundary.
+// sfdiskScript lays the disk out for a disk of totalSectors 512-byte sectors; every partition
+// starts on a MiB boundary.
 func sfdiskScript(totalSectors uint64) string {
 	scratch := uint64(scratchGiB) << 21
 	luks := totalSectors - sectorsMiB - uint64(espMiB+bootMiB)*sectorsMiB - scratch - sectorsMiB // a MiB in front, a MiB behind (the backup GPT lives there)
@@ -378,13 +392,16 @@ func (e *Engine) encrypt(ctx context.Context) error {
 	return nil
 }
 
-// TPMPCRs is what the key is sealed to: PCR 7, the Secure Boot state (the enabled flag, the platform, key exchange and signature databases, the forbidden
-// list). It is the same in the live environment that seals the key and in the installed system, and it does not change when a kernel or the boot loader is
-// updated, so an update never locks the owner out. A change of the Secure Boot setup does change it: the TPM then refuses and the passphrase is asked.
+// TPMPCRs is what the key is sealed to: PCR 7, the Secure Boot state (the enabled flag, the
+// platform, key exchange and signature databases, the forbidden list). It is the same in the live
+// environment that seals the key and in the installed system, and it does not change when a kernel
+// or the boot loader is updated, so an update never locks the owner out. A change of the Secure
+// Boot setup does change it: the TPM then refuses and the passphrase is asked.
 const TPMPCRs = "7"
 
-// sealToTPM adds a TPM 2.0 key slot to the encrypted volume, next to the passphrase slot. The passphrase unlocks the volume for this (stdin, never an
-// argument); the PIN, when there is one, goes in the environment of the command (NEWPIN), never on a command line either.
+// sealToTPM adds a TPM 2.0 key slot to the encrypted volume, next to the passphrase slot. The
+// passphrase unlocks the volume for this (stdin, never an argument); the PIN, when there is one,
+// goes in the environment of the command (NEWPIN), never on a command line either.
 func (e *Engine) sealToTPM(ctx context.Context, pass string) error {
 	args := []string{"--tpm2-device=auto", "--tpm2-pcrs=" + TPMPCRs, "--unlock-key-file=/dev/stdin"}
 	var env []string
@@ -400,8 +417,9 @@ func (e *Engine) sealToTPM(ctx context.Context, pass string) error {
 	return nil
 }
 
-// TPM2Present is true when this computer has a TPM that speaks TPM 2.0 (the kernel's /sys/class/tpm/tpm0/tpm_version_major, and the resource manager
-// device that systemd-cryptenroll uses).
+// TPM2Present is true when this computer has a TPM that speaks TPM 2.0 (the kernel's
+// /sys/class/tpm/tpm0/tpm_version_major, and the resource manager device that systemd-cryptenroll
+// uses).
 func TPM2Present() bool {
 	b, err := os.ReadFile("/sys/class/tpm/tpm0/tpm_version_major")
 	if err != nil || strings.TrimSpace(string(b)) != "2" {
@@ -411,7 +429,8 @@ func TPM2Present() bool {
 	return err == nil
 }
 
-// WorkDirOrTmp is where a temporary key file may live: the work directory is on tmpfs (/run) in the live environment.
+// WorkDirOrTmp is where a temporary key file may live: the work directory is on tmpfs (/run) in the
+// live environment.
 func (o Options) WorkDirOrTmp() string {
 	if err := os.MkdirAll(o.WorkDir, 0o700); err == nil {
 		return o.WorkDir
@@ -419,7 +438,8 @@ func (o Options) WorkDirOrTmp() string {
 	return os.TempDir()
 }
 
-// newRecoveryKey makes 160 bits as eight groups of four letters and digits (no 0, 1, O, I, L): easy to read and to type, hard to guess.
+// newRecoveryKey makes 160 bits as eight groups of four letters and digits (no 0, 1, O, I, L): easy
+// to read and to type, hard to guess.
 func newRecoveryKey() (string, error) {
 	const alphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ" // 31 symbols
 	var b [32]byte
@@ -428,7 +448,8 @@ func newRecoveryKey() (string, error) {
 	}
 	var sb strings.Builder
 	for i := 0; i < 32; i++ {
-		// rejection sampling would be exact; 256 mod 31 = 8 makes the first symbols slightly more likely, so draw from the low 248 values only
+		// rejection sampling would be exact; 256 mod 31 = 8 makes the first symbols slightly more likely,
+		// so draw from the low 248 values only
 		for b[i] >= 248 {
 			if _, err := rand.Read(b[i : i+1]); err != nil {
 				return "", err
@@ -475,8 +496,9 @@ func (e *Engine) mkfs(ctx context.Context) error {
 	if err := os.MkdirAll(t, 0o755); err != nil && !e.O.DryRun {
 		return err
 	}
-	// the root file system is compressed (zstd level 1, as Fedora does by default) and does not record access times while the system is written; the
-	// installed system gets the same options from the image's kargs.d
+	// the root file system is compressed (zstd level 1, as Fedora does by default) and does not record
+	// access times while the system is written; the installed system gets the same options from the
+	// image's kargs.d
 	if _, err := e.cmd(ctx, "mount", "-o", rootMountOptions, e.st.mapper, t); err != nil {
 		return err
 	}
@@ -512,7 +534,8 @@ func memTotal() uint64 {
 	return 0
 }
 
-// imageRef is the name the image gets in the container storage of the live environment (and that podman runs).
+// imageRef is the name the image gets in the container storage of the live environment (and that
+// podman runs).
 func (e *Engine) imageRef() string {
 	n := e.st.imageName
 	if n == "" || strings.ContainsAny(n, " \t") {
@@ -524,10 +547,12 @@ func (e *Engine) imageRef() string {
 	return n
 }
 
-// unpackImage puts the system image into a container store on the scratch partition: bootc has to run from inside the image it installs (it reads its own
-// root for the kernel arguments, the boot loader files and the ostree configuration), so the image has to be something podman can run. The medium
-// carries the image as an OCI directory; this unpacks it. (RAM is no place for it: the image is mostly compressed files already, so it does not shrink in a
-// compressed RAM disk, and it would need more than 4 GiB of memory.)
+// unpackImage puts the system image into a container store on the scratch partition: bootc has to
+// run from inside the image it installs (it reads its own root for the kernel arguments, the boot
+// loader files and the ostree configuration), so the image has to be something podman can run. The
+// medium carries the image as an OCI directory; this unpacks it. (RAM is no place for it: the image
+// is mostly compressed files already, so it does not shrink in a compressed RAM disk, and it would
+// need more than 4 GiB of memory.)
 func (e *Engine) unpackImage(ctx context.Context) error {
 	dir, ok := imageDir(e.A.Image.Source)
 	if !ok {
@@ -549,24 +574,28 @@ func (e *Engine) unpackImage(ctx context.Context) error {
 		return err
 	}
 	e.st.store = store
-	// podman and skopeo use their default storage (/var/lib/containers/storage), which is now on the scratch partition; inside the image, bootc finds the
-	// same path, because it is mounted there too
+	// podman and skopeo use their default storage (/var/lib/containers/storage), which is now on the
+	// scratch partition; inside the image, bootc finds the same path, because it is mounted there too
 	dst := "containers-storage:" + e.imageRef()
-	// --tmpdir: skopeo unpacks every layer to a temporary file first, by default under /var/tmp, which in the live environment is memory
+	// --tmpdir: skopeo unpacks every layer to a temporary file first, by default under /var/tmp, which
+	// in the live environment is memory
 	_, err := e.run(ctx, sys.Cmd{Name: "skopeo", Args: []string{"--tmpdir", store + "/tmp", "copy", "oci:" + dir, dst}})
 	return err
 }
 
-// bootc runs `bootc install to-filesystem` inside the image (podman run), against the disk that is mounted under target. The image's own kernel arguments and
-// boot loader files are used, plus the ones that unlock the encrypted volume and set the keyboard.
+// bootc runs `bootc install to-filesystem` inside the image (podman run), against the disk that is
+// mounted under target. The image's own kernel arguments and boot loader files are used, plus the
+// ones that unlock the encrypted volume and set the keyboard.
 func (e *Engine) bootc(ctx context.Context) error {
 	st := e.st
-	// BOOTC_SETENFORCE0_FALLBACK: bootc tries to run as the SELinux type install_t; the live kernel runs without a policy, so there is no such type to enter
-	// and bootc is told to carry on (it labels the new system from the image's own policy either way)
+	// BOOTC_SETENFORCE0_FALLBACK: bootc tries to run as the SELinux type install_t; the live kernel
+	// runs without a policy, so there is no such type to enter and bootc is told to carry on (it
+	// labels the new system from the image's own policy either way)
 	args := []string{"run", "--rm", "--privileged", "--pid=host", "--net=none", "--security-opt", "label=disable", "-e", "BOOTC_SETENFORCE0_FALLBACK=1",
 		"-v", "/dev:/dev", "-v", st.store + ":/var/lib/containers", "-v", st.target + ":/target"}
-	// the payload is read straight from the OCI directory on the medium: from the unpacked store bootc would export every layer to a temporary file first,
-	// which is more space than the scratch partition has and takes much longer
+	// the payload is read straight from the OCI directory on the medium: from the unpacked store bootc
+	// would export every layer to a temporary file first, which is more space than the scratch
+	// partition has and takes much longer
 	imgArgs := []string{}
 	if dir, ok := imageDir(e.A.Image.Source); ok {
 		args = append(args, "-v", dir+":/payload:ro")
@@ -578,7 +607,8 @@ func (e *Engine) bootc(ctx context.Context) error {
 		"--karg", "rd.luks.uuid="+st.luksUUID,
 		"--karg", "vconsole.keymap="+e.A.Locale.Keymap)
 	if st.tpm {
-		// the initramfs tries the TPM slot first; when the TPM refuses it asks for the passphrase, nothing else changes
+		// the initramfs tries the TPM slot first; when the TPM refuses it asks for the passphrase,
+		// nothing else changes
 		args = append(args, "--karg", "rd.luks.options="+st.luksUUID+"=tpm2-device=auto")
 	}
 	args = append(args, imgArgs...)
@@ -587,8 +617,8 @@ func (e *Engine) bootc(ctx context.Context) error {
 		target = e.imageRef() // what the installed system follows for updates (until a registry exists, `bootc switch` points it somewhere real)
 	}
 	args = append(args, "--target-imgref", target)
-	// --skip-finalize: by default bootc ends by mounting the new system read-only; the installer still has to write the account and the settings
-	// (the system is synced and unmounted when that is done)
+	// --skip-finalize: by default bootc ends by mounting the new system read-only; the installer still
+	// has to write the account and the settings (the system is synced and unmounted when that is done)
 	args = append(args, "--skip-finalize", "/target")
 	if _, err := e.cmd(ctx, "podman", args...); err != nil {
 		return err
@@ -610,7 +640,8 @@ func (e *Engine) bootc(ctx context.Context) error {
 
 func (e *Engine) finish(ctx context.Context) error {
 	if !e.O.DryRun && e.logf != nil && e.st.varDir != "" {
-		// the log of this installation stays on the installed system (it holds no passphrase: secrets only ever travel on stdin and are never logged)
+		// the log of this installation stays on the installed system (it holds no passphrase: secrets
+		// only ever travel on stdin and are never logged)
 		if b, err := os.ReadFile(e.O.LogFile); err == nil {
 			_ = os.MkdirAll(e.st.varDir+"/log", 0o755)
 			_ = os.WriteFile(e.st.varDir+"/log/quarkos-install.log", b, 0o600)
@@ -626,8 +657,10 @@ func (e *Engine) finish(ctx context.Context) error {
 	return nil
 }
 
-// releaseScratch wipes and removes the scratch partition and grows the encrypted volume (and the file system in it) into the space. Every step is best effort:
-// if one fails the system is complete and works, only the space of the scratch partition stays unused, and the log says how to claim it.
+// releaseScratch wipes and removes the scratch partition and grows the encrypted volume (and the
+// file system in it) into the space. Every step is best effort:
+// if one fails the system is complete and works, only the space of the scratch partition stays
+// unused, and the log says how to claim it.
 func (e *Engine) releaseScratch(ctx context.Context) {
 	if e.st.storeMounted {
 		if _, err := e.cmd(ctx, "umount", e.st.store); err != nil {
@@ -662,7 +695,8 @@ func (e *Engine) releaseScratch(ctx context.Context) {
 	}
 }
 
-// cleanup unmounts and closes what the install opened; every step is best effort, because it also runs after a failure.
+// cleanup unmounts and closes what the install opened; every step is best effort, because it also
+// runs after a failure.
 func (e *Engine) cleanup(ctx context.Context) {
 	if e.st.mountedRoot || e.st.mountedBoot || e.st.mountedEFI {
 		if _, err := e.cmd(ctx, "umount", "-R", e.st.target); err != nil {

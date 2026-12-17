@@ -1,5 +1,6 @@
-// Package answers holds everything the installer asks, as one structure. The interface fills it in; an answers file (TOML) fills it in for unattended
-// installs and tests. Nothing else decides anything: the engine only reads this.
+// Package answers holds everything the installer asks, as one structure. The interface fills it in;
+// an answers file (TOML) fills it in for unattended installs and tests. Nothing else decides
+// anything: the engine only reads this.
 package answers
 
 import (
@@ -24,9 +25,11 @@ type Answers struct {
 
 // Image says where the system comes from and what the installed system follows for updates.
 type Image struct {
-	// Source is a containers-image reference the payload is read from, normally "oci:/run/initramfs/live/quarkos-oci" (an unpacked OCI layout on the medium).
+	// Source is a containers-image reference the payload is read from, normally
+	// "oci:/run/initramfs/live/quarkos-oci" (an unpacked OCI layout on the medium).
 	Source string `toml:"source"`
-	// Target is the reference the installed system tracks for `bootc upgrade`. Empty means the same as Source.
+	// Target is the reference the installed system tracks for `bootc upgrade`. Empty means the same as
+	// Source.
 	Target string `toml:"target"`
 }
 
@@ -45,8 +48,10 @@ type Encryption struct {
 	Passphrase     string `toml:"passphrase"`
 	PassphraseFile string `toml:"passphrase_file"`
 	RecoveryKey    bool   `toml:"recovery_key"` // add a second, generated key and show it once at the end
-	// Unlock is UnlockPassphrase, UnlockTPM or UnlockTPMPIN; empty means the passphrase. The passphrase is a key of the disk in every mode: it unlocks the
-	// disk when the TPM will not (a changed Secure Boot setting, another computer, a replaced board). The TPM modes need a TPM 2.0 and Secure Boot.
+	// Unlock is UnlockPassphrase, UnlockTPM or UnlockTPMPIN; empty means the passphrase. The
+	// passphrase is a key of the disk in every mode: it unlocks the disk when the TPM will not (a
+	// changed Secure Boot setting, another computer, a replaced board). The TPM modes need a TPM 2.0
+	// and Secure Boot.
 	Unlock  string `toml:"unlock"`
 	PIN     string `toml:"pin"`
 	PINFile string `toml:"pin_file"`
@@ -105,7 +110,8 @@ func Defaults() Answers {
 	}
 }
 
-// Load reads an answers file on top of the defaults. Unknown keys are an error (a typo must not silently fall back to a default).
+// Load reads an answers file on top of the defaults. Unknown keys are an error (a typo must not
+// silently fall back to a default).
 func Load(path string) (Answers, error) {
 	a := Defaults()
 	md, err := toml.DecodeFile(path, &a)

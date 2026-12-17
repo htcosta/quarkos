@@ -28,7 +28,8 @@ type WifiStatus struct {
 	State   string `json:"state"` // connected, disconnected, unavailable, ...
 }
 
-// splitTerse splits one line of `nmcli -t` output on unescaped colons and removes the backslash escapes.
+// splitTerse splits one line of `nmcli -t` output on unescaped colons and removes the backslash
+// escapes.
 func splitTerse(line string) []string {
 	var fields []string
 	var cur strings.Builder
@@ -48,8 +49,9 @@ func splitTerse(line string) []string {
 	return append(fields, cur.String())
 }
 
-// ParseWifiList parses `nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY,BSSID dev wifi list`. Hidden networks (empty SSID) are dropped, and an
-// SSID broadcast by several access points appears once, as its strongest one (or the one in use).
+// ParseWifiList parses `nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY,BSSID dev wifi list`. Hidden
+// networks (empty SSID) are dropped, and an SSID broadcast by several access points appears once,
+// as its strongest one (or the one in use).
 func ParseWifiList(out string, saved map[string]bool) []Network {
 	best := map[string]Network{}
 	for _, line := range strings.Split(out, "\n") {
@@ -121,8 +123,8 @@ func WifiStatusNow() WifiStatus {
 	return st
 }
 
-// ScanWifi lists the networks in range. rescan asks the adapter to scan again first (a few seconds); without it NetworkManager's last
-// scan is returned at once.
+// ScanWifi lists the networks in range. rescan asks the adapter to scan again first (a few
+// seconds); without it NetworkManager's last scan is returned at once.
 func ScanWifi(rescan bool) ([]Network, error) {
 	savedOut, _ := run("nmcli", "-t", "-f", "NAME,TYPE", "connection", "show")
 	flag := "no"
@@ -136,8 +138,9 @@ func ScanWifi(rescan bool) ([]Network, error) {
 	return ParseWifiList(out, ParseSavedWifi(savedOut)), nil
 }
 
-// ConnectWifi joins a network. A saved one is brought up with its stored secrets; a new one is created with the given password
-// (empty for an open network) and NetworkManager keeps the profile, so next time it needs nothing.
+// ConnectWifi joins a network. A saved one is brought up with its stored secrets; a new one is
+// created with the given password (empty for an open network) and NetworkManager keeps the profile,
+// so next time it needs nothing.
 func ConnectWifi(n Network, password string, hidden bool) error {
 	if n.Enterprise() {
 		return errors.New("802.1X (enterprise) networks need a profile made with nmcli or nmtui")

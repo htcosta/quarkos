@@ -6,8 +6,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// One word of state for each section, shown at the right of its row in the sidebar. They come from what the sections have already
-// loaded, so drawing the sidebar never runs a command.
+// One word of state for each section, shown at the right of its row in the sidebar. They come from
+// what the sections have already loaded, so drawing the sidebar never runs a command.
 
 func (t *wifiTab) Badge() (string, lipgloss.Style) {
 	if !t.st.Present {

@@ -59,7 +59,8 @@ func (t *logTab) SelfPaneled() bool { return true }
 func (t *logTab) Capturing() bool   { return t.typing }
 func (t *logTab) Init() tea.Cmd     { return t.load() }
 
-// view is what the list shows: the problems that pass the severity, origin, text filter and mute settings.
+// view is what the list shows: the problems that pass the severity, origin, text filter and mute
+// settings.
 func (t *logTab) view() []backend.Problem {
 	var out []backend.Problem
 	f := strings.ToLower(t.filter)
@@ -76,7 +77,8 @@ func (t *logTab) view() []backend.Problem {
 	return out
 }
 
-// counts gives the number of different problems per level (a message that repeats 90 000 times is one), the floods among them, and the muted ones.
+// counts gives the number of different problems per level (a message that repeats 90 000 times is
+// one), the floods among them, and the muted ones.
 func (t *logTab) counts() (fatal, errs, warn, muted, floods int) {
 	for _, p := range t.all {
 		if p.Muted {

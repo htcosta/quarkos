@@ -12,9 +12,11 @@ import (
 	"time"
 )
 
-// The Traffic section. Without the collector it reads `ss` as the person at the keyboard: their own programs' connections, with names and
-// byte counters. With the collector (quarkos-traffic.service, which the person starts) a root service writes the same snapshot for every
-// program and a log of the DNS questions systemd-resolved was asked, and this section reads those files. Nothing is captured from the wire.
+// The Traffic section. Without the collector it reads `ss` as the person at the keyboard: their own
+// programs' connections, with names and byte counters. With the collector (quarkos-traffic.service,
+// which the person starts) a root service writes the same snapshot for every program and a log of
+// the DNS questions systemd-resolved was asked, and this section reads those files. Nothing is
+// captured from the wire.
 
 // TrafficDir is overridable for tests.
 var TrafficDir = "/run/quarkos-traffic"
@@ -54,7 +56,8 @@ func splitAddrPort(s string) (string, int) {
 	return host, p
 }
 
-// ParseSS reads the output of `ss -H -tunapi -a`: a line per socket, and for TCP a second, indented line of details.
+// ParseSS reads the output of `ss -H -tunapi -a`: a line per socket, and for TCP a second, indented
+// line of details.
 func ParseSS(out string) []Sock {
 	var socks []Sock
 	listening := map[string]bool{}
@@ -222,7 +225,8 @@ func parseSize(s string) (float64, bool) {
 	return v * mul, err == nil
 }
 
-// ParseFilter understands words (match any column), a|b (either), !x (not), field:value and field>value for rate and total.
+// ParseFilter understands words (match any column), a|b (either), !x (not), field:value and
+// field>value for rate and total.
 func ParseFilter(q string) Matcher {
 	var m Matcher
 	for _, w := range strings.Fields(q) {
@@ -349,7 +353,8 @@ type DNSEvent struct {
 	Answers []string  `json:"answers"`
 }
 
-// ParseDNSLog reads the collector's log: `<unix time>\t<line of resolvectl monitor>`, newest first on return.
+// ParseDNSLog reads the collector's log: `<unix time>\t<line of resolvectl monitor>`, newest first
+// on return.
 func ParseDNSLog(s string) []DNSEvent {
 	var done []DNSEvent
 	var pending []DNSEvent

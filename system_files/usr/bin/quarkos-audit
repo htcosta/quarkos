@@ -1,19 +1,25 @@
 #!/usr/bin/env bash
-# quarkos-audit: checks that the hardening of the image (docs/src/content/docs/admin/hardening/inventory.md) is really in place. Read only.
+# quarkos-audit: checks that the hardening of the image
+# (docs/src/content/docs/admin/hardening/inventory.md) is really in place. Read only.
 #
-#   quarkos-audit            on a running system: kernel command line, live sysctl values, blocked modules, masked units, firewall table, resolver
-#   quarkos-audit --static   on a file tree (the image build runs it at the end, QUARKOS_ROOT=/path checks another tree): the files exist and make sense
+#   quarkos-audit            on a running system: kernel command line, live sysctl values, blocked
+#     modules, masked units, firewall table, resolver
+#   quarkos-audit --static   on a file tree (the image build runs it at the end, QUARKOS_ROOT=/path
+#     checks another tree): the files exist and make sense
 #
-# The settings are read from the files that define them (kargs.d, sysctl.d, modprobe.d, hardening/*-units), so there is no second list to keep in step.
+# The settings are read from the files that define them (kargs.d, sysctl.d, modprobe.d,
+# hardening/*-units), so there is no second list to keep in step.
 # Prints OK, FAIL or SKIP per check; exit status 1 when anything FAILed.
-# (No "cmd | grep -q": with pipefail, grep closing the pipe early makes a successful match look like a failure.)
+# (No "cmd | grep -q": with pipefail, grep closing the pipe early makes a successful match look like
+# a failure.)
 set -uo pipefail
 
 ROOT="${QUARKOS_ROOT:-}"
 STATIC=0
 [ "${1:-}" = "--static" ] && STATIC=1
 fails=0 oks=0 skips=0
-# Colour only on a terminal (and not with NO_COLOR set): the 16 terminal colours, which are the quarkos palette (sage, brick, ochre) in kitty.
+# Colour only on a terminal (and not with NO_COLOR set): the 16 terminal colours, which are the
+# quarkos palette (sage, brick, ochre) in kitty.
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
   C_OK=$'\033[32m' C_FAIL=$'\033[1;31m' C_SKIP=$'\033[33m' C_HEAD=$'\033[1m' C_DIM=$'\033[2m' C_OFF=$'\033[0m'
 else
@@ -174,7 +180,8 @@ section "mise provenance"
 for f in etc/skel/.config/mise/mise.lock etc/skel/.config/mise/provenance.toml usr/bin/quarkos-mise; do
   [ -f "$ROOT/$f" ] && ok "/$f" || fail "missing /$f"
 done
-# the global list is small on purpose: tools without a language runtime; runtimes (go, node, python, uv), linters and language servers belong to the project (its own mise.toml)
+# the global list is small on purpose: tools without a language runtime; runtimes (go, node, python,
+# uv), linters and language servers belong to the project (its own mise.toml)
 for t in go node python uv ruff ty ansible taplo cnspec 'pipx:httpie' 'npm:' 'go:'; do
   grep -q -E "^\"?${t}" "$ROOT/etc/skel/.config/mise/config.toml" 2>/dev/null && fail "the global mise list has ${t}: it belongs in a project's mise.toml" || true
 done
@@ -228,7 +235,8 @@ done
 for r in "$ROOT"/usr/share/quarkos/recipes/*.toml; do
   python3 -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); assert r["name"] and r["source"]["type"] in ("github","rpm-repo","github-digest") and r["files"] and ("unit" not in r or r["unit"]["name"])' "$r" 2>/dev/null && ok "recipe $(basename "$r") parses" || fail "recipe $(basename "$r") is broken"
 done
-# the password manager CLIs are checked as strongly as their vendors allow: 1Password's key is pinned by fingerprint, and a recipe that names a key must name its fingerprint
+# the password manager CLIs are checked as strongly as their vendors allow: 1Password's key is
+# pinned by fingerprint, and a recipe that names a key must name its fingerprint
 python3 -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); s=r["source"]; assert s["type"]=="rpm-repo" and s["gpg_key"].startswith("https://") and len(s["gpg_fingerprint"].replace(" ",""))==40' "$ROOT/usr/share/quarkos/recipes/1password-cli.toml" 2>/dev/null && ok "the 1Password CLI recipe checks the vendor's GPG signatures against a pinned fingerprint" || fail "the 1Password CLI recipe does not pin the vendor's key"
 for r in "$ROOT"/usr/share/quarkos/recipes/*.toml; do
   python3 -c 'import sys,tomllib; s=tomllib.load(open(sys.argv[1],"rb"))["source"]; assert not s.get("gpg_key") or s.get("gpg_fingerprint")' "$r" 2>/dev/null || fail "recipe $(basename "$r") names a GPG key without a fingerprint"
@@ -247,7 +255,8 @@ grep -q 'var/lib/quarkos/recipes' "$ROOT/usr/lib/tmpfiles.d/ublue-workstation.co
 if [ "$STATIC" != 1 ]; then
   RR=/var/lib/quarkos/recipes
   if [ -d "$RR" ]; then
-    # what the recipes installed runs with the user's privileges and sits in PATH: nobody but root may be able to change it
+    # what the recipes installed runs with the user's privileges and sits in PATH: nobody but root
+    # may be able to change it
     if [ -z "$(find "$RR" -not -type l \( -not -user root -o -perm /022 \) 2>/dev/null | head -1)" ]; then ok "everything under $RR belongs to root and cannot be written by others"; else fail "something under $RR is owned by someone else or writable by others: $(find "$RR" -not -type l \( -not -user root -o -perm /022 \) 2>/dev/null | head -1)"; fi
     if [ -n "$(ls -A "$RR" 2>/dev/null | grep -v -e '^updates.json$' -e '^bin$')" ]; then
       if out=$(quarkos-recipes verify 2>&1); then ok "installed recipes match the hashes taken when they were installed ($(printf '%s\n' "$out" | grep -c 'are as installed') checked)"; else fail "quarkos-recipes verify: $(printf '%s\n' "$out" | grep -m1 -e CHANGED -e NOT)"; fi
@@ -282,7 +291,8 @@ if [ "$STATIC" != 1 ]; then
       grep -q -e 'AWS_SECRET' -e 'RESTIC_PASSWORD' -e 'Environment=.*KEY' "$u" && fail "$n carries a key in the unit file" || ok "$n carries no key in plain text"
     done
   fi
-  # an old version kept the keys in a 0600 file of the home folder: it is still readable by every program of the account
+  # an old version kept the keys in a 0600 file of the home folder: it is still readable by every
+  # program of the account
   legacy=$(find /var/home /home -maxdepth 5 -path '*/.config/quarkos/backup/*.env' 2>/dev/null | head -1)
   [ -z "$legacy" ] && ok "no backup key is in a plain file in a home folder" || skip "$legacy holds backup keys in plain text: open Backup and press m to encrypt them"
 fi
@@ -303,7 +313,8 @@ grep -q 'bluetooth_t iwd_t' "$ROOT/usr/share/quarkos/selinux/quarkos-sockets.cil
 grep -q 'allow unconfined_service_t self:capability2 mac_admin' "$ROOT/usr/share/quarkos/selinux/quarkos.te" 2>/dev/null && grep -q 'allow initrc_t self:capability2 mac_admin' "$ROOT/usr/share/quarkos/selinux/quarkos.te" 2>/dev/null && ok "SELinux: bootc may write labels of types a new image introduces (mac_admin)" || fail "quarkos.te does not give unconfined_service_t mac_admin (updates adding SELinux types would fail)"
 if grep -q '^permissive ' "$ROOT/usr/share/quarkos/selinux/quarkos.te" 2>/dev/null; then fail "quarkos.te still has a permissive domain"; else ok "no permissive domain in quarkos.te"; fi
 if [ "$STATIC" != 1 ]; then
-  # Fedora's own policy lists a few permissive types of its own ("Builtin Permissive Types"); what matters is that none of OUR domains is one, and that nobody made another by hand
+  # Fedora's own policy lists a few permissive types of its own ("Builtin Permissive Types"); what
+  # matters is that none of OUR domains is one, and that nobody made another by hand
   mine="$(awk '/^type [a-z_]+_t;/ {gsub(";", "", $2); print $2}' "$ROOT/usr/share/quarkos/selinux/quarkos.te" 2>/dev/null)"
   perm="$(semanage permissive -l 2> /dev/null)"
   bad=""
@@ -314,8 +325,11 @@ fi
 
 section "Boot files (the part of the disk that is not encrypted: docs, Boot integrity)"
 if [ "$STATIC" != 1 ]; then
-  # ostree names every boot folder after the SHA-256 of the kernel followed by the initramfs. Someone who changed either file while the machine was off (to capture the disk passphrase, say) cannot also change the name.
-  # (the initramfs is mode 0600 root: as another user the hash cannot be computed, which is a skip, not a failure)
+  # ostree names every boot folder after the SHA-256 of the kernel followed by the initramfs.
+  # Someone who changed either file while the machine was off (to capture the disk passphrase, say)
+  # cannot also change the name.
+  # (the initramfs is mode 0600 root: as another user the hash cannot be computed, which is a skip,
+  # not a failure)
   asroot=0; [ "$(id -u)" = 0 ] && asroot=1
   shopt -s nullglob
   bad=0 n=0
@@ -331,7 +345,8 @@ if [ "$STATIC" != 1 ]; then
   done
   shopt -u nullglob
   [ "$bad" = 0 ] && [ "$n" -gt 0 ] && ok "$n boot folder(s): kernel and initramfs match the hash in the folder name"
-  # the files that are running now must also equal the copies inside the image, which ostree (or composefs) protects
+  # the files that are running now must also equal the copies inside the image, which ostree (or
+  # composefs) protects
   csum=$(sed -n 's|.*ostree=/ostree/boot\.[01]/[^/]*/\([0-9a-f]\{64\}\)/.*|\1|p' /proc/cmdline)
   bd=$(ls -d /boot/ostree/*-"$csum"/ 2>/dev/null | head -1)
   kv=$(uname -r)
@@ -343,8 +358,9 @@ if [ "$STATIC" != 1 ]; then
   else
     skip "cannot tell which boot folder is running (no ostree= argument on the command line)"
   fi
-  # no entry may start something other than the system: init=, a shell in the initramfs, rescue targets, an older command line with the hardening left out
-  # (rd.shell=0 and rd.emergency=halt are ours and are the safe values)
+  # no entry may start something other than the system: init=, a shell in the initramfs, rescue
+  # targets, an older command line with the hardening left out (rd.shell=0 and rd.emergency=halt are
+  # ours and are the safe values)
   badargs=$(cat /boot/loader/entries/*.conf 2> /dev/null | awk '$1 == "options" { for (i = 2; i <= NF; i++) print $i }' | grep -E -x -e 'init=.*' -e 'rd\.break(=.*)?' -e 'rd\.shell(=1)?' -e 'single' -e 'emergency' -e 'systemd\.unit=.*' -e 'systemd\.debug_shell(=1)?' -e 'selinux=0' -e 'enforcing=0' -e 'module\.sig_enforce=0' -e 'lockdown=none' | sort -u | tr '\n' ' ')
   if [ -n "$badargs" ]; then
     fail "a boot entry has an argument that starts something else or weakens the system: $badargs"
@@ -438,7 +454,8 @@ if [ "$STATIC" = 0 ] && [ -z "$ROOT" ] && ls /dev/i2c-* >/dev/null 2>&1; then
   [ -z "$bad" ] && ok "no I2C bus outside a graphics card has a user ACL" || fail "these I2C buses have a user ACL but do not belong to a graphics card:$bad"
 fi
 grep -q 'idle.conf' "$ROOT/usr/bin/quarkos-idle" 2>/dev/null && ok "quarkos-idle reads the timeouts quarkos-control writes" || fail "quarkos-idle does not read ~/.config/quarkos/idle.conf"
-# a running desktop session must have its idle manager: when swayidle refuses its arguments quarkos-idle ends quietly and the screen never locks
+# a running desktop session must have its idle manager: when swayidle refuses its arguments
+# quarkos-idle ends quietly and the screen never locks
 if [ "$STATIC" != 1 ] && pgrep -u "$(id -u)" -x sway > /dev/null 2>&1; then
   pgrep -u "$(id -u)" -x swayidle > /dev/null 2>&1 && ok "the idle manager (swayidle) is running in this session" || fail "swayidle is not running in this session: the screen will not lock when idle (see: quarkos-idle)"
 fi
@@ -449,7 +466,8 @@ else
   [ "$(systemctl is-enabled quarkos-traffic.service 2>/dev/null)" != enabled ] && ok "the Traffic collector is not enabled at boot" || skip "the Traffic collector is enabled at boot (your choice in quarkos-control)"
 fi
 [ -x "$ROOT/usr/bin/restic" ] && ok "restic is in the image (the Backup section)" || fail "restic is not in the image: the Backup section has nothing to run"
-# the command-line tools come from their developers' releases (build_files/tools), not from Fedora packages
+# the command-line tools come from their developers' releases (build_files/tools), not from Fedora
+# packages
 tools_missing=""
 for t in grype betterleaks restic atuin age age-keygen fzf fd rg eza lazygit btop starship yazi ya hx; do [ -x "$ROOT/usr/bin/$t" ] || tools_missing="$tools_missing $t"; done
 [ -z "$tools_missing" ] && ok "the 14 command-line tools (grype, betterleaks, restic, atuin, age, fzf, fd, ripgrep, eza, lazygit, btop, Helix, starship, Yazi) are in the image" || fail "command-line tools missing:$tools_missing"
@@ -477,9 +495,11 @@ bashdots=""; for f in .bashrc .bash_profile .bash_logout .bashrc.d; do [ -e "$RO
 [ ! -e "$ROOT/etc/skel/.config/k9s" ] && ! grep -q -E '^(k9s|popeye) ' "$ROOT/etc/skel/.config/mise/config.toml" 2>/dev/null && ok "no k9s or popeye in the starting tools" || fail "k9s or popeye is still in /etc/skel"
 grep -q '"DefaultBrowserSettingEnabled": false' "$ROOT/etc/brave/policies/managed/20-quarkos-defaults.json" 2>/dev/null && [ -r "$ROOT/etc/xdg/mimeapps.list" ] && ok "Brave does not try to become the default browser (that write is refused by SELinux)" || fail "Brave's default-browser check is not switched off"
 rpm --root "${ROOT:-/}" -q gtklock > /dev/null 2>&1 && [ -x "$ROOT/usr/bin/quarkos-lock" ] && [ -r "$ROOT/usr/share/quarkos/sway/gtklock.ui" ] && ok "the lock screen is gtklock with the quarkos layout" || fail "gtklock, quarkos-lock or gtklock.ui is missing"
-# one wallpaper for the desktop, the lock screen and the login screen: they all read the two links that quarkos-wallpaper keeps
+# one wallpaper for the desktop, the lock screen and the login screen: they all read the two links
+# that quarkos-wallpaper keeps
 if [ -x "$ROOT/usr/bin/quarkos-wallpaper" ] && [ -e "$ROOT/etc/quarkos/background/dark.png" ] && [ -e "$ROOT/etc/quarkos/background/light.png" ]; then ok "the wallpaper is one setting: quarkos-wallpaper and the two links in /etc/quarkos/background (they resolve)"; else fail "quarkos-wallpaper or the links in /etc/quarkos/background are missing or broken"; fi
-# Brave has a dark and a light theme; the policy in /etc names one and quarkos-theme-switch swaps it through a root helper that asks for the password
+# Brave has a dark and a light theme; the policy in /etc names one and quarkos-theme-switch swaps it
+# through a root helper that asks for the password
 B="$ROOT/usr/share/quarkos/brave"
 if [ -s "$B/quarkos-theme-dark.crx" ] && [ -s "$B/quarkos-theme-light.crx" ] && [ -r "$B/policy-dark.json" ] && [ -r "$B/policy-light.json" ] && [ -x "$ROOT/usr/libexec/quarkos/brave-theme" ]; then ok "Brave has a dark and a light theme and the helper that swaps the policy"; else fail "the Brave dark/light themes, policies or /usr/libexec/quarkos/brave-theme are missing"; fi
 cmp -s "$B/policy-dark.json" "$ROOT/etc/brave/policies/managed/10-quarkos-theme.json" 2>/dev/null || cmp -s "$B/policy-light.json" "$ROOT/etc/brave/policies/managed/10-quarkos-theme.json" 2>/dev/null && ok "the Brave policy in /etc is one of the two theme policies" || fail "/etc/brave/policies/managed/10-quarkos-theme.json is neither theme policy"
@@ -487,7 +507,8 @@ if grep -rqs 'brave-theme' "$ROOT/etc/polkit-1" "$ROOT/usr/share/polkit-1" 2>/de
 if [ -z "$ROOT" ] && [ -e /etc/brave/policies/managed ]; then
   [ "$(find /etc/brave/policies/managed -name '*.json' ! -perm -o=r | wc -l)" -eq 0 ] && ok "every Brave policy file is world readable (Brave runs as the user and ignores one it cannot read)" || fail "a Brave policy file is not world readable"
 fi
-# disk unlock by the TPM: the tool, and an initramfs that can do it (the tpm2 token plugin of the LUKS header, the TPM libraries)
+# disk unlock by the TPM: the tool, and an initramfs that can do it (the tpm2 token plugin of the
+# LUKS header, the TPM libraries)
 if [ -x "$ROOT/usr/bin/quarkos-tpm" ] && [ -x "$ROOT/usr/bin/systemd-cryptenroll" -o -x "$ROOT/usr/sbin/systemd-cryptenroll" ]; then ok "quarkos-tpm and systemd-cryptenroll are there (disk unlock by the TPM)"; else fail "quarkos-tpm or systemd-cryptenroll is missing"; fi
 if command -v lsinitrd > /dev/null 2>&1; then
   initrd=$(ls "$ROOT"/usr/lib/modules/*/initramfs.img 2> /dev/null | head -n 1)
@@ -500,10 +521,13 @@ if command -v lsinitrd > /dev/null 2>&1; then
     fi
   fi
 fi
-# the session menu (lock, log out, suspend, restart, shut down) is on Super+Shift+L: a small floating window of quarkos-control
+# the session menu (lock, log out, suspend, restart, shut down) is on Super+Shift+L: a small
+# floating window of quarkos-control
 grep -q 'bindsym \$mod+Shift+l exec kitty --class quarkos-session .*quarkos-control session' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && grep -q 'app_id="quarkos-session"\] floating' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "Super+Shift+L opens the session menu in a floating window" || fail "the session menu is not bound to Super+Shift+L (or its window is not floating)"
-# the services that can be sandboxed have a sandbox (drop-ins of 10-quarkos-sandbox.conf), and systemd-analyze scores each below 7.0, udisks2 below 7.5 (the package versions
-# scored 8.7 to 9.4); greetd, getty and user@ start the user's sessions, which would inherit a sandbox, so they stay as they are (docs: Hardening, services)
+# the services that can be sandboxed have a sandbox (drop-ins of 10-quarkos-sandbox.conf), and
+# systemd-analyze scores each below 7.0, udisks2 below 7.5 (the package versions scored 8.7 to 9.4);
+# greetd, getty and user@ start the user's sessions, which would inherit a sandbox, so they stay as
+# they are (docs: Hardening, services)
 if command -v systemd-analyze > /dev/null 2>&1; then
   for u in thermald udisks2 systemd-rfkill bootc-generic-growpart dbus-broker systemd-ask-password-console systemd-ask-password-plymouth systemd-ask-password-wall plymouth-start; do
     limit=7.0; [ "$u" = udisks2 ] && limit=7.5   # udisks2 cannot use any mount-namespace setting: its mounts would be invisible
@@ -515,14 +539,16 @@ fi
 # /etc against the image: the tool and its timer
 if [ -x "$ROOT/usr/bin/quarkos-etc-drift" ] && [ -f "$ROOT/usr/lib/systemd/system/quarkos-etc-drift.timer" ]; then ok "quarkos-etc-drift and its timer are there"; else fail "quarkos-etc-drift or its timer is missing"; fi
 if [ "$STATIC" = 1 ]; then [ -L "$ROOT/etc/systemd/system/timers.target.wants/quarkos-etc-drift.timer" ] && ok "the /etc drift timer is enabled" || fail "the /etc drift timer is not enabled"; fi
-# updates: a newer image is downloaded and staged by itself (never rebooted), and the desktop says so
+# updates: a newer image is downloaded and staged by itself (never rebooted), and the desktop says
+# so
 for f in etc/quarkos/updates.conf usr/libexec/quarkos/quarkos-os-status usr/libexec/quarkos/quarkos-update-notify usr/lib/systemd/user/quarkos-update-notify.service usr/lib/systemd/user/quarkos-update-notify.timer; do
   [ -e "$ROOT/$f" ] && ok "$f is in the image" || fail "$f is missing"
 done
 grep -q '^stage=on' "$ROOT/etc/quarkos/updates.conf" 2> /dev/null && ok "updates are downloaded and staged by themselves (stage=on)" || skip "automatic download of updates is off (stage is not on in /etc/quarkos/updates.conf)"
 if [ "$STATIC" = 1 ]; then [ -L "$ROOT/etc/systemd/user/timers.target.wants/quarkos-update-notify.timer" ] && ok "the update notification timer is enabled for users" || fail "the update notification timer is not enabled"; fi
 [ -L "$ROOT/etc/systemd/system/multi-user.target.wants/bootc-fetch-apply-updates.service" ] && fail "bootc-fetch-apply-updates is enabled: it would restart the computer by itself" || ok "nothing restarts the computer by itself after an update"
-# notifications: the volume, microphone and brightness keys, the low battery, secrets, vulnerabilities and disk, Wi-Fi and the theme change
+# notifications: the volume, microphone and brightness keys, the low battery, secrets,
+# vulnerabilities and disk, Wi-Fi and the theme change
 for f in usr/bin/quarkos-osd usr/libexec/quarkos/quarkos-battery-notify usr/libexec/quarkos/quarkos-health-notify usr/libexec/quarkos/quarkos-wifi-notify \
   usr/lib/systemd/user/quarkos-battery-notify.service usr/lib/systemd/user/quarkos-battery-notify.timer usr/lib/systemd/user/quarkos-wifi-notify.service; do
   [ -e "$ROOT/$f" ] && ok "$f is in the image" || fail "$f is missing"
@@ -533,16 +559,20 @@ if [ "$STATIC" = 1 ]; then
   [ -L "$ROOT/etc/systemd/user/timers.target.wants/quarkos-battery-notify.timer" ] && ok "the low battery notification is enabled for users" || fail "quarkos-battery-notify.timer is not enabled"
   [ -L "$ROOT/etc/systemd/user/default.target.wants/quarkos-wifi-notify.service" ] && ok "the Wi-Fi notification is enabled for users" || fail "quarkos-wifi-notify.service is not enabled"
 fi
-# Bluetooth headsets stay in the stereo mode in calls (a call used to switch them to the mono headset mode, in which some earbuds play in one ear only)
+# Bluetooth headsets stay in the stereo mode in calls (a call used to switch them to the mono
+# headset mode, in which some earbuds play in one ear only)
 grep -q '^[[:space:]]*bluetooth.autoswitch-to-headset-profile[[:space:]]*=[[:space:]]*false' "$ROOT/etc/wireplumber/wireplumber.conf.d/50-quarkos-bluetooth.conf" 2>/dev/null && ok "Bluetooth headsets stay in stereo during calls (the computer's microphone is used)" || fail "WirePlumber still switches Bluetooth headsets to the mono headset mode in calls"
-# the file picker theme: the main button has its hover and pressed states in the header bar too (Adwaita's blue comes back through the more specific selectors), and the corners are square
+# the file picker theme: the main button has its hover and pressed states in the header bar too
+# (Adwaita's blue comes back through the more specific selectors), and the corners are square
 for m in dark light; do
   g="$ROOT/usr/share/themes/quarkos-$m/gtk-3.0/gtk.css"
   if [ -f "$g" ] && grep -q 'headerbar button.suggested-action:hover:active' "$g" && ! grep -q 'border-radius: 6px' "$g"; then ok "the $m GTK theme covers every state of the main button and has square corners"; else fail "the $m GTK theme is missing states of the main button or still has rounded corners (design/gen-gtk.py)"; fi
 done
-# the btrfs root options (compress and noatime) come from kargs.d (checked above); a running system shows the result in /proc/mounts
+# the btrfs root options (compress and noatime) come from kargs.d (checked above); a running system
+# shows the result in /proc/mounts
 if [ "$STATIC" != 1 ] && [ -r /proc/mounts ] && grep -q ' btrfs ' /proc/mounts 2> /dev/null; then grep ' btrfs ' /proc/mounts | grep -q 'compress=zstd' && ok "the btrfs file system is mounted with zstd compression" || skip "the btrfs file system has no zstd compression yet (it comes with the first reboot into an image that has kargs.d/30-quarkos-storage.toml)"; fi
-# Brave's managed policies: valid JSON, and nothing that would break a call (Teams, Zoom, Jitsi): no WebRTC address handling, no capture or notification or clipboard blocks
+# Brave's managed policies: valid JSON, and nothing that would break a call (Teams, Zoom, Jitsi): no
+# WebRTC address handling, no capture or notification or clipboard blocks
 if command -v jq > /dev/null 2>&1; then
   bad=0; calls=0
   for f in "$ROOT"/etc/brave/policies/managed/*.json; do
@@ -560,14 +590,16 @@ nwall=$(ls "$ROOT"/usr/share/quarkos/wallpapers/*-dark.svg 2>/dev/null | wc -l)
 [ "$nwall" -ge 4 ] && [ "$(ls "$ROOT"/usr/share/quarkos/wallpapers/*-light.svg 2>/dev/null | wc -l)" -ge "$nwall" ] && ok "$nwall wallpapers to choose from, each in a dark and a light version" || fail "fewer than 4 wallpapers in /usr/share/quarkos/wallpapers"
 stray=$(grep -l 'usr/share/backgrounds' "$ROOT"/usr/share/quarkos/sway/sway-colors-*.conf "$ROOT"/usr/share/quarkos/sway/gtklock-*.css "$ROOT/etc/greetd/greeter.css" 2>/dev/null || true)
 [ -z "$stray" ] && grep -q 'etc/quarkos/background/dark.png' "$ROOT/etc/greetd/greeter.css" 2>/dev/null && ok "sway, the lock screen and the login screen name no wallpaper file, only the links" || fail "a wallpaper file is named directly in: ${stray:-greeter.css}"
-# GTK3 CSS has no 8-digit hex colours: one in the greeter or lock CSS makes the whole stylesheet fail to load (the greeter then dies and the screen stays black)
+# GTK3 CSS has no 8-digit hex colours: one in the greeter or lock CSS makes the whole stylesheet
+# fail to load (the greeter then dies and the screen stays black)
 if grep -q -E '#[0-9A-Fa-f]{8}([^0-9A-Fa-f]|$)' "$ROOT/etc/greetd/greeter.css" "$ROOT"/usr/share/quarkos/sway/gtklock-*.css 2>/dev/null; then fail "an 8-digit hex colour in the greeter or lock screen CSS (GTK3 cannot parse it)"; else ok "the greeter and lock screen CSS use only colours GTK3 can parse"; fi
 if grep -q 'border-radius: *[1-9]' "$ROOT/etc/greetd/greeter.css" "$ROOT"/usr/share/quarkos/sway/gtklock-*.css 2>/dev/null; then fail "the login or lock screen has rounded corners (the desktop is square)"; else ok "the login and lock screens are square"; fi
 grep -q 'id="clock-label"' "$ROOT/usr/share/quarkos/sway/gtklock.ui" 2>/dev/null && grep -q 'self.clock' "$ROOT/usr/libexec/quarkos/quarkos-greeter" 2>/dev/null && ok "the login and lock screens show the time and the date" || fail "the time and the date are missing from the login or lock screen"
 if rpm --root "${ROOT:-/}" -q cliphist > /dev/null 2>&1 || [ -e "$ROOT/usr/bin/quarkos-clipboard" ] || grep -q 'cliphist' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null; then fail "a clipboard history is still in the image (cliphist, quarkos-clipboard or its sway line)"; else ok "no clipboard history: nothing records what is copied"; fi
 [ -x "$ROOT/usr/libexec/quarkos/console-font" ] && grep -q 'console-font' "$ROOT/usr/lib/systemd/system/systemd-vconsole-setup.service.d/quarkos-font.conf" 2>/dev/null && ok "the console font follows the screen width (a step after every vconsole setup)" || fail "quarkos-console-font or its vconsole-setup drop-in is missing"
 grep -q '^add_drivers+=.*\b\(i915\|xe\|amdgpu\|nouveau\|radeon\)\b' "$ROOT/etc/dracut.conf.d/90-quarkos.conf" 2>/dev/null && fail "a graphics driver is in the initramfs (etc/dracut.conf.d/90-quarkos.conf): it was taken out on purpose, the initramfs is built once for every machine" || ok "no graphics driver is in the initramfs (the real driver loads after the unlock; the firmware framebuffer is used before)"
-# AMD and NVIDIA graphics (2026-12-16): the kernel drivers need their firmware, and the CPU microcode of AMD is a security item. Not tried on that hardware yet.
+# AMD and NVIDIA graphics (2026-12-16): the kernel drivers need their firmware, and the CPU
+# microcode of AMD is a security item. Not tried on that hardware yet.
 for pkg in amd-gpu-firmware nvidia-gpu-firmware amd-ucode-firmware; do
   if rpm --root "${ROOT:-/}" -q "$pkg" > /dev/null 2>&1; then ok "package $pkg is in the image"; else fail "package $pkg is missing (AMD or NVIDIA graphics or the AMD microcode would not start)"; fi
 done
@@ -623,8 +655,9 @@ else
   done
 fi
 if [ "$STATIC" != 1 ] && [ "$(getenforce 2>/dev/null)" = Enforcing ]; then
-  # what the policy forbids, tried for real as the calling user (a user in unconfined_t; refused with EACCES)
-  # (from a container such as the debug container the caller is spc_t, which may create one: that says nothing about the user's programs)
+  # what the policy forbids, tried for real as the calling user (a user in unconfined_t; refused
+  # with EACCES) (from a container such as the debug container the caller is spc_t, which may create
+  # one: that says nothing about the user's programs)
   if ! command -v unshare >/dev/null 2>&1; then
     :
   elif ! grep -q 'unconfined_t' /proc/self/attr/current 2>/dev/null; then

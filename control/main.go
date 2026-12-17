@@ -1,5 +1,5 @@
-// quarkos-control (qctl): one terminal interface for the dashboard, Wi-Fi, Bluetooth, network, firewall, sound, displays, power, security,
-// SELinux, logs, hardware, updates and backup.
+// quarkos-control (qctl): one terminal interface for the dashboard, Wi-Fi, Bluetooth, network,
+// firewall, sound, displays, power, security, SELinux, logs, hardware, updates and backup.
 //
 //	quarkos-control [section]        open the interface on that section
 //	quarkos-control session          the session menu: lock, log out, suspend, restart, shut down (Super+Shift+L)
@@ -146,7 +146,8 @@ func dump(area string) {
 	case "state":
 		v = backend.LoadState()
 	case "backup-unit":
-		// the system service unit of the first job (what Backup writes to /etc/systemd/system), for looking at and for trying
+		// the system service unit of the first job (what Backup writes to /etc/systemd/system), for
+		// looking at and for trying
 		js := backend.LoadJobs()
 		if len(js) == 0 {
 			fmt.Fprintln(os.Stderr, "no backup job")
@@ -156,10 +157,12 @@ func dump(area string) {
 		fmt.Print(js[0].ServiceUnit(u))
 		return
 	case "logs":
-		// what the Logs section and the dashboard read from the journal, with the peak memory this process needed to read it (a regression check)
+		// what the Logs section and the dashboard read from the journal, with the peak memory this
+		// process needed to read it (a regression check)
 		ps, perr := backend.ReadProblems("-24h", nil)
 		ds, derr := backend.ReadDenials("-24h")
-		// different messages, as the dashboard counts them, and the floods among them (a message that repeated backend.FloodMin times or more)
+		// different messages, as the dashboard counts them, and the floods among them (a message that
+		// repeated backend.FloodMin times or more)
 		errs, warns := 0, 0
 		var floods []string
 		for _, p := range ps {

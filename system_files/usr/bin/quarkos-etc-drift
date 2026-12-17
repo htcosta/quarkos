@@ -1,18 +1,28 @@
 #!/bin/bash
-# quarkos-etc-drift: tells you which files in /etc differ from the image, since the install (or since you last accepted).
+# quarkos-etc-drift: tells you which files in /etc differ from the image, since the install (or
+# since you last accepted).
 #
-#   quarkos-etc-drift [status]   the files that changed since the baseline, and which of them are in places that matter (PAM, sudo, systemd units,
-#                                kernel and module settings, SELinux, the firewall, the trust anchors, accounts)
-#   quarkos-etc-drift accept     take the present state as the new baseline (asks for the administrator)
-#   quarkos-etc-drift scan       what the daily timer runs: compares, writes /var/lib/quarkos/etc-drift for the status box (root)
+#   quarkos-etc-drift [status]   the files that changed since the baseline, and which of them are in
+#     places that matter (PAM, sudo, systemd units,
+#                                kernel and module settings, SELinux, the firewall, the trust
+#                                anchors, accounts)
+#   quarkos-etc-drift accept     take the present state as the new baseline (asks for the
+#     administrator)
+#   quarkos-etc-drift scan       what the daily timer runs: compares, writes
+#     /var/lib/quarkos/etc-drift for the status box (root)
 #
-# The system image is read-only and /etc is the one place where a program, or you, can change how the machine behaves. `ostree admin config-diff` lists
-# the files of /etc that differ from the image's own defaults; every machine has some (host name, keyboard, network profiles, the account), written by the
-# installer or by you. The first scan after the install takes that state as the baseline, so only a later change is reported: a new unit, a changed PAM file,
-# a PATH or library hook that nobody asked for. A file is compared by content (sha256), not by date.
-# Limit: this is a way to notice a surprise, not a defence. Anyone who is root can change the baseline too; it is kept in /var/lib/quarkos.
-# /var/lib/quarkos/etc-drift (world readable, read by the status box and quarkos-control): checked=, changed=, watched=, a line "---", then the files.
-# QUARKOS_STATE and OSTREE override the state folder and the ostree binary (used by the tests); QUARKOS_ETC overrides /etc.
+# The system image is read-only and /etc is the one place where a program, or you, can change how
+# the machine behaves. `ostree admin config-diff` lists the files of /etc that differ from the
+# image's own defaults; every machine has some (host name, keyboard, network profiles, the account),
+# written by the installer or by you. The first scan after the install takes that state as the
+# baseline, so only a later change is reported: a new unit, a changed PAM file, a PATH or library
+# hook that nobody asked for. A file is compared by content (sha256), not by date.
+# Limit: this is a way to notice a surprise, not a defence. Anyone who is root can change the
+# baseline too; it is kept in /var/lib/quarkos.
+# /var/lib/quarkos/etc-drift (world readable, read by the status box and quarkos-control): checked=,
+# changed=, watched=, a line "---", then the files.
+# QUARKOS_STATE and OSTREE override the state folder and the ostree binary (used by the tests);
+# QUARKOS_ETC overrides /etc.
 set -u
 STATE="${QUARKOS_STATE:-/var/lib/quarkos}"
 ETC="${QUARKOS_ETC:-/etc}"
@@ -49,7 +59,8 @@ scan() {
     mkdir -p "$STATE"; umask 022
     snapshot > "$CUR.new" && mv "$CUR.new" "$CUR"
     [ -f "$BASE" ] || cp "$CUR" "$BASE"
-    # one line per file: "~ path" (changed or new) or "- path" (removed), with a "!" after the sign when the path is in a place that matters
+    # one line per file: "~ path" (changed or new) or "- path" (removed), with a "!" after the sign
+    # when the path is in a place that matters
     list="$(differences | LC_ALL=C sort -u | while IFS= read -r l; do
         sign="${l%% *}" p="${l#* }"
         if printf '%s' "$p" | grep -q -E "$WATCH"; then printf '%s! %s\n' "$sign" "$p"; else printf '%s %s\n' "$sign" "$p"; fi

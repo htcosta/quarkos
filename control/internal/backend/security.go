@@ -12,10 +12,11 @@ import (
 	"time"
 )
 
-// The Security section: a list of things that are true of this machine right now, and the three checks quarkos can run: its own audit of
-// the hardening (quarkos-audit), a scan of everything installed for known vulnerabilities (grype) and a scan of the home folder for
-// credentials left lying around (betterleaks). The two scans are the ones the login summary (quarkos-motd) already runs once a day; this
-// section reads their results and can start them now.
+// The Security section: a list of things that are true of this machine right now, and the three
+// checks quarkos can run: its own audit of the hardening (quarkos-audit), a scan of everything
+// installed for known vulnerabilities (grype) and a scan of the home folder for credentials left
+// lying around (betterleaks). The two scans are the ones the login summary (quarkos-motd) already
+// runs once a day; this section reads their results and can start them now.
 
 // PostureItem is one line of "this machine, right now".
 type PostureItem struct {
@@ -119,7 +120,8 @@ func ReadPosture() []PostureItem {
 		add("USB guard", "not running: any USB device is accepted", "bad")
 	}
 
-	// bootupd refuses to update the boot loader when the firmware does not trust Microsoft's 2023 Secure Boot certificate: the unit then fails at every boot
+	// bootupd refuses to update the boot loader when the firmware does not trust Microsoft's 2023
+	// Secure Boot certificate: the unit then fails at every boot
 	if out, _ := run("systemctl", "is-failed", "bootloader-update.service"); strings.TrimSpace(out) == "failed" {
 		add("Boot loader", "updates are blocked: bootloader-update.service failed, usually because the firmware lacks the 2023 Secure Boot certificate (see Hardware: firmware)", "warn")
 	}
@@ -198,7 +200,8 @@ func LoadAudit() (AuditResult, bool) {
 	return r, true
 }
 
-// RunAudit runs quarkos-audit as the person at the keyboard (checks that need root say SKIP) and keeps the result.
+// RunAudit runs quarkos-audit as the person at the keyboard (checks that need root say SKIP) and
+// keeps the result.
 func RunAudit() (AuditResult, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
@@ -301,7 +304,8 @@ func LoadScanState() (ScanState, bool) {
 	return ParseScanState(string(b)), true
 }
 
-// RunScans runs both scans now (the same script the daily timer runs, told to ignore how recent its last results are). It takes minutes.
+// RunScans runs both scans now (the same script the daily timer runs, told to ignore how recent its
+// last results are). It takes minutes.
 func RunScans() error {
 	cmd := exec.Command("/usr/libexec/quarkos/quarkos-motd-gather")
 	cmd.Env = append(os.Environ(), "QUARKOS_MOTD_SCAN_MAX_AGE=0")

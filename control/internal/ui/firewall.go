@@ -463,5 +463,6 @@ func (t *fwTab) View(w, h int) string {
 	return out
 }
 
-// UsesLeft: this page keeps the Left key for its own values, so Esc takes the focus to the list of sections.
+// UsesLeft: this page keeps the Left key for its own values, so Esc takes the focus to the list of
+// sections.
 func (t *fwTab) UsesLeft() bool { return true }

@@ -11,9 +11,10 @@ import (
 	"time"
 )
 
-// The SELinux section: every time SELinux refused something, grouped, in words. It reads the journal (the kernel's audit messages arrive
-// there) and never changes anything: switching to permissive mode or adding an allow rule is not offered here, because a change to the
-// policy is a change to the image.
+// The SELinux section: every time SELinux refused something, grouped, in words. It reads the
+// journal (the kernel's audit messages arrive there) and never changes anything: switching to
+// permissive mode or adding an allow rule is not offered here, because a change to the policy is a
+// change to the image.
 
 // Denial is a group of identical refusals.
 type Denial struct {
@@ -82,7 +83,8 @@ func ParseAVC(msg string) (Denial, bool) {
 	return d, true
 }
 
-// GroupDenials merges refusals with the same program type, permission, class and target type, newest group first.
+// GroupDenials merges refusals with the same program type, permission, class and target type,
+// newest group first.
 func GroupDenials(ds []Denial) []Denial {
 	by := map[string]*Denial{}
 	for _, d := range ds {
@@ -114,7 +116,8 @@ type journalEntry struct {
 	Time    string          `json:"__REALTIME_TIMESTAMP"`
 }
 
-// messageText turns a journal MESSAGE (a string, or an array of bytes when it is not UTF-8) into text.
+// messageText turns a journal MESSAGE (a string, or an array of bytes when it is not UTF-8) into
+// text.
 func messageText(raw json.RawMessage) string {
 	var s string
 	if json.Unmarshal(raw, &s) == nil {
@@ -160,7 +163,8 @@ func ParseDenialJournal(out string) []Denial {
 	return ds
 }
 
-// ReadDenials asks the journal; since is a journalctl time ("-24h", "-7d") or "boot" for this boot. The answer is read line by line.
+// ReadDenials asks the journal; since is a journalctl time ("-24h", "-7d") or "boot" for this boot.
+// The answer is read line by line.
 func ReadDenials(since string) ([]Denial, error) {
 	args := []string{"-o", "json", "--no-pager", "-q", "-g", "avc: +denied", "--output-fields=MESSAGE"}
 	if since == "boot" {

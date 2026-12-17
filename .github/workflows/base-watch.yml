@@ -1,8 +1,12 @@
 # Did Fedora publish something new? Every day this asks the registry (ci/stages/base-watch.sh):
-#   - the Fedora bootc image that the Containerfile builds on has a new digest: Fedora rebuilt it (security fixes, new packages), so the pipeline is started
-#   - a newer Fedora release is released (Bodhi says `current`; a tag such as fedora-bootc:46 exists long before, built from the development branch): an issue is opened, which GitHub mails to you; moving to a new release is a
+#   - the Fedora bootc image that the Containerfile builds on has a new digest: Fedora rebuilt it
+#     (security fixes, new packages), so the pipeline is started
+#   - a newer Fedora release is released (Bodhi says `current`; a tag such as fedora-bootc:46 exists
+#     long before, built from the development branch): an issue is opened, which GitHub mails to
+#     you; moving to a new release is a
 #     decision (the Containerfile says how), not something that happens by itself
-# Dependabot cannot do this for us: it does not know the "FROM" of a bootc image that follows a rolling tag, and it would open a pull request for every digest.
+# Dependabot cannot do this for us: it does not know the "FROM" of a bootc image that follows a
+# rolling tag, and it would open a pull request for every digest.
 name: base-watch
 
 on:

@@ -1,29 +1,44 @@
 #!/usr/bin/env bash
-# quarkos-theme-switch: flips between dark and light: GNOME's color scheme and the GTK theme (quarkos-dark/-light, what the file
-# chooser and other GTK3 windows use; the wallpaper follows the scheme), and the quarkos themes of kitty, Helix, btop, Atuin and Yazi.
-# The OS never writes into a home on its own after the user was created (only on request, --update-themes): the starting configs (kitty colors, Helix, btop, Atuin, Yazi, mise) come from
-# /etc/skel when the account is made, and are the user's from then on. A tool whose config file is not there is simply skipped below.
+# quarkos-theme-switch: flips between dark and light: GNOME's color scheme and the GTK theme
+# (quarkos-dark/-light, what the file chooser and other GTK3 windows use; the wallpaper follows the
+# scheme), and the quarkos themes of kitty, Helix, btop, Atuin and Yazi.
+# The OS never writes into a home on its own after the user was created (only on request,
+# --update-themes): the starting configs (kitty colors, Helix, btop, Atuin, Yazi, mise) come from
+# /etc/skel when the account is made, and are the user's from then on. A tool whose config file is
+# not there is simply skipped below.
 #
 #   quarkos-theme-switch          toggle dark <-> light
-#   quarkos-theme-switch --init   make the per-user parts match GNOME's current scheme (run at login, see
-#                                /etc/xdg/autostart/quarkos-theme-init.desktop and quarkos-sway-session)
-#   quarkos-theme-switch --brave make Brave's theme match the current scheme (asks for the administrator password; the toggle asks it too)
+#   quarkos-theme-switch --init   make the per-user parts match GNOME's current scheme (run at
+#     login, see
+#                                /etc/xdg/autostart/quarkos-theme-init.desktop and
+#                                quarkos-sway-session)
+#   quarkos-theme-switch --brave make Brave's theme match the current scheme (asks for the
+#   administrator password; the toggle asks it too)
 #   quarkos-theme-switch --update-themes [--dry-run]
-#                                copy the theme files of the image (kitty, Atuin, Yazi) from /etc/skel over the user's copies, on demand
-#                                (the only time this script writes theme files into a home; nothing else is touched, see update_themes)
+#                                copy the theme files of the image (kitty, Atuin, Yazi) from
+#                                /etc/skel over the user's copies, on demand
+#                                (the only time this script writes theme files into a home; nothing
+#                                else is touched, see update_themes)
 #
-# Ported from the dotfiles' scripts/theme-switcher, now switching the quarkos themes that ship in the image:
-# kitty (its dark/light-theme.auto.conf files, copied to ~/.config/kitty from /etc/skel when the user was created, follow the color scheme by themselves, live,
-# in every open window, so a toggle has nothing to do for it), Helix (quarkos-dark / quarkos-light, the theme line of ~/.config/helix/config.toml, reloaded live with
-# SIGUSR1), btop (quarkos-dark / quarkos-light) and Atuin (theme name in config.toml).
-# Yazi follows the terminal's dark/light by itself ([flavor] dark / light). starship and fzf follow through /tmp/theme_switcher.mode.
+# Ported from the dotfiles' scripts/theme-switcher, now switching the quarkos themes that ship in
+# the image:
+# kitty (its dark/light-theme.auto.conf files, copied to ~/.config/kitty from /etc/skel when the
+# user was created, follow the color scheme by themselves, live, in every open window, so a toggle
+# has nothing to do for it), Helix (quarkos-dark / quarkos-light, the theme line of
+# ~/.config/helix/config.toml, reloaded live with SIGUSR1), btop (quarkos-dark / quarkos-light) and
+# Atuin (theme name in config.toml).
+# Yazi follows the terminal's dark/light by itself ([flavor] dark / light). starship and fzf follow
+# through /tmp/theme_switcher.mode.
 #
-# Requires gsettings (the dconf key org.gnome.desktop.interface color-scheme) for the dark/light detection this is all built on.
-# On the sway image it also points the per-user links in ~/.config/quarkos (sway colors and wallpaper, waybar, mako, the lock screen)
-# at the dark or light variant in /usr/share/quarkos/sway and reloads whatever is running.
+# Requires gsettings (the dconf key org.gnome.desktop.interface color-scheme) for the dark/light
+# detection this is all built on.
+# On the sway image it also points the per-user links in ~/.config/quarkos (sway colors and
+# wallpaper, waybar, mako, the lock screen) at the dark or light variant in /usr/share/quarkos/sway
+# and reloads whatever is running.
 set -euo pipefail
 
-# Sway variant of the image only: ~/.config/quarkos/<name> -> /usr/share/quarkos/sway/<name>-<mode>.<ext>, then reload.
+# Sway variant of the image only: ~/.config/quarkos/<name> ->
+# /usr/share/quarkos/sway/<name>-<mode>.<ext>, then reload.
 apply_sway() {
   local mode="$1" dir="$HOME/.config/quarkos" pair
   [ -d /usr/share/quarkos/sway ] || return 0
@@ -33,7 +48,8 @@ apply_sway() {
     local ext="${link##*.}"
     ln -sfn "/usr/share/quarkos/sway/${base}-${mode}.${ext}" "$dir/$link"
   done
-  # sofka (the Kubernetes TUI): its skin is a drop-in of its own config folder, pointed at the dark or light file like the others (a running sofka reads it again with :reload)
+  # sofka (the Kubernetes TUI): its skin is a drop-in of its own config folder, pointed at the dark
+  # or light file like the others (a running sofka reads it again with :reload)
   mkdir -p "$HOME/.config/sofka/conf.d"
   ln -sfn "/usr/share/quarkos/sofka/skin-${mode}.toml" "$HOME/.config/sofka/conf.d/10-quarkos-skin.toml"
   if [ -n "${SWAYSOCK:-}" ]; then
@@ -43,10 +59,13 @@ apply_sway() {
   fi
 }
 
-# Brave: its colours are a theme extension that the managed policy names (one for dark, one for light). The policy folder is root-owned on purpose, so this
-# is the one step that asks for the administrator password: /usr/libexec/quarkos/brave-theme (started with run0) copies the policy of the other theme into
-# place, and Brave installs that theme within seconds, with no restart. Skipping the password leaves Brave in its other theme; nothing else is affected.
-# From a terminal the password is asked right there; from the Super+Shift+t key there is no terminal, so a small floating kitty window carries the prompt.
+# Brave: its colours are a theme extension that the managed policy names (one for dark, one for
+# light). The policy folder is root-owned on purpose, so this is the one step that asks for the
+# administrator password: /usr/libexec/quarkos/brave-theme (started with run0) copies the policy of
+# the other theme into place, and Brave installs that theme within seconds, with no restart.
+# Skipping the password leaves Brave in its other theme; nothing else is affected.
+# From a terminal the password is asked right there; from the Super+Shift+t key there is no
+# terminal, so a small floating kitty window carries the prompt.
 apply_brave() {
   local mode="$1" want="/usr/share/quarkos/brave/policy-$1.json" cur="/etc/brave/policies/managed/10-quarkos-theme.json"
   [ -r "$want" ] || return 0
@@ -62,17 +81,19 @@ apply_brave() {
   fi
 }
 
-# Atuin: the theme name line of config.toml (the themes are in ~/.config/atuin/themes, copied from /etc/skel). Only a quarkos-dark / quarkos-light value is
-# touched, so a theme the user picked is kept. Atuin reads its config at every start, so there is nothing to reload.
+# Atuin: the theme name line of config.toml (the themes are in ~/.config/atuin/themes, copied from
+# /etc/skel). Only a quarkos-dark / quarkos-light value is touched, so a theme the user picked is
+# kept. Atuin reads its config at every start, so there is nothing to reload.
 fix_atuin_theme() {
   local mode="$1" conf="${XDG_CONFIG_HOME:-$HOME/.config}/atuin/config.toml"
   [ -f "$conf" ] && [ ! -L "$conf" ] || return 0
   sed -i -E "s/^(name[[:space:]]*=[[:space:]]*)\"quarkos-(dark|light)\"/\\1\"quarkos-$mode\"/" "$conf"
 }
 
-# btop silently falls back to its black-and-grey default when color_theme names a theme it cannot find (a stale "aurora-dark", a
-# dotfiles theme that is not installed here) or is the factory "Default". Run at every login: such a setting is replaced by the
-# quarkos theme of the current mode. Any theme that exists (btop's own, the image's, one in ~/.config/btop/themes) is left alone.
+# btop silently falls back to its black-and-grey default when color_theme names a theme it cannot
+# find (a stale "aurora-dark", a dotfiles theme that is not installed here) or is the factory
+# "Default". Run at every login: such a setting is replaced by the quarkos theme of the current
+# mode. Any theme that exists (btop's own, the image's, one in ~/.config/btop/themes) is left alone.
 fix_btop_theme() {
   local mode="$1" conf="${XDG_CONFIG_HOME:-$HOME/.config}/btop/btop.conf" cur
   [ -f "$conf" ] && [ ! -L "$conf" ] || return 0
@@ -87,10 +108,12 @@ fix_btop_theme() {
   sed -i -E "s/^color_theme[[:space:]]*=.*/color_theme = \"quarkos-$mode\"/" "$conf"
 }
 
-# --update-themes: /etc/skel is only read when an account is made, so a theme the image changed later never reaches existing users. This brings
-# them over on request. Only the theme files are copied (kitty *-theme.auto.conf and tab_bar.py, Atuin themes, Yazi flavors), and only when they
-# differ: the user's config.toml / theme.toml / mise config are never touched, nor are themes the user added under another name. A theme file
-# the user edited under a quarkos name IS overwritten (that is what was asked for); --dry-run lists what would change. QUARKOS_SKEL overrides /etc/skel.
+# --update-themes: /etc/skel is only read when an account is made, so a theme the image changed
+# later never reaches existing users. This brings them over on request. Only the theme files are
+# copied (kitty *-theme.auto.conf and tab_bar.py, Atuin themes, Yazi flavors), and only when they
+# differ: the user's config.toml / theme.toml / mise config are never touched, nor are themes the
+# user added under another name. A theme file the user edited under a quarkos name IS overwritten
+# (that is what was asked for); --dry-run lists what would change. QUARKOS_SKEL overrides /etc/skel.
 update_themes() {
   local dry="$1" skel="${QUARKOS_SKEL:-/etc/skel}" cfg="${XDG_CONFIG_HOME:-$HOME/.config}" src rel dst changed=0
   [ -d "$skel/.config" ] || { echo "no $skel/.config, nothing to update" >&2; return 1; }
@@ -110,7 +133,8 @@ update_themes() {
   if [ "$changed" -eq 0 ]; then echo "themes already match $skel"; return 0; fi
   if [ "$dry" = 1 ]; then echo "$changed file(s) would change (dry run)"; return 0; fi
   echo "$changed file(s) written"
-  # kitty re-reads its config (and the *-theme.auto.conf files) on SIGUSR1; Helix/btop themes are system-wide, Atuin/Yazi read at start.
+  # kitty re-reads its config (and the *-theme.auto.conf files) on SIGUSR1; Helix/btop themes are
+  # system-wide, Atuin/Yazi read at start.
   pkill -USR1 -x kitty 2>/dev/null || true
 }
 
@@ -120,7 +144,8 @@ if [ "${1:-}" = "--update-themes" ]; then
   exit $?
 fi
 
-# --brave: make Brave's theme match the current colour scheme (after skipping the password prompt, or after switching the theme another way).
+# --brave: make Brave's theme match the current colour scheme (after skipping the password prompt,
+# or after switching the theme another way).
 if [ "${1:-}" = "--brave" ]; then
   if [[ "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null)" == "'prefer-dark'" ]]; then apply_brave dark; else apply_brave light; fi
   exit 0
@@ -155,22 +180,26 @@ echo "Switched to: $new_mode"
 # Sway image: relink the sway/waybar/mako/lock screen variants and reload them.
 apply_sway "$new_mode"
 
-# Brave: the one step that asks for the administrator password (see apply_brave). --init does not do this: nobody can type a password at login.
+# Brave: the one step that asks for the administrator password (see apply_brave). --init does not do
+# this: nobody can type a password at login.
 apply_brave "$new_mode"
 
-# The mode file: read by the zsh prompt (starship, fzf and eza colors) and by quarkos-motd before every prompt.
+# The mode file: read by the zsh prompt (starship, fzf and eza colors) and by quarkos-motd before
+# every prompt.
 mode_file="/tmp/theme_switcher.mode"
 mkdir -p "$(dirname "$mode_file")"
 printf "%s" "$new_mode" >"$mode_file"
 
-# btop: rewrite color_theme in place and reload live via SIGUSR2. Skipped if btop has never been run (no config yet).
+# btop: rewrite color_theme in place and reload live via SIGUSR2. Skipped if btop has never been run
+# (no config yet).
 btop_conf="$HOME/.config/btop/btop.conf"
 if [ -f "$btop_conf" ]; then
   sed -i -E "s/^color_theme[[:space:]]*=[[:space:]]*\".*\"/color_theme = \"quarkos-$new_mode\"/" "$btop_conf"
   pkill -USR2 -x btop 2>/dev/null || true
 fi
 
-# Helix: rewrite the theme line and reload every running hx (SIGUSR1). Skipped without a config (the one from /etc/skel has the line).
+# Helix: rewrite the theme line and reload every running hx (SIGUSR1). Skipped without a config (the
+# one from /etc/skel has the line).
 hx_conf="${XDG_CONFIG_HOME:-$HOME/.config}/helix/config.toml"
 if [ -f "$hx_conf" ]; then
   sed -i -E "s/^theme[[:space:]]*=[[:space:]]*\"quarkos-(dark|light)\"/theme = \"quarkos-$new_mode\"/" "$hx_conf"
@@ -181,5 +210,6 @@ fi
 fix_atuin_theme "$new_mode"
 
 
-# Tell the user (the toggle can come from a key, the control center or a schedule, and the windows change colour one by one).
+# Tell the user (the toggle can come from a key, the control center or a schedule, and the windows
+# change colour one by one).
 command -v notify-send > /dev/null 2>&1 && notify-send --app-name=quarkos --expire-time=3000 -h string:x-canonical-private-synchronous:quarkos-theme "Theme: $new_mode" "Terminals, the bar and the lock screen follow." || true

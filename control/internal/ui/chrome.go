@@ -10,8 +10,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// Everything that draws the frame of the interface: titled rounded panels, the header, the sidebar, meters and sparklines. The
-// sections only fill panels with text.
+// Everything that draws the frame of the interface: titled rounded panels, the header, the sidebar,
+// meters and sparklines. The sections only fill panels with text.
 
 // trunc shortens an already styled string to n cells.
 func trunc(s string, n int) string {
@@ -30,7 +30,8 @@ func fit(s string, n int) string {
 	return s
 }
 
-// panel draws body in a rounded box of w x h cells with the title in the top border (and, when given, a note at the right end).
+// panel draws body in a rounded box of w x h cells with the title in the top border (and, when
+// given, a note at the right end).
 // The focused panel has an accent border.
 func panel(title, note, body string, w, h int, focused bool) string {
 	if w < 6 || h < 3 {
@@ -109,7 +110,8 @@ func meterStyled(pct float64, w int, st lipgloss.Style) string {
 	return st.Render(strings.Repeat("█", n)) + styMuted.Render(strings.Repeat("░", w-n))
 }
 
-// spark draws the last n values as a one-line graph, scaled to max (the largest value when max is 0).
+// spark draws the last n values as a one-line graph, scaled to max (the largest value when max is
+// 0).
 func spark(vals []float64, max float64, n int, st lipgloss.Style) string {
 	if len(vals) > n {
 		vals = vals[len(vals)-n:]
@@ -185,7 +187,8 @@ func trimFloat(v float64) string {
 // hint is one key and what it does, shown in the header and the footer.
 type hint struct{ key, text string }
 
-// parseHints reads a tab's help line ("↑↓ select  ·  enter connect") into hints: the first word is the key.
+// parseHints reads a tab's help line ("↑↓ select  ·  enter connect") into hints. The first word
+// of each part is the key.
 func parseHints(help string) []hint {
 	var hs []hint
 	for _, part := range strings.Split(help, "  ·  ") {

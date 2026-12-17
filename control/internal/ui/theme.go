@@ -1,4 +1,5 @@
-// Package ui is the terminal interface of quarkos-control: one tab per area, each with its own list and keys.
+// Package ui is the terminal interface of quarkos-control: one tab per area, each with its own list
+// and keys.
 package ui
 
 import (
@@ -8,8 +9,9 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// The look follows the terminal: text and the semantic colours are the terminal's own palette (so the dark/light theme switch
-// recolours quarkos-control with everything else), and only the accent is fixed, the clay of the quarkos design in its dark or light variant.
+// The look follows the terminal: text and the semantic colours are the terminal's own palette (so
+// the dark/light theme switch recolours quarkos-control with everything else), and only the accent
+// is fixed, the clay of the quarkos design in its dark or light variant.
 var (
 	accent = lipgloss.Color("#E88855")
 	selBg  = lipgloss.Color("#352F29") // the selected row, the same as the terminal's selection colour

@@ -48,7 +48,8 @@ def _hairline(theme):
     return v[:7], int(v[7:9], 16) / 255
 
 
-# ----------------------------------------------------------------- one-dimensional smooth noise from sines (no random numbers)
+# ----------------------------------------------------------------- one-dimensional smooth noise
+# from sines (no random numbers)
 def _noise(x, seed, octaves=5, base=1.0):
     total, amp, freq, norm = 0.0, 1.0, base, 0.0
     for o in range(octaves):
@@ -87,7 +88,8 @@ def _strata(theme):
     canvas, window, raised, selection = (tok(theme, k) for k in ("canvas", "window", "raised", "selection"))
     accent = tok(theme, "accent")
     line, op = _hairline(theme)
-    # from the canvas at the top, step by step to a darker (dark theme: lighter) earth tone at the bottom
+    # from the canvas at the top, step by step to a darker (dark theme: lighter) earth tone at the
+    # bottom
     far = mix(raised if theme == "dark" else selection, canvas, 1.0)
     n = 15
     out = ""

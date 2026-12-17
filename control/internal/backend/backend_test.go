@@ -353,7 +353,8 @@ func TestApply(t *testing.T) {
 	}
 }
 
-// Without an adapter bluetoothctl never answers: the query must give up quickly and say what is wrong.
+// Without an adapter bluetoothctl never answers: the query must give up quickly and say what is
+// wrong.
 func TestBtQuickTimeout(t *testing.T) {
 	old, oldTimeout := Run, btQueryTimeout
 	defer func() { Run, btQueryTimeout = old, oldTimeout }()

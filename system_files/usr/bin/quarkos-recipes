@@ -76,7 +76,8 @@ def migrate_old_root():
     sysctl("daemon-reload")
 
 
-# ----------------------------------------------------------------------------------------------------------------- recipes
+# -----------------------------------------------------------------------------------------------------------------
+# recipes
 def load_recipes():
     recipes = {}
     for d in RECIPE_DIRS:
@@ -108,7 +109,8 @@ def recipe_for(name):
     return r
 
 
-# ----------------------------------------------------------------------------------------------------------------- state
+# -----------------------------------------------------------------------------------------------------------------
+# state
 def pdir(name):
     return os.path.join(ROOT, name)
 
@@ -166,7 +168,8 @@ class Lock:
         self.fh.close()
 
 
-# ----------------------------------------------------------------------------------------------------------------- download
+# -----------------------------------------------------------------------------------------------------------------
+# download
 def fetch(url, binary=True):
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     last = None
@@ -274,7 +277,8 @@ def rpm_checksig(key, data, workdir, what):
         raise RuntimeError(f"the signature of {what} does not check against the vendor's key ({out.strip()[:160]}): refused")
 
 
-# ----- source: rpm repository (repodata: repomd -> primary -> package, each hash-checked; signed when the recipe names the vendor's key)
+# ----- source: rpm repository (repodata: repomd -> primary -> package, each hash-checked; signed
+# when the recipe names the vendor's key)
 NS = {"c": "http://linux.duke.edu/metadata/common", "r": "http://linux.duke.edu/metadata/repo"}
 
 
@@ -335,7 +339,8 @@ def rpm_get(src, version):
     return data, "rpm", "SHA-256 from the repository index, which is itself unsigned (trust rests on HTTPS to the vendor)", "index"
 
 
-# ----- source: a GitHub release asset whose digest GitHub records (for projects that publish no checksum file and no signature)
+# ----- source: a GitHub release asset whose digest GitHub records (for projects that publish no
+# checksum file and no signature)
 def gh_api(path):
     return json.loads(fetch("https://api.github.com/" + path, binary=False))
 
@@ -434,7 +439,8 @@ def unpack(data, kind, dest):
     return out
 
 
-# ----------------------------------------------------------------------------------------------------------------- systemd
+# -----------------------------------------------------------------------------------------------------------------
+# systemd
 def sysctl(*args, check=False):
     if NO_SYSTEMCTL:
         print("  (systemctl " + " ".join(args) + ")")
@@ -483,7 +489,8 @@ def write_unit(r, extracted=None):
     dd = path + ".d"
     os.makedirs(dd, exist_ok=True)
     with open(os.path.join(dd, "10-quarkos-recipes.conf"), "w") as fh:
-        # before every start: put back default settings in /etc that an image rollback may have taken away (no systemctl: this runs inside the start job)
+        # before every start: put back default settings in /etc that an image rollback may have
+        # taken away (no systemctl: this runs inside the start job)
         fh.write("[Service]\nExecStartPre=+/usr/bin/quarkos-recipes sync\n")
         if u.get("dropin"):
             fh.write(render(u["dropin"], r))
@@ -515,7 +522,8 @@ def link_commands(r):
         os.symlink(os.path.join("..", r["name"], "current", rel), link)
 
 
-# ----------------------------------------------------------------------------------------------------------------- install
+# -----------------------------------------------------------------------------------------------------------------
+# install
 def stage(r, version):
     """download and verify a version, put it in versions/<version>; returns (version dir, how it was verified)"""
     name = r["name"]
@@ -744,7 +752,8 @@ def cmd_sync(a):
     return 0
 
 
-# ----------------------------------------------------------------------------------------------------------------- status
+# -----------------------------------------------------------------------------------------------------------------
+# status
 def run_out(cmd, timeout=3):
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)

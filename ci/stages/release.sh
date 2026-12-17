@@ -1,11 +1,15 @@
 #!/bin/bash
-# Release an image that passed every gate: sign it (cosign), check the signature the way a machine does, attach its SBOM as a signed attestation, and only then
-# move the tags <version> (YYYYMMDD.N, from the build) and "latest" to it. The tag "latest" never points at an image that was not tested and signed; a version tag is
-# never moved (a release that exists is not released again).
-#   IMAGE, DIGEST, VERSION             what to release (the candidate that was scanned) and the version the build gave it
-#   COSIGN_PRIVATE_KEY, COSIGN_PASSWORD   the signing key (the public half is in system_files/etc/pki/containers/quarkos-cosign.pub)
+# Release an image that passed every gate: sign it (cosign), check the signature the way a machine
+# does, attach its SBOM as a signed attestation, and only then move the tags <version> (YYYYMMDD.N,
+# from the build) and "latest" to it. The tag "latest" never points at an image that was not tested
+# and signed; a version tag is never moved (a release that exists is not released again).
+#   IMAGE, DIGEST, VERSION             what to release (the candidate that was scanned) and the
+#     version the build gave it
+#   COSIGN_PRIVATE_KEY, COSIGN_PASSWORD   the signing key (the public half is in
+#     system_files/etc/pki/containers/quarkos-cosign.pub)
 #   REGISTRY, REGISTRY_USER, REGISTRY_TOKEN
-# Writes ci-out/release-notes.md and ci-out/release-tag; the platform's adapter (ci/adapters/) publishes the release page.
+# Writes ci-out/release-notes.md and ci-out/release-tag; the platform's adapter (ci/adapters/)
+# publishes the release page.
 # tools: cosign gh
 # apk: skopeo
 # shellcheck source=../lib.sh

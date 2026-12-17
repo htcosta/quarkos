@@ -13,8 +13,9 @@ import (
 	"time"
 )
 
-// The Hardware section: what the computer is made of, the firmware fwupd knows about (and whether the vendor has a newer one), and the
-// USB devices USBGuard has seen. Everything here is read without the administrator; changing anything goes through run0.
+// The Hardware section: what the computer is made of, the firmware fwupd knows about (and whether
+// the vendor has a newer one), and the USB devices USBGuard has seen. Everything here is read
+// without the administrator; changing anything goes through run0.
 
 // DMIRoot is overridable for tests.
 var DMIRoot = "/sys/class/dmi/id"
@@ -173,7 +174,8 @@ type fwJSON struct {
 	} `json:"Devices"`
 }
 
-// ParseFirmware merges `fwupdmgr get-devices --json` with `fwupdmgr get-updates --json` (the second may be empty).
+// ParseFirmware merges `fwupdmgr get-devices --json` with `fwupdmgr get-updates --json` (the second
+// may be empty).
 func ParseFirmware(devices, updates string) []FwDevice {
 	var d, u fwJSON
 	_ = json.Unmarshal([]byte(devices), &d)
@@ -217,7 +219,8 @@ func hasFlag(fs []string, f string) bool {
 	return false
 }
 
-// ReadFirmware asks fwupd (it works from the cached vendor list; refreshing the list is a separate, administrator step).
+// ReadFirmware asks fwupd (it works from the cached vendor list; refreshing the list is a separate,
+// administrator step).
 func ReadFirmware() ([]FwDevice, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()

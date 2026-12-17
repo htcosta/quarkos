@@ -6,9 +6,11 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// The frame of the installer, in the language of quarkos-control: a titled panel for each task (a muted line, an accent line on the panel the person is
-// in), the steps on the left, the keys on the last line. The corners are straight and every symbol is one the Linux console font has (box lines, bullets,
-// blocks, > and [x]): the console has no rounded corners, no check marks, no arrows and no ellipsis.
+// The frame of the installer, in the language of quarkos-control: a titled panel for each task (a
+// muted line, an accent line on the panel the person is in), the steps on the left, the keys on the
+// last line. The corners are straight and every symbol is one the Linux console font has (box
+// lines, bullets, blocks, > and [x]): the console has no rounded corners, no check marks, no arrows
+// and no ellipsis.
 
 // kind is the colour of a panel's line.
 type kind int
@@ -54,16 +56,19 @@ func fitTo(s string, n int) string {
 	return s
 }
 
-// panel draws body in a box w cells wide: the title is in the top line (and a note at its right end), with a blank line above and below the text and
-// two blank cells at each side. It is as high as its text. Lines of the body must already be wrapped to w-6 cells; longer ones are cut.
+// panel draws body in a box w cells wide: the title is in the top line (and a note at its right
+// end), with a blank line above and below the text and two blank cells at each side. It is as high
+// as its text. Lines of the body must already be wrapped to w-6 cells; longer ones are cut.
 func panel(title, note, body string, w int, k kind) string {
 	return panelBox(title, note, body, w, 0, panelPad, k)
 }
 
-// panelPad is the number of blank lines above and below the text in a panel: 1, or 0 on a console too short for them (see View).
+// panelPad is the number of blank lines above and below the text in a panel: 1, or 0 on a console
+// too short for them (see View).
 var panelPad = 1
 
-// panelBox is panel with a height (0: as high as the text; else the box is padded to h lines) and the blank lines above and below given.
+// panelBox is panel with a height (0: as high as the text; else the box is padded to h lines) and
+// the blank lines above and below given.
 func panelBox(title, note, body string, w, h, vpad int, k kind) string {
 	if w < 12 {
 		w = 12
@@ -110,7 +115,8 @@ func panelBox(title, note, body string, w, h, vpad int, k kind) string {
 	return strings.Join(out, "\n")
 }
 
-// leadText is the paragraph or two above the panels of a page: each paragraph wrapped to at most 62 cells (a comfortable line), a blank line between them.
+// leadText is the paragraph or two above the panels of a page: each paragraph wrapped to at most 62
+// cells (a comfortable line), a blank line between them.
 func leadText(w int, paras ...string) string {
 	if w > 62 {
 		w = 62
@@ -146,8 +152,10 @@ func kvLine(k, v string, kw int) string { return styMuted.Render(pad(k, kw)) + v
 
 var stepNames = []string{"Keyboard", "Disk", "Account", "Encryption", "Computer name", "Time zone", "Network", "DNS", "Time", "Summary"}
 
-// stepList lists the steps for the sidebar or the strip: done ([x]), current (>) and to do ([ ]). m.cur is the index of the page, 0 for the welcome page;
-// after the summary comes Install, which is the current step on the installation page and done on the last one.
+// stepList lists the steps for the sidebar or the strip: done ([x]), current (>) and to do ([ ]).
+// m.cur is the index of the page, 0 for the welcome page;
+// after the summary comes Install, which is the current step on the installation page and done on
+// the last one.
 func (m *model) stepList(strip bool) []string {
 	names := append([]string{}, stepNames...)
 	if m.cur >= len(stepNames)+1 {
@@ -172,11 +180,13 @@ func (m *model) stepList(strip bool) []string {
 	return out
 }
 
-// stepStrip is the one-line version of the steps for a console under 100 columns, cut when it does not fit.
+// stepStrip is the one-line version of the steps for a console under 100 columns, cut when it does
+// not fit.
 func (m *model) stepStrip(w int) string {
 	list := m.stepList(true)
 	cur := min(max(m.cur-1, 0), len(list)-1) // the welcome page is page 0 and not a step
-	// the window grows around the current step while it fits: the step you are on is never the one that gets cut off
+	// the window grows around the current step while it fits: the step you are on is never the one
+	// that gets cut off
 	lo, hi := cur, cur
 	width := func(l, h int) int {
 		n := 0
@@ -240,7 +250,8 @@ func footer(hints string, w int) string {
 
 // ---------------------------------------------------------------- the whole screen
 
-// blockSize is the size of the installer's block: at most 104 x 36 cells, or all of a smaller console.
+// blockSize is the size of the installer's block: at most 104 x 36 cells, or all of a smaller
+// console.
 func (m *model) blockSize() (int, int) {
 	w, h := m.w, m.h
 	if w <= 0 {
@@ -275,7 +286,8 @@ func (m *model) mainW() int {
 	return w
 }
 
-// bodyRows is the number of lines the page may use: the block minus the header, the gaps and the key line.
+// bodyRows is the number of lines the page may use: the block minus the header, the gaps and the
+// key line.
 func (m *model) bodyRows() int {
 	_, h := m.blockSize()
 	r := h - 6
@@ -288,7 +300,8 @@ func (m *model) bodyRows() int {
 	return r
 }
 
-// headerFacts is the line of facts in the header: the image, its build date and id, and whether Secure Boot is on.
+// headerFacts is the line of facts in the header: the image, its build date and id, and whether
+// Secure Boot is on.
 func (m *model) headerFacts() (string, string) {
 	name, digest := m.be.Image()
 	short := strings.TrimPrefix(digest, "sha256:")
@@ -358,7 +371,8 @@ func (m *model) frame(main string, hints string) string {
 	}
 	out = append(out, "", footer(hints, bw))
 	block := strings.Join(out, "\n")
-	// every line the same width, so that centring moves the block as a whole and the key line stays under its left edge
+	// every line the same width, so that centring moves the block as a whole and the key line stays
+	// under its left edge
 	bl := strings.Split(block, "\n")
 	for i, l := range bl {
 		bl[i] = fitTo(l, bw)

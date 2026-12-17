@@ -1,6 +1,7 @@
 # restic: the backup program of the Backup section (https://restic.net).
-# Checked: SHA256SUMS is signed with the project's release key; the fingerprint below is the primary key that signs the releases (the key file itself is
-# served by restic.net and also by keys.openpgp.org). The release file is one bzip2-compressed program.
+# Checked: SHA256SUMS is signed with the project's release key; the fingerprint below is the primary
+# key that signs the releases (the key file itself is served by restic.net and also by
+# keys.openpgp.org). The release file is one bzip2-compressed program.
 name = "restic"
 repo = "restic/restic"
 asset = "restic_{version}_linux_amd64.bz2"

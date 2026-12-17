@@ -1,10 +1,14 @@
 #!/bin/bash
-# quarkos-battery-notify: tells the person at the keyboard to plug in the power adapter when the battery is almost empty. Started every two minutes by
-# quarkos-battery-notify.timer in the user's session (and only while the computer runs on battery: the unit has ConditionACPower=false).
+# quarkos-battery-notify: tells the person at the keyboard to plug in the power adapter when the
+# battery is almost empty. Started every two minutes by quarkos-battery-notify.timer in the user's
+# session (and only while the computer runs on battery: the unit has ConditionACPower=false).
 #
-# Two notifications per discharge, both urgent (they wait until dismissed): at 15 % "Battery low", at 7 % "Battery almost empty". The levels that were told about are kept
-# in $XDG_RUNTIME_DIR/quarkos-battery and forgotten when the battery charges again (or is above 20 %), so the next discharge starts fresh.
-# QUARKOS_POWER_SUPPLY, QUARKOS_BATTERY_STATE and NOTIFY override the three places (used by the tests).
+# Two notifications per discharge, both urgent (they wait until dismissed): at 15 % "Battery low",
+# at 7 % "Battery almost empty". The levels that were told about are kept in
+# $XDG_RUNTIME_DIR/quarkos-battery and forgotten when the battery charges again (or is above 20 %),
+# so the next discharge starts fresh.
+# QUARKOS_POWER_SUPPLY, QUARKOS_BATTERY_STATE and NOTIFY override the three places (used by the
+# tests).
 set -u
 PS="${QUARKOS_POWER_SUPPLY:-/sys/class/power_supply}"
 STATE="${QUARKOS_BATTERY_STATE:-${XDG_RUNTIME_DIR:-/tmp}/quarkos-battery}"

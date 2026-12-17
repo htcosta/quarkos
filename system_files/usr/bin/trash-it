@@ -1,21 +1,32 @@
 #!/bin/bash
-# trash-it: moves files and folders to a trash folder instead of deleting them, so that `rm` can be an alias for it (see /etc/quarkos/zsh-aliases.zsh)
-# and a mistake costs nothing. Made from the dotfiles' trash-it, with the flags of rm accepted, a record of where everything came from, and restore.
+# trash-it: moves files and folders to a trash folder instead of deleting them, so that `rm` can be
+# an alias for it (see /etc/quarkos/zsh-aliases.zsh) and a mistake costs nothing. Made from the
+# dotfiles' trash-it, with the flags of rm accepted, a record of where everything came from, and
+# restore.
 #
-#   trash-it [-rRdfiIv] [--] FILE...     move FILE... to the trash (the flags are those of rm; -r -R -d do nothing, a folder is moved whole;
-#                                        -f says nothing about a missing file and prints nothing; -v prints every move; -i asks first)
+#   trash-it [-rRdfiIv] [--] FILE...     move FILE... to the trash (the flags are those of rm; -r -R
+#     -d do nothing, a folder is moved whole;
+#                                        -f says nothing about a missing file and prints nothing; -v
+#                                        prints every move; -i asks first)
 #   trash-it --list                      what is in the trash, newest first
 #   trash-it --restore NAME              move NAME (as --list shows it) back to where it came from
 #   trash-it --purge NAME                delete NAME for good
-#   trash-it --empty [-y] [--older-than DAYS]   delete everything (or what is older than DAYS days) for good; asks unless -y
-#   trash-it --size                      one line: how many items and how many bytes are in the trash
-#   trash-it --report                    the same as tab separated lines for other programs (quarkos-control): "total<TAB>bytes<TAB>count", then one
-#                                        "item<TAB>name<TAB>bytes<TAB>epoch<TAB>original path" per item
+#   trash-it --empty [-y] [--older-than DAYS]   delete everything (or what is older than DAYS days)
+#     for good; asks unless -y
+#   trash-it --size                      one line: how many items and how many bytes are in the
+#     trash
+#   trash-it --report                    the same as tab separated lines for other programs
+#     (quarkos-control): "total<TAB>bytes<TAB>count", then one
+#                                        "item<TAB>name<TAB>bytes<TAB>epoch<TAB>original path" per
+#                                        item
 #
-# Where: ~/.trash of whoever runs it, and /root/.trash for root (run0 trash-it ...): the folder of the account that runs it, taken from the account
-# database, never from $HOME. An item is named NAME_YYYYMMDD_HHMMSS (a counter is added when two land in the same second); a small file in .trash/.info
-# remembers the original path and the time. .trash/.stat caches the total for the status box (quarkos-motd), which must not walk the folder.
-# Not moved, with a message: /, ., .., your home folder, the top level system folders, the trash itself and what is already in it.
+# Where: ~/.trash of whoever runs it, and /root/.trash for root (run0 trash-it ...): the folder of
+# the account that runs it, taken from the account database, never from $HOME. An item is named
+# NAME_YYYYMMDD_HHMMSS (a counter is added when two land in the same second); a small file in
+# .trash/.info remembers the original path and the time. .trash/.stat caches the total for the
+# status box (quarkos-motd), which must not walk the folder.
+# Not moved, with a message: /, ., .., your home folder, the top level system folders, the trash
+# itself and what is already in it.
 # `\rm` or `command rm` is the real rm. Nothing here is ever sent anywhere.
 set -u
 

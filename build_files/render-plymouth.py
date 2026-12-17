@@ -29,7 +29,8 @@ def render(svg, name, width=None, height=None):
     subprocess.run(cmd, input=svg.encode(), check=True)
 
 
-# One frame: 300 x 120 px at 2x of the logical size, wordmark 240 wide, track 140 wide, segment 48 wide.
+# One frame: 300 x 120 px at 2x of the logical size, wordmark 240 wide, track 140 wide, segment 48
+# wide.
 FW, FH = 300, 120
 WM_W = 240
 scale = WM_W / VIEWBOX[2]
@@ -54,8 +55,8 @@ def frame(i):
 for i in range(FRAMES):
     render(frame(i), f"throbber-{i + 1:04d}.png")
 
-# The input box is the greeter's field (etc/greetd/greeter.css, entry): the field fill, a square 1 px border, the clay border while it has the focus
-# (it always has here).
+# The input box is the greeter's field (etc/greetd/greeter.css, entry): the field fill, a square 1
+# px border, the clay border while it has the focus (it always has here).
 render(f"""<svg xmlns="http://www.w3.org/2000/svg" width="305" height="44" viewBox="0 0 305 44">
   <rect x="0.5" y="0.5" width="304" height="43" fill="{FIELD}" stroke="{ACCENT}" stroke-width="1"/>
 </svg>""", "entry.png")

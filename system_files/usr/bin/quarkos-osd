@@ -1,12 +1,14 @@
 #!/bin/bash
-# quarkos-osd: the volume, microphone and brightness keys, with a notification that shows the result. One notification that changes in place while a key is held
-# (mako's synchronous hint) and, for a level, the bar behind it (mako's progress bar, the "value" hint).
+# quarkos-osd: the volume, microphone and brightness keys, with a notification that shows the
+# result. One notification that changes in place while a key is held (mako's synchronous hint) and,
+# for a level, the bar behind it (mako's progress bar, the "value" hint).
 #
 #   quarkos-osd volume up|down|mute      speakers (the default output): 5 % steps, never above 100 %
 #   quarkos-osd mic mute                 the default microphone
 #   quarkos-osd brightness up|down       the screen backlight (5 % steps)
 #
-# Bound in the sway configuration to the XF86 keys. NOTIFY, WPCTL and BRIGHTNESSCTL override the programs (used by the tests).
+# Bound in the sway configuration to the XF86 keys. NOTIFY, WPCTL and BRIGHTNESSCTL override the
+# programs (used by the tests).
 set -u
 NOTIFY="${NOTIFY:-notify-send}"
 WPCTL="${WPCTL:-wpctl}"

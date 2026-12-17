@@ -1,6 +1,7 @@
 [Unit]
 Description=Allow the USB devices connected at the first boot (quarkos USBGuard)
-# no default dependencies: run as early as possible (right after the file systems are mounted), usbguard.service is wanted by basic.target and starts after this one
+# no default dependencies: run as early as possible (right after the file systems are mounted),
+# usbguard.service is wanted by basic.target and starts after this one
 DefaultDependencies=no
 ConditionPathExists=!/etc/usbguard/rules.d/10-present-devices.conf
 After=local-fs.target

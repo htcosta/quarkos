@@ -1,5 +1,6 @@
-// quarkos-install: the quarkos installer. It asks a few questions in a full-screen terminal interface (or reads them from an answers file), then
-// erases the chosen disk, encrypts it and installs the system image on it.
+// quarkos-install: the quarkos installer. It asks a few questions in a full-screen terminal
+// interface (or reads them from an answers file), then erases the chosen disk, encrypts it and
+// installs the system image on it.
 //
 //	quarkos-install                          the interface
 //	quarkos-install --answers FILE [--yes]   no questions: install from an answers file (TOML)

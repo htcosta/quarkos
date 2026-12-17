@@ -51,7 +51,8 @@ func TestNewSelectsSection(t *testing.T) {
 	}
 }
 
-// Every section must draw something sensible with no data at all (no adapter, no daemon) and must not panic on small windows.
+// Every section must draw something sensible with no data at all (no adapter, no daemon) and must
+// not panic on small windows.
 func TestSectionsRenderWithoutData(t *testing.T) {
 	for _, size := range [][2]int{{160, 44}, {120, 30}, {99, 30}, {60, 20}, {40, 12}} {
 		a := New("")
@@ -932,7 +933,8 @@ func TestTrashSection(t *testing.T) {
 		t.Fatalf("ran %q", ran)
 	}
 
-	// root: locked until u; an unlock that fails says so and stays locked; a good one shows root's items
+	// root: locked until u; an unlock that fails says so and stays locked; a good one shows root's
+	// items
 	s.key("a")
 	if !s.onRoot || !strings.Contains(s.View(120, 24), "Root's trash is locked") {
 		t.Fatal("a switches to root's trash, which is locked")

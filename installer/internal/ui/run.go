@@ -11,7 +11,8 @@ import (
 	"quarkos/installer/internal/answers"
 )
 
-// Run shows the interface and, when the person finishes, does what they chose (restart, power off, or leave a shell).
+// Run shows the interface and, when the person finishes, does what they chose (restart, power off,
+// or leave a shell).
 func Run(ctx context.Context, c Config) error {
 	a := answers.Defaults()
 	if c.Image != "" {
@@ -33,9 +34,10 @@ func Run(ctx context.Context, c Config) error {
 	return nil
 }
 
-// leave starts the restart or the power off and then waits for it. systemctl only queues the shutdown and returns at once: if this program returned too, the
-// live session would go on to a shell, which does not stop when the shutdown asks it to, and the shutdown would wait for it. Waiting here, the shutdown
-// ends this program (SIGTERM) like any other service.
+// leave starts the restart or the power off and then waits for it. systemctl only queues the
+// shutdown and returns at once: if this program returned too, the live session would go on to a
+// shell, which does not stop when the shutdown asks it to, and the shutdown would wait for it.
+// Waiting here, the shutdown ends this program (SIGTERM) like any other service.
 func leave(ctx context.Context, msg string, do func() error) error {
 	fmt.Fprint(os.Stdout, "\033[2J\033[H"+msg+"\n")
 	if err := do(); err != nil {

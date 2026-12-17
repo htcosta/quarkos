@@ -11,8 +11,10 @@ import (
 	"quarkos/control/internal/backend"
 )
 
-// The session menu: `quarkos-control session`, opened by Super+Shift+L in a small floating window. One place for lock, log out, suspend, restart and shut down.
-// Lock acts at once. The others ask for a second press (the same letter, or Enter) before they act, and the question is in the accent colour, never red.
+// The session menu: `quarkos-control session`, opened by Super+Shift+L in a small floating window.
+// One place for lock, log out, suspend, restart and shut down.
+// Lock acts at once. The others ask for a second press (the same letter, or Enter) before they act,
+// and the question is in the accent colour, never red.
 
 // SessionRun runs one action; tests replace it.
 var SessionRun = func(argv []string) error {

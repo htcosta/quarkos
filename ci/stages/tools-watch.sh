@@ -1,10 +1,13 @@
 #!/bin/bash
-# Are the tools of the pipeline (mise.toml) behind? Writes the list to ci-out/tools-outdated.md (empty when everything is current). The pipeline's tools are pinned
-# on purpose, so an update is a decision: change the version in mise.toml, run `mise lock`, run `mise run verify`, commit both files.
+# Are the tools of the pipeline (mise.toml) behind? Writes the list to ci-out/tools-outdated.md
+# (empty when everything is current). The pipeline's tools are pinned on purpose, so an update is a
+# decision: change the version in mise.toml, run `mise lock`, run `mise run verify`, commit both
+# files.
 # tools: gh jq
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
-# Pinned below the newest on purpose, with the reason in mise.toml: not reported. Remove a name here when its reason is gone.
+# Pinned below the newest on purpose, with the reason in mise.toml: not reported. Remove a name here
+# when its reason is gone.
 #   cosign: 3.x writes the signature in a form that podman and bootc (containers/image) do not read
 PINNED_ON_PURPOSE='["cosign"]'
 check() {

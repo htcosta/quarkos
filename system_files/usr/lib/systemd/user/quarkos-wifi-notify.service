@@ -1,12 +1,14 @@
 [Unit]
 Description=Tell the user which Wi-Fi network the computer joined (quarkos)
-# only in the session of someone who administers the machine (the greeter's user manager runs user units too and has no notification daemon)
+# only in the session of someone who administers the machine (the greeter's user manager runs user
+# units too and has no notification daemon)
 ConditionGroup=wheel
 # nothing to watch on a computer without a Wi-Fi device or without NetworkManager
 ConditionPathExists=/run/NetworkManager
 
 [Service]
-# waits on `nmcli monitor`, no polling; it starts the wait again by itself when NetworkManager restarts
+# waits on `nmcli monitor`, no polling; it starts the wait again by itself when NetworkManager
+# restarts
 ExecStart=/usr/libexec/quarkos/quarkos-wifi-notify
 Restart=on-failure
 RestartSec=10

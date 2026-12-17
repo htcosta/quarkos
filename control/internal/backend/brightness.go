@@ -11,7 +11,8 @@ type Brightness struct {
 	Percent int    `json:"percent"`
 }
 
-// ParseBrightness reads `brightnessctl -m` ("intel_backlight,backlight,5000,80%,6250"), taking the first backlight (not LED) device.
+// ParseBrightness reads `brightnessctl -m` ("intel_backlight,backlight,5000,80%,6250"), taking the
+// first backlight (not LED) device.
 func ParseBrightness(out string) (Brightness, bool) {
 	for _, l := range strings.Split(out, "\n") {
 		f := strings.Split(strings.TrimSpace(l), ",")
@@ -35,7 +36,8 @@ func ReadBrightness() (Brightness, bool) {
 	return ParseBrightness(out)
 }
 
-// StepBrightness changes the backlight by delta percent points and never to zero (a black screen is not a setting).
+// StepBrightness changes the backlight by delta percent points and never to zero (a black screen is
+// not a setting).
 func StepBrightness(delta int) error {
 	arg := strconv.Itoa(abs(delta)) + "%+"
 	if delta < 0 {

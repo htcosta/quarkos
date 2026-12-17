@@ -11,8 +11,8 @@ import (
 	"time"
 )
 
-// The Logs section: the journal (system services, the kernel, your session) reduced to the warnings and worse, and the same problem
-// counted once however often it repeats.
+// The Logs section: the journal (system services, the kernel, your session) reduced to the warnings
+// and worse, and the same problem counted once however often it repeats.
 
 // Problem is a group of messages that differ only in numbers (pids, times, addresses).
 type Problem struct {
@@ -29,14 +29,16 @@ type Problem struct {
 	Explains string      `json:"explains"`
 }
 
-// FloodMin is how many times one message must repeat in the range before it is called a flood: it drowns out everything else in the journal and usually
-// means something keeps failing in a loop (the Bluetooth dongle that logged 177 000 lines in a day).
+// FloodMin is how many times one message must repeat in the range before it is called a flood: it
+// drowns out everything else in the journal and usually means something keeps failing in a loop
+// (the Bluetooth dongle that logged 177 000 lines in a day).
 const FloodMin = 100
 
 // Flood is true for a message that repeated FloodMin times or more.
 func (p Problem) Flood() bool { return p.Count >= FloodMin }
 
-// PerMinute is how often the message came while it was coming (first to last), at least over one minute.
+// PerMinute is how often the message came while it was coming (first to last), at least over one
+// minute.
 func (p Problem) PerMinute() float64 {
 	m := p.Last.Sub(p.First).Minutes()
 	if m < 1 {
@@ -57,7 +59,8 @@ func (p Problem) LevelName() string {
 
 var (
 	reNum = regexp.MustCompile(`0x[0-9a-fA-F]+|\d+`)
-	// a kernel pointer printed without 0x ("urb 000000005be447c2"): 8 or more hex digits, with at least one digit (checked in Normalize)
+	// a kernel pointer printed without 0x ("urb 000000005be447c2"): 8 or more hex digits, with at
+	// least one digit (checked in Normalize)
 	reHex = regexp.MustCompile(`\b[0-9a-fA-F]{8,}\b`)
 	reSp  = regexp.MustCompile(`\s+`)
 )
@@ -86,7 +89,8 @@ type journalProblem struct {
 	SliceField string          `json:"_SYSTEMD_SLICE"`
 }
 
-// knownProblems are explanations for messages seen on this kind of laptop. A message that is not here is shown without one.
+// knownProblems are explanations for messages seen on this kind of laptop. A message that is not
+// here is shown without one.
 var knownProblems = []struct{ match, text string }{
 	{"Microcode SW error", "The Wi-Fi card's firmware crashed and the driver restarted it. A one-off is harmless; if it repeats, the connection drops each time."},
 	{"request timed out", "The network did not answer a DHCP request in time. It tries again by itself."},
@@ -95,7 +99,8 @@ var knownProblems = []struct{ match, text string }{
 	{"AF_ALG", "A program asked for the kernel's crypto sockets, which quarkos refuses on purpose (see SELinux)."},
 }
 
-// problemSet groups journal JSON lines one at a time, so a very large journal needs only as much memory as there are different messages.
+// problemSet groups journal JSON lines one at a time, so a very large journal needs only as much
+// memory as there are different messages.
 type problemSet struct {
 	by    map[string]*Problem
 	muted map[string]bool
@@ -157,7 +162,8 @@ func (ps *problemSet) add(line []byte) {
 	if !t.Before(p.Last) {
 		p.Last, p.Message = t, msg
 	}
-	// only the latest dozen times are kept (the journal gives them oldest first); a message seen 90 000 times must not cost 90 000 entries
+	// only the latest dozen times are kept (the journal gives them oldest first); a message seen 90
+	// 000 times must not cost 90 000 entries
 	p.Times = append(p.Times, t)
 	if len(p.Times) > 24 {
 		p.Times = append(p.Times[:0], p.Times[len(p.Times)-12:]...)
@@ -191,8 +197,8 @@ func (ps *problemSet) result() []Problem {
 	return out2
 }
 
-// ParseProblems groups journal JSON lines (a whole answer in one string: what the tests and small answers use; ReadProblems streams). muted holds the keys the
-// person chose to hide.
+// ParseProblems groups journal JSON lines (a whole answer in one string: what the tests and small
+// answers use; ReadProblems streams). muted holds the keys the person chose to hide.
 func ParseProblems(out string, muted map[string]bool) []Problem {
 	ps := newProblemSet(muted)
 	sc := bufio.NewScanner(strings.NewReader(out))
@@ -203,7 +209,8 @@ func ParseProblems(out string, muted map[string]bool) []Problem {
 	return ps.result()
 }
 
-// ReadProblems asks the journal for warnings and worse, line by line (see RunLines), asking only for the fields that are used.
+// ReadProblems asks the journal for warnings and worse, line by line (see RunLines), asking only
+// for the fields that are used.
 func ReadProblems(since string, muted map[string]bool) ([]Problem, error) {
 	args := []string{"-p", "warning", "-o", "json", "--no-pager", "-q",
 		"--output-fields=MESSAGE,PRIORITY,SYSLOG_IDENTIFIER,_COMM,_SYSTEMD_UNIT,_SYSTEMD_USER_UNIT,_TRANSPORT,_SYSTEMD_USER_SLICE,_SYSTEMD_SLICE"}

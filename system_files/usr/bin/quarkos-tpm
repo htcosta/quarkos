@@ -1,17 +1,24 @@
 #!/bin/bash
-# quarkos-tpm: unlocks the encrypted disk with the TPM 2.0 (the computer's security chip) instead of typing the passphrase, and undoes it.
+# quarkos-tpm: unlocks the encrypted disk with the TPM 2.0 (the computer's security chip) instead of
+# typing the passphrase, and undoes it.
 #
 #   quarkos-tpm status           how the disk unlocks now, and whether this computer can use the TPM
-#   quarkos-tpm enroll [--pin]   seal the disk key to the TPM (again, if it was sealed before): asks for the disk passphrase; with --pin it also asks for a
+#   quarkos-tpm enroll [--pin]   seal the disk key to the TPM (again, if it was sealed before): asks
+#     for the disk passphrase; with --pin it also asks for a
 #                                PIN to type at every start
-#   quarkos-tpm remove           take the TPM out of it: the disk is unlocked with the passphrase only
+#   quarkos-tpm remove           take the TPM out of it: the disk is unlocked with the passphrase
+#     only
 #
-# The key is sealed to PCR 7, the Secure Boot state: the TPM hands the key over only while Secure Boot is on and its keys are unchanged. A kernel or boot
-# loader update does not change it. A change in the firmware's Secure Boot keys (an update of the forbidden-signature list by fwupd, resetting the firmware)
-# does: the computer then asks for the passphrase at the next start, and `quarkos-tpm enroll` seals the key again.
-# The passphrase stays a key of the disk in every case, it is what opens the disk when the TPM will not. Nothing here changes it.
-# TPM alone: no PIN, nothing to type, but whoever takes the computer and edits its boot files (/boot is not encrypted) gets a started system, and only the login
-# password stands in the way. With --pin the TPM releases the key only for the right PIN, and counts wrong tries.
+# The key is sealed to PCR 7, the Secure Boot state: the TPM hands the key over only while Secure
+# Boot is on and its keys are unchanged. A kernel or boot loader update does not change it. A change
+# in the firmware's Secure Boot keys (an update of the forbidden-signature list by fwupd, resetting
+# the firmware) does: the computer then asks for the passphrase at the next start, and `quarkos-tpm
+# enroll` seals the key again.
+# The passphrase stays a key of the disk in every case, it is what opens the disk when the TPM will
+# not. Nothing here changes it.
+# TPM alone: no PIN, nothing to type, but whoever takes the computer and edits its boot files (/boot
+# is not encrypted) gets a started system, and only the login password stands in the way. With --pin
+# the TPM releases the key only for the right PIN, and counts wrong tries.
 # Needs the administrator (run0 is started by itself).
 set -u
 
@@ -75,7 +82,8 @@ cmd_enroll() {
     dev=$(luks_dev)
     [ -n "$dev" ] || { echo "quarkos-tpm: no encrypted volume found" >&2; exit 1; }
     echo "Sealing the disk key of $dev to the TPM (PCR 7). You are asked for the disk passphrase$([ "$pin" = yes ] && echo ', then for a new PIN')."
-    # --wipe-slot=tpm2 runs after the new slot is made, so an earlier TPM slot is replaced and never left without one
+    # --wipe-slot=tpm2 runs after the new slot is made, so an earlier TPM slot is replaced and never
+    # left without one
     if [ "$pin" = yes ]; then
         systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7 --tpm2-with-pin=yes "$dev" || exit 1
     else

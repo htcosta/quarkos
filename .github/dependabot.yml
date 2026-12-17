@@ -1,8 +1,12 @@
-# Dependabot: weekly pull requests for the things the project depends on. The pipeline (every stage in ci/stages) runs on each pull request,
-# so an update that breaks something shows before it is merged. Grouped, so that a week of small updates is one pull request per area.
+# Dependabot: weekly pull requests for the things the project depends on. The pipeline (every stage
+# in ci/stages) runs on each pull request, so an update that breaks something shows before it is
+# merged. Grouped, so that a week of small updates is one pull request per area.
 #
-# Not here on purpose: the base image in the Containerfile (quay.io/fedora/fedora-bootc:45). Moving to the next Fedora release is a decision, not an update, and
-# Dependabot does not read a file called Containerfile. The base-watch workflow watches the digest and the release number instead. The tools of the pipeline (mise.toml) are not Dependabot's either: tools-watch lists the outdated ones.
+# Not here on purpose: the base image in the Containerfile (quay.io/fedora/fedora-bootc:45). Moving
+# to the next Fedora release is a decision, not an update, and Dependabot does not read a file
+# called Containerfile. The base-watch workflow watches the digest and the release number instead.
+# The tools of the pipeline (mise.toml) are not Dependabot's either: tools-watch lists the outdated
+# ones.
 version: 2
 updates:
   - package-ecosystem: gomod

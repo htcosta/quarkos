@@ -1,12 +1,17 @@
 #!/bin/bash
-# Build the image from a clean checkout of your tracked files, as the pipeline does, then scan it: the build's own audit (quarkos-audit --static runs at the end of
-# the build and fails it), syft, grype (with ci/policy/grype.yaml: a critical vulnerability that has a fix fails) and grant, through `ci/run.sh scan`.
+# Build the image from a clean checkout of your tracked files, as the pipeline does, then scan it:
+# the build's own audit (quarkos-audit --static runs at the end of the build and fails it), syft,
+# grype (with ci/policy/grype.yaml: a critical vulnerability that has a fix fails) and grant,
+# through `ci/run.sh scan`.
 #
 #   mise run verify:image
 #
-# PODMAN   the podman command (this machine: PODMAN="sudo podman --root /mnt/ublue-store/storage --runroot /tmp/ublue-runroot")
-# QUARKOS_CI_TMP   a folder with 10 GB free for the clean checkout and the image archive (default ~/.cache/quarkos-ci; /tmp is often a small tmpfs)
-# NO_CACHE=0   build with the layer cache (faster, and it can hide a change that only a clean build shows)
+# PODMAN   the podman command (this machine: PODMAN="sudo podman --root /mnt/ublue-store/storage
+#   --runroot /tmp/ublue-runroot")
+# QUARKOS_CI_TMP   a folder with 10 GB free for the clean checkout and the image archive (default
+#   ~/.cache/quarkos-ci; /tmp is often a small tmpfs)
+# NO_CACHE=0   build with the layer cache (faster, and it can hide a change that only a clean build
+#   shows)
 set -eu
 here=$(cd "$(dirname "$0")/../.." && pwd)
 podman="${PODMAN:-podman}"

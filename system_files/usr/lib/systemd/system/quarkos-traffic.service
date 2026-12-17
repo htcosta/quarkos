@@ -9,7 +9,8 @@ RuntimeDirectory=quarkos-traffic
 RuntimeDirectoryMode=0755
 Nice=10
 SuccessExitStatus=143
-# root is needed to see other programs' sockets (ss -p) and to ask resolved for its queries, and nothing more than that
+# root is needed to see other programs' sockets (ss -p) and to ask resolved for its queries, and
+# nothing more than that
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
 NoNewPrivileges=yes
 ProtectSystem=strict

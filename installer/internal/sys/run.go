@@ -1,5 +1,5 @@
-// Package sys is how the installer touches the machine: every command goes through a Runner, so the same engine can run for real, print what it would do
-// (dry run), or be recorded by a test.
+// Package sys is how the installer touches the machine: every command goes through a Runner, so the
+// same engine can run for real, print what it would do (dry run), or be recorded by a test.
 package sys
 
 import (
@@ -13,7 +13,8 @@ import (
 	"sync"
 )
 
-// Cmd is one command. Stdin carries secrets (passphrases), so it is never logged; Secret hides the arguments too.
+// Cmd is one command. Stdin carries secrets (passphrases), so it is never logged; Secret hides the
+// arguments too.
 type Cmd struct {
 	Name  string
 	Args  []string
@@ -34,7 +35,8 @@ func (c Cmd) String() string {
 	return s
 }
 
-// Runner runs commands. Run returns the standard output; on failure the error carries the last lines of the command's own message.
+// Runner runs commands. Run returns the standard output; on failure the error carries the last
+// lines of the command's own message.
 type Runner interface {
 	Run(ctx context.Context, c Cmd) (string, error)
 }
@@ -90,7 +92,8 @@ func (t *tail) Write(p []byte) (int, error) {
 }
 func (t *tail) String() string { return string(t.b) }
 
-// lineWriter splits what it is given into lines for the stream callback (bootc and progress bars use \r as well as \n).
+// lineWriter splits what it is given into lines for the stream callback (bootc and progress bars
+// use \r as well as \n).
 type lineWriter struct {
 	fn  func(string)
 	mu  *sync.Mutex
@@ -119,7 +122,8 @@ func (w *lineWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// Dry prints what would run and pretends it worked. Queries (lsblk, blkid, mokutil...) are still answered by the real machine when ReadOnly lists them.
+// Dry prints what would run and pretends it worked. Queries (lsblk, blkid, mokutil...) are still
+// answered by the real machine when ReadOnly lists them.
 type Dry struct {
 	Out      func(string)
 	Answers  map[string]string // command name -> canned output
@@ -136,13 +140,15 @@ func (d Dry) Run(ctx context.Context, c Cmd) (string, error) {
 	return d.Answers[c.Name], nil
 }
 
-// Recorder is a fake for tests: it records every command and answers from Answers (keyed by "name arg0") or by name; Fail makes a command fail.
+// Recorder is a fake for tests: it records every command and answers from Answers (keyed by "name
+// arg0") or by name; Fail makes a command fail.
 type Recorder struct {
 	mu      sync.Mutex
 	Cmds    []Cmd
 	Answers map[string]string
 	Fail    map[string]error
-	// Hook runs after a command is recorded and can make its side effects (create the directories a real bootc would)
+	// Hook runs after a command is recorded and can make its side effects (create the directories a
+	// real bootc would)
 	Hook func(Cmd)
 }
 

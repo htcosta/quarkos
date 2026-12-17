@@ -1,5 +1,6 @@
-// Package policy holds the rules an answer must satisfy. They are the same rules the installed system enforces (pwquality.conf.d, useradd, hostname rules),
-// so what the installer accepts is what the system would accept.
+// Package policy holds the rules an answer must satisfy. They are the same rules the installed
+// system enforces (pwquality.conf.d, useradd, hostname rules), so what the installer accepts is
+// what the system would accept.
 package policy
 
 import (
@@ -14,7 +15,8 @@ import (
 	"unicode/utf8"
 )
 
-// MinPassword is the length the image requires (etc/security/pwquality.conf.d: minlen = 14, no character-class rules).
+// MinPassword is the length the image requires (etc/security/pwquality.conf.d: minlen = 14, no
+// character-class rules).
 const MinPassword = 14
 
 var (
@@ -26,7 +28,8 @@ var (
 		"polkitd": true, "greetd": true, "chrony": true, "dbus": true, "usbguard": true, "avahi": true, "tss": true, "nm-openvpn": true, "qemu": true}
 )
 
-// Username checks a login name: lower case, digits, "_" and "-", starting with a letter or "_", at most 31 characters, not a name the system uses.
+// Username checks a login name: lower case, digits, "_" and "-", starting with a letter or "_", at
+// most 31 characters, not a name the system uses.
 func Username(s string) error {
 	switch {
 	case s == "":
@@ -39,7 +42,8 @@ func Username(s string) error {
 	return nil
 }
 
-// Hostname checks a single host name label (RFC 1123): letters, digits and "-", not starting or ending with "-", at most 63 characters.
+// Hostname checks a single host name label (RFC 1123): letters, digits and "-", not starting or
+// ending with "-", at most 63 characters.
 func Hostname(s string) error {
 	if s == "" {
 		return errors.New("a host name is required")
@@ -50,15 +54,17 @@ func Hostname(s string) error {
 	return nil
 }
 
-// MinPIN and MaxPIN bound the TPM PIN. The TPM counts wrong guesses and locks itself (and the lockout wears off slowly), so a PIN can be much shorter than a
-// passphrase; it is still not allowed to be a few digits.
+// MinPIN and MaxPIN bound the TPM PIN. The TPM counts wrong guesses and locks itself (and the
+// lockout wears off slowly), so a PIN can be much shorter than a passphrase; it is still not
+// allowed to be a few digits.
 const (
 	MinPIN = 6
 	MaxPIN = 64
 )
 
-// PIN checks the PIN that goes with TPM unlock: MinPIN to MaxPIN characters, and not the disk passphrase (the passphrase is the way in when the TPM refuses, it
-// must not be something that is typed at every start).
+// PIN checks the PIN that goes with TPM unlock: MinPIN to MaxPIN characters, and not the disk
+// passphrase (the passphrase is the way in when the TPM refuses, it must not be something that is
+// typed at every start).
 func PIN(pin, passphrase string) error {
 	n := utf8.RuneCountInString(pin)
 	switch {
@@ -72,8 +78,10 @@ func PIN(pin, passphrase string) error {
 	return nil
 }
 
-// Password applies the system's own rule in Go: at least MinPassword characters, nothing that contains the user name (either way round).
-// The installer also asks libpwquality (pwscore) when it is there, which adds the dictionary check; this function never needs it.
+// Password applies the system's own rule in Go: at least MinPassword characters, nothing that
+// contains the user name (either way round).
+// The installer also asks libpwquality (pwscore) when it is there, which adds the dictionary check;
+// this function never needs it.
 func Password(pw, user string) error {
 	if n := utf8.RuneCountInString(pw); n < MinPassword {
 		return fmt.Errorf("too short: %d of at least %d characters (length matters, symbols do not)", n, MinPassword)
@@ -98,7 +106,8 @@ func reverse(s string) string {
 	return string(r)
 }
 
-// Timezone checks that the zone exists in the tz database (root is /usr/share/zoneinfo, a variable for tests).
+// Timezone checks that the zone exists in the tz database (root is /usr/share/zoneinfo, a variable
+// for tests).
 func Timezone(zoneinfo, s string) error {
 	if s == "" || strings.Contains(s, "..") || strings.HasPrefix(s, "/") {
 		return fmt.Errorf("%q is not a time zone", s)
@@ -110,7 +119,8 @@ func Timezone(zoneinfo, s string) error {
 	return nil
 }
 
-// DNSServer accepts "ip" or "ip#tls-name" (the name the server's certificate must carry; without it only the IP address is checked).
+// DNSServer accepts "ip" or "ip#tls-name" (the name the server's certificate must carry; without it
+// only the IP address is checked).
 func DNSServer(s string) error {
 	ip, name, _ := strings.Cut(s, "#")
 	if _, err := netip.ParseAddr(ip); err != nil {
@@ -148,7 +158,8 @@ func CIDR(s string) error {
 	return nil
 }
 
-// Gateway checks an IP address, and when the address is given also that it lies in the same network.
+// Gateway checks an IP address, and when the address is given also that it lies in the same
+// network.
 func Gateway(s, cidr string) error {
 	g, err := netip.ParseAddr(s)
 	if err != nil {

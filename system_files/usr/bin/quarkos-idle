@@ -1,13 +1,19 @@
 #!/bin/bash
-# quarkos-idle: the session's swayidle (started from the sway config). It locks the screen, switches the display off and, if asked to,
-# suspends, after the times in ~/.config/quarkos/idle.conf (written by quarkos-control, Power; seconds, 0 means never), with one set of
-# times on battery and one on mains power. Without the file: lock after 5 minutes, display off after 10, never suspend, the same on both.
-# It locks before every suspend. In a virtual machine the display is never switched off: powering off the virtual output makes the
-# host's VNC/SPICE viewer lose the display ("cannot connect to display") and the console stays dark until something wakes the output
-# again, while a virtual screen has nothing to save.
-# Dimming: after the "dim" time (default 30 seconds on battery, never on mains power) the backlight goes down to 30 % and comes back at the first key or
-# touch. The full-brightness panel is the largest part of the power a laptop draws (about 6 W of 14 on the ThinkPad X220), and nobody is looking at it.
-# Every few seconds it looks at the file and at the power source, and starts swayidle again with the new times when either changed.
+# quarkos-idle: the session's swayidle (started from the sway config). It locks the screen, switches
+# the display off and, if asked to, suspends, after the times in ~/.config/quarkos/idle.conf
+# (written by quarkos-control, Power; seconds, 0 means never), with one set of times on battery and
+# one on mains power. Without the file: lock after 5 minutes, display off after 10, never suspend,
+# the same on both.
+# It locks before every suspend. In a virtual machine the display is never switched off: powering
+# off the virtual output makes the host's VNC/SPICE viewer lose the display ("cannot connect to
+# display") and the console stays dark until something wakes the output again, while a virtual
+# screen has nothing to save.
+# Dimming: after the "dim" time (default 30 seconds on battery, never on mains power) the backlight
+# goes down to 30 % and comes back at the first key or touch. The full-brightness panel is the
+# largest part of the power a laptop draws (about 6 W of 14 on the ThinkPad X220), and nobody is
+# looking at it.
+# Every few seconds it looks at the file and at the power source, and starts swayidle again with the
+# new times when either changed.
 set -u
 CONF="${XDG_CONFIG_HOME:-${HOME}/.config}/quarkos/idle.conf"
 LOCK="quarkos-lock"
@@ -16,8 +22,9 @@ POLL="${QUARKOS_IDLE_POLL:-5}"
 DIM_LEVEL=30 # percent of the full brightness while dimmed
 DIM_STATE="${XDG_RUNTIME_DIR:-/tmp}/quarkos-dim"
 
-# dim and undim are called by swayidle. The brightness before dimming is kept in a file of our own, so undim puts back exactly that and does nothing at all when
-# the screen was not dimmed by us (a brightness set by hand in between is never overwritten by an old value).
+# dim and undim are called by swayidle. The brightness before dimming is kept in a file of our own,
+# so undim puts back exactly that and does nothing at all when the screen was not dimmed by us (a
+# brightness set by hand in between is never overwritten by an old value).
 dim() {
     local cur max target
     command -v brightnessctl > /dev/null 2>&1 || return 0
@@ -44,14 +51,16 @@ on_mains() {
         [ -r "${d}/type" ] || continue
         t="$(< "${d}/type")"
         [ "${t}" = Battery ] && any_battery=true
-        # (not `$(< file 2> /dev/null)`: with a redirection added bash no longer reads the file and the result is always empty)
+        # (not `$(< file 2> /dev/null)`: with a redirection added bash no longer reads the file and
+        # the result is always empty)
         [ "${t}" = Mains ] && [ "$(cat "${d}/online" 2> /dev/null)" = 1 ] && return 0
     done
     ${any_battery} && return 1
     return 0 # a computer without a battery is always on mains
 }
 
-# The state that decides the swayidle command: the file's content and the power source. A change in either restarts swayidle.
+# The state that decides the swayidle command: the file's content and the power source. A change in
+# either restarts swayidle.
 signature() {
     local s=""
     [ -r "${CONF}" ] && s="$(cksum < "${CONF}")"
@@ -73,7 +82,8 @@ start_swayidle() {
             esac
         done < "${CONF}"
     fi
-    # -w (wait for the command to end) is an option of swayidle itself and has to come before the first timeout: after a timeout swayidle reads it as a command
+    # -w (wait for the command to end) is an option of swayidle itself and has to come before the
+    # first timeout: after a timeout swayidle reads it as a command
     local args=(-w)
     [ "${dim}" -gt 0 ] && args+=(timeout "${dim}" 'quarkos-idle dim' resume 'quarkos-idle undim')
     [ "${lock}" -gt 0 ] && args+=(timeout "${lock}" "${LOCK}")

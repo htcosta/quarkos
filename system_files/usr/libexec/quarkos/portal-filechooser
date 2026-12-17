@@ -132,13 +132,15 @@ class Dialog:
         self.build_extra_widget(options)
 
         self.dialog.connect("response", self.on_response)
-        # Escape closes the dialog even while the typed location field has the focus (the field would swallow it)
+        # Escape closes the dialog even while the typed location field has the focus (the field
+        # would swallow it)
         self.dialog.connect("key-press-event", self.on_key)
         self.dialog.connect("delete-event", lambda *_: self.finish(1, {}) or True)
         self.dialog.show_all()
         GLib.idle_add(self.simplify)
 
-    # --- filters -------------------------------------------------------------------------------------------------------------
+    # --- filters
+    # -------------------------------------------------------------------------------------------------------------
     def add_filter(self, spec, current):
         name, rules = spec[0], spec[1]
         flt = Gtk.FileFilter()
@@ -153,7 +155,8 @@ class Dialog:
         if current and current[0] == name and [(int(t), p) for t, p in current[1]] == self.filters[flt][1]:
             self.dialog.set_filter(flt)
 
-    # --- starting folder, file name ------------------------------------------------------------------------------------------
+    # --- starting folder, file name
+    # ------------------------------------------------------------------------------------------
     def start_location(self, options, kind):
         folder = options.get("current_folder")
         current_file = options.get("current_file")
@@ -171,7 +174,8 @@ class Dialog:
         self.dialog.set_current_folder(folder_path)
         self.start_folder = folder_path
 
-    # --- choices and the read-only switch ------------------------------------------------------------------------------------
+    # --- choices and the read-only switch
+    # ------------------------------------------------------------------------------------
     def build_extra_widget(self, options):
         box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         for choice in options.get("choices", []):
@@ -196,14 +200,16 @@ class Dialog:
             self.dialog.set_extra_widget(box)
             box.show_all()
 
-    # --- the quarkos look: no places sidebar, the location field instead of the breadcrumb ------------------------------------
+    # --- the quarkos look: no places sidebar, the location field instead of the breadcrumb
+    # ------------------------------------
     def simplify(self):
         try:
             for sidebar in find_widgets(self.dialog, "PlacesSidebar"):
                 sidebar.set_no_show_all(True)
                 sidebar.hide()
-            # Not for Save (the name field is there already) and not when several files may be picked: with the typed location field open
-            # GTK ignores rows selected in the list and returns nothing, so those dialogs keep the breadcrumb.
+            # Not for Save (the name field is there already) and not when several files may be
+            # picked: with the typed location field open GTK ignores rows selected in the list and
+            # returns nothing, so those dialogs keep the breadcrumb.
             if self.action != Gtk.FileChooserAction.SAVE and not self.options.get("multiple", False):
                 folder = getattr(self, "start_folder", os.path.expanduser("~"))
                 for chooser in find_widgets(self.dialog, "FileChooserWidget"):
@@ -218,7 +224,8 @@ class Dialog:
             return True
         return False
 
-    # --- answering ---------------------------------------------------------------------------------------------------------
+    # --- answering
+    # ---------------------------------------------------------------------------------------------------------
     def on_response(self, dialog, response):
         if response != Gtk.ResponseType.ACCEPT:
             self.finish(1, {})
@@ -275,7 +282,8 @@ class Service:
         node = Gio.DBusNodeInfo.new_for_xml(INTROSPECTION)
         connection.register_object(OBJECT_PATH, node.interfaces[0], self.on_method_call, None, None)
 
-    # idle exit: a minute after the last dialog closed (D-Bus starts the backend again on the next request)
+    # idle exit: a minute after the last dialog closed (D-Bus starts the backend again on the next
+    # request)
     def arm_idle_exit(self):
         if self.idle_source:
             GLib.source_remove(self.idle_source)

@@ -1,10 +1,12 @@
 [Unit]
 Description=Notify when USBGuard blocks a USB device (quarkos)
-# only for members of wheel: they are the ones allowed on the USBGuard IPC socket (the greeter's user manager runs user units too and would be refused every 10 seconds)
+# only for members of wheel: they are the ones allowed on the USBGuard IPC socket (the greeter's
+# user manager runs user units too and would be refused every 10 seconds)
 ConditionGroup=wheel
 
 [Service]
-# `usbguard watch` talks to the daemon over its IPC socket, which members of the wheel group may use (IPCAllowedGroups). It waits for the daemon and reconnects.
+# `usbguard watch` talks to the daemon over its IPC socket, which members of the wheel group may use
+# (IPCAllowedGroups). It waits for the daemon and reconnects.
 ExecStart=/usr/bin/usbguard watch --wait --exec /usr/libexec/quarkos/usbguard-notify
 Restart=on-failure
 RestartSec=10

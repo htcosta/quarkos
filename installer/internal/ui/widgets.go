@@ -8,7 +8,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// picker is a list with a cursor and, optionally, a filter the person types into. It shows at most Rows entries and scrolls.
+// picker is a list with a cursor and, optionally, a filter the person types into. It shows at most
+// Rows entries and scrolls.
 type picker struct {
 	all    []Choice
 	shown  []Choice
@@ -28,7 +29,8 @@ func newPicker(items []Choice, rows int, filterable bool) *picker {
 func (p *picker) apply() {
 	f := strings.ToLower(p.filter)
 	p.shown = p.shown[:0:0]
-	// entries whose name starts with what was typed come first, then those that contain it, then those that only mention it in the description
+	// entries whose name starts with what was typed come first, then those that contain it, then those
+	// that only mention it in the description
 	var contains, mention []Choice
 	for _, c := range p.all {
 		name := strings.ToLower(c.Label + " " + c.Value)
@@ -184,7 +186,8 @@ func itoa(n int) string {
 	return string(b)
 }
 
-// field is one line of input with a label, an optional check that runs when the person leaves it, and an error line.
+// field is one line of input with a label, an optional check that runs when the person leaves it,
+// and an error line.
 type field struct {
 	label    string
 	hint     string
@@ -215,8 +218,9 @@ func (f *field) set(v string) { f.in.SetValue(v); f.in.CursorEnd() }
 func (f *field) focus() tea.Cmd { return f.in.Focus() }
 func (f *field) blur()          { f.in.Blur() }
 
-// trackMatch is the live feedback of a "again" field: it says at every key whether what is typed is the same as the first field, so the message never
-// outlives the situation it describes. `what` is "passwords" or "passphrases".
+// trackMatch is the live feedback of a "again" field: it says at every key whether what is typed is
+// the same as the first field, so the message never outlives the situation it describes. `what` is
+// "passwords" or "passphrases".
 func (f *field) trackMatch(first *field, what string) {
 	v, o := f.value(), first.value()
 	switch {
@@ -280,7 +284,8 @@ func (f *field) view(focused bool) string {
 	return sb.String()
 }
 
-// form is a column of fields moved through with Enter, Down and Up; done is reached with Enter on the last one.
+// form is a column of fields moved through with Enter, Down and Up; done is reached with Enter on
+// the last one.
 type form struct {
 	fields []*field
 	cur    int

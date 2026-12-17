@@ -9,14 +9,16 @@ import (
 	"quarkos/control/internal/backend"
 )
 
-// adminDoneMsg: the run0 command of one section finished. Every section sees every message, so it says whose it is.
+// adminDoneMsg: the run0 command of one section finished. Every section sees every message, so it
+// says whose it is.
 type adminDoneMsg struct {
 	owner string
 	err   error
 }
 
-// adminFlow is the popup that comes before anything needs the administrator: it names what will be written and where, and only Enter
-// there runs one run0 command (one password prompt) for all the steps.
+// adminFlow is the popup that comes before anything needs the administrator: it names what will be
+// written and where, and only Enter there runs one run0 command (one password prompt) for all the
+// steps.
 type adminFlow struct {
 	open  bool
 	owner string

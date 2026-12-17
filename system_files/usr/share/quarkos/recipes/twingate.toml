@@ -1,6 +1,7 @@
 # Twingate client (https://www.twingate.com), installed by quarkos-recipes, not part of the image.
-# Twingate publishes its Linux client only as an RPM in an unsigned repository: the download is checked against the repository's
-# SHA-256 index (hash chain repomd.xml -> primary -> package), but the index itself is only protected by HTTPS.
+# Twingate publishes its Linux client only as an RPM in an unsigned repository: the download is
+# checked against the repository's SHA-256 index (hash chain repomd.xml -> primary -> package), but
+# the index itself is only protected by HTTPS.
 name = "twingate"
 title = "Twingate"
 short = "TG"
@@ -33,7 +34,8 @@ driver = "twingate"
 name = "twingate.service"
 from_package = "usr/lib/systemd/system/twingate.service"    # the vendor's own unit, with the daemon path pointed at the installed copy
 replace = [["/usr/sbin/twingated", "{current}/sbin/twingated"]]
-# Until `twingate setup` has been run, twingated exits at once and the vendor's RestartSec=2s restarted it forever (214 failures in six minutes)
+# Until `twingate setup` has been run, twingated exits at once and the vendor's RestartSec=2s
+# restarted it forever (214 failures in six minutes)
 dropin = '''
 [Service]
 RestartSec=30s

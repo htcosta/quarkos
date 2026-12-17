@@ -1,11 +1,16 @@
 #!/bin/bash
-# Run one pipeline stage on your machine, in the same Wolfi container the pipeline uses, on a clean checkout of your tracked files.
+# Run one pipeline stage on your machine, in the same Wolfi container the pipeline uses, on a clean
+# checkout of your tracked files.
 #
-#   ci/local.sh lint            (the stages are ci/stages/*.sh; `mise run verify` runs the quick ones one after the other)
+#   ci/local.sh lint            (the stages are ci/stages/*.sh; `mise run verify` runs the quick
+#     ones one after the other)
 #
-# "Clean checkout" means: a clone of HEAD with your uncommitted edits to tracked files laid over it. A file you created and did not `git add` is NOT there, which is
-# how the pipeline sees the repository, so a forgotten file (or an empty directory, which git does not keep) shows here and not only after a push.
-# The tools are installed into a cache folder that stays between runs (the pipeline caches the same way), so only the first run downloads them.
+# "Clean checkout" means: a clone of HEAD with your uncommitted edits to tracked files laid over it.
+# A file you created and did not `git add` is NOT there, which is how the pipeline sees the
+# repository, so a forgotten file (or an empty directory, which git does not keep) shows here and
+# not only after a push.
+# The tools are installed into a cache folder that stays between runs (the pipeline caches the same
+# way), so only the first run downloads them.
 # PODMAN overrides the podman command (this machine: PODMAN="sudo podman --root ... --runroot ...").
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -20,7 +25,8 @@ copy_back="${COPY_BACK:-}"   # paths of the clean checkout to copy into your wor
 git clone -q --local --no-hardlinks "$here" "$tmp/work"
 (cd "$here" && git ls-files -z --cached | tar --null -T - -cf - --ignore-failed-read 2> /dev/null) | tar -xf - -C "$tmp/work"
 image=${WOLFI:-$(cat "$here/ci/wolfi-image")}
-# PODMAN is the command of the person who runs this on their own machine (it may be several words), so it is not quoted
+# PODMAN is the command of the person who runs this on their own machine (it may be several words),
+# so it is not quoted
 # shellcheck disable=SC2086
 rc=0
 $podman run --rm -v "$tmp/work:/work:Z" -v "$base/mise:/opt/mise:Z" -w /work -e MISE_DATA_DIR=/opt/mise -e LC_ALL=C.UTF-8 -e GITHUB_TOKEN "$image" sh -c 'apk add --no-cache bash > /dev/null && exec bash ci/run.sh "$@"' _ "$stage" "$@" || rc=$?  # nosemgrep: bash-untrusted-command-execution

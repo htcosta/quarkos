@@ -1,11 +1,16 @@
 #!/bin/bash
-# quarkos-health-notify: tells the person at the keyboard about three things that the data collection of quarkos-motd found: secrets left in the home folder, known
-# vulnerabilities in the installed software, and a full disk. Run by quarkos-motd.service after quarkos-motd-gather (ExecStartPost), so after every collection.
-# Only a change is told, never the same state twice; the details (files, packages) are in the status box (quarkos-motd), never in the notification.
+# quarkos-health-notify: tells the person at the keyboard about three things that the data
+# collection of quarkos-motd found: secrets left in the home folder, known vulnerabilities in the
+# installed software, and a full disk. Run by quarkos-motd.service after quarkos-motd-gather
+# (ExecStartPost), so after every collection.
+# Only a change is told, never the same state twice; the details (files, packages) are in the status
+# box (quarkos-motd), never in the notification.
 #
 # Reads  ~/.local/state/quarkos/motd         (key=value, written by quarkos-motd-gather)
-# Keeps  ~/.local/state/quarkos/health-notified   what was told last: secrets=N  vuln=CRITICAL,HIGH  disk=LEVEL
-# QUARKOS_MOTD_STATE, QUARKOS_HEALTH_STATE, NOTIFY and DF override the two files and the programs (used by the tests).
+# Keeps  ~/.local/state/quarkos/health-notified   what was told last: secrets=N  vuln=CRITICAL,HIGH
+#   disk=LEVEL
+# QUARKOS_MOTD_STATE, QUARKOS_HEALTH_STATE, NOTIFY and DF override the two files and the programs
+# (used by the tests).
 set -u
 IN="${QUARKOS_MOTD_STATE:-${XDG_STATE_HOME:-${HOME}/.local/state}/quarkos/motd}"
 MEM="${QUARKOS_HEALTH_STATE:-${XDG_STATE_HOME:-${HOME}/.local/state}/quarkos/health-notified}"
@@ -23,7 +28,8 @@ remember() { # remember KEY VALUE
 # tell URGENCY TITLE BODY: the memory is only updated by the caller when this succeeded
 tell() { "${NOTIFY}" --app-name=quarkos --urgency="$1" "$2" "$3"; }
 
-# --- secrets: only when the scan finished and the number goes up (a number that goes down is remembered, so a new finding after that is told)
+# --- secrets: only when the scan finished and the number goes up (a number that goes down is
+# remembered, so a new finding after that is told)
 if [ "$(kv secrets_available)" = true ]; then
     n="$(num "$(kv secrets_findings)")"
     was="$(num "$(mem secrets)")"
@@ -36,7 +42,8 @@ if [ "$(kv secrets_available)" = true ]; then
     fi
 fi
 
-# --- vulnerabilities: critical or high, when the two numbers change; a change to none is told once, as a normal notification
+# --- vulnerabilities: critical or high, when the two numbers change; a change to none is told once,
+# as a normal notification
 if [ "$(kv grype_available)" = true ]; then
     c="$(num "$(kv grype_critical)")" h="$(num "$(kv grype_high)")"
     now="${c},${h}"
@@ -50,7 +57,8 @@ if [ "$(kv grype_available)" = true ]; then
     fi
 fi
 
-# --- software installed with quarkos-recipes: a newer release; told again only when the list of what is newer changes
+# --- software installed with quarkos-recipes: a newer release; told again only when the list of
+# what is newer changes
 list="$(kv recipes_update_list)"
 if [ -n "${list}" ] && [ "${list}" != "$(mem recipes)" ]; then
     tell normal "Software update available" "${list}. Update: run0 quarkos-recipes update" && remember recipes "${list}"
@@ -59,7 +67,8 @@ elif [ -z "${list}" ] && [ -n "$(mem recipes)" ]; then
 fi
 
 free() { "${DF}" -h --output=avail /var 2> /dev/null | tail -n1 | tr -d ' '; }
-# --- disk: 90 % (normal) and 95 % (urgent), once each; the memory is cleared below 85 % so that it can happen again
+# --- disk: 90 % (normal) and 95 % (urgent), once each; the memory is cleared below 85 % so that it
+# can happen again
 pct="$(num "$(kv disk_percent | tr -d '%')")"
 level="$(mem disk)"
 level="$(num "${level}")"

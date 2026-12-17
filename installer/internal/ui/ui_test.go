@@ -13,8 +13,9 @@ import (
 	"quarkos/installer/internal/answers"
 )
 
-// drive feeds one message to the model and then runs the commands that come back (with a short timeout, so the clock tick that never ends is dropped),
-// feeding their results in as well. It is what the Bubble Tea runtime does, in one goroutine.
+// drive feeds one message to the model and then runs the commands that come back (with a short
+// timeout, so the clock tick that never ends is dropped), feeding their results in as well. It is
+// what the Bubble Tea runtime does, in one goroutine.
 func drive(t *testing.T, m tea.Model, msg tea.Msg) tea.Model {
 	t.Helper()
 	m, cmd := m.Update(msg)
@@ -155,7 +156,8 @@ func TestWholeFlow(t *testing.T) {
 		t.Fatalf("account: %+v", mm.a.User)
 	}
 
-	// encryption: with a TPM 2.0 and Secure Boot the unlock is chosen first; the first choice is the passphrase
+	// encryption: with a TPM 2.0 and Secure Boot the unlock is chosen first; the first choice is the
+	// passphrase
 	want(t, m, "Unlock the disk with")
 	m = key(t, m, "enter")
 	if mm.a.Encryption.Unlock != answers.UnlockPassphrase {
@@ -369,7 +371,8 @@ func TestDonePageOffersOnlyRestartAndPowerOff(t *testing.T) {
 	}
 }
 
-// The "again" fields say at every key whether the two texts are the same, and an error disappears when the text it was about is edited.
+// The "again" fields say at every key whether the two texts are the same, and an error disappears
+// when the text it was about is edited.
 func TestPasswordMatchFeedbackIsLive(t *testing.T) {
 	m, _ := newModel(t, &Fake{})
 	m = key(t, m, "enter") // welcome
@@ -404,7 +407,8 @@ func TestPasswordMatchFeedbackIsLive(t *testing.T) {
 	want(t, m, "the two passwords are the same")
 }
 
-// On a roomy console the page is a block of 104 x 36 cells in the middle of the screen; on a small one it fills the screen and the steps become a strip.
+// On a roomy console the page is a block of 104 x 36 cells in the middle of the screen; on a small
+// one it fills the screen and the steps become a strip.
 func TestPageIsABlockInTheMiddleOfARoomyScreen(t *testing.T) {
 	m := New(context.Background(), &Fake{}, answers.Defaults())
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 160, Height: 48})
@@ -503,7 +507,8 @@ func TestEncryptionTPMWithPINAsksForTheRecoveryPassphraseThenThePIN(t *testing.T
 	m = typ(t, m, "another long passphrase 99")
 	m = key(t, m, "enter")
 	want(t, m, "The PIN is typed")
-	// a short PIN, the passphrase as PIN and a mismatch are refused; a good one goes on to the recovery key
+	// a short PIN, the passphrase as PIN and a mismatch are refused; a good one goes on to the
+	// recovery key
 	m = typ(t, m, "1234")
 	m = key(t, m, "enter")
 	want(t, m, "too short")

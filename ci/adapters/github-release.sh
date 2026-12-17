@@ -1,5 +1,6 @@
 #!/bin/bash
-# The GitHub part of a release: the release page. (GitLab would have its own file here, with `glab release create`.)
+# The GitHub part of a release: the release page. (GitLab would have its own file here, with `glab
+# release create`.)
 #   GH_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA   set by GitHub Actions
 # tools: gh
 set -eu

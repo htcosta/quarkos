@@ -11,9 +11,10 @@ import (
 	"quarkos/control/internal/backend"
 )
 
-// The dashboard: one tile per area with the one thing worth a glance. The fast numbers (processor, memory, network rates, battery) are read
-// from /proc and /sys every second while the dashboard is the visible section; the slow ones (they ask nmcli, bluetoothctl, wpctl, sway
-// and power-profiles-daemon) every ten seconds.
+// The dashboard: one tile per area with the one thing worth a glance. The fast numbers (processor,
+// memory, network rates, battery) are read from /proc and /sys every second while the dashboard is
+// the visible section; the slow ones (they ask nmcli, bluetoothctl, wpctl, sway and
+// power-profiles-daemon) every ten seconds.
 
 type (
 	dashFastMsg struct {
@@ -113,7 +114,8 @@ func (t *dashboard) Capturing() bool   { return false }
 func (t *dashboard) SelfPaneled() bool { return true }
 func (t *dashboard) Panels() int       { return len(dashTiles) }
 
-// selectSection puts the focus on the tile that opens the named section (nothing happens when no tile does).
+// selectSection puts the focus on the tile that opens the named section (nothing happens when no
+// tile does).
 func (t *dashboard) selectSection(name string) {
 	for i, d := range dashTiles {
 		if d.goTo == name {
@@ -542,7 +544,8 @@ func batteryStyle(b backend.Battery) lipgloss.Style {
 	return styGood
 }
 
-// hardwareText is what the Hardware section has found (set by the program, which owns both): firmware updates or USB devices that wait for you.
+// hardwareText is what the Hardware section has found (set by the program, which owns both):
+// firmware updates or USB devices that wait for you.
 func (t *dashboard) hardwareText() string {
 	if t.hardware == nil {
 		return styMuted.Render("-")
@@ -635,8 +638,9 @@ func (t *dashboard) compactLine(i, w int) string {
 	return strings.Join(keep, dot)
 }
 
-// layout: how many tiles side by side, how tall each one is, and whether they are the one-line compact kind. Tiles are full when all of them fit; compact when
-// they fit that way; and when even that is too much the page scrolls (the focused tile stays in view).
+// layout: how many tiles side by side, how tall each one is, and whether they are the one-line
+// compact kind. Tiles are full when all of them fit; compact when they fit that way; and when even
+// that is too much the page scrolls (the focused tile stays in view).
 func (t *dashboard) layout(w, h int) (cols, th int, compact bool) {
 	switch {
 	case w < 70:
@@ -701,7 +705,8 @@ func (t *dashboard) View(w, h int) string {
 	return strings.Join(ls, "\n")
 }
 
-// denialsText says how many SELinux denials there were and how many of them quarkos' own policy causes on purpose (a sandbox asking for a user namespace).
+// denialsText says how many SELinux denials there were and how many of them quarkos' own policy
+// causes on purpose (a sandbox asking for a user namespace).
 func denialsText(total, expected int) string {
 	return fmt.Sprintf("%d denials", total) + expectedText(expected)
 }
@@ -713,7 +718,8 @@ func expectedText(expected int) string {
 	return fmt.Sprintf(", %d expected", expected)
 }
 
-// floodText is the line of the Logs tile that names a flood: one message that repeated so often that the plain counts would hide everything else.
+// floodText is the line of the Logs tile that names a flood: one message that repeated so often
+// that the plain counts would hide everything else.
 func floodText(n int, worst backend.Problem) string {
 	l := styBad.Render("▲ flood") + " " + clip(worst.Source, 16) + " " + styBold.Render(thousands(worst.Count)+"×")
 	if n > 1 {

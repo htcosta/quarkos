@@ -1,4 +1,5 @@
-# atuin: shell history in a database (https://github.com/atuinsh/atuin). The musl build is static. Only the client: the release also has a server build.
+# atuin: shell history in a database (https://github.com/atuinsh/atuin). The musl build is static.
+# Only the client: the release also has a server build.
 # Checked: the .sha256 file of the same release, and GitHub's recorded SHA-256. Not signed.
 name = "atuin"
 repo = "atuinsh/atuin"

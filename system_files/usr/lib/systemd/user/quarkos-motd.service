@@ -3,11 +3,13 @@ Description=Collect the data quarkos-motd shows (disk, OS image update, packages
 
 [Service]
 Type=oneshot
-# An explicit PATH: the user manager's own environment does not reliably contain mise's shims directory (the dotfiles' unit documents
-# the same problem), and grype and the other scanners come from mise.
+# An explicit PATH: the user manager's own environment does not reliably contain mise's shims
+# directory (the dotfiles' unit documents the same problem), and grype and the other scanners come
+# from mise.
 Environment=PATH=%h/.local/share/mise/shims:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=/usr/libexec/quarkos/quarkos-motd-gather
-# after the collection: tell about new secrets, vulnerabilities and a full disk (a failure of this must not fail the collection)
+# after the collection: tell about new secrets, vulnerabilities and a full disk (a failure of this
+# must not fail the collection)
 ExecStartPost=-/usr/libexec/quarkos/quarkos-health-notify
 Nice=19
 IOSchedulingClass=idle

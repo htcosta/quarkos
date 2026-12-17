@@ -73,7 +73,8 @@ def entries(target):
 def signers(target):
     """tool -> signer, from the lock file. A tool installed by the packslip backend (the publisher signs a manifest and mise verifies it) is recorded there as `signer`,
     while `mise lock --check` still calls it "checksum only"."""
-    # the folder is the one the user names on the command line of their own program (quarkos-mise audit DIR): reading its mise.lock is the purpose
+    # the folder is the one the user names on the command line of their own program (quarkos-mise
+    # audit DIR): reading its mise.lock is the purpose
     path = LOCK if target is None else os.path.join(target, "mise.lock")
     try:
         with open(path, "rb") as f:  # nosemgrep: python-path-traversal
@@ -150,8 +151,9 @@ def lock(bump):
     cmd = ["mise", "lock", "--global"] + (["--bump"] if bump else [])
     for _ in range(5):
         print("$ " + " ".join(cmd), flush=True)
-        # the lock command is what makes the lock file, so locked mode (installs only from the lock) must not apply to it: in locked mode a tool that is not in the lock yet
-        # does not even count as installed when mise looks for what the lock needs (uv for the ansible graph)
+        # the lock command is what makes the lock file, so locked mode (installs only from the lock)
+        # must not apply to it: in locked mode a tool that is not in the lock yet does not even
+        # count as installed when mise looks for what the lock needs (uv for the ansible graph)
         r = subprocess.run(cmd, text=True, capture_output=True, env=env_unlocked)
         sys.stdout.write(r.stdout[-1500:])
         if r.returncode == 0:

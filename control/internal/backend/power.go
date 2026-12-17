@@ -17,13 +17,14 @@ type Profile struct {
 	Active bool   `json:"active"`
 }
 
-// ProfileLabel is the name shown for a profile: the daemon's own (power-saver, balanced, performance), so what the screen says is what
-// powerprofilesctl and every other tool say.
+// ProfileLabel is the name shown for a profile: the daemon's own (power-saver, balanced,
+// performance), so what the screen says is what powerprofilesctl and every other tool say.
 func ProfileLabel(name string) string { return name }
 
 var profileLine = regexp.MustCompile(`^(\*| ) ([a-z-]+):\s*$`)
 
-// ParseProfiles parses `powerprofilesctl list`, in the order the daemon reports it (it lists performance first; quarkos-control reorders).
+// ParseProfiles parses `powerprofilesctl list`, in the order the daemon reports it (it lists
+// performance first; quarkos-control reorders).
 func ParseProfiles(out string) []Profile {
 	var ps []Profile
 	for _, line := range strings.Split(out, "\n") {
@@ -84,7 +85,8 @@ func (b Battery) Health() int {
 	return int(b.FullWh*100/b.DesignWh + 0.5)
 }
 
-// Remaining is the estimated time to empty (discharging) or to full (charging), 0 when it cannot be told.
+// Remaining is the estimated time to empty (discharging) or to full (charging), 0 when it cannot be
+// told.
 func (b Battery) Remaining() time.Duration {
 	if b.PowerW < 0.5 {
 		return 0

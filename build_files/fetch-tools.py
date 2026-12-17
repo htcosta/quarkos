@@ -58,7 +58,8 @@ def say(msg):
     print(msg, flush=True)
 
 
-# ------------------------------------------------------------------------------------------------------------------------ GitHub
+# ------------------------------------------------------------------------------------------------------------------------
+# GitHub
 def gh_json(path):
     """GitHub's API, with the token of the pipeline when there is one (without it, 60 requests an hour per address)"""
     headers = {"User-Agent": R.UA, "Accept": "application/vnd.github+json"}
@@ -68,7 +69,8 @@ def gh_json(path):
     last = None
     for attempt in range(3):
         try:
-            # the token goes to api.github.com and nowhere else (the URL is built above from a fixed host)
+            # the token goes to api.github.com and nowhere else (the URL is built above from a fixed
+            # host)
             resp = urllib.request.urlopen(req, timeout=R.TIMEOUT)  # nosemgrep: python-sensitive-data-exfiltration
             with resp:
                 return json.load(resp)
@@ -92,7 +94,8 @@ def release_digests(repo, tag):
     return {a["name"]: (a.get("digest") or "").lower() for a in rel["assets"]}
 
 
-# ------------------------------------------------------------------------------------------------------------------------ checks
+# ------------------------------------------------------------------------------------------------------------------------
+# checks
 def parse_sums(text, asset):
     """the hash of `asset` in a checksum list ('<hash>  <name>' per line, as sha256sum writes it)"""
     for line in text.splitlines():
@@ -166,7 +169,8 @@ def verify(t, base, tag, version, asset, data, work, digests):
     die(f"{t['name']}: unknown check '{method}'")
 
 
-# ------------------------------------------------------------------------------------------------------------------------ unpack and install
+# ------------------------------------------------------------------------------------------------------------------------
+# unpack and install
 def members(data, asset):
     """{path inside the archive: bytes or None for a folder}, with a leading './' removed"""
     out = {}
@@ -229,7 +233,8 @@ def install(t, files, out, extra):
             os.symlink(item["symlink"], path)
             done.append(f"/{to} -> {item['symlink']}")
         elif item.get("dir"):
-            # `from` names a folder of the archive (a pattern, so the folder with the version in its name can be matched: "*/runtime")
+            # `from` names a folder of the archive (a pattern, so the folder with the version in its
+            # name can be matched: "*/runtime")
             pat = item["from"].rstrip("/")
             n = 0
             for name, val in files_here.items():
@@ -260,7 +265,8 @@ def install(t, files, out, extra):
     return done
 
 
-# ------------------------------------------------------------------------------------------------------------------------ main
+# ------------------------------------------------------------------------------------------------------------------------
+# main
 def load_tools(only):
     tools = []
     d = os.path.join(HERE, "tools")

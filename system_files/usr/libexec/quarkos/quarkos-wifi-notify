@@ -1,10 +1,13 @@
 #!/bin/bash
-# quarkos-wifi-notify: shows "Wi-Fi connected" and the name of the network when the computer joins one. NetworkManager connects to a network that was joined before by
-# itself (autoconnect); this only says which one it chose. Run as a user service (quarkos-wifi-notify.service), it waits on `nmcli monitor` and looks at the state again
-# after every event, so it does not poll.
+# quarkos-wifi-notify: shows "Wi-Fi connected" and the name of the network when the computer joins
+# one. NetworkManager connects to a network that was joined before by itself (autoconnect); this
+# only says which one it chose. Run as a user service (quarkos-wifi-notify.service), it waits on
+# `nmcli monitor` and looks at the state again after every event, so it does not poll.
 #
-# Not told: the network that is already connected when it starts (that is not news), and a return to the same network within a minute (a roaming or a short drop).
-# NMCLI, NOTIFY, QUARKOS_WIFI_QUIET and QUARKOS_WIFI_ONCE override nmcli, notify-send, the quiet time in seconds and "stop when nmcli monitor ends" (used by the tests).
+# Not told: the network that is already connected when it starts (that is not news), and a return to
+# the same network within a minute (a roaming or a short drop).
+# NMCLI, NOTIFY, QUARKOS_WIFI_QUIET and QUARKOS_WIFI_ONCE override nmcli, notify-send, the quiet
+# time in seconds and "stop when nmcli monitor ends" (used by the tests).
 set -u
 NMCLI="${NMCLI:-nmcli}"
 NOTIFY="${NOTIFY:-notify-send}"

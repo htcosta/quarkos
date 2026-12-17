@@ -200,8 +200,9 @@ type Disk struct {
 	Used  uint64 `json:"used"`
 }
 
-// ReadDisks reports the file systems that matter on this layout. The root is a read-only image, so the volume with everything on it is /var
-// (reported as "system"), and /boot and the EFI partition when they are separate. A mount point that is only a folder of another file system is left out.
+// ReadDisks reports the file systems that matter on this layout. The root is a read-only image, so
+// the volume with everything on it is /var (reported as "system"), and /boot and the EFI partition
+// when they are separate. A mount point that is only a folder of another file system is left out.
 func ReadDisks() []Disk {
 	var out []Disk
 	seen := map[[2]int32]bool{}
@@ -225,7 +226,8 @@ func ReadDisks() []Disk {
 	return out
 }
 
-// ParseNetDev sums received and sent bytes of /proc/net/dev over the real interfaces (not loopback, containers, bridges or veths).
+// ParseNetDev sums received and sent bytes of /proc/net/dev over the real interfaces (not loopback,
+// containers, bridges or veths).
 func ParseNetDev(s string) (rx, tx uint64) {
 	for _, l := range strings.Split(s, "\n") {
 		name, rest, ok := strings.Cut(l, ":")
