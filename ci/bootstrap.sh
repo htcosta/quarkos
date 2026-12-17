@@ -1,6 +1,8 @@
 #!/bin/bash
-# Gets a Wolfi container (or your machine) ready for a stage: the Wolfi packages the stage lists ("# apk:"), mise at a pinned version, and the stage's tools
-# ("# tools:") at the versions in mise.toml, with the checksums of mise.lock. Idempotent; on a machine that has the tools already it does very little.
+# Gets a Wolfi container (or your machine) ready for a stage: the Wolfi packages that the stage
+# lists in its "apk" header, mise at a pinned version, and the tools of its "tools" header at the
+# versions in mise.toml, with the checksums of mise.lock. Idempotent; on a machine that has the
+# tools already it does very little.
 #   ci/bootstrap.sh STAGE
 set -eu
 cd "$(dirname "$0")/.."
@@ -25,6 +27,10 @@ if ! command -v mise > /dev/null 2>&1; then
 fi
 
 export MISE_YES=1 MISE_LOCKED="${MISE_LOCKED:-1}"
+# Python tools (yamllint) get a virtual environment that points at the Python uv installed for it.
+# That Python must live in the tool cache too: under /root it is gone in the next container, and
+# the cached tool then fails with "bad interpreter".
+export UV_PYTHON_INSTALL_DIR="${MISE_DATA_DIR:-/opt/mise}/uv-python"
 [ -n "${GITHUB_TOKEN:-}" ] && export MISE_GITHUB_TOKEN="$GITHUB_TOKEN"
 git config --global --add safe.directory "$PWD" 2> /dev/null || true
 mise trust --quiet mise.toml 2> /dev/null || true
