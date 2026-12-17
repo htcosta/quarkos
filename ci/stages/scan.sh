@@ -27,4 +27,6 @@ gate grype-rules python3 ci/policy/grype-gate.py "$CI_OUT/grype.json" system_fil
 # the list of packages with a licence the default policy denies is long: it goes to ci-out/grant-image.txt, the log gets the end of it
 licences() { grant check "$CI_OUT/image.cdx.json" > "$CI_OUT/grant-image.txt" 2>&1 || true; tail -n 12 "$CI_OUT/grant-image.txt"; }
 report licences licences
+# lines of ci/policy/grype.yaml that match nothing any more (a package was updated): listed, never a failure
+report grype-stale-rules python3 ci/policy/grype-stale.py "$CI_OUT/grype.json" ci/policy/grype.yaml
 finish

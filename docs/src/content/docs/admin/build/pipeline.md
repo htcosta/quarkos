@@ -86,9 +86,10 @@ Each of the 67 kernel matches was reviewed: 60 do not apply to this kernel and a
 
 ## Known findings that the gate accepts
 
-The first scan of the image found **10 critical vulnerabilities that have a fix**, all in Go libraries inside three Fedora packages: `grype` and `betterleaks` (the MOTD scans) and `restic` (the Backup section). Fedora builds them with older library versions than the fixes need, so the fix comes with a Fedora update. One of them (the brotli library, GO-2026-6888) is on the list of vulnerabilities known to be exploited.
-They are listed one by one, with the file and the fixed version, in `ci/policy/grype.yaml`; the gate still stops the release on any other critical vulnerability that has a fix. Those three tools now come from their upstream releases (see [Command-line tools](/admin/build/tools/)), which removed most of these findings (grype's Go-library findings went from 94 to 12, restic's from 32 to 10).
-The upstream releases bring their own: **age 1.4.0** was built with Go 1.27.0, and two Critical findings in the Go standard library (GO-2026-6612, GO-2026-6604) are listed for `age`, `age-keygen` and `age-inspect`. `govulncheck -mode=binary` reports `age` and `age-keygen` as not affected (the vulnerable code is not called); the fix is the next age release. The lines are reviewed when age has a new release and no later than 2027-01-15.
+`ci/policy/grype.yaml` lists the findings the gate accepts, each with the reason and the way out. The first scan of the image found 10 critical vulnerabilities with a fix, all Go libraries inside Fedora's `grype`, `betterleaks` and `restic`; they were listed until those three tools came from their upstream releases (see [Command-line tools](/admin/build/tools/)), which removed most of them (grype's Go-library findings went from 94 to 12, restic's from 32 to 10) and made those lines obsolete.
+The upstream releases bring their own: **age 1.4.0** was built with Go 1.27.0, and two Critical findings in the Go standard library (GO-2026-6612, GO-2026-6604) are listed for `age`, `age-keygen` and `age-inspect`. `govulncheck -mode=binary` reports `age` and `age-keygen` as not affected (the vulnerable code is not called); the fix is the next age release. The lines are reviewed no later than 2027-01-15.
+
+**A line that is no longer needed is reported.** Every scan lists the lines of the file that matched nothing in the image (`ci/policy/grype-stale.py`, in the scan stage's summary as `grype-stale-rules`): the package was updated, or the finding is gone. It is a report and never a failure; delete the lines it names.
 
 ## Not done yet
 

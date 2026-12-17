@@ -1,76 +1,14 @@
 # Vulnerabilities that the image scan (grype, in the pipeline's scan stage) reports and that the project accepts for now. The gate stops the release on any
 # OTHER critical vulnerability that has a fix; every line here is a known finding with a reason and a way out.
 #
-# All of these are Go libraries inside the binaries of three Fedora packages (grype, betterleaks, restic). Fedora builds them with older library versions than
-# the fixes need (Fedora has grype 0.105.0 while the upstream release is 0.122), and the fix arrives with a Fedora update of the package, which the weekly pipeline
-# run picks up. They are tools that read files you point them at (a scan, a backup); none is a service that listens. When Fedora updates a package its lines
-# here stop matching and should be deleted. Review: every line, when the pipeline's weekly run finds the package updated, and no later than 2027-01-15.
-# The alternative to waiting is the upstream release of the tool, pinned with a checksum (as starship and yazi are): see the pipeline page of the Admin guide.
+# Every line is a promise to look again. The scan stage prints the lines that no longer match anything in the image (ci/policy/grype-stale.py): delete those, the
+# package was updated or the finding is gone. The command-line tools in the image are the upstream releases (build_files/tools), so a Go finding inside one of
+# them goes away with the project's next release, which the weekly rebuild picks up.
 ignore:
-  - vulnerability: GO-2026-6888
-    package:
-      location: /usr/bin/betterleaks
-      name: github.com/andybalholm/brotli
-      version: v1.2.1   # fixed in 1.2.7
-  - vulnerability: GHSA-x527-x647-q7gg
-    package:
-      location: /usr/bin/grype
-      name: golang.org/x/crypto
-      version: v0.47.0   # fixed in 0.52.0; found when the scan began reading the SBOM that syft writes (it sees 70 more findings in these binaries than grype's own image scan)
-  - vulnerability: GHSA-jppx-rxg9-jmrx
-    package:
-      location: /usr/bin/grype
-      name: golang.org/x/crypto
-      version: v0.47.0   # fixed in 0.52.0; found when the scan began reading the SBOM that syft writes (it sees 70 more findings in these binaries than grype's own image scan)
-  - vulnerability: GHSA-5cgq-3rg8-m6cv
-    package:
-      location: /usr/bin/grype
-      name: golang.org/x/crypto
-      version: v0.47.0   # fixed in 0.52.0
-  - vulnerability: GHSA-89gr-r52h-f8rx
-    package:
-      location: /usr/bin/grype
-      name: golang.org/x/crypto
-      version: v0.47.0   # fixed in 0.52.0
-  - vulnerability: GHSA-f5wc-c3c7-36mc
-    package:
-      location: /usr/bin/grype
-      name: golang.org/x/crypto
-      version: v0.47.0   # fixed in 0.52.0
-  - vulnerability: GHSA-p77j-4mvh-x3m3
-    package:
-      location: /usr/bin/grype
-      name: google.golang.org/grpc
-      version: v1.76.0   # fixed in 1.79.3
-  - vulnerability: GHSA-rm3j-f69w-wqmq
-    package:
-      location: /usr/bin/grype
-      name: golang.org/x/crypto
-      version: v0.47.0   # fixed in 0.52.0
-  - vulnerability: GHSA-vgwf-h737-ff37
-    package:
-      location: /usr/bin/grype
-      name: golang.org/x/crypto
-      version: v0.47.0   # fixed in 0.52.0
-  - vulnerability: GO-2026-6612
-    package:
-      location: /usr/bin/grype
-      name: golang.org/x/net
-      version: v0.49.0   # fixed in 0.60.0
-  - vulnerability: GO-2026-6888
-    package:
-      location: /usr/bin/grype
-      name: github.com/andybalholm/brotli
-      version: v1.2.0   # fixed in 1.2.7
-  - vulnerability: GO-2026-6612
-    package:
-      location: /usr/bin/restic
-      name: golang.org/x/net
-      version: v0.55.0   # fixed in 0.60.0
 
 # age 1.4.0 (upstream release, built with Go 1.27.0): two Critical findings in the Go standard library. govulncheck on the binaries (-mode=binary) reports age and
 # age-keygen as affected by none of them, i.e. the vulnerable code is not called; the fix comes with the next age release built with Go 1.27.2 or later.
-# Review: when age has a new release (tools-watch / the weekly run), and no later than 2027-01-15. The High and Medium findings of these binaries stay visible in the Security tab.
+# Review: the scan lists these lines as stale once age has a release built with a fixed Go, and no later than 2027-01-15. The High and Medium findings of these binaries stay visible in the Security tab.
   - vulnerability: GO-2026-6612
     package:
       location: /usr/bin/age
