@@ -96,7 +96,7 @@ When the release stage has passed, the `iso` stage builds the installer from the
 
 Images are signed with cosign 2.5.3, the version pinned in `mise.toml`: cosign 3 stores the signature in a form that podman and bootc (containers/image) do not read, so a machine with the quarkos policy would refuse the image. The public key is in the image, `/etc/pki/containers/quarkos-cosign.pub` (`system_files/etc/pki/containers/quarkos-cosign.pub` in the repository). The private key and its password are the repository secrets `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD`.
 
-`/etc/containers/policy.json` rejects every image by default and requires a valid signature for `ghcr.io/htcosta/quarkos`, `ghcr.io/htcosta/quarkos-installer` and the earlier name `ghcr.io/htcosta/quarkos-tst`. `/etc/containers/registries.d/quarkos.yaml` tells podman to read the signatures stored next to the image. To check a release by hand:
+`/etc/containers/policy.json` rejects every image by default and requires a valid signature for `ghcr.io/htcosta/quarkos` and `ghcr.io/htcosta/quarkos-installer`. `/etc/containers/registries.d/quarkos.yaml` tells podman to read the signatures stored next to the image. To check a release by hand:
 
 ```bash
 cosign verify --key cosign.pub --insecure-ignore-tlog=true ghcr.io/htcosta/quarkos@sha256:<digest>

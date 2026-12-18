@@ -5,5 +5,3 @@ docker:
     use-sigstore-attachments: true
   ghcr.io/htcosta/quarkos-installer:
     use-sigstore-attachments: true
-  ghcr.io/htcosta/quarkos-tst:
-    use-sigstore-attachments: true

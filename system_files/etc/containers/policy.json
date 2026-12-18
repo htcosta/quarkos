@@ -15,13 +15,6 @@
                     "keyPath": "/etc/pki/containers/quarkos-cosign.pub",
                     "signedIdentity": { "type": "matchRepository" }
                 }
-            ],
-            "ghcr.io/htcosta/quarkos-tst": [
-                {
-                    "type": "sigstoreSigned",
-                    "keyPath": "/etc/pki/containers/quarkos-cosign.pub",
-                    "signedIdentity": { "type": "matchRepository" }
-                }
             ]
         },
         "containers-storage": { "": [{ "type": "insecureAcceptAnything" }] },
