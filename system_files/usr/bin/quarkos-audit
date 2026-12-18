@@ -467,17 +467,20 @@ else
   [ "$(systemctl is-enabled quarkos-traffic.service 2>/dev/null)" != enabled ] && ok "the Traffic collector is not enabled at boot" || skip "the Traffic collector is enabled at boot (your choice in quarkos-control)"
 fi
 [ -x "$ROOT/usr/bin/restic" ] && ok "restic is in the image (the Backup section)" || fail "restic is not in the image: the Backup section has nothing to run"
-# the command-line tools come from their developers' releases (build_files/tools), not from Fedora
-# packages
+# nine command-line tools are Fedora packages, five come from their developers' releases
+# (build_files/tools)
 tools_missing=""
 for t in grype betterleaks restic atuin age age-keygen fzf fd rg eza lazygit btop starship yazi ya hx; do [ -x "$ROOT/usr/bin/$t" ] || tools_missing="$tools_missing $t"; done
 [ -z "$tools_missing" ] && ok "the 14 command-line tools (grype, betterleaks, restic, atuin, age, fzf, fd, ripgrep, eza, lazygit, btop, Helix, starship, Yazi) are in the image" || fail "command-line tools missing:$tools_missing"
 [ -d "$ROOT/usr/lib64/helix/runtime/grammars" ] && [ -d "$ROOT/usr/share/btop/themes" ] && ok "Helix has its runtime folder (grammars, queries, themes) and btop its themes" || fail "Helix has no runtime folder (no syntax highlighting), or btop has no themes"
 tools_lock="$ROOT/usr/share/quarkos/tools.lock.json"
-[ -s "$tools_lock" ] && [ "$(grep -c '"sha256"' "$tools_lock")" -eq 14 ] && ok "tools.lock.json lists the 14 tools with their versions and SHA-256" || fail "tools.lock.json is missing or does not list 14 tools"
+[ -s "$tools_lock" ] && [ "$(grep -c '"sha256"' "$tools_lock")" -eq 5 ] && ok "tools.lock.json lists the 5 tools from their developers with their versions and SHA-256" || fail "tools.lock.json is missing or does not list 5 tools"
 tools_rpm=""
-for t in grype betterleaks restic atuin age fzf fd-find ripgrep eza lazygit btop helix helix-parsers; do rpm --root "${ROOT:-/}" -q "$t" > /dev/null 2>&1 && tools_rpm="$tools_rpm $t"; done
-[ -z "$tools_rpm" ] && ok "none of those tools is also a Fedora package (two copies would hide which one runs)" || fail "Fedora packages of tools that come from their developers:$tools_rpm"
+for t in grype betterleaks age starship yazi; do rpm --root "${ROOT:-/}" -q "$t" > /dev/null 2>&1 && tools_rpm="$tools_rpm $t"; done
+[ -z "$tools_rpm" ] && ok "none of the tools that come from their developers is also a Fedora package (two copies would hide which one runs)" || fail "Fedora packages of tools that come from their developers:$tools_rpm"
+tools_not_rpm=""
+for t in restic atuin fzf ripgrep lazygit btop fd-find eza helix helix-parsers; do rpm --root "${ROOT:-/}" -q "$t" > /dev/null 2>&1 || tools_not_rpm="$tools_not_rpm $t"; done
+[ -z "$tools_not_rpm" ] && ok "restic, atuin, fzf, ripgrep, lazygit, btop, fd, eza and Helix are Fedora packages (updated with the image)" || fail "not Fedora packages, but they should be:$tools_not_rpm"
 
 section "Things a fresh install got wrong once (found by installing the image on an empty disk)"
 grep -q '^z /etc/nftables 0755' "$ROOT/usr/lib/tmpfiles.d/quarkos-perms.conf" 2>/dev/null && ok "/etc/nftables is made readable at every boot (the import left it 0700)" || fail "tmpfiles.d/quarkos-perms.conf does not fix the mode of /etc/nftables"

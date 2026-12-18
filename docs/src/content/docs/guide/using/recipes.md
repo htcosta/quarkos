@@ -12,7 +12,7 @@ Some software must not wait for an image build and must not be baked into the im
 
 A recipe is for **software that only some people need and that is highly sensitive**: a VPN client or a password manager CLI. Nobody uses the same ones, so none of them is in the image, and **you choose** which to install (and can add your own recipe, see below).
 Such a program comes **straight from the developer** and is checked the way the developer allows (signature, checksum). It does not come through mise: for these tools mise's registry points to a plugin written by a third party (the 1Password CLI's first backend is a community `vfox` plugin, Bitwarden's an `asdf` plugin), and a plugin of that kind sits between you and the developer. Tailscale, NetBird and Twingate are not in mise's registry at all.
-Everything else is one of two kinds: the **command-line tools** that every machine gets are in the image and come from their developers at build time ([Command-line tools](/admin/build/tools/)), and the **developer tools** you install yourself come from mise, pinned and with a waiting period.
+Everything else is one of two kinds: the **command-line tools** that every machine gets are in the image, from Fedora's packages (nine) or from their developers at build time (five) ([Command-line tools](/admin/build/tools/)), and the **developer tools** you install yourself come from mise, pinned and with a waiting period.
 
 ## Everyday use
 

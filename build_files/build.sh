@@ -212,11 +212,13 @@ dnf5 install -y --setopt=install_weak_deps=False \
     swtpm \
     virtiofsd
 
-# Shell and developer tooling from Fedora: git, zsh and its plugins, jq, curl, unzip and the
-# libraries. The command-line tools (grype, betterleaks, restic, atuin, age, fzf, fd, ripgrep, eza,
-# lazygit, btop, helix, starship, Yazi) are NOT Fedora packages: they come from their developers'
-# own releases, verified before the build, and are laid into the image below
-# (build_files/tools/*.toml, build_files/fetch-tools.py). There is no C compiler, make or Rust in
+# Shell and developer tooling from Fedora: git, zsh and its plugins, jq, curl, unzip, the
+# libraries, and nine command-line tools (atuin, btop, eza, fd, fzf, helix, lazygit, restic,
+# ripgrep: Fedora's versions are close enough to the developers' for these). The other five (grype,
+# betterleaks, age, starship, Yazi) are NOT Fedora packages: Fedora lacks them or is far behind, so
+# they come from their developers' own releases, verified before the build, and are laid into the
+# image below (build_files/tools/*.toml, build_files/fetch-tools.py). There is no C
+# compiler, make or Rust in
 # the image on purpose (owner's decision 2026-12-11): nothing here builds from source. libatomic is
 # the one runtime library of gcc that is still needed: the Node.js binaries mise downloads link
 # against libatomic.so.1 (without it node, and so every npm language server, fails to start).
@@ -233,7 +235,17 @@ dnf5 install -y --setopt=install_weak_deps=False \
     zsh-autosuggestions \
     zsh-syntax-highlighting \
     librsvg2-tools \
-    nss-tools
+    nss-tools \
+    atuin \
+    btop \
+    eza \
+    fd-find \
+    fzf \
+    helix \
+    helix-parsers \
+    lazygit \
+    restic \
+    ripgrep
 
 # YubiKey: smart-card daemon, USB CCID driver, ykman, pam_u2f (packages only, no PAM config). Kept
 # in the image on purpose (decided 2026-12-17, after the alternative was weighed: ykman has no
@@ -304,8 +316,8 @@ for attempt in 1 2 3 4 5 6; do
     sleep 120
 done
 
-# The command-line tools: grype, betterleaks, restic, atuin, age, fzf, fd, ripgrep, eza, lazygit,
-# btop, Helix, starship and Yazi, each from its developer's own GitHub release. They were fetched
+# The command-line tools that are not Fedora packages: grype, betterleaks, age, starship and Yazi,
+# each from its developer's own GitHub release. They were fetched
 # and verified BEFORE this build (ci/stages/tools.sh runs build_files/fetch-tools.py; the checks per
 # tool are in build_files/tools/*.toml: a signature of the project where it publishes one, otherwise
 # its checksum list, otherwise the SHA-256 that GitHub recorded) and arrive as a ready file tree,
@@ -313,8 +325,8 @@ done
 # how it was checked.
 cp -a --no-preserve=ownership /ctx/tools_rootfs/usr/. /usr/
 install -Dm 0644 /ctx/tools_rootfs/tools.lock.json /usr/share/quarkos/tools.lock.json
-# every program must run here (static builds, or the libraries of this Fedora), and Helix must find
-# its runtime folder
+# every program must run here (static builds, or the libraries of this Fedora; the loop also covers
+# the nine Fedora packages installed above), and Helix must find its runtime folder
 for tool in grype betterleaks atuin age age-keygen fzf fd rg eza lazygit btop starship yazi ya; do
     "${tool}" --version > /dev/null 2>&1 || "${tool}" version > /dev/null 2>&1 || { echo "${tool} does not run" >&2; exit 1; }
 done

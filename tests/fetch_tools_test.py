@@ -99,7 +99,7 @@ class Layout(unittest.TestCase):
 
     def test_every_description_is_complete(self):
         tools = ft.load_tools([])
-        self.assertEqual(len(tools), 14)
+        self.assertEqual(len(tools), 5)
         for t in tools:
             self.assertIn(t["check"], ("sigstore", "gpg", "checksums", "sha256-file", "github-digest"), t["name"])
             self.assertTrue(any(i.get("to", "").startswith(("usr/bin/", "usr/lib64/")) for i in t["install"]), t["name"] + " installs no program")
