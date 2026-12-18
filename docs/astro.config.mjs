@@ -78,19 +78,19 @@ export default defineConfig({
         { label: 'Start', items: [
           { slug: 'start/what-is-quarkos' }, { slug: 'start/install' }, { slug: 'start/first-steps' },
         ] },
-        { label: 'Use', items: [
+        { label: 'Use', collapsed: true, items: [
           { slug: 'use/boot-and-login' }, { slug: 'use/keys' }, { slug: 'use/programs' }, { slug: 'use/commands' }, { slug: 'use/control' },
           { slug: 'use/notifications' }, { slug: 'use/look' }, { slug: 'use/files' }, { slug: 'use/updates' }, { slug: 'use/troubleshooting' },
         ] },
-        { label: 'Security', items: [
+        { label: 'Security', collapsed: true, items: [
           { slug: 'security/overview' }, { slug: 'security/disk-unlock' }, { slug: 'security/network' }, { slug: 'security/usbguard' },
           { slug: 'security/browser' }, { slug: 'security/selinux' }, { slug: 'security/etc-drift' }, { slug: 'security/developer-tools' }, { slug: 'security/hardening' },
         ] },
-        { label: 'Build', items: [
+        { label: 'Build', collapsed: true, items: [
           { slug: 'build/building' }, { slug: 'build/procedures' }, { slug: 'build/tools' }, { slug: 'build/pipeline' }, { slug: 'build/testing' },
           { slug: 'build/verification' }, { slug: 'build/installer' }, { slug: 'build/boot-integrity' }, { slug: 'build/updates' },
         ] },
-        { label: 'Design', items: [
+        { label: 'Design', collapsed: true, items: [
           { slug: 'design/identity' }, { slug: 'design/palette' }, { slug: 'design/generators' },
         ] },
         { slug: 'decisions' },
