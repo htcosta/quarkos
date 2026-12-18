@@ -9,40 +9,61 @@
 # holds their checksums, so the same tools run on this machine and in the GitHub pipeline (in a
 # Wolfi container: `mise install` there reads this file). Change a version here, run `mise lock`,
 # commit both files.
-# security
-betterleaks = "2.0.2"                             # secrets in the history and in the files
+
+# secrets in the history and in the files
+betterleaks = "2.0.2"
 # static analysis (SAST) and secrets, with its own rules
 "npm:@mondoohq/xgrep" = "0.146.0"
 # known vulnerabilities in go.mod and pnpm-lock.yaml
 osv-scanner = "2.7.1"
 # Go vulnerabilities, only the ones whose function is called
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.11.0"
-syft = "1.57.2"                                   # the SBOM of the image
-grype = "0.122.1"                                 # vulnerabilities in the image, read from the SBOM
+# the SBOM of the image
+syft = "1.57.2"
+# vulnerabilities in the image, read from the SBOM
+grype = "0.122.1"
 # security posture of the repository and of a running machine
 "github:mondoohq/cnspec" = "14.22.0"
-"github:anchore/grant" = "0.8.0"                  # licences in the SBOM
+# licences in the SBOM
+"github:anchore/grant" = "0.8.0"
 # signs and verifies the image. NOT the newest (3.1.x): cosign 3 stores the signature in a form that
 # podman and bootc (containers/image) do not read, so a machine would refuse the image
 cosign = "2.5.3"
-# linters
-hadolint = "2.16.1"                               # the Containerfile
-shellcheck = "0.12.0"                             # shell scripts
-shfmt = "3.15.0"                                  # shell formatting
-actionlint = "1.7.12"                             # the workflow files
-zizmor = "1.33.1"                                 # security problems in the workflow files
-golangci-lint = "2.16.0"                          # Go
-ruff = "0.17.7"                                   # Python
-yamllint = "1.38.0"                               # YAML
-uv = "0.13.15"                                    # installs yamllint (a Python tool)
-taplo = "0.10.0"                                  # TOML
-typos = "1.53.0"                                  # spelling in code and docs
-# build, test and glue
+
+# the Containerfile
+hadolint = "2.16.1"
+# shell scripts
+shellcheck = "0.12.0"
+# shell formatting
+shfmt = "3.15.0"
+# the workflow files
+actionlint = "1.7.12"
+# security problems in the workflow files
+zizmor = "1.33.1"
+# Go
+golangci-lint = "2.16.0"
+# Python
+ruff = "0.17.7"
+# YAML
+yamllint = "1.38.0"
+# installs yamllint (a Python tool)
+uv = "0.13.15"
+# TOML
+taplo = "0.10.0"
+# spelling in code and docs
+typos = "1.53.0"
+
+# the Go tests and the build of quarkos-control and the installer
 go = "1.27.5"
+# the documentation site
 node = "26.15.0"
+# the documentation site's packages
 pnpm = "12.29.0"
+# the GitHub release and issue calls of the pipeline
 gh = "2.107.0"
+# JSON in the stage scripts
 jq = "1.8.2"
+# git hooks: the repository has no hook file yet
 lefthook = "2.3.3"
 
 [env]
