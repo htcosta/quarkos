@@ -55,9 +55,12 @@ else
   tar -xf "$ARCHIVE" -C "$WORK/stage/quarkos-oci"
 fi
 
-# the quarkos console palette (same colours as the installed system) and what the live root needs on
-# its command line
-CMDLINE="root=live:CDLABEL=$LABEL rd.live.image rd.overlay ro quiet loglevel=3 rd.udev.log_level=3 systemd.show_status=false rd.systemd.show_status=false consoleblank=0 enforcing=0 systemd.firstboot=off vconsole.font=latarcyrheb-sun32 vt.default_red=20,233,153,225,131,198,123,207,143,255,175,248,149,225,148,237 vt.default_grn=18,121,183,183,176,147,192,198,134,149,210,211,202,172,218,228 vt.default_blu=15,112,117,103,215,171,187,182,120,146,132,128,248,196,213,211"
+# the quarkos console palette (the same colours as the installed system: the arguments that
+# design/gen-theme.py writes into the image's kargs.d) and what the live root needs on its
+# command line
+VT=$(grep -o 'vt.default_[a-z]*=[0-9,]*' "$HERE/../system_files/usr/lib/bootc/kargs.d/10-quarkos.toml" | tr '\n' ' ')
+test -n "$VT" || { echo "no console palette in kargs.d/10-quarkos.toml" >&2; exit 1; }
+CMDLINE="root=live:CDLABEL=$LABEL rd.live.image rd.overlay ro quiet loglevel=3 rd.udev.log_level=3 systemd.show_status=false rd.systemd.show_status=false consoleblank=0 enforcing=0 systemd.firstboot=off vconsole.font=latarcyrheb-sun32 $VT"
 cat > "$WORK/efi/EFI/BOOT/grub.cfg" <<GRUB
 set default=0
 set timeout=3
