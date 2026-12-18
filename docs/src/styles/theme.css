@@ -34,7 +34,7 @@
   --sl-color-black: var(--q-canvas);
 
   /* the accent is iris */
-  --sl-color-accent-low: color-mix(in oklab, var(--q-accent-solid) 22%, var(--q-canvas));
+  --sl-color-accent-low: var(--q-accent-surface);
   --sl-color-accent: var(--q-accent-solid);
   --sl-color-accent-high: var(--q-accent);
 
@@ -60,7 +60,7 @@
   --sl-color-gray-6: var(--q-window);
   --sl-color-gray-7: var(--q-raised);
   --sl-color-black: var(--q-raised);
-  --sl-color-accent-low: color-mix(in oklab, var(--q-accent-solid) 14%, var(--q-raised));
+  --sl-color-accent-low: var(--q-accent-surface);
   --sl-color-purple-low: color-mix(in oklab, var(--q-accent-2) 12%, var(--q-raised));
 }
 

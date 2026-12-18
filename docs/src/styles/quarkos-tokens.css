@@ -12,6 +12,8 @@
   --q-accent-solid: #8E9AFF;
   --q-accent-solid-hover: #9BA5FA;
   --q-on-accent: #13110E;
+  --q-accent-surface: #1A1D34;
+  --q-accent-border: #333778;
   --q-accent-2: #B9B9E4;
   --q-accent-2-solid: #A6A6D0;
   --q-on-accent-2: #13110E;
@@ -45,6 +47,8 @@
   --q-accent-solid: #483ED5;
   --q-accent-solid-hover: #4239BA;
   --q-on-accent: #F4EEE4;
+  --q-accent-surface: #ECEFFF;
+  --q-accent-border: #C5CEFF;
   --q-accent-2: #525176;
   --q-accent-2-solid: #514E80;
   --q-on-accent-2: #FFFFFF;

@@ -274,7 +274,7 @@ def write_docs(rel, text):
     p = os.path.join(DOCS, rel)
     os.makedirs(os.path.dirname(p), exist_ok=True)
     open(p, "w").write(text)
-TOKEN_KEYS = ("canvas", "window", "raised", "selection", "line", "line-strong", "text", "text-muted", "accent", "accent-solid", "accent-solid-hover", "on-accent",
+TOKEN_KEYS = ("canvas", "window", "raised", "selection", "line", "line-strong", "text", "text-muted", "accent", "accent-solid", "accent-solid-hover", "on-accent", "accent-surface", "accent-border",
               "accent-2", "accent-2-solid", "on-accent-2", "success", "warning", "error", "info", "success-soft", "warning-soft", "error-soft", "info-soft",
               "ansi-red", "ansi-green", "ansi-yellow", "ansi-blue", "ansi-magenta", "ansi-cyan", "syntax-number")
 def token_block(t):
