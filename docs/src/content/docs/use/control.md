@@ -106,7 +106,7 @@ A table with one value for the battery and one for mains power: dim the screen a
 
 - **Pairing** a Bluetooth device runs an interactive session with an agent, so "do these codes match?" and PIN requests become dialogs (<kbd>y</kbd> or <kbd>n</kbd>, or type the PIN).
 - **A screen change reverts by itself.** After you apply a resolution, scale, rotation or position it asks you to keep it: <kbd>y</kbd> keeps it, <kbd>n</kbd> reverts at once, and it reverts on its own after 10 seconds.
-- **Hidden networks** are supported (<kbd>h</kbd>). Enterprise Wi-Fi is refused with a hint to use `nmtui`.
+- **Hidden networks** are supported (<kbd>h</kbd>). Enterprise Wi-Fi is refused with a hint to use `nmcli`.
 - **No Bluetooth adapter** (or `bluetooth.service` not running) gives a clear message after 5 seconds, not a timeout.
 
 ## What is remembered, and where

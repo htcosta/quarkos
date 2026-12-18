@@ -144,7 +144,7 @@ func ScanWifi(rescan bool) ([]Network, error) {
 // so next time it needs nothing.
 func ConnectWifi(n Network, password string, hidden bool) error {
 	if n.Enterprise() {
-		return errors.New("802.1X (enterprise) networks need a profile made with nmcli or nmtui")
+		return errors.New("802.1X (enterprise) networks need a profile made with nmcli")
 	}
 	if n.Saved {
 		_, err := run("nmcli", "--wait", "30", "connection", "up", "id", n.SSID)

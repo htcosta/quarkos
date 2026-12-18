@@ -155,7 +155,7 @@ func (p *netPage) update(m *model, msg tea.Msg) (bool, bool, tea.Cmd) {
 					return false, false, nil
 				}
 				if w.SSID == c.Value && strings.Contains(w.Security, "802.1X") {
-					p.failMsg = "That is an enterprise network (802.1X). Set it up after the installation with nmtui; the installer only handles networks with a password."
+					p.failMsg = "That is an enterprise network (802.1X). Set it up after the installation with nmcli; the installer only handles networks with a password."
 					p.ssid, p.stage = c.Value, nFailed
 					return false, false, nil
 				}

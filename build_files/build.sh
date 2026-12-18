@@ -133,7 +133,6 @@ dnf5 install -y --setopt=install_weak_deps=False \
 dnf5 install -y --setopt=install_weak_deps=False \
     iwd \
     NetworkManager-wifi \
-    NetworkManager-tui \
     bluez \
     iwlwifi-mvm-firmware \
     iwlwifi-mld-firmware \
@@ -168,12 +167,10 @@ dnf5 install -y --setopt=install_weak_deps=False \
     usbutils \
     alsa-utils
 
-# Network diagnostics: dig/nslookup (bind-utils was in the base image and is no longer removed
-# above), traceroute, mtr
+# Network diagnostics: dig/nslookup only (bind-utils was in the base image and is no longer removed
+# above). No traceroute, no mtr.
 dnf5 install -y --setopt=install_weak_deps=False \
-    bind-utils \
-    traceroute \
-    mtr
+    bind-utils
 
 # Graphics and laptop power. Mesa's gallium drivers are all in mesa-dri-drivers (checked on Fedora
 # 45, Mesa 26.3): iris and crocus for Intel, radeonsi for AMD, nouveau for NVIDIA, with the VA-API

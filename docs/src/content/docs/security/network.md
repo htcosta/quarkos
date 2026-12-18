@@ -58,7 +58,7 @@ IPv6 privacy addresses are on (`ipv6.ip6-privacy=2`), and LLMNR and mDNS are off
 
 ## Wi-Fi: iwd
 
-Wi-Fi goes through **iwd**; `wpa_supplicant` is not installed. NetworkManager is still what you talk to (`nmcli`, `nmtui`, `quarkos-control`, the installer) and uses iwd as its backend (`wifi.backend=iwd`, `usr/lib/NetworkManager/conf.d/41-quarkos-iwd.conf`).
+Wi-Fi goes through **iwd**; `wpa_supplicant` is not installed. NetworkManager is still what you talk to (`nmcli`, `quarkos-control`, the installer) and uses iwd as its backend (`wifi.backend=iwd`, `usr/lib/NetworkManager/conf.d/41-quarkos-iwd.conf`).
 
 iwd is a small daemon with a systemd sandbox score of 6.0 and its own SELinux domain, `iwd_t` (see [SELinux](/security/selinux/)). It supports WPA2 and WPA3 personal (SAE is negotiated by iwd itself) and enterprise Wi-Fi (802.1X) through its own network files. **Wired 802.1X and MACsec are not supported**, because there is no `wpa_supplicant`.
 

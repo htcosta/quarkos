@@ -260,7 +260,7 @@ func (t *wifiTab) key(m tea.KeyMsg) (tab, tea.Cmd) {
 		case n.InUse:
 			return t, status("Already connected to " + n.SSID)
 		case n.Enterprise():
-			return t, fail(fmt.Errorf("%s uses 802.1X; create its profile with nmtui or nmcli", n.SSID))
+			return t, fail(fmt.Errorf("%s uses 802.1X; create its profile with nmcli", n.SSID))
 		case n.Saved || n.Open():
 			return t, t.connect(n, "", false)
 		}
