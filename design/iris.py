@@ -5,8 +5,8 @@
 # foreground and muted foreground, border and border-strong, and iris, the primary accent, with its
 # text colour and its foreground. Every other colour is tuned for a terminal and a desktop on those
 # warm grounds: iris is the one vivid colour, the second accent is a pale tint of it, and the
-# terminal colours are dusty (low chroma) tones, each fitted to 4.5:1 on the grounds it sits on by the
-# same OKLCH routine (earth.fit) the earlier palette used. Derived, because MDS has no token for
+# terminal colours are dusty (low chroma) tones, each fitted to 4.5:1 on the grounds it sits on by
+# the same OKLCH routine (earth.fit) the earlier palette used. Derived, because MDS has no token for
 # them: the selection colour, the rule, the accent hover and the terminal black and white.
 #
 #   python3 design/iris.py            print the tokens and the contrast report

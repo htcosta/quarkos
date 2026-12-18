@@ -8,7 +8,8 @@ import (
 
 // The look follows the terminal: text and the semantic colours are the terminal's own palette (on
 // the console the kernel command line carries the quarkos palette), and only the accent is fixed:
-// iris, the accent of the quarkos design. Symbols are plain ASCII so the Linux console font has them all.
+// iris, the accent of the quarkos design. Symbols are plain ASCII so the Linux console font has
+// them all.
 var (
 	accent = lipgloss.Color("#ADB8FF")
 	muted  = lipgloss.Color("8")

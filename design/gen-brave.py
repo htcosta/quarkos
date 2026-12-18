@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import iris as g
 SF = os.path.join(os.path.dirname(HERE), "system_files")
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 
 def openssl(*args, data=None):

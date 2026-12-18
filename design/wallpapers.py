@@ -70,7 +70,8 @@ def _layers(theme):
     n = 5
     for k in range(n):
         t = k / (n - 1)
-        # back to front: the darkest first in the dark theme, the palest first in the light one; one hue, stepped lightness and chroma
+        # back to front: the darkest first in the dark theme, the palest first in the light one;
+        # one hue, stepped lightness and chroma
         col = g.lch(0.215 + 0.17 * t, 0.012 + 0.058 * t, 280) if dark else g.lch(0.925 - 0.16 * t, 0.010 + 0.05 * t, 280)
         base = 470 + k * 118
         amp = 62 - k * 6
