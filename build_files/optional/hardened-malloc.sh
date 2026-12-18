@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# OPTIONAL, NOT PART OF THE IMAGE: build.sh does not call this file. Owner decision 2026-12-12: the
-# work is kept here, hardened_malloc is not used for now because it costs speed (node about 25 to 30
-# percent slower in the VM test) and the owner does not want that cost yet. See
+# OPTIONAL, NOT PART OF THE IMAGE: build.sh does not call this file. The work is kept here;
+# hardened_malloc is not used for now because it costs speed (node about 25 to 30 percent slower in
+# the VM test). See
 # docs/src/content/docs/admin/hardening/hardened-malloc.md for the test results and how to switch it
 # on.
 #

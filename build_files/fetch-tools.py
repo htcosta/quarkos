@@ -20,7 +20,6 @@ import io
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tarfile
@@ -129,7 +128,7 @@ def verify(t, base, tag, version, asset, data, work, digests):
         open(sp, "wb").write(sums)
         open(bp, "wb").write(bundle)
         r = subprocess.run(["cosign", "verify-blob", "--bundle", bp, "--certificate-identity-regexp", t["identity"],
-                            "--certificate-oidc-issuer", OIDC_GITHUB, sp], capture_output=True)
+                            "--certificate-oidc-issuer", OIDC_GITHUB, sp], capture_output=True, check=False)
         if r.returncode != 0:
             die(f"{t['name']}: the signature of {sums_name} is not valid for the project's release workflow: " + r.stderr.decode(errors="replace")[-300:])
         want = parse_sums(sums.decode(), asset)
@@ -243,7 +242,7 @@ def install(t, files, out, extra):
         elif "generate" in item:
             exe = os.path.join(out, item["binary"])
             cmd = [exe if a == "{binary}" else a for a in item["generate"]]
-            r = subprocess.run(cmd, capture_output=True, timeout=60)
+            r = subprocess.run(cmd, capture_output=True, timeout=60, check=False)
             if r.returncode != 0 or len(r.stdout) < 200:
                 die(f"{t['name']}: {' '.join(cmd)} did not produce a completion file: {r.stderr.decode(errors='replace')[-200:]}")
             put(out, to, r.stdout, 0o644)

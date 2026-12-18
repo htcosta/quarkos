@@ -6,8 +6,8 @@
 #
 #   mise run verify:image
 #
-# PODMAN   the podman command (this machine: PODMAN="sudo podman --root /mnt/ublue-store/storage
-#   --runroot /tmp/ublue-runroot")
+# PODMAN   the podman command, for a store on a bigger disk than the default one, for example
+#   PODMAN="sudo podman --root /path/to/storage --runroot /tmp/runroot"
 # QUARKOS_CI_TMP   a folder with 10 GB free for the clean checkout and the image archive (default
 #   ~/.cache/quarkos-ci; /tmp is often a small tmpfs)
 # NO_CACHE=0   build with the layer cache (faster, and it can hide a change that only a clean build

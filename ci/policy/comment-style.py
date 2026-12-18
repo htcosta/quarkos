@@ -79,7 +79,6 @@ def python_trailing(text):
 
 def main():
     files = subprocess.check_output(["git", "ls-files"], text=True).split("\n")
-    generated_ok = True
     bad = 0
     for f in files:
         if not f or f.startswith("docs/") or not os.path.isfile(f):

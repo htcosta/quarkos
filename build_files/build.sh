@@ -12,7 +12,7 @@ set -ouex pipefail
 # card readers). Everything else the hardware needs is named explicitly in the hardware block below.
 # Never remove the linux-firmware metapackage: dnf then auto-removes every firmware subpackage
 # nothing else needs.
-# AMD and NVIDIA graphics are supported (owner decision 2026-12-16), so amd-gpu-firmware (amdgpu),
+# AMD and NVIDIA graphics are supported, so amd-gpu-firmware (amdgpu),
 # nvidia-gpu-firmware (nouveau with the GSP firmware) and amd-ucode-firmware (AMD CPU microcode, a
 # security item) are KEPT: they were removed here while the image was only for Intel machines. Not
 # tested on that hardware yet, see docs/src/content/docs/guide/hardware.md and the proposal in
@@ -31,7 +31,7 @@ dnf5 remove -y \
 # is plugged in. mdadm is removed without its dependents: libblockdev-mdraid and udisks2 (the USB
 # automounter) list it as a requirement but only call it for an actual RAID. device-mapper itself
 # stays, LUKS needs it.
-# No modem stack (G6, owner decision): the base ships the libraries, nothing here needs them.
+# No modem stack (G6, on purpose): the base ships the libraries, nothing here needs them.
 dnf5 remove -y lvm2 lvm2-libs device-mapper-event device-mapper-event-libs device-mapper-persistent-data \
     libqmi libmbim ModemManager-glib qcom-wwan-firmware
 rpm -e --nodeps mdadm
@@ -116,7 +116,7 @@ dnf5 install -y --setopt=install_weak_deps=False \
 
 # Network and radios, on any ThinkPad X1 (no radio, camera, audio or reader may be left out, see
 # docs/src/content/docs/guide/hardware.md):
-#  - Wi-Fi: NetworkManager with iwd as its Wi-Fi backend (owner decision 2026-12-13: WPA2 and WPA3
+#  - Wi-Fi: NetworkManager with iwd as its Wi-Fi backend (WPA2 and WPA3
 #    personal are all that is needed, and iwd is a much smaller daemon than
 #    wpa_supplicant; it needs the kernel's AF_ALG sockets, which quarkos-sockets.cil allows for
 #    iwd_t only, see quarkos.te); Intel (mvm for AX, mld for BE), Realtek, MediaTek and
@@ -125,7 +125,7 @@ dnf5 install -y --setopt=install_weak_deps=False \
 #    packages). No NetworkManager-bluetooth: it requires
 #    NetworkManager-wwan and so ModemManager; Bluetooth devices (audio, mouse) work through bluez,
 #    only NetworkManager-managed Bluetooth tethering is gone
-#  - WWAN: none, on purpose (owner decision 2026-12-12: the phone is the gateway, as a Wi-Fi
+#  - WWAN: none, on purpose (the phone is the gateway, as a Wi-Fi
 #    hotspot). No ModemManager, NetworkManager-wwan, libqmi or libmbim
 #    (removed above), no FCC unlock scripts, no modem firmware. Wi-Fi hotspot and USB tethering
 #    (cdc_ether, rndis_host, ipheth) need none of it.
@@ -154,8 +154,8 @@ rpm -q wpa_supplicant > /dev/null 2>&1 && rpm -e wpa_supplicant
 
 # Camera and hardware diagnostics. UVC webcams need nothing but the kernel; the MIPI cameras of
 # newer X1 Carbon/Nano models need Intel's VSC firmware and libcamera, which PipeWire exposes to
-# browsers through the camera portal. There is NO fingerprint stack on purpose (owner decision
-# 2026-12-13: a fingerprint is not a secret and would skip the 14-character password rule; the
+# browsers through the camera portal. There is NO fingerprint stack on purpose (a fingerprint is
+# not a secret and would skip the 14-character password rule; the
 # YubiKey is the second factor).
 # pciutils/usbutils/v4l-utils/alsa-utils are the tools you reach for when a device does not show up.
 dnf5 install -y --setopt=install_weak_deps=False \
@@ -218,7 +218,7 @@ dnf5 install -y --setopt=install_weak_deps=False \
 # (grype, betterleaks, age, starship, Yazi) are NOT Fedora packages: Fedora lacks them or is far
 # behind, so they come from their developers' own releases, verified before the build, and are laid
 # into the image below (build_files/tools/*.toml, build_files/fetch-tools.py). There is no C
-# compiler, make or Rust in the image on purpose (owner's decision 2026-12-11): nothing here builds
+# compiler, make or Rust in the image on purpose: nothing here builds
 # from source. libatomic is the one runtime library of gcc that is still needed: the Node.js
 # binaries mise downloads link against libatomic.so.1 (without it node, and so every npm language
 # server, fails to start).
@@ -353,7 +353,7 @@ restic version > /dev/null
 case "$(hx --health 2>&1)" in *'/usr/lib64/helix/runtime'*) ;; *) echo "Helix does not find its runtime folder" >&2; exit 1 ;; esac
 
 
-# JetBrainsMono Nerd Font Mono, the font of the owner's terminal config. Fedora only packages the
+# JetBrainsMono Nerd Font Mono, the font of the terminal config. Fedora only packages the
 # plain JetBrains Mono (no Nerd icon glyphs, different family name), so this is the official
 # release, pinned and checksum verified. Only the styles the config uses (Regular, SemiBold, Italic,
 # Bold Italic) plus Bold.
@@ -643,7 +643,7 @@ rm -rf /var/lib/authselect
 #   SELinux boolean is stored in the policy store
 setsebool -P deny_ptrace=on
 # - J3: firmware metadata (LVFS) is refreshed by a timer; the bootc auto-apply-and-reboot timer is
-#   masked above, updates are applied when the owner reboots
+#   masked above, updates are applied when you reboot
 systemctl enable fwupd-refresh.timer
 # - H8: system-wide crypto policy FUTURE:RSA2048 (TLS 1.2+, SHA-2 only, AES-256 and ChaCha20, RSA
 #   from 2048 bit; module in system_files/usr/share/crypto-policies).
@@ -663,7 +663,7 @@ update-crypto-policies --set FUTURE:RSA2048
 rpm -q sudo > /dev/null 2>&1 && rpm -e --nodeps sudo
 rpm -q sudo-python-plugin > /dev/null 2>&1 && rpm -e --nodeps sudo-python-plugin
 rm -f /usr/bin/su /usr/bin/pkexec /usr/bin/chsh /usr/bin/chfn
-# qemu-bridge-helper stays setuid (owner decision: bridged VM networking is needed); it only
+# qemu-bridge-helper stays setuid (bridged VM networking is needed); it only
 # attaches tap devices to bridges listed in /etc/qemu/bridge.conf
 find /usr -type f -perm /6000 ! -path /usr/libexec/qemu-bridge-helper -print -exec chmod ug-s {} +
 setcap cap_sys_admin=ep /usr/bin/fusermount3
@@ -709,8 +709,8 @@ for pkg in default-fonts-core-sans abattis-cantarell-vf-fonts abattis-cantarell-
 done
 fc-cache -f
 
-# Translations, package docs and man pages are not read on a one-person English system (the owner
-# reads the manuals online): ~260 MB of locale files, ~80 MB of docs, ~20 MB of man pages. man-db
+# Translations, package docs and man pages are not read on a one-person English system (the manuals
+# are read online): ~260 MB of locale files, ~80 MB of docs, ~20 MB of man pages. man-db
 # goes with them (nothing requires it; its cache timer and the `man` command are gone).
 find /usr/share/locale -mindepth 1 -maxdepth 1 ! -name 'en*' ! -name 'locale.alias' -exec rm -rf {} +
 rpm -e man-db
