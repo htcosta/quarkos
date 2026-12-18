@@ -64,7 +64,7 @@ export default defineConfig({
           { label: 'Using quarkos', items: [
             { slug: 'guide/using/boot-and-login' }, { slug: 'guide/using/keys' }, { slug: 'guide/using/programs' }, { slug: 'guide/using/commands' }, { slug: 'guide/using/control' },
             { slug: 'guide/using/notifications' }, { slug: 'guide/using/theme-switching' }, { slug: 'guide/using/wallpaper' }, { slug: 'guide/using/trash' }, { slug: 'guide/using/home-layout' },
-            { slug: 'guide/using/recipes' }, { slug: 'guide/using/updates' }, { slug: 'guide/using/troubleshooting' },
+            { slug: 'guide/using/updates' }, { slug: 'guide/using/troubleshooting' },
           ] },
           { label: 'Security', items: [
             { slug: 'guide/security/overview' }, { slug: 'guide/security/disk-unlock' }, { slug: 'guide/security/network' }, { slug: 'guide/security/usbguard' },

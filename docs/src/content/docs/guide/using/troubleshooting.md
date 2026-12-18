@@ -141,13 +141,13 @@ Use `quarkos-control` for display changes: it reverts a setting that you do not 
 
 Keep a second terminal open (`Ctrl+Alt+F3`) when changing anything about passwords or PAM. The lock screen checks your password through `unix_chkpwd`, which now has a file capability instead of the setuid bit.
 
-## The bar shows a VPN entry in red, or none
+## The bar shows a VPN entry in red or grey
 
-Red means the service is not running: `run0 systemctl status <name>.service` shows why (for Twingate before `twingate setup` it is expected; Tailscale shows yellow, "needs login", until `run0 tailscale up`). No entry at all means no client is installed: `quarkos-recipes list`, then `run0 quarkos-recipes install <name>`. See [VPN clients](/guide/using/recipes/).
+The bar has two entries, NB for NetBird and TG for Twingate, and `quarkos-vpn status` says the same in words. Red means the service is not running: `run0 systemctl status netbird.service` (or `twingate.service`) shows why. Grey means the service runs but is not connected: log in with `netbird up` or `twingate setup` (Twingate stays grey until the account is set up, and that is expected). Yellow means the login failed or expired.
 
 ## A VPN service says the client is too old
 
-Update it: `run0 quarkos-recipes update <name>`. To keep it current without asking, `run0 quarkos-recipes auto <name> on`.
+The clients are updated with the image: `run0 bootc upgrade` stages the newest one (every image build takes the vendors' newest release), and the next reboot runs it.
 
 ## `run0 chronyc tracking` prints nothing
 

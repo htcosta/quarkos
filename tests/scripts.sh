@@ -381,34 +381,5 @@ check "motd: the key of a hint is in the accent colour" grep -q -E $'\033\\[38;2
 check "motd: the box is not wider than the terminal" [ "$(motd 60 | strip | head -n1 | wc -m)" -le 61 ]
 
 
-# --------------------------------------------------------------------------------------------------
-# quarkos-recipes (python unit tests, fake sources, nothing is downloaded)
-rtest="$(python3 "${SF%/system_files}/tests/recipes_test.py" 2>&1 > /dev/null | tail -n 3)"
-check "recipes: the unit tests pass" has "${rtest}" "OK"
-
-
-# --------------------------------------------------------------------------------------------------
-# recipes in the status box and the notification
-cat > "${M}/state2" << 'X'
-timestamp=2026-12-15T21:00:00Z
-disk_percent=8%
-os_update=none
-recipes_installed=2
-recipes_updates=1
-recipes_update_list=op 2.43.1
-X
-rout="$(COLUMNS=100 TERM=xterm QUARKOS_MOTD_STATE="${M}/state2" bash "${SF}/usr/bin/quarkos-motd" 2> /dev/null | sed 's/\x1b\[[0-9;]*m//g')"
-check "motd: a row for the software installed with quarkos-recipes" has "${rout}" "recipes  2 installed"
-check "motd: with the number of updates" has "${rout}" "1 update(s)"
-check "motd: and the command that updates" has "${rout}" "update: run0 quarkos-recipes update"
-check "motd: an update makes the box ask for attention" has "${rout}" "ATTENTION"
-health $'recipes_update_list=op 2.43.1\ndisk_percent=40%'
-check "health: a software update is told" has "$(tail -n1 "${H}/log")" "Software update available|op 2.43.1. Update: run0 quarkos-recipes update"
-n="$(hcount)"
-health $'recipes_update_list=op 2.43.1\ndisk_percent=40%'
-check "health: the same list is not told again" [ "$(hcount)" = "${n}" ]
-health $'recipes_update_list=op 2.43.1, bw 2026.12.0\ndisk_percent=40%'
-check "health: a longer list is told again" [ "$(hcount)" = "$((n + 1))" ]
-
 echo "${passes} passed, ${fails} failed"
 [ "${fails}" = 0 ]

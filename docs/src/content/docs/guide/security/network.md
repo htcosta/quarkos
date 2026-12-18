@@ -8,7 +8,7 @@ sidebar:
 ## Firewall
 
 firewalld is gone. One nftables table of our own, `inet quarkos`, is loaded by `nftables.service` from `/etc/nftables/quarkos.nft`. It is replaced atomically and never flushes the tables that podman
-and NetBird create (NetBird is installed on the machine by [`quarkos-recipes`](/guide/using/recipes/), not in the image).
+and NetBird create (NetBird is part of the image, see [Command-line tools](/admin/build/tools/)).
 
 Inbound traffic is dropped unless it is:
 

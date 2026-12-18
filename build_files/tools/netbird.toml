@@ -1,0 +1,37 @@
+# NetBird client (https://netbird.io): the program and its service. The service is enabled by
+# build.sh and idles until `netbird up` has logged the machine in.
+# Checked: the checksum list of the same release (not signed).
+name = "netbird"
+repo = "netbirdio/netbird"
+asset = "netbird_{version}_linux_amd64.tar.gz"
+check = "checksums"
+checksums = "netbird_{version}_checksums.txt"
+
+[[install]]
+from = "netbird"
+to = "usr/bin/netbird"
+mode = "0755"
+[[install]]
+generate = ["{binary}", "completion", "zsh"]
+binary = "usr/bin/netbird"
+to = "usr/share/zsh/site-functions/_netbird"
+[[install]]
+to = "usr/lib/systemd/system/netbird.service"
+text = '''
+[Unit]
+Description=NetBird mesh network client
+After=network.target
+StartLimitIntervalSec=5
+StartLimitBurst=10
+
+[Service]
+ExecStart=/usr/bin/netbird service run --log-level info --daemon-addr unix:///var/run/netbird.sock --log-file /var/log/netbird/client.log
+Restart=always
+RestartSec=30
+EnvironmentFile=-/etc/sysconfig/netbird
+Environment=SYSTEMD_UNIT=netbird
+LogsDirectory=netbird
+
+[Install]
+WantedBy=multi-user.target
+'''

@@ -249,7 +249,7 @@ dnf5 install -y --setopt=install_weak_deps=False \
 
 # YubiKey: smart-card daemon, USB CCID driver, ykman, pam_u2f (packages only, no PAM config). Kept
 # in the image on purpose (decided 2026-12-17, after the alternative was weighed: ykman has no
-# source outside Fedora's package, and a recipe could only carry the Yubico Authenticator GUI).
+# source outside Fedora's package).
 dnf5 install -y --setopt=install_weak_deps=False \
     pcsc-lite \
     pcsc-lite-ccid \
@@ -258,10 +258,8 @@ dnf5 install -y --setopt=install_weak_deps=False \
 
 # Brave Origin from its own repo (see system_files/etc/yum.repos.d).
 # Brave installs under /opt, which is a normal read-only directory in this image.
-# The VPN clients (NetBird, Twingate) and the password manager CLIs (1Password, Bitwarden) are NOT
-# in the image: quarkos-recipes installs, checks and updates them on the machine, so changing
-# provider or updating a client never needs an image build
-# (docs/src/content/docs/guide/using/recipes.md).
+# The VPN clients (NetBird, Twingate) and the 1Password CLI are in the image too, but not as Fedora
+# packages: they come from their vendors with the other tools below.
 # A package host is sometimes unreachable for a few minutes (it failed two builds): retry the
 # install.
 for attempt in 1 2 3 4 5 6; do
@@ -317,20 +315,30 @@ for attempt in 1 2 3 4 5 6; do
 done
 
 # The command-line tools that are not Fedora packages: grype, betterleaks, age, starship and Yazi,
-# each from its developer's own GitHub release. They were fetched
+# each from its developer's own GitHub release, and the 1Password CLI, NetBird and Twingate from
+# their vendors (a GitHub release, or the vendor's RPM repository). They were fetched
 # and verified BEFORE this build (ci/stages/tools.sh runs build_files/fetch-tools.py; the checks per
 # tool are in build_files/tools/*.toml: a signature of the project where it publishes one, otherwise
 # its checksum list, otherwise the SHA-256 that GitHub recorded) and arrive as a ready file tree,
 # with the zsh completions and licences. tools.lock.json says which version of each was taken and
 # how it was checked.
 cp -a --no-preserve=ownership /ctx/tools_rootfs/usr/. /usr/
+# the settings that Twingate's package carries (/etc/twingate)
+cp -a --no-preserve=ownership /ctx/tools_rootfs/etc/. /etc/
 install -Dm 0644 /ctx/tools_rootfs/tools.lock.json /usr/share/quarkos/tools.lock.json
 # every program must run here (static builds, or the libraries of this Fedora; the loop also covers
 # the nine Fedora packages installed above), and Helix must find its runtime folder
-for tool in grype betterleaks atuin age age-keygen fzf fd rg eza lazygit btop starship yazi ya; do
+for tool in grype betterleaks atuin age age-keygen fzf fd rg eza lazygit btop starship yazi ya netbird op; do
     "${tool}" --version > /dev/null 2>&1 || "${tool}" version > /dev/null 2>&1 || { echo "${tool} does not run" >&2; exit 1; }
 done
 restic version > /dev/null
+# Twingate's programs are linked against libraries of the vendor's Fedora, which the image must
+# have too:
+twingate_missing="$(ldd /usr/sbin/twingated /usr/bin/twingate-classic 2>&1 | grep 'not found' || true)"
+if [ -n "${twingate_missing}" ]; then
+    echo "Twingate misses a library: ${twingate_missing}" >&2
+    exit 1
+fi
 case "$(hx --health 2>&1)" in *'/usr/lib64/helix/runtime'*) ;; *) echo "Helix does not find its runtime folder" >&2; exit 1 ;; esac
 
 
@@ -579,10 +587,8 @@ systemctl enable nftables.service
 systemctl enable usbguard.service
 # a user service, started in every user's session: notifies when USBGuard blocked a device
 systemctl --global enable quarkos-usbguard-notify.service
-# Software installed on the machine with quarkos-recipes (VPN clients, password manager CLIs): their
-# units come from a systemd generator (nothing to enable here); the timer looks for new releases
-# daily (updates only for those switched on with `auto`)
-systemctl enable quarkos-recipes-update.timer
+# the VPN clients: NetBird idles until `netbird up`, Twingate until `twingate setup`
+systemctl enable netbird.service twingate.service
 systemctl enable quarkos-setup.service
 systemctl enable quarkos-os-status.timer quarkos-etc-drift.timer
 # a user timer, started in every user's session (the quarkos-motd data)

@@ -43,7 +43,7 @@ If you want to choose your own tools, quarkos is not for you, and that is a fair
 | Firewall | `nftables` | firewalld, iptables |
 | Names | `systemd-resolved`, DNS over TLS (`quarkos-dns` to change the mode) | plain unencrypted DNS as the default |
 | Time | `chrony` with NTS | unauthenticated time |
-| VPN | [`quarkos-recipes`](/guide/using/recipes/), which installs NetBird, Twingate, Tailscale and the password manager CLIs outside the image | clients baked into the image |
+| VPN | NetBird and Twingate, in the image, with a bar entry each | other VPN clients |
 | USB | USBGuard: a new device is blocked until you allow it | trusting every device that is plugged in, automounting |
 | Access control | SELinux, enforcing | AppArmor, permissive mode |
 | Escalate | `run0` (polkit); in zsh `sudo` is an alias for it | `sudo`, `su`, `pkexec` and the other setuid helpers |
@@ -58,7 +58,7 @@ If you want to choose your own tools, quarkos is not for you, and that is a fair
 ## What you give up
 
 - **Choice.** You cannot swap the terminal for another one and have the rest follow. If you do, the theme, the audit and the docs no longer describe your machine.
-- **Programs outside the list.** Not in the table means not in the image. Developer tools come through mise, and VPN clients and password manager CLIs through `quarkos-recipes`. Anything else is a request to change the image.
+- **Programs outside the list.** Not in the table means not in the image. Developer tools come through mise. Anything else is a request to change the image.
 - **Speed of change.** A change goes through the build, the audit and a virtual machine before it ships, so new things arrive slowly.
 
 ## Who it is for

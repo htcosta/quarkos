@@ -25,7 +25,7 @@ These are the commands quarkos adds to Fedora's own. Each is the one tool for it
 | `quarkos-idle` | the session's idle handling: lock after 5 minutes and before suspend, display off after 10 minutes on real hardware. |
 | `quarkos-sway-scale` | picks a starting scale for the panel at login from its pixel width. |
 | `quarkos-setup` | machine-state fixes an image cannot carry, safe to repeat; runs at every boot. |
-| [`quarkos-recipes`](/guide/using/recipes/) `list\|install\|verify\|update\|rollback\|auto\|remove\|status` | installs, checks (`verify`), updates and removes software outside the image from recipes: the VPN clients (NetBird, Twingate, Tailscale) and the password manager CLIs (1Password `op`, Bitwarden `bw`); feeds the bar's VPN entries. |
+| `quarkos-vpn status [--json]` | says in words what the bar's two VPN entries (NB for NetBird, TG for Twingate) show: connected, connecting, needs login, not connected, or service not running. |
 
 ## Administration without sudo
 

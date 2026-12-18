@@ -2,8 +2,10 @@
 // (its own button with the percentage only; waybar hides it on a computer without a battery and the others close up) and the control center button. The bar sits 6 px below the top edge and has no background (the wallpaper shows
 // through) and the workspace numbers and the control center button are square buttons. Text labels, except the one gear glyph of the control center button (the
 // Nerd Font in the font stack draws it).
-// Right side: one entry per installed VPN client (quarkos-recipes; TG, NB, ... as a button like the battery, the text in the colour of its state, nothing when none is installed). Volume, network and Bluetooth widgets are left
-// out on purpose for now (Super+n opens nmtui; volume and brightness keys work). Colors come from the generated waybar.css.
+// Right side: one entry per VPN client of the image (quarkos-vpn: NB for NetBird, TG for Twingate),
+// a button like the battery, the text in the colour of its state. Volume, network and Bluetooth
+// widgets are left out on purpose for now (Super+n opens nmtui; volume and brightness keys work).
+// Colors come from the generated waybar.css.
 {
     "layer": "top",
     "position": "top",
@@ -13,7 +15,7 @@
     "modules-left": ["sway/workspaces", "sway/mode"],
     "modules-center": [],
     "group/clockbox": {"orientation": "horizontal", "modules": ["clock#date", "clock#time"]},
-    "modules-right": ["custom/vpn1", "custom/vpn2", "custom/vpn3", "group/clockbox", "battery", "custom/control"],
+    "modules-right": ["custom/vpn1", "custom/vpn2", "group/clockbox", "battery", "custom/control"],
     "sway/workspaces": {
         "disable-scroll": true,
         "format": "{name}"
@@ -44,19 +46,13 @@
         "on-click": "kitty --class quarkos-control quarkos-control"
     },
     "custom/vpn1": {
-        "exec": "/usr/bin/quarkos-recipes status --waybar 1",
+        "exec": "/usr/bin/quarkos-vpn status --waybar 1",
         "return-type": "json",
         "interval": 30,
         "hide-empty-text": true
     },
     "custom/vpn2": {
-        "exec": "/usr/bin/quarkos-recipes status --waybar 2",
-        "return-type": "json",
-        "interval": 30,
-        "hide-empty-text": true
-    },
-    "custom/vpn3": {
-        "exec": "/usr/bin/quarkos-recipes status --waybar 3",
+        "exec": "/usr/bin/quarkos-vpn status --waybar 2",
         "return-type": "json",
         "interval": 30,
         "hide-empty-text": true
