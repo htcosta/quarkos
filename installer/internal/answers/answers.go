@@ -93,7 +93,7 @@ type Network struct {
 }
 
 type DNS struct {
-	Preset  string   `toml:"preset"`  // cloudflare-security (default), cloudflare, quad9, custom
+	Preset  string   `toml:"preset"`  // default (Cloudflare, then Quad9), cloudflare, quad9, custom
 	Servers []string `toml:"servers"` // custom: "ip" or "ip#tls-name"
 	Mode    string   `toml:"mode"`    // strict (default) or opportunistic
 }
@@ -111,7 +111,7 @@ func Defaults() Answers {
 		Host:       Host{Name: "quarkos"},
 		Locale:     Locale{Keymap: "us", Timezone: "UTC"},
 		Network:    Network{Mode: "auto"},
-		DNS:        DNS{Preset: "cloudflare-security", Mode: "strict"},
+		DNS:        DNS{Preset: "default", Mode: "strict"},
 		Time:       Time{NTS: true},
 	}
 }
@@ -171,7 +171,7 @@ func (a Answers) Summary() []string {
 	if dns == "custom" {
 		dns = strings.Join(a.DNS.Servers, ", ")
 	}
-	ts := "Cloudflare, Netnod, PTB (NTS)"
+	ts := "Cloudflare, PTB, time.nl (NTS)"
 	if len(a.Time.Servers) > 0 {
 		ts = strings.Join(a.Time.Servers, ", ")
 	}

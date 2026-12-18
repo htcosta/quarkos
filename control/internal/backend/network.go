@@ -159,9 +159,9 @@ const (
 )
 
 // DNSPresets are the choices of the installer's DNS page, under the same names. "" is the image's
-// own (Cloudflare 1.1.1.2, security).
+// own (Cloudflare's family servers, then Quad9).
 var DNSPresets = []struct{ Key, Label string }{
-	{"", "Cloudflare security (the default)"}, {"cloudflare", "Cloudflare"}, {"quad9", "Quad9"},
+	{"", "Cloudflare, then Quad9 (the default)"}, {"cloudflare", "Cloudflare"}, {"quad9", "Quad9"},
 }
 
 var dnsServers = map[string][]string{
@@ -187,7 +187,7 @@ func ParseDNS(mode, servers string) DNS {
 	case strings.Contains(mode, "DNSOverTLS=no"):
 		d.Mode = "off"
 	}
-	d.Servers = []string{"1.1.1.2#security.cloudflare-dns.com", "1.0.0.2#security.cloudflare-dns.com", "2606:4700:4700::1112#security.cloudflare-dns.com", "2606:4700:4700::1002#security.cloudflare-dns.com"}
+	d.Servers = []string{"1.1.1.3#family.cloudflare-dns.com", "1.0.0.3#family.cloudflare-dns.com", "2606:4700:4700::1113#family.cloudflare-dns.com", "2606:4700:4700::1003#family.cloudflare-dns.com", "9.9.9.9#dns.quad9.net", "149.112.112.112#dns.quad9.net", "2620:fe::fe#dns.quad9.net", "2620:fe::9#dns.quad9.net"}
 	if servers == "" {
 		return d
 	}
@@ -255,7 +255,7 @@ func ParseTimeServers(conf string) TimeServers {
 }
 
 // DefaultTimeServers are the image's three NTS servers.
-var DefaultTimeServers = TimeServers{Servers: []string{"time.cloudflare.com", "nts.netnod.se", "ptbtime1.ptb.de"}, NTS: true}
+var DefaultTimeServers = TimeServers{Servers: []string{"time.cloudflare.com", "ptbtime1.ptb.de", "nts.time.nl"}, NTS: true}
 
 // ChronyWithServers replaces the server lines of conf (the first takes the place of all, the others
 // are dropped). With one server minsources is lowered to 1, as chrony would never trust a single

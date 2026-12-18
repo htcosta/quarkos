@@ -186,7 +186,7 @@ func (e *Engine) Problems(ctx context.Context) []string {
 		p = append(p, "network: unknown mode "+a.Network.Mode)
 	}
 	switch a.DNS.Preset {
-	case "cloudflare-security", "cloudflare", "quad9":
+	case "default", "cloudflare", "quad9":
 	case "custom":
 		if len(a.DNS.Servers) == 0 {
 			p = append(p, "DNS: custom needs at least one server")

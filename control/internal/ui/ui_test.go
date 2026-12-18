@@ -373,7 +373,7 @@ func netFixture(t *testing.T) *netTab {
 func TestNetworkSectionShowsEveryPanel(t *testing.T) {
 	n := netFixture(t)
 	v := n.View(130, 34)
-	for _, want := range []string{"Connections", "Home", "Wired", "Edit: Home", "Automatic", "Manual", "DNS", "strict", "Cloudflare security", "Time", "time.cloudflare.com", "Europe/Amsterdam", "synchronised", "Host", "quarkos"} {
+	for _, want := range []string{"Connections", "Home", "Wired", "Edit: Home", "Automatic", "Manual", "DNS", "strict", "Cloudflare, then Quad9", "Time", "time.cloudflare.com", "Europe/Amsterdam", "synchronised", "Host", "quarkos"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("the Network section does not show %q:\n%s", want, v)
 		}

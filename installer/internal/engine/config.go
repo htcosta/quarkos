@@ -23,7 +23,7 @@ var dnsPresets = map[string][]string{
 }
 
 // resolvedServers is the drop-in that replaces the image's DNS servers; "" for the image's own
-// choice (Cloudflare 1.1.1.2).
+// choice (Cloudflare's family servers, then Quad9).
 func resolvedServers(d answers.DNS) string {
 	var l []string
 	switch d.Preset {

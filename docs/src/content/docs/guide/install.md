@@ -38,7 +38,7 @@ The screen is a block of 104 by 36 characters in the middle of the console, draw
 | 5 | Name of this computer | host name (default `quarkos`) | a valid host name label |
 | 6 | Time zone | search by city or country | the zone exists |
 | 7 | Network | wired (automatic), Wi-Fi, or wired with a fixed address | Wi-Fi: scan, pick, password, and it **connects** to prove the password is right; open and enterprise networks are refused with the reason |
-| 8 | DNS servers | Cloudflare security (default), Cloudflare, Quad9 or your own, then strict or opportunistic | server addresses, with `#name` for the certificate name |
+| 8 | DNS servers | Cloudflare then Quad9 (default), Cloudflare, Quad9 or your own, then strict or opportunistic | server addresses, with `#name` for the certificate name |
 | 9 | Time servers | the three NTS servers (default) or your own, with or without NTS | host names or addresses |
 | 10 | Summary | everything you chose, no secrets | you must **type the disk name** to go on |
 

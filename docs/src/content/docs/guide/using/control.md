@@ -73,7 +73,7 @@ Four panels (<kbd>Tab</kbd> moves between them): the **connections** NetworkMana
 - **IPv4 and IPv6 of a connection:** automatic (DHCP) or manual (address with its prefix, gateway), IPv6 automatic or off. <kbd>A</kbd> checks the numbers (the gateway must be inside the network), applies them,
   and then asks you to **keep** them: <kbd>y</kbd> keeps, <kbd>n</kbd> or no answer for 15 seconds puts the old settings back, so a wrong address never strands you. A connection that is not in use is only saved.
   No administrator is needed for this.
-- **DNS:** the mode of `quarkos-dns` (strict, opportunistic, off) and the servers (the image's Cloudflare security servers, Cloudflare, Quad9: the installer's presets). Changes are staged and applied with <kbd>A</kbd> through `run0`.
+- **DNS:** the mode of `quarkos-dns` (strict, opportunistic, off) and the servers (the image's Cloudflare-then-Quad9 servers, Cloudflare, Quad9: the installer's presets). Changes are staged and applied with <kbd>A</kbd> through `run0`.
 - **Time:** the NTS servers of `/etc/chrony.conf` (<kbd>d</kbd> restores the image's three), NTS or plain NTP, and the time zone. Whether the clock is synchronised comes from `timedatectl`.
 - **Host:** the name, checked as an RFC 1123 label, applied with `hostnamectl`.
 

@@ -295,7 +295,7 @@ func (*dnsPage) name() string { return "dns" }
 func (p *dnsPage) enter(m *model) tea.Cmd {
 	p.stage = 0
 	p.preset = newPicker([]Choice{
-		{Value: "cloudflare-security", Label: "Cloudflare, security", Desc: "blocks known malware and phishing sites (1.1.1.2) - recommended"},
+		{Value: "default", Label: "Cloudflare, then Quad9", Desc: "blocks malware and adult sites (1.1.1.3); Quad9 (9.9.9.9) if Cloudflare fails - recommended"},
 		{Value: "cloudflare", Label: "Cloudflare", Desc: "no filtering (1.1.1.1)"},
 		{Value: "quad9", Label: "Quad9", Desc: "blocks known malware (9.9.9.9)"},
 		{Value: "custom", Label: "My own servers", Desc: "type their addresses"},
@@ -395,7 +395,7 @@ func (*timePage) name() string { return "time servers" }
 func (p *timePage) enter(m *model) tea.Cmd {
 	p.stage = 0
 	p.pick = newPicker([]Choice{
-		{Value: "default", Label: "The default servers", Desc: "Cloudflare, Netnod (Sweden) and PTB (Germany), all authenticated (NTS) - recommended"},
+		{Value: "default", Label: "The default servers", Desc: "Cloudflare, PTB (Germany) and time.nl (Netherlands), all authenticated (NTS) - recommended"},
 		{Value: "custom", Label: "My own servers", Desc: "for a company network with its own time server"},
 	}, 2, false)
 	if len(m.a.Time.Servers) > 0 {

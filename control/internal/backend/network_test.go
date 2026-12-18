@@ -49,7 +49,7 @@ func TestIPConfigValidation(t *testing.T) {
 
 func TestDNSDetectionAndSteps(t *testing.T) {
 	def := ParseDNS("", "")
-	if def.Mode != "strict" || def.Preset != "" || len(def.Servers) != 4 {
+	if def.Mode != "strict" || def.Preset != "" || len(def.Servers) != 8 || def.Servers[0] != "1.1.1.3#family.cloudflare-dns.com" {
 		t.Fatalf("%+v", def)
 	}
 	qd := ParseDNS("[Resolve]\nDNSOverTLS=opportunistic\n", "[Resolve]\nDNS=\nDNS="+strings.Join(dnsServers["quad9"], " ")+"\n")
@@ -77,11 +77,11 @@ func TestDNSDetectionAndSteps(t *testing.T) {
 	}
 }
 
-const sampleChrony = "# time\nserver time.cloudflare.com iburst nts\nserver nts.netnod.se iburst nts\nserver ptbtime1.ptb.de iburst nts\nminsources 2\nrtcsync\n"
+const sampleChrony = "# time\nserver time.cloudflare.com iburst nts\nserver ptbtime1.ptb.de iburst nts\nserver nts.time.nl iburst nts\nminsources 2\nrtcsync\n"
 
 func TestTimeServers(t *testing.T) {
 	ts := ParseTimeServers(sampleChrony)
-	if len(ts.Servers) != 3 || !ts.NTS || ts.Servers[1] != "nts.netnod.se" {
+	if len(ts.Servers) != 3 || !ts.NTS || ts.Servers[1] != "ptbtime1.ptb.de" {
 		t.Fatalf("%+v", ts)
 	}
 	got := ChronyWithServers(sampleChrony, []string{"ntp.example.org"}, false)

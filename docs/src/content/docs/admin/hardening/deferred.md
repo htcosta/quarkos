@@ -33,8 +33,8 @@ Nothing has run on the real laptop. The only change to the repository since that
 | G8 | `pcscd` kept (YubiKey) | |
 | H1 | nftables only, no firewalld, one table `inet quarkos` | VM |
 | H2 H3 H4 | NetworkManager privacy settings (IPv6 privacy addresses, stable cloned MAC per Wi-Fi network, LLMNR and mDNS off) | files and VM; Wi-Fi needs the laptop |
-| H6 | DNS over TLS, strict, Cloudflare malware-blocking servers (`1.1.1.2`, `1.0.0.2`) | VM with the first Cloudflare setting (`1.1.1.1`); the `1.1.1.2` servers not yet seen live |
-| H7 | authenticated time: three NTS sources (Cloudflare, Netnod, PTB), at least two must agree | VM (Cloudflare selected, NTS keys present) |
+| H6 | DNS over TLS, strict, Cloudflare's family servers (`1.1.1.3`, `1.0.0.3`) then Quad9 (`9.9.9.9`, `149.112.112.112`) | VM with Quad9 and with Cloudflare `1.1.1.1`, and the X220 with Cloudflare `1.1.1.2` (earlier defaults); the `1.1.1.3` servers and the order not yet seen live |
+| H7 | authenticated time: three NTS sources (Cloudflare, PTB, time.nl), at least two must agree | VM and X220 with the earlier sources (Cloudflare, Netnod, PTB); the key exchange with all three current ones was checked from a workstation (TLS and ALPN `ntske/1`), `chronyc` not yet seen with them |
 | H8 | crypto policy `FUTURE:RSA2048` | VM for quay.io, github.com and the lab hosts |
 | I1 I2 I3 | account lockout after 10 failures for 15 minutes, 14-character minimum passwords, `umask` 027 | VM |
 | I4 | [USBGuard](/guide/security/usbguard/): devices present at first start are allowed, internal and storage devices are allowed, anything else is blocked with a notification | VM |

@@ -31,7 +31,7 @@ run0 quarkos-dns strict       # then back to the default
 
 ## A name inside a private network does not resolve
 
-Internal zones must be claimed by their link, or they go to Cloudflare, which does not know them. Give the connection a routing domain:
+Internal zones must be claimed by their link, or they go to the public servers, which do not know them. Give the connection a routing domain:
 
 ```bash
 nmcli connection modify "<connection>" ipv4.dns-search '~example.internal'

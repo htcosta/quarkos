@@ -89,7 +89,7 @@ func TestChronyServers(t *testing.T) {
 }
 
 func TestResolved(t *testing.T) {
-	if resolvedServers(answers.DNS{Preset: "cloudflare-security"}) != "" {
+	if resolvedServers(answers.DNS{Preset: "default"}) != "" {
 		t.Error("the default preset is the image's own")
 	}
 	s := resolvedServers(answers.DNS{Preset: "quad9"})

@@ -20,7 +20,7 @@ Ping, mDNS, LLMNR, ssh and everything else are dropped. Outbound and forwarding 
 
 ## DNS over TLS
 
-`systemd-resolved` sends every lookup over TLS to **Cloudflare's malware-blocking resolvers** (`1.1.1.2`, `1.0.0.2` and their IPv6 twins), and does not fall back to anything else.
+`systemd-resolved` sends every lookup over TLS to **Cloudflare's family resolvers** (`1.1.1.3`, `1.0.0.3` and their IPv6 twins), which validate DNSSEC and refuse malware and adult content. If Cloudflare does not answer, it uses **Quad9** (`9.9.9.9`, `149.112.112.112` and their IPv6 twins), which validates DNSSEC and refuses known malware and phishing domains. It does not fall back to anything else, never to plain DNS.
 The default mode is **strict**: if TLS does not work on a network, there is no DNS. NetworkManager passes the setting on to every connection (`connection.dns-over-tls=1`).
 
 ```bash
@@ -30,15 +30,15 @@ run0 quarkos-dns opportunistic    # TLS when possible, plain DNS to the same ser
 run0 quarkos-dns strict           # back to the default
 ```
 
-Names inside a private network (a company's internal zone, for instance) need a routing domain on that link, such as `~opsflair.internal`, so they go to that network's own DNS and not to Cloudflare.
+Names inside a private network (a company's internal zone, for instance) need a routing domain on that link, such as `~opsflair.internal`, so they go to that network's own DNS and not to the public servers.
 
 :::note
-Cloudflare's `1.1.1.2` blocks malware domains only. `1.1.1.3` adds adult-content blocking and is **not** used.
+Cloudflare's `1.1.1.3` blocks malware **and adult content**, and it is the first choice. For malware only, Cloudflare's `1.1.1.2` and `1.0.0.2` do that (put them in a drop-in, see below). The installer and the control center also offer Cloudflare without filtering (`1.1.1.1`) and Quad9 alone.
 :::
 
 ## Authenticated time
 
-`chrony` takes its time from three sources, all over NTS (network time security, authenticated NTP): `time.cloudflare.com`, `nts.netnod.se` and `ptbtime1.ptb.de`. At least two must agree (`minsources 2`),
+`chrony` takes its time from three sources, all over NTS (network time security, authenticated NTP): `time.cloudflare.com`, `ptbtime1.ptb.de` (Germany's national metrology institute) and `nts.time.nl` (the Netherlands). chrony treats them as equals; at least two must agree (`minsources 2`),
 and chrony's command port is closed: `run0 chronyc tracking` talks to it through a socket that only root can use.
 
 ## NetworkManager
