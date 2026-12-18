@@ -34,6 +34,10 @@ attest() {
   cosign verify-attestation --key "$PUB" --insecure-ignore-tlog=true --type cyclonedx "$IMAGE@$DIGEST" > /dev/null
 }
 tags() {
+  # the signature first: a tag that is set on an image that is not signed would be followed by every
+  # machine (gates run one after the other even when one failed, so this cannot rely on sign())
+  cosign verify --key "$PUB" --insecure-ignore-tlog=true "$IMAGE@$DIGEST" > /dev/null \
+    || { echo "the image is not signed with the quarkos key: no tag is set"; return 1; }
   if ! git merge-base --is-ancestor "$(git rev-parse HEAD)" origin/main; then
     echo "the commit of tag $tag is not on main: only main is released"
     return 1
