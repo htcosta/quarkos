@@ -482,15 +482,22 @@ marker_copied = {{ fg = "{A('success')}", bg = "{A('success')}" }}
 marker_cut = {{ fg = "{A('error')}", bg = "{A('error')}" }}
 marker_marked = {{ fg = "{A('ansi-cyan')}", bg = "{A('ansi-cyan')}" }}
 marker_selected = {{ fg = "{A('warning')}", bg = "{A('warning')}" }}
-# the row under the cursor is the same iris as the active tab and the active workspace; yazi's
-# default (reversed text) is a black bar in the light theme
-hovered = {{ fg = "{A('on-accent')}", bg = "{A('accent-solid')}" }}
 count_copied = {{ fg = "{A('canvas')}", bg = "{A('success')}" }}
 count_cut = {{ fg = "{A('canvas')}", bg = "{A('error')}" }}
 count_selected = {{ fg = "{A('canvas')}", bg = "{A('warning')}" }}
 border_style = {{ fg = "{over(A('line'), A('canvas'))}" }}
 
+[indicator]
+# the row under the cursor is the same iris as the active tab and the active workspace (yazi's
+# default, reversed text, is a black bar in the light theme); the folder it sits in is a quiet
+# bar; the ends are square (the default padding draws rounded caps)
+current = {{ fg = "{A('on-accent')}", bg = "{A('accent-solid')}", bold = true }}
+parent = {{ fg = "{A('text')}", bg = "{A('selection')}" }}
+padding = {{ open = "", close = "" }}
+
 [tabs]
+sep_inner = {{ open = "", close = "" }}
+sep_outer = {{ open = "", close = "" }}
 active = {{ fg = "{A('on-accent')}", bg = "{A('accent-solid')}", bold = true }}
 inactive = {{ fg = "{A('text-muted')}", bg = "{A('window')}" }}
 
@@ -503,6 +510,8 @@ unset_main = {{ fg = "{A('canvas')}", bg = "{A('error')}", bold = true }}
 unset_alt = {{ fg = "{A('error')}", bg = "{A('window')}" }}
 
 [status]
+sep_left = {{ open = "", close = "" }}
+sep_right = {{ open = "", close = "" }}
 perm_sep = {{ fg = "{A('line-strong')}" }}
 perm_type = {{ fg = "{A('success')}" }}
 perm_read = {{ fg = "{A('warning')}" }}

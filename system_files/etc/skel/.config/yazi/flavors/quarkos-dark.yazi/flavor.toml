@@ -10,15 +10,22 @@ marker_copied = { fg = "#92BE9A", bg = "#92BE9A" }
 marker_cut = { fg = "#D2918E", bg = "#D2918E" }
 marker_marked = { fg = "#83BDC3", bg = "#83BDC3" }
 marker_selected = { fg = "#D1C58D", bg = "#D1C58D" }
-# the row under the cursor is the same iris as the active tab and the active workspace; yazi's
-# default (reversed text) is a black bar in the light theme
-hovered = { fg = "#13110E", bg = "#8E9AFF" }
 count_copied = { fg = "#13110E", bg = "#92BE9A" }
 count_cut = { fg = "#13110E", bg = "#D2918E" }
 count_selected = { fg = "#13110E", bg = "#D1C58D" }
 border_style = { fg = "#2A2824" }
 
+[indicator]
+# the row under the cursor is the same iris as the active tab and the active workspace (yazi's
+# default, reversed text, is a black bar in the light theme); the folder it sits in is a quiet
+# bar; the ends are square (the default padding draws rounded caps)
+current = { fg = "#13110E", bg = "#8E9AFF", bold = true }
+parent = { fg = "#EDE7DD", bg = "#36332F" }
+padding = { open = "", close = "" }
+
 [tabs]
+sep_inner = { open = "", close = "" }
+sep_outer = { open = "", close = "" }
 active = { fg = "#13110E", bg = "#8E9AFF", bold = true }
 inactive = { fg = "#9F9B93", bg = "#1E1B17" }
 
@@ -31,6 +38,8 @@ unset_main = { fg = "#13110E", bg = "#D2918E", bold = true }
 unset_alt = { fg = "#D2918E", bg = "#1E1B17" }
 
 [status]
+sep_left = { open = "", close = "" }
+sep_right = { open = "", close = "" }
 perm_sep = { fg = "#6C6862" }
 perm_type = { fg = "#92BE9A" }
 perm_read = { fg = "#D1C58D" }
