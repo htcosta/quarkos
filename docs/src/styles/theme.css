@@ -38,10 +38,10 @@
   --sl-color-accent: var(--q-accent-solid);
   --sl-color-accent-high: var(--q-accent);
 
-  /* asides: note = info, tip = fig, caution = ochre, danger = brick */
+  /* asides: note = info, tip = the pale iris tint, caution = iris, danger = the error tone */
   --sl-color-blue-low: var(--q-info-soft);   --sl-color-blue: var(--q-info);     --sl-color-blue-high: var(--q-info);
   --sl-color-purple-low: color-mix(in oklab, var(--q-accent-2) 18%, var(--q-canvas)); --sl-color-purple: var(--q-accent-2); --sl-color-purple-high: var(--q-accent-2);
-  --sl-color-orange-low: var(--q-warning-soft); --sl-color-orange: var(--q-warning); --sl-color-orange-high: var(--q-warning);
+  --sl-color-orange-low: var(--q-accent-surface); --sl-color-orange: var(--q-accent-solid); --sl-color-orange-high: var(--q-accent);
   --sl-color-red-low: var(--q-error-soft);   --sl-color-red: var(--q-error);     --sl-color-red-high: var(--q-error);
   --sl-color-green-low: var(--q-success-soft); --sl-color-green: var(--q-success); --sl-color-green-high: var(--q-success);
 
