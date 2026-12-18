@@ -30,7 +30,7 @@ trap 'rm -f "${TMP_STATE}" "${TMP_GRYPE:-}" "${TMP_SECRETS:-}"' EXIT
 num() { [[ "${1:-}" =~ ^[0-9]+$ ]] && echo "$1" || echo 0; }
 kv() { sed -n "s/^$1=//p" "${OS_STATUS}" 2> /dev/null | head -n1; }
 
-# --- quick facts
+# quick facts
 read -r disk_used disk_total disk_percent < <(df -h /var | awk 'NR==2 {print $3, $2, $5}')
 os_name="$(. /etc/os-release && echo "${PRETTY_NAME:-quarkos}")"
 rpm_installed="$(num "$(rpm -qa 2> /dev/null | wc -l)")"
@@ -130,7 +130,7 @@ if [ "${scan_fresh}" = false ] && [ "${secrets_available}" != failed ] && [ "${g
 fi
 write_state
 
-# --- grype: vulnerabilities in everything installed (the OS and ~/.local/share/mise). The distro is
+# grype: vulnerabilities in everything installed (the OS and ~/.local/share/mise). The distro is
 # passed explicitly: with dir: scans grype can fail to detect it and then matches nothing against
 # the distribution's feed (grype#684). The ostree repository, the container store and Flatpak
 # runtimes are the same files again or someone else's, so they are left out.
@@ -157,7 +157,7 @@ if [ "${scan_fresh}" = false ] && [ "${grype_available}" = pending ]; then
         "${TMP_GRYPE}" 2> /dev/null || true)"
 fi
 
-# --- secrets: betterleaks scanning your home for credentials left lying around (private keys, API
+# secrets: betterleaks scanning your home for credentials left lying around (private keys, API
 # tokens, cloud keys). It matches patterns and does not verify them (validation is off, nothing
 # leaves the machine), so keys that belong in ~/.ssh are excluded (secrets-exclude.txt, globs) and
 # more can be added in ~/.config/quarkos/motd-secrets-exclude. betterleaks has no --exclude option,

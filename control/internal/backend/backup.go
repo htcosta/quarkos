@@ -147,7 +147,7 @@ func NewJobID(js []BackupJob, name string) string {
 	}
 }
 
-// ---- secrets ----
+// secrets
 
 type Secrets struct{ AccessKey, SecretKey, Password string }
 
@@ -305,7 +305,7 @@ func (j BackupJob) Env() []string {
 	return e
 }
 
-// ---- restic ----
+// restic
 
 func (j BackupJob) BackupArgs() []string {
 	a := []string{"backup", "--tag", "quarkos-control", "--one-file-system"}
@@ -398,7 +398,7 @@ func ResticExec(id string, args []string, in io.Reader, out, errw io.Writer) err
 	return fmt.Errorf("there is no backup job called %q", id)
 }
 
-// ---- the list of snapshots: kept for the interface, made by the service ----
+// the list of snapshots: kept for the interface, made by the service
 
 // StateDir is overridable for tests.
 var StateDir = func() string {
@@ -470,7 +470,7 @@ func ReadSnapshots(j BackupJob) ([]Snapshot, error) {
 	return ParseSnapshots(string(b))
 }
 
-// ---- the schedule: a system timer and a system service that runs as you and is handed the
+// the schedule: a system timer and a system service that runs as you and is handed the
 // decrypted keys ----
 
 // SystemUnitDir is where the units are written. It is /etc: after `bootc rollback` the older

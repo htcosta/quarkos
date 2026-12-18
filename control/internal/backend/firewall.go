@@ -234,7 +234,7 @@ func RemoveRuleStep(r Rule) AdminStep {
 	return AdminStep{Title: "Remove firewall rule: " + r.Name, File: p, Body: "(the file is removed)\n", Script: script}
 }
 
-// ---- the base rules, in words ----
+// the base rules, in words
 
 // Builtin is one rule of the image's own file, described for people.
 type Builtin struct {
@@ -293,7 +293,7 @@ func ReadBase() (string, []Builtin) {
 	return ParseBase(string(b))
 }
 
-// ---- listening ports ----
+// listening ports
 
 // Listener is a socket waiting for connections from the network (not only from this computer).
 type Listener struct {

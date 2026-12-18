@@ -22,7 +22,7 @@ RUN dnf -y install --setopt=install_weak_deps=False --setopt=tsflags=nodocs \
 COPY pwquality-quarkos.conf /etc/security/pwquality.conf.d/10-quarkos.conf
 COPY quarkos-install /usr/bin/quarkos-install
 
-# ---- what makes it a live medium
+# what makes it a live medium
 COPY files/ /
 # SELinux: bootc relabels the new system and needs real process contexts, so a policy is loaded, but
 # permissive: the root of the medium has no labels, and enforcing would deny everything.

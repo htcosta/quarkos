@@ -151,7 +151,7 @@ func ReadParts() []Part {
 
 func humanGiB(b uint64) string { return fmt.Sprintf("%.1f GiB", float64(b)/(1<<30)) }
 
-// ---- firmware (fwupd) ----
+// firmware (fwupd)
 
 type FwDevice struct {
 	Name    string `json:"name"`
@@ -232,7 +232,7 @@ func ReadFirmware() ([]FwDevice, error) {
 	return ParseFirmware(dev, up), nil
 }
 
-// ---- USB (USBGuard) ----
+// USB (USBGuard)
 
 type USBDevice struct {
 	Num   int    `json:"num"`

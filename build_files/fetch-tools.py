@@ -49,7 +49,6 @@ def say(msg):
     print(msg, flush=True)
 
 
-# --------------------------------------------------------------------------------------------------
 # GitHub
 def gh_json(path):
     """GitHub's API, with the token of the pipeline when there is one (without it, 60 requests an hour per address)"""
@@ -85,7 +84,6 @@ def release_digests(repo, tag):
     return {a["name"]: (a.get("digest") or "").lower() for a in rel["assets"]}
 
 
-# --------------------------------------------------------------------------------------------------
 # checks
 def parse_sums(text, asset):
     """the hash of `asset` in a checksum list ('<hash>  <name>' per line, as sha256sum writes it)"""
@@ -160,7 +158,6 @@ def verify(t, base, tag, version, asset, data, work, digests):
     die(f"{t['name']}: unknown check '{method}'")
 
 
-# --------------------------------------------------------------------------------------------------
 # unpack and install
 def members(data, asset):
     """{path inside the archive: bytes or None for a folder}, with a leading './' removed"""
@@ -261,7 +258,6 @@ def install(t, files, out, extra):
     return done
 
 
-# --------------------------------------------------------------------------------------------------
 # main
 def load_tools(only):
     tools = []

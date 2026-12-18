@@ -13,7 +13,7 @@ import (
 	"quarkos/installer/internal/policy"
 )
 
-// ---------------------------------------------------------------- welcome
+// welcome
 
 type welcomePage struct{}
 
@@ -46,7 +46,7 @@ func (*welcomePage) view(m *model, w int) string {
 	return compose(parts...)
 }
 
-// ---------------------------------------------------------------- keyboard
+// keyboard
 
 type keyboardPage struct {
 	pick    *picker
@@ -120,7 +120,7 @@ func (p *keyboardPage) view(m *model, w int) string {
 	return compose(lead, panel("Keyboard layout", "", p.pick.view(w-6), w, kFocus))
 }
 
-// ---------------------------------------------------------------- disk
+// disk
 
 type diskPage struct {
 	pick    *picker
@@ -238,7 +238,7 @@ var spinFrames = []string{"|", "/", "-", "\\"}
 
 func spin(t int) string { return spinFrames[(t/2)%len(spinFrames)] }
 
-// ---------------------------------------------------------------- account
+// account
 
 type accountPage struct {
 	f        form
@@ -296,7 +296,7 @@ func (p *accountPage) view(m *model, w int) string {
 	return compose(lead, panel("Your account", "", p.f.view(), w, kFocus))
 }
 
-// ---------------------------------------------------------------- disk encryption
+// disk encryption
 
 // The stages of the page: how the disk unlocks (only when there is a TPM 2.0 and Secure Boot is
 // on), the passphrase, the PIN (TPM with a PIN), and the recovery key. The passphrase is a key of
@@ -520,7 +520,7 @@ func (p *cryptPage) view(m *model, w int) string {
 	return compose(lead+"\n\n"+warn, panel(title, "", p.f.view(), w, kFocus), next)
 }
 
-// ---------------------------------------------------------------- host name
+// host name
 
 type hostPage struct{ f form }
 
@@ -548,7 +548,7 @@ func (p *hostPage) view(m *model, w int) string {
 	return compose(lead, panel("Name of this computer", "", p.f.view(), w, kFocus))
 }
 
-// ---------------------------------------------------------------- time zone
+// time zone
 
 type zonePage struct{ pick *picker }
 

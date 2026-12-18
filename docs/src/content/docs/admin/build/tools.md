@@ -51,7 +51,7 @@ The tools from their developers and vendors have no man pages installed; the Fed
 
 ## Adding or changing a tool
 
-Copy a description file, change the project, the file name and the check, and run `mise run ci:tools`. `tests/fetch_tools_test.py` checks that every description is complete and that a changed file is refused.
+Copy a description file, change the project, the file name and the check, and run `mise run ci:tools`. `tests/test_fetch_tools.py` checks that every description is complete and that a changed file is refused.
 
 ## On your own machine
 

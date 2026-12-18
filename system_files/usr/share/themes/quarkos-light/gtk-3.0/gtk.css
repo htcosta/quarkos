@@ -365,7 +365,7 @@ label.dim-label, .dim-label { color: #5A5249; }
 *:disabled { color: #5A5249; }
 *:selected { background-color: #A74909; color: #FAF6F0; }
 *:focus { outline-color: rgba(151, 65, 1, 0.60); }
-/* ---- the file picker design (approved 2026-12-15): every state of the buttons, in every place a button sits ----
+/* the file picker design (approved 2026-12-15): every state of the buttons, in every place a button sits
    Adwaita sets the primary button in the header bar (Save, Open) with selectors that are more specific than a plain `button.suggested-action:hover`, which is where the
    blue came back on a click. Every combination of state and place is spelled out here, in the order normal, hover, pressed, disabled, and last in the file. */
 button.suggested-action,

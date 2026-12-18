@@ -90,7 +90,7 @@ def build(scheme):
         "key": base64.b64encode(pub_der).decode(),
         "theme": {"colors": colors},
     }
-    # --- CRX3: "Cr24", version 3, header length, CrxFileHeader (protobuf), the zip.
+    # CRX3: "Cr24", version 3, header length, CrxFileHeader (protobuf), the zip.
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         # fixed time: the output only changes when the colours do

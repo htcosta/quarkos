@@ -19,7 +19,7 @@ gate zizmor zizmor --no-progress --min-severity high .github
 gate yamllint yamllint -c ci/policy/yamllint.yaml .github ci/policy
 gate taplo taplo check mise.toml build_files/tools/*.toml
 gate typos typos --config ci/policy/typos.toml
-gate comment-width python3 ci/policy/comment-width.py
+gate comment-style python3 ci/policy/comment-style.py
 gate gofmt bash -c 'test -z "$(gofmt -l control installer)" || { gofmt -l control installer; exit 1; }'
 
 rules() {

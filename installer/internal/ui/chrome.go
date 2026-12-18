@@ -148,7 +148,7 @@ func textIn(w int, s string) string { return strings.Join(wrap(s, w-6), "\n") }
 // kvLine is a label in muted colour, padded to kw cells, and its value.
 func kvLine(k, v string, kw int) string { return styMuted.Render(pad(k, kw)) + v }
 
-// ---------------------------------------------------------------- the steps
+// the steps
 
 var stepNames = []string{"Keyboard", "Disk", "Account", "Encryption", "Computer name", "Time zone", "Network", "DNS", "Time", "Summary"}
 
@@ -229,7 +229,7 @@ func (m *model) stepStrip(w int) string {
 	return strings.Join(parts, "  ")
 }
 
-// ---------------------------------------------------------------- keys
+// keys
 
 // footer draws the hints of a page ("enter: next    esc: back") with the keys in accent colour.
 func footer(hints string, w int) string {
@@ -248,7 +248,7 @@ func footer(hints string, w int) string {
 	return lipgloss.NewStyle().MaxWidth(w).Render(strings.Join(parts, "    "))
 }
 
-// ---------------------------------------------------------------- the whole screen
+// the whole screen
 
 // blockSize is the size of the installer's block: at most 104 x 36 cells, or all of a smaller
 // console.

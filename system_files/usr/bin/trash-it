@@ -210,7 +210,7 @@ cmd_empty() {
 
 usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; }
 
-# ---- the arguments
+# the arguments
 FORCE=0 VERBOSE=0 ASK=0 RC=0 MODE=trash MODE_ARG="" YES=0 OLDER=""
 files=()
 while [ $# -gt 0 ]; do

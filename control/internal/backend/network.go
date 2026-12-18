@@ -151,7 +151,7 @@ func ApplyIPConfig(name string, c IPConfig, up bool) error {
 	return err
 }
 
-// ---- DNS ----
+// DNS
 
 const (
 	DNSModeFile    = "/etc/systemd/resolved.conf.d/90-quarkos-mode.conf"
@@ -229,7 +229,7 @@ func DNSSteps(cur, want DNS) []AdminStep {
 	return steps
 }
 
-// ---- time ----
+// time
 
 const ChronyConf = "/etc/chrony.conf"
 
@@ -382,7 +382,7 @@ func TimeSteps(curConf string, servers []string, nts bool, curZone, zone string)
 	return steps
 }
 
-// ---- host name ----
+// host name
 
 func ReadHostname() string { return readTrim(filepath.Join(ProcRoot, "sys/kernel/hostname")) }
 

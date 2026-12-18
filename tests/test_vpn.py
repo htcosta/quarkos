@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Tests of quarkos-vpn with fake client programs (no VPN is touched).
-Run: python3 tests/vpn_test.py (also run by the test-scripts stage)."""
+Run: python3 tests/test_vpn.py (also run by the test-scripts stage)."""
 import importlib.machinery
 import importlib.util
 import io

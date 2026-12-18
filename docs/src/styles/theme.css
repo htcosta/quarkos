@@ -64,7 +64,7 @@
   --sl-color-purple-low: color-mix(in oklab, var(--q-accent-2) 12%, var(--q-raised));
 }
 
-/* ---- typography: Inter, tight display tracking like the wordmark, JetBrains Mono for code */
+/* typography: Inter, tight display tracking like the wordmark, JetBrains Mono for code */
 body { font-feature-settings: 'cv11', 'ss01'; -webkit-font-smoothing: antialiased; }
 h1, h2, h3, h4 { letter-spacing: -0.022em; }
 .sl-markdown-content h1, h1#_top { font-weight: 700; letter-spacing: -0.035em; }
@@ -76,7 +76,7 @@ h1, h2, h3, h4 { letter-spacing: -0.022em; }
 code { font-family: var(--q-font-mono); font-size: 0.875em; }
 :not(pre) > code { border: 1px solid var(--q-line); border-radius: 6px; padding: 0.1em 0.35em; }
 
-/* ---- chrome */
+/* chrome */
 .site-title img, .site-title svg { height: 1.35rem; width: auto; }
 header.header { border-bottom: 1px solid var(--q-line); }
 .sidebar-content { scrollbar-color: var(--q-line-strong) transparent; }
@@ -84,7 +84,7 @@ nav.sidebar a[aria-current='page'] { background: var(--sl-color-accent-low); col
 ::selection { background: var(--q-selection); color: var(--q-text); }
 :focus-visible { outline: 2px solid var(--q-accent); outline-offset: 2px; }
 
-/* ---- tables and asides */
+/* tables and asides */
 table { width: 100%; }
 .sl-markdown-content table { display: table; border-radius: var(--q-radius); border-collapse: separate; border-spacing: 0; overflow: hidden; border: 1px solid var(--q-line); font-size: 0.9rem; }
 .sl-markdown-content :is(th, td) { border-inline: 0; border-top: 0; border-bottom: 1px solid var(--q-line); padding: 0.55rem 0.8rem; }
@@ -92,10 +92,10 @@ table { width: 100%; }
 .sl-markdown-content th { background: var(--q-raised); font-weight: 600; }
 .starlight-aside { border-radius: var(--q-radius); border-inline-start-width: 3px; }
 
-/* ---- buttons, cards */
+/* buttons, cards */
 .sl-link-button.primary { background: var(--q-accent-solid); color: var(--q-on-accent); border-color: var(--q-accent-solid); font-weight: 600; }
 .sl-link-button.primary:hover { background: var(--q-accent-solid-hover); border-color: var(--q-accent-solid-hover); }
 .card { border-radius: var(--q-radius); }
 
-/* ---- keys: <kbd> in the key binding tables */
+/* keys: <kbd> in the key binding tables */
 kbd { font-family: var(--q-font-mono); font-size: 0.8em; background: var(--q-raised); border: 1px solid var(--q-line-strong); border-bottom-width: 2px; border-radius: 6px; padding: 0.05em 0.45em; white-space: nowrap; }

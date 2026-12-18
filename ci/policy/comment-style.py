@@ -1,6 +1,11 @@
-"""Fails when a comment is wider than 100 characters (the rule is in AGENTS.md).
+"""Fails when a comment is wider than 100 characters or is a separator banner (the rules are in
+AGENTS.md).
 
-usage: comment-width.py   (run from the repository root; reads the files git tracks)
+usage: comment-style.py   (run from the repository root; reads the files git tracks)
+
+A banner is a comment line of dashes, equal signs or the like (`# -----`, `// =====`), or one that
+starts with such a run (`# --- disk ---`): a comment says something in words, and a part of a long
+file is named by an ordinary comment line.
 
 What counts: a comment on a line of its own, and a comment after code, in shell, Python, Go, TOML,
 YAML, Containerfile and the configuration files that use `#`. What does not: code and strings (this
@@ -25,6 +30,7 @@ HASH_FILES = {
     "system_files/usr/share/plymouth/themes/quarkos/quarkos.script",
     "system_files/etc/dconf/db/local.d/00-defaults",
 }
+BANNER = re.compile(r"^(-{3,}|={3,}|[#*~_]{4,})(\s|$)")
 KEEP = re.compile(r"^(tools:|apk:|nosemgrep|nogrep|shellcheck|hadolint|noqa|nolint|type:|pylint|mypy|"
                   r"ruff|yamllint|go:|gitleaks|betterleaks|xgrep|trivy|pragma)", re.I)
 
@@ -89,9 +95,13 @@ def main():
         marker = "//" if k == "go" else "#"
         pycols = python_trailing(text) if f.endswith(".py") or (lines and "python" in lines[0]) else None
         for n, line in enumerate(lines, 1):
+            s = line.lstrip()
+            if (s == marker or s.startswith(marker + " ")) and BANNER.match(s[len(marker):].strip()):
+                print(f"{f}:{n}: a separator banner (write one ordinary comment line instead)")
+                bad += 1
+                continue
             if len(line) <= WIDTH:
                 continue
-            s = line.lstrip()
             if (s == marker or s.startswith(marker + " ")) and not s.startswith("#!"):
                 body = s[len(marker):].strip()
             else:
@@ -105,7 +115,7 @@ def main():
                 continue
             print(f"{f}:{n}: comment is {len(line)} characters wide (limit {WIDTH})")
             bad += 1
-    print(f"{bad} comment(s) wider than {WIDTH}" if bad else f"all comments are at most {WIDTH} characters wide")
+    print(f"{bad} comment(s) to fix" if bad else f"all comments are at most {WIDTH} characters wide, none is a banner")
     return 1 if bad else 0
 
 

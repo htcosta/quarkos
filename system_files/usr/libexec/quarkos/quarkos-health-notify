@@ -28,7 +28,7 @@ remember() { # remember KEY VALUE
 # tell URGENCY TITLE BODY: the memory is only updated by the caller when this succeeded
 tell() { "${NOTIFY}" --app-name=quarkos --urgency="$1" "$2" "$3"; }
 
-# --- secrets: only when the scan finished and the number goes up (a number that goes down is
+# secrets: only when the scan finished and the number goes up (a number that goes down is
 # remembered, so a new finding after that is told)
 if [ "$(kv secrets_available)" = true ]; then
     n="$(num "$(kv secrets_findings)")"
@@ -42,7 +42,7 @@ if [ "$(kv secrets_available)" = true ]; then
     fi
 fi
 
-# --- vulnerabilities: critical or high, when the two numbers change; a change to none is told once,
+# vulnerabilities: critical or high, when the two numbers change; a change to none is told once,
 # as a normal notification
 if [ "$(kv grype_available)" = true ]; then
     c="$(num "$(kv grype_critical)")" h="$(num "$(kv grype_high)")"
@@ -58,7 +58,7 @@ if [ "$(kv grype_available)" = true ]; then
 fi
 
 free() { "${DF}" -h --output=avail /var 2> /dev/null | tail -n1 | tr -d ' '; }
-# --- disk: 90 % (normal) and 95 % (urgent), once each; the memory is cleared below 85 % so that it
+# disk: 90 % (normal) and 95 % (urgent), once each; the memory is cleared below 85 % so that it
 # can happen again
 pct="$(num "$(kv disk_percent | tr -d '%')")"
 level="$(mem disk)"

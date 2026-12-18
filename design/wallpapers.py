@@ -26,7 +26,7 @@ DESCRIPTIONS = {
 }
 
 
-# ----------------------------------------------------------------- colour helpers
+# colour helpers
 def _rgb(h):
     h = h.lstrip("#")
     return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
@@ -48,7 +48,7 @@ def _hairline(theme):
     return v[:7], int(v[7:9], 16) / 255
 
 
-# ----------------------------------------------------------------- one-dimensional smooth noise
+# one-dimensional smooth noise
 # from sines (no random numbers)
 def _noise(x, seed, octaves=5, base=1.0):
     total, amp, freq, norm = 0.0, 1.0, base, 0.0
@@ -64,7 +64,7 @@ def _f(v):
     return f"{v:.1f}"
 
 
-# ----------------------------------------------------------------- 1. contours (the original)
+# 1. contours (the original)
 def _contours(theme):
     line, op = _hairline(theme)
     accent = tok(theme, "accent")
@@ -83,7 +83,7 @@ def _contours(theme):
     return out
 
 
-# ----------------------------------------------------------------- 2. strata
+# 2. strata
 def _strata(theme):
     canvas, window, raised, selection = (tok(theme, k) for k in ("canvas", "window", "raised", "selection"))
     accent = tok(theme, "accent")
@@ -107,7 +107,7 @@ def _strata(theme):
     return out
 
 
-# ----------------------------------------------------------------- 3. ridges
+# 3. ridges
 def _ridges(theme):
     canvas, window, raised, selection = (tok(theme, k) for k in ("canvas", "window", "raised", "selection"))
     accent = tok(theme, "accent")
@@ -127,7 +127,7 @@ def _ridges(theme):
     return out
 
 
-# ----------------------------------------------------------------- 4. lattice (a halftone sphere)
+# 4. lattice (a halftone sphere)
 def _lattice(theme):
     line, _ = _hairline(theme)
     accent = tok(theme, "accent")

@@ -147,7 +147,7 @@ func ReadPosture() []PostureItem {
 	return ps
 }
 
-// ---- the audit ----
+// the audit
 
 // AuditResult is one run of quarkos-audit.
 type AuditResult struct {
@@ -218,7 +218,7 @@ func RunAudit() (AuditResult, error) {
 	return r, nil
 }
 
-// ---- the scans ----
+// the scans
 
 // Incident is one finding of a scan, in the words of the login summary's state file.
 type Incident struct {

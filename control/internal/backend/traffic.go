@@ -199,7 +199,7 @@ func ListeningSocks(socks []Sock) []Sock {
 	return out
 }
 
-// ---- the filter: "app:brave|mise !port:53 rate>100K" ----
+// the filter: "app:brave|mise !port:53 rate>100K"
 
 // Matcher decides whether a flow is shown.
 type Matcher struct{ terms []term }
@@ -317,7 +317,7 @@ func (m Matcher) Match(f Flow) bool {
 	return true
 }
 
-// ---- reading the snapshot ----
+// reading the snapshot
 
 // SnapshotSource says where the numbers came from.
 type SnapshotSource struct {
@@ -342,7 +342,7 @@ func ReadSnapshot() SnapshotSource {
 	return SnapshotSource{Socks: ParseSS(string(out))}
 }
 
-// ---- DNS ----
+// DNS
 
 // DNSEvent is one question systemd-resolved was asked and how it was answered.
 type DNSEvent struct {

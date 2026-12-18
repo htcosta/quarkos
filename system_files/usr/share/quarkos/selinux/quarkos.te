@@ -47,7 +47,6 @@ filetrans_pattern(brave_t, data_home_t, brave_home_t, dir, "pki")
 # the user's own programs get the right label when they create ~/downloads
 filetrans_pattern(unconfined_t, user_home_dir_t, quarkos_downloads_t, dir, "downloads")
 
-# --------------------------------------------------------------------------------------------------
 # iwd: the Wi-Fi daemon NetworkManager drives (owner decision 2026-12-13,
 # docs/src/content/docs/guide/security/network.md). Fedora's policy has no domain for it, so without
 # this it would run as unconfined_service_t. iwd does its Wi-Fi cryptography through the kernel's
@@ -110,7 +109,6 @@ allow iwd_t NetworkManager_t:dbus send_msg;
 allow NetworkManager_t iwd_t:dbus send_msg;
 
 
-# --------------------------------------------------------------------------------------------------
 # Updates that bring new SELinux types. `bootc upgrade` (and `switch`) writes the labels of the NEW
 # image onto its files while the OLD policy is still the one running, so a type the new image
 # introduces (iwd_t was one) is unknown to the kernel: setting it needs the mac_admin capability, or

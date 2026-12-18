@@ -11,7 +11,7 @@ import (
 	"quarkos/installer/internal/policy"
 )
 
-// ---------------------------------------------------------------- network
+// network
 
 const (
 	nMenu = iota
@@ -282,7 +282,7 @@ func (p *netPage) view(m *model, w int) string {
 	return panel("Wired network, fixed address", "", p.static.view(), w, kFocus)
 }
 
-// ---------------------------------------------------------------- DNS
+// DNS
 
 type dnsPage struct {
 	stage  int // 0 preset, 1 custom servers, 2 mode
@@ -383,7 +383,7 @@ func (p *dnsPage) view(m *model, w int) string {
 	return compose(lead, panel("DNS protection", "", p.mode.view(w-6), w, kFocus))
 }
 
-// ---------------------------------------------------------------- time servers
+// time servers
 
 type timePage struct {
 	stage  int // 0 choose, 1 servers, 2 nts?
@@ -483,7 +483,7 @@ func (p *timePage) view(m *model, w int) string {
 	return compose(lead, panel("Authenticated time", "", "Use NTS?  "+styBold.Render("[Y/n]"), w, kFocus))
 }
 
-// ---------------------------------------------------------------- summary
+// summary
 
 type summaryPage struct {
 	confirm  form
@@ -548,7 +548,7 @@ func (p *summaryPage) view(m *model, w int) string {
 	return compose(lead, choices, panel("Erase and install", "", erase, w, kWarn))
 }
 
-// ---------------------------------------------------------------- installing
+// installing
 
 type progressMsg struct{ p Progress }
 type installDoneMsg struct {
@@ -683,7 +683,7 @@ func (p *installPage) view(m *model, w int) string {
 	return compose(lead, progress, panel("Log", "last line", logLine, w, kMuted))
 }
 
-// ---------------------------------------------------------------- done
+// done
 
 type donePage struct{}
 

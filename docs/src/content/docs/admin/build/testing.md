@@ -32,7 +32,7 @@ and only then move into the image.
 
 ## Script tests
 
-`mise run script-test` (`tests/scripts.sh`) runs the shell scripts of the image against fake programs and fake folders, without touching the machine: `quarkos-idle` (the arguments swayidle gets, on
+`mise run script-test` (`tests/test_scripts.sh`) runs the shell scripts of the image against fake programs and fake folders, without touching the machine: `quarkos-idle` (the arguments swayidle gets, on
 mains power and on battery, and the dim and undim steps), `quarkos-os-status` (check, stage, metered connection, `stage=off`, a failed download or check) and `quarkos-update-notify` (one
 notification per staged image). The Go tools have their own tests: `mise run control-test` and `mise run installer-test`.
 

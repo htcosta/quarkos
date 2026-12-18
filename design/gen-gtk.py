@@ -45,8 +45,7 @@ def css(mode):
     hov = mix(selection, window, 0.55)
     apress = "#BB6A3F" if mode == "dark" else "#7A3401"
 
-    # ---- generated: the states of the buttons (see the comment above {states} in the template)
-    # ----
+    # generated: the states of the buttons (see the comment above {states} in the template)
     def sel(prefixes, base, states):
         return ",\n".join(f"{pf}{base}{st}" for pf in prefixes for st in states)
 
@@ -446,7 +445,7 @@ label.dim-label, .dim-label {{ color: {muted}; }}
 *:disabled {{ color: {muted}; }}
 *:selected {{ background-color: {asolid}; color: {onacc}; }}
 *:focus {{ outline-color: {rgba(accent, 0.6)}; }}
-/* ---- the file picker design (approved 2026-12-15): every state of the buttons, in every place a button sits ----
+/* the file picker design (approved 2026-12-15): every state of the buttons, in every place a button sits
    Adwaita sets the primary button in the header bar (Save, Open) with selectors that are more specific than a plain `button.suggested-action:hover`, which is where the
    blue came back on a click. Every combination of state and place is spelled out here, in the order normal, hover, pressed, disabled, and last in the file. */
 {states}

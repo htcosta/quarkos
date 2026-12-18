@@ -58,8 +58,8 @@ description = "Build the image locally with podman"
 run = "podman build --pull=newer --build-arg IMAGE_VERSION=dev-$(git rev-parse --short=8 HEAD) -t localhost/${IMAGE_NAME}:dev -f Containerfile ."
 
 [tasks.script-test]
-description = "Test the shell scripts in system_files (quarkos-idle, quarkos-os-status, quarkos-update-notify) against fake programs (tests/scripts.sh)"
-run = "bash tests/scripts.sh"
+description = "Test the shell scripts in system_files (quarkos-idle, quarkos-os-status, quarkos-update-notify) against fake programs (tests/test_scripts.sh)"
+run = "bash tests/test_scripts.sh"
 
 [tasks.control-test]
 description = "Test quarkos-control (control/): unit tests, vet, gofmt"
@@ -97,7 +97,6 @@ run = "cd docs && pnpm install --frozen-lockfile && pnpm dev"
 description = "Build the documentation site (docs/) into docs/dist"
 run = "python3 design/gen-theme.py && cd docs && pnpm install --frozen-lockfile && pnpm build"
 
-# --------------------------------------------------------------------------------------------------
 # The pipeline. One script per stage in ci/stages/, and the same entry point everywhere: `ci/run.sh
 # STAGE` (the GitHub jobs call it too).
 #   mise run ci:lint          a stage, with this machine's tools
@@ -127,7 +126,7 @@ description = "Unit tests of quarkos-control and quarkos-install"
 run = "ci/run.sh test-go"
 
 [tasks."ci:test-scripts"]
-description = "tests/scripts.sh and the Python tests (quarkos-vpn, fetch-tools)"
+description = "tests/test_scripts.sh and the Python tests (quarkos-vpn, fetch-tools)"
 run = "ci/run.sh test-scripts"
 
 [tasks."ci:tools"]

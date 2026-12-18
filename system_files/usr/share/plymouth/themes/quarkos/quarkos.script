@@ -31,7 +31,7 @@ fun load(name) {
     return local.img;
 }
 
-# ---- boot splash ----
+# boot splash
 FRAMES = 36;
 for (i = 0; i < FRAMES; i++) {
     n = i + 1;
@@ -54,7 +54,7 @@ fun refresh() {
 }
 Plymouth.SetRefreshFunction(refresh);
 
-# ---- unlock box ----
+# unlock box
 box_img = load("entry.png");
 dot_img = load("bullet.png");
 box_w = box_img.GetWidth();

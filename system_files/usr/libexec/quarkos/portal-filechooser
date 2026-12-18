@@ -139,8 +139,7 @@ class Dialog:
         self.dialog.show_all()
         GLib.idle_add(self.simplify)
 
-    # --- filters
-    # ----------------------------------------------------------------------------------------------
+    # filters
     def add_filter(self, spec, current):
         name, rules = spec[0], spec[1]
         flt = Gtk.FileFilter()
@@ -155,8 +154,7 @@ class Dialog:
         if current and current[0] == name and [(int(t), p) for t, p in current[1]] == self.filters[flt][1]:
             self.dialog.set_filter(flt)
 
-    # --- starting folder, file name
-    # ------------------------------------------------------------------------------------------
+    # starting folder, file name
     def start_location(self, options, kind):
         folder = options.get("current_folder")
         current_file = options.get("current_file")
@@ -174,8 +172,7 @@ class Dialog:
         self.dialog.set_current_folder(folder_path)
         self.start_folder = folder_path
 
-    # --- choices and the read-only switch
-    # ------------------------------------------------------------------------------------
+    # choices and the read-only switch
     def build_extra_widget(self, options):
         box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         for choice in options.get("choices", []):
@@ -200,8 +197,7 @@ class Dialog:
             self.dialog.set_extra_widget(box)
             box.show_all()
 
-    # --- the quarkos look: no places sidebar, the location field instead of the breadcrumb
-    # ------------------------------------
+    # the quarkos look: no places sidebar, the location field instead of the breadcrumb
     def simplify(self):
         try:
             for sidebar in find_widgets(self.dialog, "PlacesSidebar"):
@@ -224,8 +220,7 @@ class Dialog:
             return True
         return False
 
-    # --- answering
-    # ----------------------------------------------------------------------------------------------
+    # answering
     def on_response(self, dialog, response):
         if response != Gtk.ResponseType.ACCEPT:
             self.finish(1, {})

@@ -13,8 +13,7 @@ import (
 	"quarkos/installer/internal/sys"
 )
 
-// ---- the content of every file the installer writes: plain functions, so a test can read them
-// ----
+// the content of every file the installer writes: plain functions, so a test can read them
 
 type dnsServer struct{ addr, name string }
 
@@ -174,7 +173,7 @@ func keyboardEnv(layout, variant, options string) string {
 	return s
 }
 
-// ---- applying them to the installed system ----
+// applying them to the installed system
 
 type writer struct {
 	e    *Engine

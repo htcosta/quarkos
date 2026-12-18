@@ -59,7 +59,6 @@ ignore:
       name: libpcap
       type: rpm
 
-# --------------------------------------------------------------------------------------------------
 # The kernel, matched as a file. grype reads the version of vmlinuz (7.3.9) and compares it with the
 # version ranges that the NVD gives for the upstream Linux kernel.
 # 61 of the 67 matches have a range with NO upper bound (the NVD lists "all versions"), the rest
