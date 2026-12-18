@@ -25,7 +25,7 @@ name = "tfvars"
 language-servers = ["tofu-ls"]
 
 # YAML: Helix's default runs yaml-language-server AND ansible-language-server on every YAML file.
-# quarkos follows the owner's naming:
+# quarkos follows this naming:
 # *.yaml is Ansible (language "ansible": both servers, and the language id the Ansible server
 # expects), *.yml (Kubernetes and the rest) is plain YAML with yaml-language-server only. The
 # "ansible" language reuses the YAML grammar and, through

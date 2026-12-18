@@ -396,7 +396,7 @@ func (e *Engine) encrypt(ctx context.Context) error {
 // TPMPCRs is what the key is sealed to: PCR 7, the Secure Boot state (the enabled flag, the
 // platform, key exchange and signature databases, the forbidden list). It is the same in the live
 // environment that seals the key and in the installed system, and it does not change when a kernel
-// or the boot loader is updated, so an update never locks the owner out. A change of the Secure
+// or the boot loader is updated, so an update never locks you out. A change of the Secure
 // Boot setup does change it: the TPM then refuses and the passphrase is asked.
 const TPMPCRs = "7"
 

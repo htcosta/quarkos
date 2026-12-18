@@ -6,9 +6,9 @@ COPY control /control
 # The command-line tools, fetched and verified before the build (ci/run.sh tools).
 COPY tools-out /tools_rootfs
 
-# The Fedora release is chosen here. It is not pinned by digest on purpose: base-watch
-# (ci/stages/base-watch.sh) starts a rebuild when Fedora republishes this tag, and opens an issue
-# when a newer release is out. To move to it, change the number and run `mise run verify:image`.
+# The Fedora release is chosen here. It is not pinned by digest on purpose: every build takes the
+# current image of this tag, and base-watch (ci/stages/base-watch.sh) opens an issue when a newer
+# Fedora release is out. To move to it, change the number and run `mise run verify:image`.
 FROM quay.io/fedora/fedora-bootc:45
 
 # The version of this build: YYYYMMDD.N for a release, dev-<commit> otherwise (ci/stages/build.sh).

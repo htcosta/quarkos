@@ -22,7 +22,7 @@ systemd-journalctl-metrics.socket
 # G5 core dumps are off (B9): the collector is never started
 systemd-coredump.socket
 systemd-coredump@.service
-# J3 no automatic "bootc upgrade --apply" with a reboot: updates are applied when the owner reboots
+# J3 no automatic "bootc upgrade --apply" with a reboot: updates are applied when you reboot
 bootc-fetch-apply-updates.timer
 bootc-fetch-apply-updates.service
 # G6 trim round (2026-12-13, tested in the VM): units nothing here uses. geoclue is a location

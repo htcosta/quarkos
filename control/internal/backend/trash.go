@@ -14,7 +14,7 @@ import (
 // for root) and keeps a small record of where it came from. This file reads it through trash-it
 // itself (--report), so what quarkos-control shows and what the command says cannot disagree.
 // Root's trash can only be read by root: the interface asks for the administrator (run0) when the
-// owner presses the key for it, see RootTrashCommand.
+// user presses the key for it, see RootTrashCommand.
 
 // TrashTool is the command that owns the trash.
 const TrashTool = "trash-it"

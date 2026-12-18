@@ -14,7 +14,7 @@ import (
 )
 
 // Trash: what `rm` (an alias for trash-it) moved aside. Your own trash is read at once. Root's
-// lives in /root/.trash and only root can read it, so it stays locked until the owner presses "u":
+// lives in /root/.trash and only root can read it, so it stays locked until you press "u":
 // that runs one run0 command (the password prompt of the system, with this interface suspended)
 // which writes root's report to a file in the user's own runtime folder; root's folder is never
 // opened to the account.

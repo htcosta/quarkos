@@ -3,7 +3,7 @@
 # bar/notification/lock styles are NOT in this file: they come from ~/.config/quarkos/*, symlinks
 # that quarkos-theme-switch points at the dark or light variant in /usr/share/quarkos/sway.
 #
-# Keys follow the owner's GNOME setup: Super+Space terminal, Ctrl+Alt+Return xdg-terminal-exec,
+# Keys: Super+Space terminal, Ctrl+Alt+Return xdg-terminal-exec,
 # Super+Return browser, Shift+Super+q close, Super+1..9 workspaces, Super+[ and ] previous/next
 # workspace, Print screenshots, Shift+Super+l the session menu (lock, log out, suspend, restart,
 # shut down).

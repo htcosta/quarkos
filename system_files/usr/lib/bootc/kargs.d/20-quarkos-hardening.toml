@@ -26,7 +26,7 @@ kargs = [
   "hash_pointers=always",
   # A7 kernel lockdown, integrity level: root cannot write kernel memory (/dev/mem, raw MSR and PCI
   # access), load unsigned modules or kexec unsigned code. Secure Boot already sets this level by
-  # itself; the argument makes it independent of Secure Boot. Owner decision 2026-12-12: not
+  # itself; the argument makes it independent of Secure Boot. Not
   # "confidentiality", which makes systemd's BPF filesystem restriction fail to load at every boot
   # and disables kernel tracing (tested, see docs/src/content/docs/decisions.md).
   "lockdown=integrity",

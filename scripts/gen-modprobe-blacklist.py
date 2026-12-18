@@ -3,8 +3,8 @@
 
 usage: scripts/gen-modprobe-blacklist.py /path/to/secureblue/files/system/usr/lib/modprobe.d/secureblue.conf
 
-secureblue (Apache-2.0, https://github.com/secureblue/secureblue) blocks 758 modules. The groups below are NOT blocked here, because this laptop needs them
-(owner decisions, see docs/src/content/docs/security/hardening.md and docs/src/content/docs/decisions.md). Everything else in their list is taken as it is.
+secureblue (Apache-2.0, https://github.com/secureblue/secureblue) blocks 758 modules. The groups below are NOT blocked here, because the image needs them
+(see docs/src/content/docs/security/hardening.md and docs/src/content/docs/decisions.md). Everything else in their list is taken as it is.
 """
 import os
 import re
