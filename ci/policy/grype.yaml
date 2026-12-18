@@ -4,10 +4,45 @@
 #
 # Every line is a promise to look again. The scan stage prints the lines that no longer match
 # anything in the image (ci/policy/grype-stale.py): delete those, the package was updated or the
-# finding is gone. The command-line tools in the image are the upstream releases
-# (build_files/tools), so a Go finding inside one of them goes away with the project's next release,
+# finding is gone. A Go finding inside a program of the image goes away with the next release of
+# that program (the upstream tools, NetBird) or the next Fedora build of its package (restic, yq),
 # which the weekly rebuild picks up.
 ignore:
+
+# NetBird 0.85.2 (the vendor's package, the newest release): two Critical findings in pion/dtls
+# 3.0.9, a client authentication bypass (GHSA-hhpj-h56m-9f2p) and a handshake signature confusion
+# (GHSA-7c2r-jhm9-43vf). govulncheck on the binary (-mode=binary) lists both as affecting it, so the
+# code is linked in; whether NetBird ever runs the DTLS code that is wrong could not be shown.
+# NetBird is a WireGuard client and no release has pion/dtls 3.1.13 or later yet, so there is
+# nothing to update to. Review: the scan lists these lines as stale once NetBird ships a fixed
+# pion/dtls, and no later than 2027-01-15.
+  - vulnerability: GHSA-hhpj-h56m-9f2p
+    package:
+      location: /usr/bin/netbird
+      name: github.com/pion/dtls/v3
+      version: v3.0.9   # fixed in 3.1.14
+  - vulnerability: GHSA-7c2r-jhm9-43vf
+    package:
+      location: /usr/bin/netbird
+      name: github.com/pion/dtls/v3
+      version: v3.0.9   # fixed in 3.1.13
+
+# restic 0.19.1 and yq 4.53.3 (Fedora 45's packages): one Critical finding each in golang.org/x/net
+# 0.55.0, a double flow control refund on HTTP/2 server streams (GO-2026-6612, fixed in 0.60.0).
+# Both programs are clients: they run no HTTP/2 server, which is the code the flaw is in. The fix
+# comes with the next Fedora build of each package. Review: the scan lists these lines as stale once
+# Fedora has rebuilt them, and no later than 2027-01-15. The High and Medium findings of these
+# binaries stay visible in the Security tab.
+  - vulnerability: GO-2026-6612
+    package:
+      location: /usr/bin/restic
+      name: golang.org/x/net
+      version: v0.55.0   # fixed in 0.60.0
+  - vulnerability: GO-2026-6612
+    package:
+      location: /usr/bin/yq
+      name: golang.org/x/net
+      version: v0.55.0   # fixed in 0.60.0
 
 # age 1.4.0 (upstream release, built with Go 1.27.0): two Critical findings in the Go standard
 # library. govulncheck on the binaries (-mode=binary) reports age and age-keygen as affected by none
