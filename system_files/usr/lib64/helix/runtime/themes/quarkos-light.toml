@@ -6,40 +6,40 @@
 # Every text color is at least 4.5:1 against its background.
 "comment" = { fg = "#5B5752", modifiers = ["italic"] }
 "keyword" = "#4B4A6E"
-"keyword.directive" = "#03575E"
-"string" = "#285834"
-"string.regexp" = "#03575E"
-"string.special" = "#03575E"
-"constant" = "#72420F"
-"constant.character.escape" = "#03575E"
-"function" = "#0E5379"
-"function.macro" = "#03575E"
-"type" = "#594E0E"
-"constructor" = "#594E0E"
-"namespace" = "#594E0E"
-"attribute" = "#03575E"
+"keyword.directive" = "#00575E"
+"string" = "#005A26"
+"string.regexp" = "#00575E"
+"string.special" = "#00575E"
+"constant" = "#744103"
+"constant.character.escape" = "#00575E"
+"function" = "#00537D"
+"function.macro" = "#00575E"
+"type" = "#5A4D02"
+"constructor" = "#5A4D02"
+"namespace" = "#5A4D02"
+"attribute" = "#00575E"
 "tag" = "#4B4A6E"
 "label" = "#3F3BB6"
 "variable" = "#1D1A16"
-"variable.builtin" = "#72420F"
+"variable.builtin" = "#744103"
 "variable.parameter" = { fg = "#1D1A16", modifiers = ["italic"] }
 "operator" = "#1D1A16"
 "punctuation" = "#5B5752"
-"special" = "#03575E"
+"special" = "#00575E"
 
 "markup.heading" = { fg = "#3F3BB6", modifiers = ["bold"] }
 "markup.bold" = { modifiers = ["bold"] }
 "markup.italic" = { modifiers = ["italic"] }
 "markup.strikethrough" = { modifiers = ["crossed_out"] }
-"markup.link.url" = { fg = "#0E5379", modifiers = ["underlined"] }
-"markup.link.text" = "#03575E"
-"markup.raw" = "#285834"
+"markup.link.url" = { fg = "#00537D", modifiers = ["underlined"] }
+"markup.link.text" = "#00575E"
+"markup.raw" = "#005A26"
 "markup.list" = "#3F3BB6"
 "markup.quote" = { fg = "#5B5752", modifiers = ["italic"] }
 
-"diff.plus" = "#285834"
-"diff.minus" = "#7F3737"
-"diff.delta" = "#594E0E"
+"diff.plus" = "#005A26"
+"diff.minus" = "#991B28"
+"diff.delta" = "#5A4D02"
 
 "ui.text" = "#1D1A16"
 "ui.text.focus" = { bg = "#D8D2C9" }
@@ -63,17 +63,17 @@
 "ui.statusline.inactive" = { fg = "#5B5752", bg = "#E8E2D9" }
 "ui.statusline.normal" = { fg = "#F4EEE4", bg = "#483ED5", modifiers = ["bold"] }
 "ui.statusline.insert" = { fg = "#FFFFFF", bg = "#514E80", modifiers = ["bold"] }
-"ui.statusline.select" = { fg = "#F4EEE4", bg = "#0E5379", modifiers = ["bold"] }
+"ui.statusline.select" = { fg = "#F4EEE4", bg = "#00537D", modifiers = ["bold"] }
 "ui.bufferline" = { fg = "#5B5752", bg = "#E8E2D9" }
 "ui.bufferline.active" = { fg = "#F4EEE4", bg = "#483ED5", modifiers = ["bold"] }
 "ui.bufferline.background" = { bg = "#E8E2D9" }
 
-"error" = "#7F3737"
-"warning" = "#594E0E"
-"info" = "#0E5379"
+"error" = "#991B28"
+"warning" = "#5A4D02"
+"info" = "#00537D"
 "hint" = "#5B5752"
-"diagnostic.error" = { underline = { color = "#7F3737", style = "curl" } }
-"diagnostic.warning" = { underline = { color = "#594E0E", style = "curl" } }
-"diagnostic.info" = { underline = { color = "#0E5379", style = "curl" } }
+"diagnostic.error" = { underline = { color = "#991B28", style = "curl" } }
+"diagnostic.warning" = { underline = { color = "#5A4D02", style = "curl" } }
+"diagnostic.info" = { underline = { color = "#00537D", style = "curl" } }
 "diagnostic.hint" = { underline = { color = "#5B5752", style = "curl" } }
 "diagnostic.unnecessary" = { modifiers = ["dim"] }

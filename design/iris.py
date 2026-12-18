@@ -56,6 +56,10 @@ ANSI = {
 # canvas already; the light ones are held to 5.5:1 on the darkest ground (the selection), which is
 # about 7:1 on the canvas, so a light terminal reads as well as the dark one (the dusty colours at
 # 4.5:1 were hard to read, measured in the VM with ls, Helix, btop and quarkos-control).
+# how much of the chroma in ANSI the terminal colours get: dark as written, light 1.6 times (the
+# dusty light colours read as grey-brown; chosen by eye from a side-by-side of x1.0, x1.6 and x2.2).
+# fit() still moves the lightness until the floor is met, so the contrast does not change.
+CHROMA = {"dark": 1.0, "light": 1.6}
 FLOOR = {"dark": {"norm": 4.5, "bright": 4.5}, "light": {"norm": 5.5, "bright": 6.8}}
 # the hue of each soft background (the tint behind a message of that kind)
 SOFT_H = {"success": 148, "warning": 100, "error": 22, "info": 248}
@@ -102,8 +106,9 @@ def build(theme):
     g["accent-2-solid"] = lch(0.74, 0.06, ACCENT2_H) if dark else lch(0.45, 0.08, ACCENT2_H)
     g["on-accent-2"] = bg if dark else "#FFFFFF"
     sp = ANSI[theme]
-    nm = {k: fit(c, h, lt, grounds, FLOOR[theme]["norm"], dark) for k, (lt, c, h) in sp["norm"].items()}
-    br = {k: fit(c, h, lt, grounds, FLOOR[theme]["bright"], dark) for k, (lt, c, h) in sp["bright"].items()}
+    cs = CHROMA[theme]
+    nm = {k: fit(c * cs, h, lt, grounds, FLOOR[theme]["norm"], dark) for k, (lt, c, h) in sp["norm"].items()}
+    br = {k: fit(c * cs, h, lt, grounds, FLOOR[theme]["bright"], dark) for k, (lt, c, h) in sp["bright"].items()}
     for k in ("red", "green", "yellow", "blue", "cyan", "magenta"):
         g["ansi-" + k] = nm[k]
         g["ansi-bright-" + k] = br[k]

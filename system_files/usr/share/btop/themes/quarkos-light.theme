@@ -12,7 +12,7 @@ theme[selected_fg]="#1D1A16"
 theme[inactive_fg]="#5B5752"
 theme[graph_text]="#1D1A16"
 theme[meter_bg]="#D8D2C9"
-theme[proc_misc]="#0E5379"
+theme[proc_misc]="#00537D"
 
 theme[cpu_box]="#8B8780"
 theme[mem_box]="#8B8780"

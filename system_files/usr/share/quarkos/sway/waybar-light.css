@@ -14,10 +14,10 @@
 @define-color accent_border rgba(197, 206, 255, 1.00);
 @define-color accent_2_solid rgba(81, 78, 128, 1.00);
 @define-color on_accent_2 rgba(255, 255, 255, 1.00);
-@define-color success rgba(40, 88, 52, 1.00);
-@define-color warning rgba(89, 78, 14, 1.00);
-@define-color error rgba(127, 55, 55, 1.00);
-@define-color info rgba(14, 83, 121, 1.00);
+@define-color success rgba(0, 90, 38, 1.00);
+@define-color warning rgba(90, 77, 2, 1.00);
+@define-color error rgba(153, 27, 40, 1.00);
+@define-color info rgba(0, 83, 125, 1.00);
 @define-color button rgba(216, 210, 201, 1.00);
 
 * {

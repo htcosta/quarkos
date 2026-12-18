@@ -4,15 +4,15 @@
 # the rest follows the terminal's 16 colors, which are the quarkos palette too.
 [mgr]
 cwd = { fg = "#3F3BB6" }
-find_keyword = { fg = "#594E0E", bold = true, italic = true, underline = true }
+find_keyword = { fg = "#5A4D02", bold = true, italic = true, underline = true }
 find_position = { fg = "#4B4A6E", bg = "reset", bold = true, italic = true }
-marker_copied = { fg = "#285834", bg = "#285834" }
-marker_cut = { fg = "#7F3737", bg = "#7F3737" }
-marker_marked = { fg = "#03575E", bg = "#03575E" }
-marker_selected = { fg = "#594E0E", bg = "#594E0E" }
-count_copied = { fg = "#F4EEE4", bg = "#285834" }
-count_cut = { fg = "#F4EEE4", bg = "#7F3737" }
-count_selected = { fg = "#F4EEE4", bg = "#594E0E" }
+marker_copied = { fg = "#005A26", bg = "#005A26" }
+marker_cut = { fg = "#991B28", bg = "#991B28" }
+marker_marked = { fg = "#00575E", bg = "#00575E" }
+marker_selected = { fg = "#5A4D02", bg = "#5A4D02" }
+count_copied = { fg = "#F4EEE4", bg = "#005A26" }
+count_cut = { fg = "#F4EEE4", bg = "#991B28" }
+count_selected = { fg = "#F4EEE4", bg = "#5A4D02" }
 border_style = { fg = "#E1DCD2" }
 
 [indicator]
@@ -34,19 +34,19 @@ normal_main = { fg = "#F4EEE4", bg = "#483ED5", bold = true }
 normal_alt = { fg = "#3F3BB6", bg = "#E8E2D9" }
 select_main = { fg = "#FFFFFF", bg = "#514E80", bold = true }
 select_alt = { fg = "#4B4A6E", bg = "#E8E2D9" }
-unset_main = { fg = "#F4EEE4", bg = "#7F3737", bold = true }
-unset_alt = { fg = "#7F3737", bg = "#E8E2D9" }
+unset_main = { fg = "#F4EEE4", bg = "#991B28", bold = true }
+unset_alt = { fg = "#991B28", bg = "#E8E2D9" }
 
 [status]
 sep_left = { open = "", close = "" }
 sep_right = { open = "", close = "" }
 perm_sep = { fg = "#8B8780" }
-perm_type = { fg = "#285834" }
-perm_read = { fg = "#594E0E" }
-perm_write = { fg = "#7F3737" }
-perm_exec = { fg = "#03575E" }
-progress_normal = { fg = "#285834", bg = "#E8E2D9" }
-progress_error = { fg = "#F4EEE4", bg = "#7F3737" }
+perm_type = { fg = "#005A26" }
+perm_read = { fg = "#5A4D02" }
+perm_write = { fg = "#991B28" }
+perm_exec = { fg = "#00575E" }
+progress_normal = { fg = "#005A26", bg = "#E8E2D9" }
+progress_error = { fg = "#F4EEE4", bg = "#991B28" }
 
 [which]
 border = { fg = "#3F3BB6" }
@@ -63,7 +63,7 @@ title = { fg = "#3F3BB6" }
 border = { fg = "#3F3BB6" }
 title = { fg = "#3F3BB6" }
 tbl_col = { fg = "#3F3BB6" }
-tbl_cell = { fg = "#594E0E", reversed = true }
+tbl_cell = { fg = "#5A4D02", reversed = true }
 
 # No icons: an empty list replaces Yazi's own table of icons for that kind, so nothing has one (the
 # flavor is what quarkos-theme-switch --update-themes refreshes).
@@ -75,9 +75,9 @@ exts = []
 conds = []
 
 [notify]
-title_info = { fg = "#285834" }
-title_warn = { fg = "#594E0E" }
-title_error = { fg = "#7F3737" }
+title_info = { fg = "#005A26" }
+title_warn = { fg = "#5A4D02" }
+title_error = { fg = "#991B28" }
 
 [pick]
 border = { fg = "#3F3BB6" }

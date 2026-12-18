@@ -20,9 +20,9 @@
 @define-color unfocused_insensitive_color #8B8780;
 @define-color borders #8B8780;
 @define-color unfocused_borders rgba(29, 26, 22, 0.09);
-@define-color warning_color #594E0E;
-@define-color error_color #7F3737;
-@define-color success_color #285834;
+@define-color warning_color #5A4D02;
+@define-color error_color #991B28;
+@define-color success_color #005A26;
 @define-color wm_title #1D1A16;
 @define-color wm_unfocused_title #5B5752;
 @define-color wm_highlight transparent;
@@ -111,9 +111,9 @@ button.suggested-action:hover { background-color: #4239BA; border-color: #4239BA
 button.suggested-action:disabled { background-color: #D8D2C9; color: #5B5752; border-color: rgba(29, 26, 22, 0.09); }
 button.destructive-action {
     background-image: none;
-    background-color: #7F3737;
+    background-color: #991B28;
     color: #FCF6EC;
-    border-color: #7F3737;
+    border-color: #991B28;
 }
 headerbar button, headerbar button.titlebutton {
     background-image: none;
@@ -358,8 +358,8 @@ notebook > header > tabs > tab:checked { background-color: #F4EEE4; color: #1D1A
 notebook > stack { background-color: #F4EEE4; }
 frame > border, .frame { border-color: #8B8780; }
 infobar, infobar.info, infobar.question, infobar.warning, infobar.error { background-color: #FCF6EC; color: #1D1A16; border: 1px solid #8B8780; }
-infobar.error { border-color: #7F3737; }
-infobar.warning { border-color: #594E0E; }
+infobar.error { border-color: #991B28; }
+infobar.warning { border-color: #5A4D02; }
 *:link, *:visited, button:link, button:visited { color: #3F3BB6; }
 label.dim-label, .dim-label { color: #5B5752; }
 *:disabled { color: #5B5752; }
