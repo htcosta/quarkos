@@ -1,78 +1,120 @@
 ---
-title: "Operational procedures"
-description: "The commands to build the image and the installer, run the checks, change a package or a setting, and regenerate the generated files."
-sidebar:
-  order: 2
+title: "Procedures"
+description: "The commands to build the image and the installer, run the checks, regenerate files, change a setting and cut a release."
 ---
 
-Everything here is run from the root of the repository. The tools it needs (shellcheck, Go) are pinned in `mise.toml`: `mise install`. Building needs podman, root access to a podman store, and a lot of disk (the layers, the Go cache, the previous image).
+Everything here runs from the root of the repository. The tools it needs are pinned in `mise.toml` and installed with `mise install`. Building an image needs podman and a lot of disk. [Building the image](/build/building/) explains what the build does.
 
 ## Build the image
 
+The image build copies `tools-out/`, so fetch the tools first, then build:
+
 ```bash
-v=dev-$(git rev-parse --short=8 HEAD)      # the version of a local build; the pipeline's releases are YYYYMMDD.N
-sudo podman build --no-cache --build-arg IMAGE_VERSION=$v -t localhost/quarkos:dev -f Containerfile .      # or: mise run build
+mise run ci:tools
+mise run build
 ```
 
-The build runs `build_files/build.sh` once and ends with `quarkos-audit --static`, which fails the build when a promised setting is missing, and `bootc container lint`. A failed audit prints the failing lines (`FAIL`) in the build log.
+`mise run build` is `podman build --pull=newer` with `IMAGE_VERSION=dev-<commit>`, and it tags the result `localhost/quarkos:dev`. For a build in the root podman store, which `bootc` needs for a virtual machine test ([Testing](/build/testing/)):
 
-Export the result as an archive named with its version, and keep a checksum next to it:
+```bash
+v=dev-$(git rev-parse --short=8 HEAD)
+sudo podman build --no-cache --build-arg IMAGE_VERSION=$v -t localhost/quarkos:dev -f Containerfile .
+```
+
+The build ends with `quarkos-audit --static` and `bootc container lint`. A failed audit prints its `FAIL` lines in the build log.
+
+Export the image as an archive named with its version, with a checksum next to it. Keep archives outside the repository:
 
 ```bash
 sudo podman save --format oci-archive -o quarkos-$v.oci.tar localhost/quarkos:dev
 sha256sum quarkos-$v.oci.tar > quarkos-$v.oci.tar.sha256
 ```
 
-Keep archives outside the repository.
-
 ## Build the installer ISO
 
 ```bash
-OUTDIR=/path/to/output installer/build-iso.sh /path/to/quarkos-<version>.oci.tar     # or: mise run installer-iso -- <archive>
+mise run installer-iso -- /path/to/quarkos-<version>.oci.tar
 ```
 
-It builds the installer program, the live environment and the ISO, with the image archive unpacked on the medium. `WORK` is the scratch folder (default `/var/tmp/quarkos-isowork`) and `OUTDIR` where the ISO is written (default the current folder). The ISO is named `quarkos-installer-<version>.iso`, after the archive it carries. It boots on UEFI with Secure Boot (Fedora's signed shim and GRUB) and can be written to a stick with `dd`.
+The script `installer/build-iso.sh` builds the installer program with Go, the live environment and the ISO, and carries the image archive unpacked on the medium. It runs podman through `sudo`, and needs `sudo` without a password prompt. `OUTDIR` is where the ISO is written (default: the current folder), `WORK` the scratch folder (default `/var/tmp/quarkos-isowork`) and `PODMAN` the podman command. The ISO is named `quarkos-installer-<version>.iso`, after the archive, with a `.sha256` file beside it. It boots on UEFI with Secure Boot and can be written to a stick with `dd`. [The installer](/build/installer/) describes the contents.
 
-## Verify
+## Check
 
-1. The build's own audit (above) must end with 0 FAIL.
-2. Install the ISO in a virtual machine and run `run0 quarkos-audit` on the installed system: 0 FAIL. [Testing in a virtual machine](/build/testing/) has the rig.
-3. Walk the changed feature on screen. A unit test is not enough: running the real program found bugs that every unit test missed.
+| Command | What it does |
+|---|---|
+| `mise run verify` | the quick pipeline stages (lint, secrets, sast, deps, test-go, test-scripts, docs, tools), each in the pipeline's Wolfi container on a clean checkout |
+| `mise run verify:image` | builds the image from a clean checkout, then scans it (syft, grype, grant); about 15 minutes |
+| `mise run ci:<stage>` | one stage with this machine's tools, without the container (`lint`, `secrets`, `sast`, `deps`, `test-go`, `test-scripts`, `tools`, `docs`) |
+| `ci/local.sh <stage>` | one stage in the pipeline's container |
+| `mise run control-test` | gofmt, vet and unit tests of `quarkos-control` |
+| `mise run control-walk` | drives `quarkos-control` in a private tmux server against fake `nmcli`, `bluetoothctl`, `swaymsg`, `powerprofilesctl`, `wpctl` and other programs |
+| `mise run installer-test` | gofmt, vet and unit tests of the installer |
+| `mise run installer-demo` | the installer interface with fake disks and a simulated install; it touches nothing |
+| `mise run script-test` | `tests/test_scripts.sh`, the shell scripts of the image against fake programs |
+| `python3 tests/test_vpn.py`, `python3 tests/test_fetch_tools.py` | the Python tests |
+| `python3 design/earth.py` | the contrast report of the palette |
 
-[Verification](/build/verification/) says what the audit checks.
+A change is checked in three steps:
+
+1. `mise run verify`, before every push.
+2. The build's own audit ends with 0 FAIL: `mise run verify:image` does the build and the scan.
+3. Install the ISO in a virtual machine and run `run0 quarkos-audit` on the installed system, then use the changed feature on screen. A unit test is not enough. [Testing](/build/testing/) describes the loop.
+
+[Pipeline](/build/pipeline/) lists what each stage checks, and [Verification](/build/verification/) what the audit checks.
 
 ## Change something
 
 | You want to | Do this |
 |---|---|
-| Add or remove a package | edit the package lists in `build_files/build.sh`; removals run first. Add a check to the audit when the removal is a promise |
-| Add a file to the image | put it in `system_files/` at the path it has on the system; the build copies the tree onto `/` |
-| Change a hardening setting | change the file that defines it (kernel arguments in `usr/lib/bootc/kargs.d`, sysctl in `usr/lib/sysctl.d`, masked units in `usr/share/quarkos/hardening`, ...); the audit reads the same file |
-| Change a colour | edit `design/earth.py`, then `python3 design/gen-theme.py`, `python3 design/gen-gtk.py`, `python3 design/gen-sway.py`; the contrast report is `python3 design/earth.py` |
-| Change the installer | `installer/`; `mise run installer-test`, `mise run installer-demo` for the screens with fake disks |
-| Change quarkos-control | `control/`; `mise run control-test`, `mise run control-walk` |
-| Write down a decision or a test result | [Decisions, tests and open items](/decisions/deferred/) and the [log](/decisions/log/) |
+| Add or remove a package | edit the package lists in `build_files/build.sh`. Removals run first. Add an audit check when the removal is a promise |
+| Add a file to the image | put it in `system_files/` at the path it has on the system |
+| Change a hardening setting | change the file that defines it: kernel arguments in `usr/lib/bootc/kargs.d`, sysctl in `usr/lib/sysctl.d`, masked units in `usr/share/quarkos/hardening`. The audit reads the same file |
+| Change a colour | edit `design/earth.py`, then regenerate ([Generators](/design/generators/)) |
+| Add or change a command-line tool | [Command-line tools](/build/tools/) |
+| Change the installer | `installer/`; `mise run installer-test` and `mise run installer-demo` |
+| Change `quarkos-control` | `control/`; `mise run control-test` and `mise run control-walk` |
+| Change a pipeline tool | change the version in `mise.toml`, run `mise lock`, run `mise run verify`, commit both files |
+| Make a change reach installed systems | [How changes reach installed systems](/build/updates/) |
+
+## Regenerate files
+
+| Files | Command |
+|---|---|
+| theme files of the terminal tools, the boot screen, the console colours and this site | `python3 design/gen-theme.py` |
+| the GTK themes | `python3 design/gen-gtk.py` |
+| the sway, waybar, mako, lock screen and greeter colours | `python3 design/gen-sway.py` |
+| the Brave themes and policies | `python3 design/gen-brave.py` (needs the signing keys, see [Generators](/design/generators/)) |
+| the kernel module blacklist | `python3 scripts/gen-modprobe-blacklist.py <secureblue.conf>`, from secureblue's `modprobe.d/secureblue.conf` |
+| the lock file of the pipeline tools | `mise lock` |
+| the tool tree of the image and `tools.lock.json` | `mise run ci:tools` |
+
+`scripts/wrapcomments.py` wraps the comments of generated files to 100 columns. The generators call it, and it is not run by hand.
 
 ## Add a hardening item
 
-1. Give it an ID in the [inventory](/security/hardening/) with the threat, the cost and the recommendation.
-2. If it is not certain, put it in "Held back until it is tested" with the test that decides it. It stays out of the image.
-3. Run the test in a virtual machine (or on hardware, marked as such). Record the result in the [test record](/decisions/test-record/).
-4. Put it in the image and add the audit check in the same change.
-5. Move its row to "In the image".
+1. Give it an entry in the inventory ([Hardening](/security/hardening/)) with the threat, the cost and the decision.
+2. If it is not certain, test it in a virtual machine first. It stays out of the image until the test passes.
+3. Put it in the image, in the file that defines it, and add its audit check in the same change.
+4. Record the decision in [Decisions](/decisions/).
 
 ## Update the base
 
-The image starts from `quay.io/fedora/fedora-bootc:45`. A new base is pulled with `podman build --pull=newer`. After a base update, read the build log for removed or renamed packages, run the whole verification above, and check that the initramfs checks of `build.sh` still pass.
+The image builds on `quay.io/fedora/fedora-bootc:45`. A newer Fedora release is announced by an issue from the `base-watch` workflow. To move: change the number in the `FROM` line of the `Containerfile`, run `mise run verify:image`, read the build log for removed or renamed packages, check that the initramfs checks of `build.sh` still pass, and install the result in a virtual machine.
+
+## Cut a release
+
+```bash
+mise run release              # shows the next version and what it contains
+mise run release -- --push    # cuts the tag YYYYMMDD.N on main and pushes it
+```
+
+[Pipeline](/build/pipeline/) describes what the tag starts.
 
 ## Build the documentation
 
 ```bash
-cd docs && pnpm install --frozen-lockfile && pnpm build      # or: mise run docs-build
+mise run docs-dev      # live reload
+mise run docs-build    # the static site in docs/dist
 ```
 
-The site is static (`docs/dist`). It is not part of the image. `docs/quarkos-docs.service` is an example unit for serving it on a development machine.
-
-## What is not set up yet
-
-There is no registry and no signing key, so installed systems have nothing to follow with `bootc upgrade` until an image is published. Image signing and verification are on the list of open projects in [Decisions, tests and open items](/decisions/deferred/).
+The site is not part of the image. `docs/quarkos-docs.service` is an example unit for serving `docs/dist` on a development machine.

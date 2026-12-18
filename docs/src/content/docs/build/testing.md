@@ -1,40 +1,60 @@
 ---
-title: "Testing in a virtual machine"
-description: "The bootrig: boot an image under QEMU/KVM, look at it, run the audit."
-sidebar:
-  order: 20
+title: "Testing"
+description: "The test suites, what each covers, and how to test a built image in a virtual machine."
 ---
 
-Plymouth, the greeter, the boot console and SELinux in enforcing mode cannot be judged in a container. The **bootrig** boots a built image under QEMU/KVM with OVMF (UEFI, with or without Secure Boot, the Microsoft keys enrolled as on a laptop) and, when asked, a software TPM 2.0 (`swtpm`), takes
-screenshots, types into the guest and runs commands over a serial console.
+Tests have three jobs: pin the behaviour of the programs the image ships, show that the image does what it promises, and show that it boots and works. The first two run in the pipeline. The third needs a virtual machine.
 
-## The loop
+## Test suites
 
-1. Load the image into the **root** podman store (bootc needs it under `/var/lib/containers`).
-2. Install it to a sparse disk image with `bootc install to-disk --via-loopback`.
-3. Add a test user to the deployment (the image has no sshd).
-4. Boot the disk. A monitor socket takes screenshots and key presses; a serial socket runs commands as root in the guest.
-5. Run `quarkos-audit` in the guest and read the journal for denials and failures.
+| Suite | Run with | What it covers |
+|---|---|---|
+| Go unit tests | `mise run control-test`, `mise run installer-test` | `quarkos-control` (`control/`) and the installer (`installer/`): gofmt, `go vet` and `go test`. The pipeline runs the `test-go` stage |
+| Script tests | `mise run script-test` (`tests/test_scripts.sh`) | the shell programs of the image against fake programs and fake folders, without touching the machine: `quarkos-idle`, the dim and undim steps, `quarkos-os-status`, `quarkos-update-notify`, `quarkos-osd`, `quarkos-battery-notify`, `quarkos-health-notify`, `quarkos-wifi-notify` and `quarkos-motd` |
+| Python tests | `python3 tests/test_vpn.py`, `python3 tests/test_fetch_tools.py` | `quarkos-vpn` against fake client programs, and `build_files/fetch-tools.py`: what it must refuse and how it lays files out |
+| Walk of the control center | `mise run control-walk` | `quarkos-control` in a private tmux server against fake `nmcli`, `bluetoothctl`, `swaymsg`, `powerprofilesctl` and `wpctl` (`control/testdata`), printing the screen after each step |
+| Installer demo | `mise run installer-demo` | the installer interface with fake disks and a simulated install |
+| Image audit | `quarkos-audit --static` at the end of the build and on the pushed image, `quarkos-audit` on a running system | every promised setting ([Verification](/build/verification/)) |
 
-The installer ISO is tested the same way: an empty disk, the ISO attached as a USB stick, Secure Boot firmware with the Microsoft keys enrolled (as on a laptop), and the installer driven through the monitor socket with key presses and screenshots: [The installer](/build/installer/). The installed disk is then booted and logged into.
+The pipeline's `test-scripts` stage runs `tests/test_scripts.sh` and both Python tests. Every file in `tests/` starts with `test_`, and a test of a new program is a new `test_*` file that the stage starts. Go tests sit next to their code (`*_test.go`). [Pipeline](/build/pipeline/) lists the stages.
 
-## What the rig can and cannot show
+The installer's tests cover its answer rules, the disk parsing, every generated file, the order of the commands of a whole install with a recording runner, that no secret reaches the log or a command line, that a failed step unmounts and closes what it opened, that the installer refuses its own medium, and the whole interface driven by key presses against a fake backend.
 
-It can show: boot, greeter, sway, SELinux denials, services, the audit, the installer flow, a USB device being blocked and allowed, Secure Boot on and off, and the disk unlock by the TPM (a changed Secure Boot state is made by booting with firmware variables that hold no keys). The software TPM keeps its state between boots, so a key sealed in the live installer is opened by the installed system on the same virtual machine.
+A test of a bug is checked by putting the fault back: the test must fail.
 
-It cannot show: real Wi-Fi and Bluetooth, a camera and microphone call, a hardware TPM and a vendor's firmware, Thunderbolt docks, suspend and resume, and the performance of the real CPU. Everything that depends on those is on the
-laptop list in [Decisions, tests and open items](/decisions/deferred/).
+## Run the real thing
 
-## A rule that came from experience
+Unit tests are not enough. Running the real binary finds bugs that fake programs hide, and a change to a program or to a screen is finished when it has been used on screen. Anything that cannot be checked in a container is tested in a virtual machine first.
 
-Unit tests are not enough. Running the real binary in the rig found bugs that all unit tests missed. Risky or unverifiable changes are written down with the exact test, run in the rig or on the laptop,
-and only then move into the image.
+## Testing an image in a virtual machine
 
-## Script tests
+Plymouth, the greeter, the boot console and SELinux in enforcing mode cannot be judged in a container. The image carries QEMU/KVM, OVMF and `swtpm`, so a built image can be booted on a quarkos machine.
 
-`mise run script-test` (`tests/test_scripts.sh`) runs the shell scripts of the image against fake programs and fake folders, without touching the machine: `quarkos-idle` (the arguments swayidle gets, on
-mains power and on battery, and the dim and undim steps), `quarkos-os-status` (check, stage, metered connection, `stage=off`, a failed download or check) and `quarkos-update-notify` (one
-notification per staged image). The Go tools have their own tests: `mise run control-test` and `mise run installer-test`.
+1. Load the image into the root podman store. `bootc` needs it under `/var/lib/containers`:
 
-These tests exist because real hardware found two faults that every earlier check had passed: swayidle refused its arguments when an option came after a timeout, and a bash redirection inside
-`$(< file)` made the charger state always empty, so a laptop never used its mains settings. A test for each was added; each was checked to fail when the fault is put back.
+   ```bash
+   sudo podman build --build-arg IMAGE_VERSION=dev-test -t localhost/quarkos:dev -f Containerfile .
+   ```
+
+2. Install it to a sparse disk image with `bootc install to-disk --via-loopback`, run inside the image:
+
+   ```bash
+   truncate -s 40G disk.img
+   sudo podman run --rm --privileged --pid=host --security-opt label=disable \
+     -v /dev:/dev -v /var/lib/containers:/var/lib/containers -v "$PWD":/data \
+     localhost/quarkos:dev bootc install to-disk --via-loopback /data/disk.img
+   ```
+
+3. Add a test user to the deployment. The image has no sshd, so a way in has to be put on the disk.
+4. Boot the disk with `qemu-system-x86_64 -enable-kvm` and OVMF firmware. A monitor socket takes screenshots and key presses, and a serial console runs commands as root in the guest. Add `swtpm` for a TPM 2.0.
+5. Run `run0 quarkos-audit` in the guest and read the journal for denials and failures.
+
+The installer ISO is tested the same way: an empty disk, the ISO attached as a USB stick, Secure Boot firmware with the Microsoft keys enrolled, and the installer driven through the monitor socket. Then the installed disk is booted and logged into ([The installer](/build/installer/)).
+
+### What a virtual machine shows
+
+Boot, the greeter, sway, SELinux denials, services, the audit, the installer flow, a USB device being blocked and allowed, Secure Boot on and off, and the disk unlock by the TPM. A changed Secure Boot state is made by booting with firmware variables that hold no keys. The software TPM keeps its state between boots, so a key sealed in the live installer is opened by the installed system on the same virtual machine.
+
+### What it does not show
+
+Real Wi-Fi and Bluetooth, camera and microphone calls, a hardware TPM and a vendor's firmware, Thunderbolt docks, suspend and resume, and the performance of a real CPU. A change that depends on these is checked on a machine with that hardware before it is relied on.

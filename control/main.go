@@ -112,10 +112,10 @@ func openUI(section string) {
 	}
 }
 
-const usage = `quarkos-control (qctl): the control center of this laptop in one terminal interface
+const usage = `quarkos-control (qctl): the control center of the machine in one terminal interface
 
-  quarkos-control [section]            open it, on that section (dashboard wifi bluetooth network firewall sound displays power
-                                       security selinux logs hardware updates backup)
+  quarkos-control [section]            open it, on that section (dashboard wifi bluetooth network firewall traffic sound displays
+                                       power security selinux logs hardware updates backup trash)
   quarkos-control session              the session menu: lock, log out, suspend, restart, shut down
   quarkos-control apply                restore the remembered power profile and sound devices
   quarkos-control backup run JOB       run a backup job now (the timer runs the same command)

@@ -1,35 +1,46 @@
 ---
 title: "Commands"
-description: "Reference for the quarkos-* commands that ship in the image."
-sidebar:
-  order: 20
+description: "Reference for the quarkos-* commands in the image, and administration without sudo."
 ---
 
-These are the commands quarkos adds to Fedora's own. Each is the one tool for its job (see [How quarkos decides](/start/what-is-quarkos/)); for everything else the standard tools are there. Everything here is a script or program in `/usr/bin`, written to be read: each one starts with a comment that says what it does.
+These are the commands quarkos adds to Fedora's own. Each is the one tool for its job (see [What is quarkos](/start/what-is-quarkos/)); for everything else the standard tools are there. Every command is a script or program in `/usr/bin`, written to be read: each starts with a comment that says what it does.
 
 | Command | What it does |
 |---|---|
-| [`quarkos-control`](/use/control/) `[section]` (short: `qctl`) | terminal interface for the whole machine: network, firewall, traffic, power, security, logs, updates, backup and more. `quarkos-control backup run JOB` runs a backup job (the timer runs the same). `quarkos-control apply` puts back the power profile and sound devices it remembers (run at login). `quarkos-control dump <area>` prints what the backend sees, for debugging. |
-| [`quarkos-theme-switch`](/use/look/) | toggles dark and light for GTK, kitty, Helix, btop, Atuin, Yazi, the bar, notifications and wallpaper, and asks for the administrator password to switch Brave's theme (`--brave` repeats just that step). `--init` makes the per-user parts match the current scheme (run at login). `--update-themes [--dry-run]` copies the theme files of the image from `/etc/skel` over your copies. |
-| `quarkos-screenshot area\|screen\|window` | saves a PNG to `~/downloads/screenshots`, copies it to the clipboard and notifies: `area` lets you drag a rectangle (Print), `screen` is the whole screen (Shift+Print), `window` is the focused window (Super+Print). |
-| `quarkos-home [status\|apply]` | brings an **existing** home folder to the quarkos layout, see [Home folder layout](/use/files/). A new account already has it. |
-| `quarkos-mise lock [--bump]`, `audit [DIR]`, `policy` | the gate between your mise tool list and its lock file, see [mise tools and provenance](/security/developer-tools/). |
-| `quarkos-dns [strict\|opportunistic\|off]` | shows or changes how names are resolved: DNS over TLS (default), TLS when possible, or the network's own DNS (for a captive portal). Changes need `run0`. |
-| `quarkos-audit [--static]` | read-only check that the hardening is in effect. Runs inside the image build too (`--static`), and on the running system. |
-| `quarkos-motd` | the status box of a new shell (see [Updates](/use/updates/)), fed by `quarkos-motd-gather` (a user timer) and `quarkos-os-status` (a root timer that asks bootc whether a newer image exists). |
-| `quarkos-etc-drift [status\|accept]` | the files of `/etc` that changed since the install, and the ones in places that matter; `run0 quarkos-etc-drift accept` takes the present state as the new baseline. See [Changes in /etc](/security/etc-drift/). |
-| `quarkos-tpm` | how the disk unlocks and how to change it: `quarkos-tpm status`, `enroll [--pin]`, `remove` (administrator password). See [Disk unlock](/security/disk-unlock/). |
-| `quarkos-wallpaper` | the one wallpaper of the desktop, the lock screen and the login screen: `quarkos-wallpaper list`, `current`, `set NAME` (administrator password: it is one setting for the machine). Two links in `/etc/quarkos/background` (dark and light) are all that sway, gtklock and the greeter read. |
-| `trash-it` | what `rm` is in zsh: moves to `~/.trash` (`/root/.trash` for root) instead of deleting. `--list`, `--restore NAME`, `--purge NAME`, `--empty`, `--size`. `\rm` is the real one. See [The trash](/use/files/). |
-| `quarkos-lock` | locks the screen: gtklock with one square card (user name, password field, time and date) over the wallpaper, in the colours of the current theme (Super+Ctrl+l, `quarkos-idle`, before suspend). |
-| `quarkos-idle` | the session's idle handling: lock after 5 minutes and before suspend, display off after 10 minutes on real hardware. |
-| `quarkos-sway-scale` | picks a starting scale for the panel at login from its pixel width. |
-| `quarkos-setup` | machine-state fixes an image cannot carry, safe to repeat; runs at every boot. |
-| `quarkos-vpn status [--json]` | says in words what the bar's two VPN entries (NB for NetBird, TG for Twingate) show: connected, connecting, needs login, not connected, or service not running. |
+| [`quarkos-control`](/use/control/) `[section]` (short: `qctl`) | the terminal interface for the whole machine. `quarkos-control session` opens the session menu. `quarkos-control apply` puts back the power profile and sound devices it remembers (run at login). `quarkos-control backup run JOB` runs a backup job (the timer runs the same). `quarkos-control dump wifi\|bluetooth\|screens\|power\|sound\|state\|logs` prints what the backend sees as JSON, for debugging |
+| [`quarkos-theme-switch`](/use/look/) | toggles dark and light for GTK, sway, waybar, mako, the lock screen, kitty, Helix, btop, Atuin, Yazi, sofka and the wallpaper, and asks for the administrator password to switch Brave's theme (`--brave` repeats just that step). `--init` makes the per-user parts match the current scheme (run at login). `--update-themes [--dry-run]` copies the theme files of the image from `/etc/skel` over your copies |
+| [`quarkos-wallpaper`](/use/look/) | `list`, `current`, `set NAME`: the one wallpaper of the desktop, the lock screen and the login screen (`set` asks for the administrator password) |
+| `quarkos-screenshot area\|screen\|window` | saves a PNG to `~/downloads/screenshots`, copies it to the clipboard and notifies: `area` lets you drag a rectangle (Print), `screen` is the whole screen (Shift+Print), `window` is the focused window (Super+Print) |
+| `quarkos-osd` | the volume, microphone and brightness keys, with a notification that shows the result: `volume up\|down\|mute`, `mic mute`, `brightness up\|down` |
+| `quarkos-lock` | locks the screen: gtklock with one square card (user name, password field, time and date) over the wallpaper, in the colours of the current theme (Super+Ctrl+l, `quarkos-idle`, before suspend) |
+| `quarkos-idle` | the session's idle handling: dim after 30 seconds on battery, lock after 5 minutes and before suspend, display off after 10 minutes. The times are set in the Power section of quarkos-control |
+| `quarkos-sway-scale` | picks a starting scale for the panel at login from its pixel width (2 for 2800 px or more, 1.5 for 2000 px or more) |
+| [`quarkos-home`](/use/files/) `[status\|apply]` | brings an **existing** home folder to the quarkos layout. A new account already has it |
+| [`trash-it`](/use/files/) | what `rm` is in zsh: moves to `~/.trash` (`/root/.trash` for root) instead of deleting. `--list`, `--restore NAME`, `--purge NAME`, `--empty`, `--size`. `\rm` is the real one |
+| `quarkos-mise lock [--bump]`, `audit [DIR]`, `policy` | the gate between your mise tool list and its lock file, see [mise tools and provenance](/security/developer-tools/) |
+| `quarkos-dns [strict\|opportunistic\|off]` | shows or changes how names are resolved: DNS over TLS (strict, the default), TLS when possible, or the network's own DNS (for a captive portal). Changes need `run0` |
+| `quarkos-tpm` | how the disk unlocks and how to change it: `status`, `enroll [--pin]`, `remove` (asks for the administrator password). See [Disk unlock](/security/disk-unlock/) |
+| `quarkos-audit [--static]` | read-only check that the hardening is in effect. It runs in the image build too (`--static`) and on the running system |
+| [`quarkos-etc-drift`](/security/etc-drift/) `[status\|accept]` | the files of `/etc` that changed since the install, and the ones in places that matter; `run0 quarkos-etc-drift accept` takes the present state as the new baseline |
+| `quarkos-motd` | the status box of a new shell (see [Updates](/use/updates/)), fed by `quarkos-motd-gather` (a user timer) and `quarkos-os-status` (a root timer that asks bootc whether a newer image exists) |
+| `quarkos-vpn status [--json]` | says in words what the bar's two VPN entries (NB for NetBird, TG for Twingate) show: connected, connecting, needs login, not connected, or service not running |
+
+## Shell aliases
+
+In zsh these aliases come from `/etc/quarkos/zsh-aliases.zsh`; put your own in `~/.config/zsh/aliases.zsh`, which is read after it.
+
+| Alias | Is |
+|---|---|
+| `rm` | `trash-it`; `\rm` is the real one |
+| `sudo`, `run0` | `run0 --background=` (run0 without the red terminal background) |
+| `ls`, `ll` | `eza --group-directories-first -l`; `lsa` adds hidden files |
+| `mv`, `ln`, `mkdir` | `mv -iv`, `ln -ivs`, `mkdir -p` |
+| `k`, `kns` | `kubectl`, and `kubectl config set-context --current --namespace` |
+| `gta` `gtc` `gto` `gtl` `gtd` | git add, commit, push origin, log, diff |
 
 ## Administration without sudo
 
-`sudo`, `su`, `pkexec`, `chsh` and `chfn` are removed. Use `run0`, which asks for your password in the terminal. In zsh, `sudo` is an alias for `run0`.
+`sudo`, `su`, `pkexec`, `chsh` and `chfn` are removed. Use `run0`, which asks for your password in the terminal. In zsh, `sudo` is an alias for `run0`. `passwd` is not setuid either, so changing a password is `run0 passwd <user>`.
 
 ```bash
 run0 quarkos-dns off        # captive portal: use the network's DNS for a while
@@ -38,7 +49,7 @@ run0 bootc upgrade          # fetch the next OS image
 
 ## USB devices
 
-[USBGuard](/security/usbguard/) blocks a device that is neither storage nor present at the first start. A notification names the command:
+[USBGuard](/security/usbguard/) blocks a new USB device unless it is built in, mass storage, or was connected at the first start. A notification names the command:
 
 ```bash
 usbguard list-devices -b          # what is blocked

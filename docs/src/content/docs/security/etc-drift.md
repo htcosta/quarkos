@@ -1,14 +1,12 @@
 ---
 title: "Changes in /etc"
 description: "quarkos-etc-drift: which files of /etc differ from the image since the install, and which of them sit in places that matter."
-sidebar:
-  order: 28
 ---
 
 The system image is read-only, and `/etc` is the one place where a program, or you, can change how the machine behaves. `quarkos-etc-drift` tells you what changed there.
 
 ```bash
-quarkos-etc-drift            # the files that changed since the baseline; * marks the ones in places that matter
+quarkos-etc-drift               # the files that changed since the baseline; * marks the ones in places that matter
 run0 quarkos-etc-drift accept   # take the present state as the new baseline
 ```
 
@@ -17,8 +15,8 @@ In `quarkos-control` the Security section shows the same: a row "/etc" in the li
 ## How it works
 
 - `ostree admin config-diff` lists the files of `/etc` that differ from the image's own defaults. Every machine has some: the host name, the keyboard, the network profiles and the account, written by the installer.
-- A daily timer (`quarkos-etc-drift.timer`, a few minutes after each start) records that list with a hash of each file. The first scan after the install is the **baseline**; later scans report only what differs from it, by content and not by date.
-- "Places that matter" are PAM, sudo and polkit, systemd units, `ld.so` and `profile.d`, kernel module and sysctl settings, SELinux, USBGuard, the crypto policy, container policy, the firewall, dracut, the account files and the browser policy folder: where a hidden change would decide how the machine behaves.
+- A timer (`quarkos-etc-drift.timer`) scans 4 minutes after each start and then daily. It records the list with a SHA-256 hash of each file. The first scan after the install is the **baseline**; later scans report only what differs from it, by content and not by date.
+- "Places that matter" are PAM and `security/`, ssh, sudoers and polkit, systemd units, `ld.so` and `profile.d`, cron, kernel module and sysctl settings, SELinux, USBGuard, the crypto policy, container policy, the firewall, dracut, NetworkManager's `conf.d`, `environment`, the account files (`passwd`, `shadow`, `group`, `gshadow`), `fstab`, `crypttab`, `ostree`, `shells` and the browser policy folder: where a hidden change would decide how the machine behaves.
 - The status box shows a row: quiet when nothing changed, yellow for a change, red (and the box turns "attention") for a change in a place that matters.
 
 ## What it is, and is not

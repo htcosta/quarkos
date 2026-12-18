@@ -1,11 +1,11 @@
 # The live environment the installer runs in: a small Fedora root with only what installing needs.
-# iso/build-live-iso.sh turns it into the ISO's squashfs.
+# installer/build-iso.sh turns it into the ISO's squashfs.
 # Not the quarkos image: that is carried on the medium as the payload (an OCI directory) and
 # installed with bootc. This one never reaches the disk.
 FROM quay.io/fedora/fedora:45
 RUN dnf -y install --setopt=install_weak_deps=False --setopt=tsflags=nodocs \
     # the kernel and what boots it (the ISO's initramfs is built from these by
-    # iso/build-live-iso.sh)
+    # installer/build-iso.sh)
     kernel-core kernel-modules-core kernel-modules dracut dracut-live systemd systemd-udev \
     # Wi-Fi and wired network, with the firmware the same ThinkPads need (same set as the quarkos
     # image)

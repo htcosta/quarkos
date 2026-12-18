@@ -4,8 +4,8 @@
 // Nerd Font in the font stack draws it).
 // Right side: one entry per VPN client of the image (quarkos-vpn: NB for NetBird, TG for Twingate),
 // a button like the battery, the text in the colour of its state. Volume, network and Bluetooth
-// widgets are left out on purpose for now (Super+n opens nmtui; volume and brightness keys work).
-// Colors come from the generated waybar.css.
+// widgets are left out on purpose: the control center has them, and the volume and brightness keys
+// work. Colors come from the generated waybar.css.
 {
     "layer": "top",
     "position": "top",

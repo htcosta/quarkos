@@ -1,12 +1,9 @@
 ---
 title: "Key bindings"
-description: "The sway key bindings of quarkos, grouped by what they do."
-sidebar:
-  order: 10
+description: "The sway and kitty key bindings of quarkos, grouped by what they do."
 ---
 
-quarkos ships one set of key bindings, grouped below by what they do. `Super` is the Windows key. The bindings are the ones known from GNOME, and **Alt is left alone on purpose**: kitty uses `Alt+h/j/k/l`, `Alt+=`, `Alt+-`, `Alt+Space` and `Alt+1..9` for panes and tabs. Inside kitty these take the place of the shell's own Alt keys with the same name (zsh's `Alt+.` or `Alt+,`, which insert the last argument of the previous command, and `Alt+1..9`, a numeric argument), so the shell versions are not reachable there; `Ctrl+B` is not affected.
-The configuration is `/etc/sway/config`; a `~/.config/sway/config` of your own replaces it entirely (copy the system file there to start from it).
+`Super` is the Windows key. The sway bindings are in `/etc/sway/config`. **Alt is left alone by sway on purpose**: kitty uses it for panes and tabs (see [kitty](#kitty)). A `~/.config/sway/config` of your own replaces the system file entirely, so copy it there to start from it. Extra settings that should keep the system file go in `~/.config/sway/config.d/*.conf`, which is read last.
 
 ## Apps
 
@@ -15,10 +12,10 @@ The configuration is `/etc/sway/config`; a `~/.config/sway/config` of your own r
 | <kbd>Super</kbd> <kbd>Space</kbd> | terminal (kitty) |
 | <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Return</kbd> | the default terminal through `xdg-terminal-exec` |
 | <kbd>Super</kbd> <kbd>Return</kbd> | browser (Brave Origin); there is no program launcher |
-| <kbd>Super</kbd> <kbd>n</kbd> | [quarkos-control](/use/control/): the control center of the machine, 15 sections |
+| <kbd>Super</kbd> <kbd>n</kbd> | [quarkos-control](/use/control/): the control center of the machine, 16 sections |
 | <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>t</kbd> | [switch between dark and light](/use/look/) |
 | <kbd>Super</kbd> <kbd>Ctrl</kbd> <kbd>l</kbd> | lock the screen |
-| <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>l</kbd> | the **session menu**: lock, log out, suspend, restart, shut down (see [below](#the-session-menu)) |
+| <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>l</kbd> | the [session menu](#the-session-menu): lock, log out, suspend, restart, shut down |
 | <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>c</kbd> | reload the sway configuration |
 
 ## Windows
@@ -40,7 +37,7 @@ The configuration is `/etc/sway/config`; a `~/.config/sway/config` of your own r
 
 | Keys | Action |
 |---|---|
-| <kbd>Super</kbd> <kbd>1</kbd> to <kbd>9</kbd> | go to workspace. **with an external screen it is the main one: 1 to 5 are on it and 6 to 9 on the laptop panel**, wherever the focus is; with no external screen the laptop has 1 to 9, and 1 to 5 move to the external screen when it is plugged in and come back when it is unplugged |
+| <kbd>Super</kbd> <kbd>1</kbd> to <kbd>9</kbd> | go to workspace. With an external screen it is the main one: 1 to 5 are on it and 6 to 9 on the laptop panel, wherever the focus is. With no external screen the laptop panel has 1 to 9, and 1 to 5 move to the external screen when it is plugged in and come back when it is unplugged |
 | <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>1</kbd> to <kbd>9</kbd> | move the window to workspace |
 | <kbd>Super</kbd> <kbd>[</kbd> / <kbd>]</kbd> | previous / next workspace |
 | <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>[</kbd> / <kbd>]</kbd> | move the window to the previous / next workspace |
@@ -57,7 +54,7 @@ Screenshots go to `~/downloads/screenshots` and onto the clipboard, with a notif
 | <kbd>Super</kbd> <kbd>Print</kbd> | a window |
 | volume, mute, microphone mute, brightness keys | work while the screen is locked, and each shows its result in a [notification](/use/notifications/) |
 
-The screen locks after 5 minutes and before suspend. On real hardware the display also switches off after 10 minutes; in a virtual machine it never does.
+The screen locks after 5 minutes and before suspend, and the display switches off after 10 minutes (on a virtual machine it never does). On battery the screen dims after 30 seconds. All the times are yours to change in the Power section of [quarkos-control](/use/control/#power-when-to-turn-things-off).
 
 ## The session menu
 
@@ -71,10 +68,26 @@ The screen locks after 5 minutes and before suspend. On real hardware the displa
 | <kbd>r</kbd> | Restart | installs a downloaded update, if there is one |
 | <kbd>p</kbd> | Shut down | powers off |
 
-Everything except Lock asks once more: the line says "Enter again to confirm", and <kbd>Enter</kbd> or the same letter again does it. <kbd>Esc</kbd> or any other key cancels. It is the same window as
-`quarkos-control session`, so logging out is <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>l</kbd>, <kbd>o</kbd>, <kbd>o</kbd>.
+Everything except Lock asks once more: the line says "Enter again to confirm", and <kbd>Enter</kbd> or the same letter again does it. <kbd>Esc</kbd> or any other key cancels. It is the same window as `quarkos-control session`, so logging out is <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>l</kbd>, <kbd>o</kbd>, <kbd>o</kbd>.
+
+## kitty
+
+kitty has its own panes and tabs on the Alt keys, so there is no tmux. Inside kitty these take the place of the shell's own Alt keys with the same name (zsh's `Alt+.` and `Alt+,`, which insert the last argument of the previous command, and `Alt+1` to `Alt+9`, a numeric argument).
+
+| Keys | Action |
+|---|---|
+| <kbd>Alt</kbd> <kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd> | focus the pane to the left, below, above, right |
+| <kbd>Alt</kbd> <kbd>=</kbd> / <kbd>Alt</kbd> <kbd>-</kbd> | new pane side by side / stacked, in the current directory |
+| <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd> | resize the pane |
+| <kbd>Alt</kbd> <kbd>Space</kbd> | new tab in the current directory |
+| <kbd>Alt</kbd> <kbd>.</kbd> / <kbd>Alt</kbd> <kbd>,</kbd> | next / previous tab |
+| <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>.</kbd> / <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>,</kbd> | move the tab forward / backward |
+| <kbd>Alt</kbd> <kbd>1</kbd> to <kbd>9</kbd> | go to tab |
+| <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>r</kbd> or <kbd>Ctrl</kbd> <kbd>b</kbd> then <kbd>r</kbd> | rename the tab |
+| <kbd>Alt</kbd> <kbd>/</kbd> | the scrollback in a pager (search with <kbd>/</kbd>, quit with <kbd>q</kbd>) |
+| <kbd>Ctrl</kbd> <kbd>b</kbd> then <kbd>Shift</kbd> <kbd>s</kbd> | type into every pane of the tab at once |
+| <kbd>F12</kbd> | pass every key to the program inside (a remote kitty or tmux) until <kbd>F12</kbd> again |
 
 ## Touchpad
 
-Tap to click, two-finger scroll in the **traditional direction** (move the fingers down to scroll down: the page follows the fingers like a scroll wheel, not like a phone), and the left and right buttons pressed together make a middle click. For the other direction, change
-`natural_scroll disabled` to `enabled` in the `input type:touchpad` block of your own `~/.config/sway/config`.
+Tap to click, two-finger scroll in the **traditional direction** (move the fingers down to scroll down, like a scroll wheel, not like a phone), and the left and right buttons pressed together make a middle click. For the other direction, put `natural_scroll enabled` in an `input type:touchpad` block of a file in `~/.config/sway/config.d/`.

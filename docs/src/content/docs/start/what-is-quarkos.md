@@ -1,29 +1,92 @@
 ---
 title: "What is quarkos"
-description: "A small, hardened sway workstation on Fedora bootc: one tool for each job, the whole system built as one image."
-sidebar:
-  order: 10
+description: "A hardened sway workstation on Fedora bootc: one tool for each job, the whole system built as one image."
 ---
 
-quarkos is a workstation operating system. It is a **bootc image**: the whole system, from the kernel to the theme of the terminal, is built from one repository into one container image, installed onto the disk and updated as a unit. There is no package manager on the running system, and nothing to repeat by hand after an install.
+quarkos is a personal workstation operating system. It is a **bootc image**: the whole system, from the kernel to the theme of the terminal, is built from one repository into one container image, installed onto the disk and updated as a unit. There is no package manager on the running system and nothing to repeat by hand after an install.
 
-It is small and it is opinionated. It starts from `quay.io/fedora/fedora-bootc:45` (about 540 packages), removes what a workstation does not need, and ends at about 770 packages: the sway desktop, a browser, a terminal and the hardware support a laptop requires. For each job there is one tool, chosen for you: [How quarkos decides](/start/what-is-quarkos/) lists them all.
+It starts from `quay.io/fedora/fedora-bootc:45`, removes what a workstation does not need and adds a small sway desktop, a browser, a terminal and the hardware support a laptop or desktop requires. It is a rolling release: a version is `YYYYMMDD.N`, and machines follow the tag `stable`.
+
+## Who it is for
+
+quarkos is built for one person's workstation, a personal build with the choices already made. It does not offer five terminals, three firewalls or two ways to unlock a disk. It picks one tool for each job, configures it and removes the others, so the system is the same on every machine, small enough to read and hard to misconfigure.
+
+If you want to choose your own tools, quarkos is the wrong base. That is a fair answer.
 
 ## What you get
 
-- **A tiling desktop without a desktop environment.** [sway](https://swaywm.org) with waybar, mako and a lock screen (gtklock), started by `greetd` through a login screen of its own. The keys are in [Key bindings](/use/keys/).
-- **One look.** A warm, earth-toned palette (brown-black and paper, clay and fig accents) is carried through the login screen, the wallpaper, the terminal, the editor, the file chooser and this site. Dark and light are one switch away. The design is documented in the [Admin guide](/design/identity/).
-- **A hardened base.** An encrypted disk that unlocks with a passphrase or the TPM, kernel arguments and sysctls, a module blacklist, no setuid root helpers, nftables instead of firewalld, DNS over TLS, authenticated time, USBGuard, SELinux enforcing with policy modules of its own, and a Brave browser confined to its own SELinux domain. See [Security](/security/overview/).
-- **Developer tools that stay out of the image.** Languages and cloud tools come from [mise](/security/developer-tools/), installed per user from a lock file that records where each tool came from and how it was verified.
-- **Hardware that works.** Sound, Wi-Fi, Bluetooth, the camera, Thunderbolt and firmware updates are kept on purpose, see [Hardware](/start/install/).
+- **A tiling desktop without a desktop environment.** [sway](https://swaywm.org) with waybar, mako and a lock screen, started through a login screen of its own. Wayland only, no Xwayland. See [Key bindings](/use/keys/).
+- **One look.** One palette, carried through the boot screen, the login, the desktop, the terminal, the editor and this site, in a dark and a light theme with one switch. See [Look](/use/look/).
+- **A hardened base.** An encrypted btrfs disk (LUKS2) that unlocks with a passphrase, the TPM, or the TPM and a PIN; Secure Boot; kernel arguments and sysctls; a module blacklist; no setuid helpers; an nftables firewall; DNS over TLS; authenticated time (NTS); USBGuard; SELinux enforcing with policy modules of its own; and Brave confined in its own SELinux domain. See [Security](/security/overview/).
+- **A control center in the terminal.** `quarkos-control` (Super+n) drives Wi-Fi, Bluetooth, network, firewall, traffic, sound, displays, power, SELinux, logs, updates and backups. See [quarkos-control](/use/control/).
+- **Command-line tools included.** From Fedora: atuin, btop, eza, fd, fzf, helix, lazygit, restic, ripgrep, yq. From their developers, verified at build time: grype, betterleaks, age, starship, yazi. See [Programs](/use/programs/).
+- **VPN and passwords.** NetBird and Twingate, each with an entry in the bar, and the 1Password CLI (`op`). The VPN services are enabled and idle until you log in.
+- **Developer tools per user.** Languages and project tools come from [mise](/security/developer-tools/), installed from a lock file that records where each tool came from. The starting set is kubectl, sofka, fnox, talosctl and openbao.
+- **Its own installer.** `quarkos-install` runs from a live ISO: UEFI, encrypted btrfs, one account. See [Install](/start/install/).
+- **Updates as a unit.** `bootc` stages the next image next to the running one. The machine never reboots by itself, and the previous image stays as the rollback. See [Updates](/use/updates/).
 
-## What it is not
+## The principles
 
-- **Not a general-purpose distribution.** Every package has to earn its place, and a program that is not in the list is not in the image.
-- **Not configurable by choice.** You do not pick a different terminal, firewall or desktop; if you need to, quarkos is the wrong base.
+1. **One tool for each job.** If two programs do the same thing, one of them is not in the image. The table below is the list.
+2. **Everything is in the image.** The system is built into one image, installed as a unit and updated as a unit.
+3. **A setting has one place.** The wallpaper is one setting for the desktop, the lock screen and the login screen. The theme is one switch. The disk unlock is one command.
+4. **Secure by default, and the default is the only mode.** Disk encryption, SELinux enforcing, DNS over TLS and a firewall that drops what is not allowed are not options you turn on.
+5. **Every measure names its threat.** Each security page lists the threat, the measure and what stays open. A measure with no stated threat is not kept.
+6. **You can read it.** Every command in `/usr/bin` starts with a comment that says what it does. The generators for the themes, the build and the audit are in the repository.
 
-## Status
+## One tool for each job
 
-- quarkos is **pre-release**. The image installs and boots, and passes its own audit, in a virtual machine (QEMU/KVM, with Secure Boot firmware and a software TPM). It has also run on a ThinkPad X220, which has no Secure Boot, so Secure Boot and the TPM unlock are tested only in the virtual machine. The [hardware checklist](/decisions/deferred/) lists what still needs real machines, and reports from yours are welcome.
-- There is no image registry and no signing key yet, so an installed system has nothing to follow with `bootc upgrade` (see [Updates](/use/updates/)). Images are built from the repository, see the [Admin guide](/build/building/).
-- The documentation is in two parts: this **User guide**, and the [Admin guide](/build/building/) for people who build, verify and test the image.
+| Job | The tool | What is deliberately not there |
+|---|---|---|
+| Install | [`quarkos-install`](/start/install/), a terminal installer | Anaconda, a graphical installer, disk layouts to choose from |
+| Update the system | `bootc`: the whole image, rolled back with one command | a package manager at runtime, Flatpak, toolbox |
+| Unlock the disk | [`systemd-cryptsetup`](/security/disk-unlock/): a passphrase, the TPM and a PIN, or the TPM alone | clevis, key files on `/boot`, FIDO2 unlock |
+| Start the session | `greetd` with `quarkos-greeter` | GNOME, GDM, any other display manager |
+| Desktop | `sway` | any other compositor or desktop environment |
+| Lock the screen | `gtklock`, started by `quarkos-lock` | a second locker |
+| Bar and notifications | `waybar` and `mako` | other bars and notification daemons |
+| Start a program | the terminal, and Super+Return for the browser | a program launcher |
+| Terminal | `kitty`, with its own panes and tabs | Alacritty, GNOME Terminal, tmux |
+| Shell | `zsh` with `starship`, `atuin` and `fzf` | bash dot files in a new account |
+| Editor | `helix` | vim, Neovim, nano |
+| Files | `yazi` | a graphical file manager |
+| Delete a file | `trash-it` (`rm` is an alias for it in zsh) | a trash that only a desktop environment can see |
+| Browser | Brave Origin, confined by [SELinux](/security/selinux/) | a second browser |
+| Look | [`quarkos-theme-switch`](/use/look/): one switch for everything | per-program themes |
+| Wallpaper | [`quarkos-wallpaper`](/use/look/): one wallpaper for desktop, lock and login | a different picture on each screen |
+| Network | NetworkManager, with iwd for Wi-Fi | other network managers |
+| Firewall | `nftables` | firewalld, iptables |
+| Names | `systemd-resolved` with DNS over TLS (`quarkos-dns` changes the mode) | plain unencrypted DNS |
+| Time | `chrony` with NTS | unauthenticated time |
+| VPN | NetBird and Twingate, with a bar entry each | other VPN clients |
+| USB | USBGuard: a new device is blocked until you allow it | trusting every plugged-in device, automounting |
+| Access control | SELinux, enforcing | AppArmor, permissive mode |
+| Administration | `run0` (polkit); in zsh `sudo` is an alias for it | `sudo`, `su`, `pkexec` and the other setuid helpers |
+| Containers and VMs | `podman`; QEMU/KVM without libvirt | a second container engine |
+| Developer tools | [`mise`](/security/developer-tools/), per user, from a lock file | tools installed into the system |
+| Backup | `restic` to S3, driven from `quarkos-control` | a backup application |
+| Screenshots | `quarkos-screenshot` (grim and slurp) | a screenshot application |
+| Clipboard | the last thing you copied, nothing else | a clipboard history that records passwords |
+| Settings and monitoring | [`quarkos-control`](/use/control/) (`qctl`) | a settings application for each subsystem |
+| Check the hardening | `quarkos-audit`, run in the image build and on your machine | a checklist you follow by hand |
+| Notice a change in `/etc` | [`quarkos-etc-drift`](/security/etc-drift/), against the install-time baseline | a separate intrusion-detection database |
+
+## What is left out
+
+No sudo, no tmux, no Flatpak, no toolbox, no GNOME, no Xwayland, no program launcher, no man pages, no package manager on the running system. No mobile broadband stack (ModemManager and its libraries), no fingerprint stack, no LVM or software RAID, no Vulkan drivers and no proprietary NVIDIA driver. The reasons are on the pages of the sections they belong to.
+
+## What you give up
+
+- **Choice.** Swapping the terminal for another one does not make the theme, the audit and the documentation follow. They describe the image as built.
+- **Programs outside the list.** Not in the table means not in the image. Developer tools come through mise. Anything else is a change to the image, see [Building](/build/building/).
+- **Speed of change.** A change goes through the build, the audit and a test before it is released.
+
+## Where to go next
+
+| You want | Go to |
+|---|---|
+| To install it | [Install](/start/install/), then [First steps](/start/first-steps/) |
+| To use it day to day | [Key bindings](/use/keys/), [Commands](/use/commands/), [quarkos-control](/use/control/) |
+| To know what protects you | [Security overview](/security/overview/) |
+| To build, test or change the image | [Building](/build/building/) |
+| To see why something is the way it is | [Decisions](/decisions/) |

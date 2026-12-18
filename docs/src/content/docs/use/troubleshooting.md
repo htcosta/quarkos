@@ -1,8 +1,6 @@
 ---
 title: "Troubleshooting"
 description: "Symptoms you may meet on quarkos, what causes them, and the command that fixes or confirms each."
-sidebar:
-  order: 60
 ---
 
 Most of these are the hardening doing its job. Each entry says what is behind it, so you can decide whether to relax it.
@@ -49,29 +47,33 @@ journalctl -b | grep "avc:  denied" | grep brave_t
 
 ## A program says "Permission denied" when it starts
 
-If it needs a **user namespace** (bubblewrap, `unshare`, headless Chromium or Playwright from mise, Electron apps), SELinux refuses it for unconfined programs. Look for
-`avc: denied { create } ... tclass=user_namespace` in `journalctl`. Brave, podman and containers are exempt; nothing else is. Decide per tool whether to keep it that way.
+If it needs a **user namespace** (bubblewrap, `unshare`, headless Chromium or Playwright from mise, Electron apps), SELinux refuses it for unconfined programs. Look for `avc: denied { create } ... tclass=user_namespace` in `journalctl`. Brave, podman and containers are exempt; nothing else is. Decide per tool whether to keep it that way.
 
 ## The journal says "Glycin running without sandbox"
 
-Glycin, the image loader of GTK programs (the lock screen, the wallpaper), tries to decode images inside a `bwrap` sandbox. That needs a user namespace, which quarkos refuses on purpose (see above), so Glycin decodes without the sandbox and says so. Nothing is broken and nothing needs fixing. There is no setting that silences the warning (`GLYCIN_DISABLE_SANDBOXWARNING` and `GLYCIN_DISABLE_SANDBOX` were tried, with no effect), so each start of the lock screen or the wallpaper program logs it. The matching SELinux denials are marked expected in quarkos-control.
-
-## `systemd-rfkill.service` is failed after a suspend
-
-When the machine suspends, NetworkManager switches the radios off and that starts `systemd-rfkill` just as the system freezes. Now and then the start does not finish and times out after 90 seconds. The next start works at once and Wi-Fi and Bluetooth are not affected; the unit restarts itself on failure. `run0 systemctl reset-failed systemd-rfkill` clears the mark.
+Glycin, the image loader of GTK programs (such as the lock screen), tries to decode images inside a `bwrap` sandbox. That needs a user namespace, which quarkos refuses on purpose (see above), so Glycin decodes without the sandbox and says so. Nothing is broken and nothing needs fixing; there is no setting that silences the warning. The matching SELinux denials are marked expected in quarkos-control.
 
 ## The log is full of `Bluetooth: hci0: urb ... submission failed (-27)`
 
-Seen with a Broadcom BCM2070-class USB Bluetooth adapter while earbuds were in a call (the headset profile with the mSBC codec): the driver reports a failed transfer for every audio frame, tens of thousands of lines in a day. Quarkos-control's Logs section shows it as **one problem flagged as a flood**, not as thousands of errors. Music (A2DP) is not affected. A possible fix is `bluez5.enable-msbc = false` in a WirePlumber drop-in, which makes calls use the narrower CVSD codec; this is not tested yet.
+Some USB Bluetooth adapters report a failed transfer for every audio frame while a headset is in a call (the headset profile), tens of thousands of lines in a day. The Logs section of [quarkos-control](/use/control/) shows it as **one problem flagged as a flood**, not as thousands of errors. Music (A2DP) is not affected. quarkos keeps headsets out of the headset profile by default, see the next entry.
+
+## A Bluetooth headset sounds mono or plays in one ear during calls
+
+By default WirePlumber switches a Bluetooth headset to its **headset mode** (HFP/HSP) as soon as an application records from its microphone. The sound then becomes mono and narrow, and some earbuds play that mode in one ear only.
+
+quarkos keeps headsets in the stereo mode (`/etc/wireplumber/wireplumber.conf.d/50-quarkos-bluetooth.conf`, `bluetooth.autoswitch-to-headset-profile = false`). In a call the **computer's microphone** is used (choose it in the call if the headset shows up as the microphone) and the headset only plays. To use the headset's microphone instead, run `wpctl settings bluetooth.autoswitch-to-headset-profile true` (it lasts until the sound service restarts), or put the setting in a file in `~/.config/wireplumber/wireplumber.conf.d/`.
+
+## Everything on the screen is too small or too big
+
+At login `quarkos-sway-scale` picks the scale from the panel's pixel width: 2 for 2800 px or more, 1.5 for 2000 px or more, otherwise it is left alone. External monitors are never touched. Change the scale of a screen in the Displays section of [quarkos-control](/use/control/) (<kbd>s</kbd>). To make a setting of your own stick, put an `output` line in a file in `~/.config/sway/config.d/`, for example `output eDP-1 scale 1.75`; the automatic scale then stays out of the way.
 
 ## `sudo: command not found`
 
-There is no sudo, on purpose. Use `run0` (in zsh `sudo` is an alias for it). Scripts of yours that call `sudo` need changing. `passwd` alone fails because it is no longer setuid: `run0 passwd <user>`.
+There is no sudo, on purpose. Use `run0` (in zsh `sudo` is an alias for it). Scripts of yours that call `sudo` need changing. `passwd` alone fails because it is not setuid: `run0 passwd <user>`.
 
 ## "Permission denied" to attach `strace` or `gdb` to a running process
 
-Ptrace is limited: attaching to a process that is not your child needs root, and with `deny_ptrace` on even root is refused. `strace <cmd>` and `gdb ./prog` still work. To allow it while you debug:
-`run0 setsebool deny_ptrace off`, and turn it back on afterwards.
+Ptrace is limited: attaching to a process that is not your child needs root, and with the SELinux boolean `deny_ptrace` on even root is refused. `strace <cmd>` and `gdb ./prog` still work. To allow it while you debug, `run0 setsebool deny_ptrace off`, and turn it back on afterwards.
 
 ## The account is locked
 
@@ -86,21 +88,19 @@ The counter lives in `/run`, so a reboot clears it.
 
 ## A new password is refused
 
-Passwords need at least 14 characters (no symbol requirement).
+Passwords need at least 14 characters, not a dictionary word and not containing the user name. There is no symbol requirement.
 
-## After an update: colours look wrong, or the status box says "not in your mise lock file"
+## After an update, theme files or the mise lock are behind
 
-An image update replaces `/usr` as a whole, but **never rewrites your home folder**: the kitty colours, the mise tool list and lock file and the other starting files in your home were copied from `/etc/skel` when the account was made.
-A home that is several images old can therefore disagree with the new image. The status box of a new shell says so, in two lines, and names the fix:
+An image update replaces `/usr` as a whole, but **never rewrites your home folder**: the kitty colours, the mise tool list and lock file and the other starting files were copied from `/etc/skel` when the account was made. A home that is several images old can therefore disagree with the new image. The status box of a new shell says so in two lines and names the fix:
 
 ```bash
-quarkos-theme-switch --update-themes   # the kitty (colours and the square tab bar), Atuin and Yazi theme files of the image over your copies (--dry-run shows what would change)
+quarkos-theme-switch --update-themes   # the kitty, Atuin and Yazi theme files of the image over your copies (--dry-run shows what would change)
 quarkos-mise lock                      # check your tool list against your provenance policy and write the lock file
 quarkos-home status                    # and, if it lists something, quarkos-home apply: the folder layout
 ```
 
-If `quarkos-mise lock` says a tool is "NOT accepted", that tool is weaker than the policy you set (a tool such as starship now comes with the image and should be removed from `~/.config/mise/config.toml`, others can be accepted
-in `provenance.toml` with a reason). Until the lock is complete, mise keeps its warnings out of your shell (they used to print one line per tool each time mise looked at the tool list, at the start of a shell and after a `cd`) and the status box counts the tools that are missing.
+If `quarkos-mise lock` says a tool is "NOT accepted", that tool is weaker than the policy you set. A tool that comes with the image (starship, for example) should be removed from `~/.config/mise/config.toml`; others can be accepted in `provenance.toml` with a reason. Until the lock is complete, mise keeps its warnings out of your shell and the status box counts the tools that are missing.
 
 ## A tool from mise says it is "not in the lockfile"
 
@@ -108,9 +108,7 @@ Global tools install only from the lock. Add the tool to `~/.config/mise/config.
 
 ## `systemctl status` says "degraded": bootloader-update.service failed
 
-`bootupd` updates the boot loader (shim and GRUB) at boot. It **refuses** when Secure Boot is on and the firmware's key database lacks Microsoft's *UEFI CA 2023* certificate, because a boot loader signed only by the new
-certificate would not start on that machine. The unit then fails at every boot, harmlessly (the old boot loader keeps working; nothing was changed), and the system shows "degraded". The Security section of
-[quarkos-control](/use/control/) shows it as "Boot loader: updates are blocked".
+`bootupd` updates the boot loader (shim and GRUB) at boot. It **refuses** when Secure Boot is on and the firmware's key database lacks Microsoft's *UEFI CA 2023* certificate, because a boot loader signed only by the new certificate would not start on that machine. The unit then fails at every boot, harmlessly (the old boot loader keeps working; nothing was changed), and the system shows "degraded". The Security section of [quarkos-control](/use/control/) shows it as "Boot loader: updates are blocked".
 
 ```bash
 journalctl -b -u bootloader-update.service     # the reason is the last line
@@ -118,20 +116,11 @@ fwupdmgr get-devices                          # look for "UEFI db": a Secure Boo
 fwupdmgr update                               # install it (the Hardware section does the same), then reboot
 ```
 
-A virtual machine whose firmware has only the 2011 keys shows this too. On a real machine the fix is the firmware's own key update (through `fwupd`, or the vendor's firmware update), not a quarkos setting.
-
-## `Failed to open directory "/boot/efi": Permission denied` in the log, and an SELinux denial for systemd-logind
-
-On a machine installed before the installer labelled it, the empty folder `/boot/efi` (where the EFI partition is mounted for a boot loader update) has no SELinux label. It is harmless, and it shows up in the Logs and
-SELinux sections of quarkos-control. The installer labels it now; on an existing machine:
-
-```bash
-run0 mount -o remount,rw /boot && run0 restorecon -v /boot/efi && run0 mount -o remount,ro /boot
-```
+The fix is the firmware's own key update, through `fwupd` or the vendor's firmware update, not a quarkos setting.
 
 ## A module will not load
 
-About 740 kernel modules are blocked on purpose. A module you need can be allowed with a one-line file in `/etc/modprobe.d` (an `install` line in `/etc` overrides the one in `/usr/lib`). Blocks show in the journal as `/bin/false` lines from udev.
+About 740 kernel modules are blocked on purpose (`/usr/lib/modprobe.d/quarkos-blacklist.conf`). A module you need can be allowed with a one-line file in `/etc/modprobe.d` (an `install` line in `/etc` overrides the one in `/usr/lib`). Blocks show in the journal as `/bin/false` lines from udev.
 
 ## The screen went black after a display change
 
@@ -139,19 +128,19 @@ Use `quarkos-control` for display changes: it reverts a setting that you do not 
 
 ## The lock screen will not unlock
 
-Keep a second terminal open (`Ctrl+Alt+F3`) when changing anything about passwords or PAM. The lock screen checks your password through `unix_chkpwd`, which now has a file capability instead of the setuid bit.
+Keep a second terminal open (`Ctrl+Alt+F3`) when changing anything about passwords or PAM. The lock screen checks your password through `unix_chkpwd`, which has a file capability instead of the setuid bit.
 
 ## The bar shows a VPN entry in red or grey
 
-The bar has two entries, NB for NetBird and TG for Twingate, and `quarkos-vpn status` says the same in words. Red means the service is not running: `run0 systemctl status netbird.service` (or `twingate.service`) shows why. Grey means the service runs but is not connected: log in with `netbird up` or `twingate setup` (Twingate stays grey until the account is set up, and that is expected). Yellow means the login failed or expired.
+The bar has two entries, NB for NetBird and TG for Twingate, and `quarkos-vpn status` says the same in words. Red means the service is not running: `run0 systemctl status netbird.service` (or `twingate.service`) shows why. Grey means the service runs but is not connected: log in with `netbird up` or `twingate setup` (Twingate stays grey until the account is set up). Yellow means the login failed or expired.
 
 ## A VPN service says the client is too old
 
-The clients are updated with the image: `run0 bootc upgrade` stages the newest one (every image build takes the vendors' newest release), and the next reboot runs it.
+The clients are updated with the image: every image build takes the vendors' newest release. `run0 bootc upgrade` stages the newest image, and the next reboot runs it.
 
-## `run0 chronyc tracking` prints nothing
+## `run0 chronyc tracking` prints nothing, or `chronyc` fails
 
-`chronyc` has no network command port here (`cmdport 0`): it talks to chrony through a socket that only root and `chrony` can reach, so it works only as root, `run0 chronyc tracking`. On images before the one after 2026-12-16 the command printed **nothing** and `journalctl` showed an SELinux denial (`entrypoint` on `chronyc_exec_t`, and `sendto` from `chronyd_t`): the image's policy now allows both. The time service itself logs to `journalctl -u chronyd`.
+`chronyc` has no network command port here (`cmdport 0`): it talks to chrony through a socket that only root and `chrony` can reach, so it works only as root: `run0 chronyc tracking`. The time service itself logs to `journalctl -u chronyd`.
 
 ## Checking what is going on
 

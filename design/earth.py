@@ -35,12 +35,11 @@ D=dict(canvas='#14120F',window='#1B1815',raised='#25211D',selection='#352F29',li
 Lt=dict(canvas='#F4EEE4',window='#EBE4D8',raised='#FAF6F0',selection='#DDD3C3',line='#1D1A1720',line_strong='#A99E8C',rule='#C5BFB7',text='#1D1A17',muted='#5A5249',on='#FAF6F0')
 # The terminal colours (ANSI) and, built from the same fits, the semantic colours: red, orange,
 # yellow, green, cyan, blue, magenta, each as (start lightness, chroma, hue) in OKLCH; fit() then
-# moves the lightness away from the ground until the contrast floor (4.5:1) is met. The hues are at
-# least 40 degrees apart and the chroma is high enough that no two of the seven are closer than
-# about 7 (OKLab distance x100) in either theme; the bright ones are further from the ground (darker
-# on light, lighter on dark) and a little stronger. The first set had one lightness (0.46) and low
-# chroma for every colour on the light ground:
-# orange and yellow were 3.0 apart (see the colour study in project/log.md).
+# moves the lightness away from the ground until the contrast floor (4.5:1) is met. The chroma is
+# high enough that no two of the seven are closer than about 7 (OKLab distance x100) in either
+# theme; the bright ones are further from the ground (darker on light, lighter on dark) and a
+# little stronger. One lightness and a low chroma for every colour would leave orange and yellow
+# only 3.0 apart on the light ground.
 ANSI_K = 0.8   # chroma scale chosen in the study ("Soft")
 ANSI = {
  'light': {

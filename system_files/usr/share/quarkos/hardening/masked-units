@@ -25,15 +25,15 @@ systemd-coredump@.service
 # J3 no automatic "bootc upgrade --apply" with a reboot: updates are applied when you reboot
 bootc-fetch-apply-updates.timer
 bootc-fetch-apply-updates.service
-# G6 trim round (2026-12-13, tested in the VM): units nothing here uses. geoclue is a location
-# service that only the desktop portal asks for (the Location portal then says no); fstrim does
-# nothing because discards are not passed through LUKS; rpmdb-rebuild only runs when a marker file
-# exists, and the rpm database is sqlite already.
+# G11 G12 G13 units nothing here uses. geoclue is a location service that only the desktop portal
+# asks for (the Location portal then says no); fstrim does nothing because discards are not passed
+# through LUKS; rpmdb-rebuild only runs when a marker file exists, and the rpm database is sqlite
+# already.
 geoclue.service
 fstrim.timer
 fstrim.service
 rpmdb-rebuild.service
-# G7 systemd control sockets of features this system does not use: root-owned sockets that listen
+# G14 systemd control sockets of features this system does not use: root-owned sockets that listen
 # for nothing anyone asked for. systemd-repart.socket stays (bootc's first-boot disk growth may use
 # it)
 systemd-sysupdate.socket

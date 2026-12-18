@@ -1,11 +1,9 @@
 ---
 title: "Browser policy"
 description: "The managed policies of Brave, what each does, what is deliberately left alone so that Teams, Zoom and Jitsi work, and where to add your own."
-sidebar:
-  order: 26
 ---
 
-Brave reads managed policies from `/etc/brave/policies/managed/*.json`. The folder is owned by root on purpose: a policy overrides the user, so nothing that runs as you can change it (the theme switch asks for the administrator password for the same reason). quarkos ships three files.
+Brave reads managed policies from `/etc/brave/policies/managed/*.json`. The folder is owned by root on purpose: a policy overrides the user, so nothing that runs as you can change it (the dark and light theme switch asks for your password for the same reason). quarkos ships three files.
 
 | File | What it holds |
 |---|---|
@@ -31,7 +29,7 @@ Brave reads managed policies from `/etc/brave/policies/managed/*.json`. The fold
 
 ## What is deliberately left alone
 
-Video calls work in the browser, so the policy sets none of these. The audit checks that none of them appears in any file of the folder.
+Video calls work in the browser, so the policy sets none of these. `quarkos-audit` checks that no policy of the WebRTC, capture, autoplay, notification, clipboard, popup and third-party cookie families appears in any file of the folder.
 
 | Not set | What would break |
 |---|---|
@@ -48,15 +46,11 @@ Brave Origin, the build quarkos ships, leaves out Rewards, the wallet, the AI as
 
 ## Add your own
 
-A file of your own in the same folder, for example `90-local.json`, is read with the others (a syntax error drops that whole file, so check it with `jq . file.json`). Two common ones:
+A file of your own in the same folder, for example `90-local.json` (the folder belongs to root, so write it with `run0`), is read with the others (a syntax error drops that whole file, so check it with `jq . file.json`). Two common ones:
 
 - **A password manager extension:** `{"ExtensionInstallForcelist": ["<id>;https://clients2.google.com/service/update2/crx"]}`. Proton Pass is `ghmbeldphafepmbegfdlkpapadhbakde`, Bitwarden is `nngceckbapebfimnlniiiahkandclblb`.
-- **A certificate authority of your own** (for internal hosts): `CACertificatesWithConstraints` takes the certificate as base64 DER and the names it may sign, for example `{"CACertificatesWithConstraints": [{"certificate": "<base64>", "constraints": {"permitted_dns_names": ["example.internal"]}}]}`. Chromium has supported it since version 132. This is untested on Brave Origin; check `brave://policy`.
+- **A certificate authority of your own** (for internal hosts): `CACertificatesWithConstraints` takes the certificate as base64 DER and the names it may sign, for example `{"CACertificatesWithConstraints": [{"certificate": "<base64>", "constraints": {"permitted_dns_names": ["example.internal"]}}]}`. Chromium supports it since version 132; check `brave://policy` to see that Brave accepted it.
 
 ## Check what is applied
 
 Open `brave://policy` and press "Reload policies": every policy shows its value and a status. A policy that this build does not know shows as an error and does nothing else.
-
-## What is not tested
-
-Calls were not tested in the virtual machine (it has no camera or microphone). The checklist has a test for each of Teams, Zoom and Jitsi, on real hardware, before the privacy file is called verified: join, speak, show the camera, share the screen, send a chat message with a paste, receive a call notification.

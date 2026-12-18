@@ -1,49 +1,51 @@
 ---
 title: "Building the image"
-description: "How the image is built from this repository, and the tasks that run it."
-sidebar:
-  order: 10
+description: "What the image build does, in what order, and which inputs it needs."
 ---
 
-quarkos is built, not assembled: the whole system is one container image made from this repository, and the same build runs the audit that proves the hardening. There is one way to build it and one way to install it.
+The whole system is one container image made from this repository. `Containerfile` starts from `quay.io/fedora/fedora-bootc:45` and runs `build_files/build.sh` once, in a single step. The repository's `system_files/`, `control/` and `build_files/` and the tool tree `tools-out/` are bind-mounted from a build stage, so none of them is a layer of its own. The last line of the `Containerfile` is `bootc container lint`. The commands are in [Procedures](/build/procedures/).
 
-## The build
+The Fedora release is chosen in the `FROM` line. It is not pinned by digest: the `base-watch` workflow opens an issue when Fedora releases a newer version ([Pipeline](/build/pipeline/)), and moving is a change of that number.
 
-`Containerfile` starts from `quay.io/fedora/fedora-bootc:45` and runs `build_files/build.sh` once, in a single step, with the repository's `system_files/` and `control/` mounted from a build stage so they never
-end up in a layer of their own. The last line is `bootc container lint`.
+## Inputs
 
-`build.sh`, in order:
-
-1. removes what a workstation does not need from the base (the trimming runs first so a removal cannot take a package installed later with it);
-2. installs the packages, including the hardware block a laptop needs (firmware, audio, Wi-Fi, Bluetooth, camera, Thunderbolt);
-3. adds the vendor repositories (Brave, mise, NetBird, 1Password and Twingate, see [Command-line tools](/build/tools/));
-4. builds `quarkos-control` with a Go toolchain that is installed and removed again in the same step;
-5. copies `system_files/` onto `/`, renders the wallpaper PNGs, the greeter wordmark and the Plymouth pictures from the generated SVGs;
-6. compiles and loads the SELinux modules (and removes the compiler packages);
-7. applies the hardening: setuid removal, masked units, crypto policy, and rebuilds the initramfs (Plymouth, the TPM libraries and token plugin, the Intel graphics drivers), checking that the pieces are in it;
-8. runs `quarkos-audit --static`, which fails the build when a promised setting is missing.
-
-## Tasks
-
-The repository's `mise.toml` has the tasks:
-
-| Task | What it does |
+| Input | What it is |
 |---|---|
-| `mise run lint` | shellcheck over `build_files/*.sh` |
-| `mise run build` | `podman build` of the image |
-| `mise run control-test` | gofmt, vet and unit tests of `quarkos-control` |
-| `mise run control-build` | builds the `quarkos-control` binary |
-| `mise run control-walk` | drives the TUI in a private tmux server against fake `nmcli`, `bluetoothctl` and friends |
-| `mise run installer-test`, `installer-build`, `installer-demo` | the installer: tests, the binary, and the interface with fake disks |
-| `mise run installer-iso -- <archive>` | the installer ISO from an image archive |
-| `mise run docs-dev`, `docs-build` | this site |
+| `system_files/` | every file the image carries, at the path it has on the system |
+| `control/` | the source of `quarkos-control` (Go), built during the image build |
+| `tools-out/` | the five command-line tools fetched and verified by the `tools` stage, and `tools.lock.json` ([Command-line tools](/build/tools/)) |
+| `IMAGE_VERSION` | the build argument that becomes `IMAGE_VERSION` and `BUILD_ID` in `/usr/lib/os-release`: `YYYYMMDD.N` for a release, `dev-<commit>` otherwise |
 
-Regenerate the theme files after changing a design token: `python3 design/gen-theme.py`, `python3 design/gen-gtk.py` and `python3 design/gen-sway.py`. The Plymouth theme (`quarkos.script`) is written by hand; its pictures come from `build_files/render-plymouth.py` at build time.
+`tools-out/` is not in git. Without it the build stops at the first `COPY`, so run the `tools` stage before a local build.
 
-## Output
+## What `build.sh` does
 
-Image archives are exported as `quarkos-<version>.oci.tar` with a `.sha256` next to it. The installer ISO is built from such an archive, see [Install](/start/install/).
+In this order:
+
+1. **Trim the base.** Removes what a workstation does not need: firmware for radios and an NPU the image does not support, emulation, directory services, network file systems, the TPM tooling of other unlock schemes, LVM and software RAID, server and cloud tooling, and unused editors and file systems. The trimming runs first so a removal cannot take a package installed later with it.
+2. **Copy `system_files/` onto `/`.** File modes are normalised, and the empty folders that git does not keep (the starting folders of a new account, the folders Brave is confined to) are made.
+3. **Install the Fedora packages.** The sway desktop, the network and radio stack, camera and diagnostic tools, graphics and power management, QEMU/KVM, the shell, the ten command-line tools listed in [Command-line tools](/build/tools/), and the YubiKey tools. Weak dependencies are off, so everything the session needs is listed.
+4. **Install the vendor packages.** Brave and mise from their repositories. NetBird, the 1Password CLI and Twingate from theirs, without their install scripts. USBGuard from Fedora.
+5. **Build the SELinux policy.** Compiles the quarkos module with `selinux-policy-devel`, loads it with the three CIL modules (sockets, user namespaces, Brave), checks that four `quarkos` modules are loaded, and removes the compiler packages again.
+6. **Lay in the tool tree.** Copies `tools-out/` into `/usr`, then starts every installed tool and checks that Helix finds its runtime folder. A tool that does not run fails the build.
+7. **Add the terminal font.** JetBrainsMono Nerd Font Mono, a pinned release checked against a SHA-256 in the script.
+8. **Build `quarkos-control`.** With a Go toolchain that is installed and removed again in the same step, modules pinned by `control/go.sum`, its unit tests run before the toolchain goes. The build retries a flaky module proxy.
+9. **Draw the look.** The wallpaper PNGs, the greeter wordmark and the monogram icon are rendered from the generated SVGs, and the Plymouth pictures from `build_files/render-plymouth.py` ([Generators](/design/generators/)).
+10. **Write the identity.** `/usr/lib/os-release` (`ID=quarkos`, `ID_LIKE=fedora`, `VERSION_ID` stays the Fedora release the packages come from), the issue files, and the removal of Fedora's release packages.
+11. **Remove the package manager.** `dnf5`, the Fedora repository definitions and keys, and the repository files of Brave and mise. `rpm` stays: the status box counts packages and grype reads the rpm database. After this step software changes only with the image.
+12. **Rebuild the initramfs** with dracut for the trimmed system, with Plymouth and the quarkos theme. The build then checks that the initramfs holds the systemd TPM token plugin, the TPM libraries, the Plymouth script and label plugins and the font, and that every file in it is owned by root. A missing piece fails the build instead of shipping a disk that cannot be unlocked.
+13. **Configure.** Installs the real sway config, bakes the dconf defaults, and enables the services and timers.
+14. **Apply the hardening.** Masks and disables the units listed in `usr/share/quarkos/hardening`, sets the password hashing cost and the default umask, enables account lockout, sets the crypto policy `FUTURE:RSA2048`, removes `sudo`, `su`, `pkexec` and every setuid and setgid bit (one helper excepted) and gives two helpers file capabilities instead, and checks that the mise lock and policy of a new account agree ([Hardening](/security/hardening/)).
+15. **Run `quarkos-audit --static`.** The audit reads the finished file tree and fails the build when a promised setting is missing ([Verification](/build/verification/)).
+16. **Trim the rest.** Unused fonts, translations other than English, package documentation and man pages are deleted, and leftovers that would make `bootc container lint` complain are removed.
+
+## What the build does not do
+
+- It does not take anything unchecked where a check exists: Fedora packages and the NetBird, 1Password, Brave and mise packages are checked by rpm against their keys, the five tools by the `tools` stage, the font by a fixed SHA-256, the Go modules by `go.sum`. Twingate's repository publishes no signatures, see [Command-line tools](/build/tools/).
+- It does not leave a compiler, `make` or a Go toolchain in the image. Nothing in the image builds from source.
+- It does not run `build_files/optional/hardened-malloc.sh`: the script is kept, but `build.sh` never calls it.
+- It does not sign or publish. A pipeline run builds, scans and audits a candidate image; signing and the `stable` tag happen only when a release is cut ([Pipeline](/build/pipeline/)).
 
 :::note
-Building needs podman and a lot of disk (the layers, the Go cache, the previous image). Clean the Go cache and unused images before a build; a full disk during a build is the usual failure.
+Building needs podman and a lot of disk: the layers, the Go cache and the previous image. A full disk during a build is the usual failure. Clean the Go cache and unused images first.
 :::

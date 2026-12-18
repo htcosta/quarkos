@@ -20,14 +20,9 @@ const auditLines = [
   { t: 'h', v: 'Masked and disabled units (G)' }, { t: 'ok', v: 'systemd-homed.service masked' }, { t: 'ok', v: 'systemd-coredump.socket masked' },
   { t: 'h', v: 'Firewall (H1, nftables only)' }, { t: 'ok', v: 'input chain policy is drop in /etc/nftables/quarkos.nft' }, { t: 'ok', v: 'nftables.service enabled' },
   { t: 'gap', v: '...' },
-  { t: 'sum', v: '110 OK, 0 FAIL, 0 SKIP' },
+  { t: 'sum', v: '271 OK, 0 FAIL, 0 SKIP' },
 ];
 const swatches = ['canvas', 'window', 'raised', 'selection', 'text', 'text-muted', 'accent-solid', 'accent-2', 'success', 'warning', 'error', 'info'];
-const status = [
-  { h: 'Built and tested in a virtual machine', items: ['Boots, installs from the ISO, and logs in to sway', 'SELinux enforcing, 148 audit checks, none failed', 'DNS over TLS and NTS time verified on a booted image', 'USBGuard blocking and allowing, in both directions', 'mise installs all 20 starting tools from the lock'] },
-  { h: 'Waiting for real hardware', items: ['Camera, microphone and screen sharing in the confined browser', 'Bluetooth pairing with the AF_ALG exception', 'Network sysctls with NetBird and Twingate', 'IOMMU strict mode and Thunderbolt docks', 'Secure Boot and the installer on real hardware'] },
-  { h: 'Still open', items: ['A registry and signing, so bootc upgrade has something to follow', 'The installer screens still say Fedora', 'hardened_malloc: measured, kept in the repo, not enabled'] },
-];
 ---
 <!doctype html>
 <html lang="en" data-theme="dark">
@@ -66,7 +61,7 @@ const status = [
     <main id="main">
       <section class="hero">
         <div class="hero-inner">
-          <p class="pill"><span class="dot"></span> Boots and installs in QEMU/KVM. Real-hardware testing in progress.</p>
+          <p class="pill"><span class="dot"></span> A rolling Fedora bootc image, built, scanned and signed by a pipeline.</p>
           <h1>A workstation you can read from end to end.</h1>
           <p class="lead">quarkos is a lean, hardened sway desktop on Fedora bootc. The whole system, from kernel arguments to terminal colours, is built from one repository into one image.</p>
           <p class="cta">
@@ -108,14 +103,6 @@ const status = [
           {swatches.map((k) => (<li><span class="chip" style={`background: var(--q-${k})`}></span><span class="nm">{k}</span></li>))}
         </ul>
         <p><a class="more" href="/design/palette/">The palette and the contrast rule</a></p>
-      </section>
-
-      <section class="section" aria-labelledby="s">
-        <h2 id="s">Where it stands</h2>
-        <p class="sub">Said plainly, because a hardened system you cannot trust the status of is not hardened.</p>
-        <div class="grid three">
-          {status.map((c) => (<article class="card"><h3>{c.h}</h3><ul class="plain">{c.items.map((i) => <li>{i}</li>)}</ul></article>))}
-        </div>
       </section>
 
       <section class="section end">
