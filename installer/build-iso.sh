@@ -2,12 +2,12 @@
 # installer/build-iso.sh: builds the quarkos installer ISO: a small live environment
 # (live/Containerfile) with quarkos-install, and the quarkos image carried unpacked on the medium as
 # the payload that is installed.
-#   installer/build-iso.sh <quarkos-VERSION.oci.tar | OCI-LAYOUT-FOLDER> [output.iso]
-# Env: PODMAN (default "sudo podman", "podman" as root), SUDO (default "sudo -n", empty as root), WORK
-# (scratch, default /var/tmp/quarkos-isowork), OUTDIR (where the ISO is written, default the current
-# folder). For the pipeline: INSTALLER_BIN (a quarkos-install that is already built), ISO_VERSION
-# (the version in the file name when the payload is a folder), PAYLOAD_MOVE=1 (move the payload
-# folder into the ISO tree instead of copying it, to save disk).
+#   installer/build-iso.sh <quarkos-VERSION.oci.tar | OCI-FOLDER> [output.iso]
+# Env: PODMAN (default "sudo podman", "podman" as root), SUDO (default "sudo -n", empty as root),
+# WORK (scratch, default /var/tmp/quarkos-isowork), OUTDIR (where the ISO is written, default the
+# current folder). For the pipeline: INSTALLER_BIN (a quarkos-install that is already built),
+# ISO_VERSION (the version in the file name when the payload is a folder), PAYLOAD_MOVE=1 (move the
+# payload folder into the ISO tree instead of copying it, to save disk).
 # Boots on UEFI only, with Secure Boot: Fedora's signed shim and GRUB, and the signed Fedora kernel
 # of the live root. Written to a stick with dd it boots too (the ISO carries a GPT with the EFI
 # partition).

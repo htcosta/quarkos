@@ -1,7 +1,8 @@
 #!/bin/bash
 # installer/flash.sh: takes the installer ISO out of the installer image (or uses an ISO you already
 # have), checks it against its checksum and writes it to a USB stick.
-#   flash.sh [--image REFERENCE] DEVICE       REFERENCE defaults to ghcr.io/htcosta/quarkos-installer:stable
+#   flash.sh [--image REFERENCE] DEVICE
+#     REFERENCE defaults to ghcr.io/htcosta/quarkos-installer:stable
 #   flash.sh --iso FILE DEVICE
 #   flash.sh --extract-only [--image REFERENCE]   leave quarkos-installer.iso in the current folder
 # DEVICE is the whole stick, for example /dev/sdb, never a partition and never a disk in use. It is
@@ -21,7 +22,7 @@ while [ $# -gt 0 ]; do
     --image) IMAGE="${2:?--image needs a reference}"; shift 2 ;;
     --iso) ISO="${2:?--iso needs a file}"; shift 2 ;;
     --extract-only) EXTRACT_ONLY=1; shift ;;
-    -h | --help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) die "unknown option $1" ;;
     *) [ -z "$DEVICE" ] || die "one device only"; DEVICE="$1"; shift ;;
   esac

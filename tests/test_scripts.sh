@@ -373,7 +373,6 @@ check "motd: the key of a hint is in the accent colour" grep -q -E $'\033\\[38;2
 check "motd: the box is not wider than the terminal" [ "$(motd 60 | strip | head -n1 | wc -m)" -le 61 ]
 
 
-# --------------------------------------------------------------------------------------------------
 # installer/flash.sh: writes the installer ISO to a stick only when the device is a safe target
 F="${T}/flash"
 mkdir -p "${F}/bin"

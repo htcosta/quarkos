@@ -3,7 +3,7 @@
 # image of its own in the registry ($IMAGE-installer), signed like the system image. An ISO is about
 # 2.7 GB, over what a release page takes for one file and well under the 10 GB of a registry layer:
 # the ISO is the one layer of a scratch image, next to its checksum and installer/flash.sh.
-#   IMAGE, DIGEST, VERSION   the released image (the digest the release stage signed) and its version
+#   IMAGE, DIGEST, VERSION   the released image (the digest the release stage signed), its version
 #   INSTALLER_IMAGE          where the installer goes (default $IMAGE-installer)
 #   COSIGN_PRIVATE_KEY, COSIGN_PASSWORD   the signing key
 #   REGISTRY, REGISTRY_USER, REGISTRY_TOKEN
@@ -97,8 +97,8 @@ notes() {
   } > "$CI_OUT/installer-notes.md"
 }
 
-# one gate, in order, and it stops at the first failure: a later step must not run on what an earlier
-# one did not make (the other stages' gates run one after the other even when one failed)
+# one gate, in order, and it stops at the first failure: a later step must not run on what an
+# earlier one did not make (the other stages' gates run one after the other even when one failed)
 installer() { set -e; payload; program; iso; image; sign; tags; notes; }
 gate installer installer
 finish
