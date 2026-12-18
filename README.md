@@ -26,7 +26,7 @@ with the rest removed.
 - **Command-line tools included.** From Fedora: atuin, btop, eza, fd, fzf, Helix, lazygit, restic,
   ripgrep, yq. From their developers, verified before the build: grype, betterleaks, age, starship,
   Yazi.
-- **VPN and passwords.** NetBird and Twingate with an entry each in the bar, and the 1Password CLI.
+- **VPN and passwords.** NetBird and Twingate with an entry each in the bar, the 1Password CLI, and the 1Password extension in Brave.
 - **Developer tools per user.** Languages and project tools come from mise, pinned in a lock file
   and checked against a provenance policy.
 - **Audit and status.** `quarkos-audit` checks every promised setting, and a status box at login

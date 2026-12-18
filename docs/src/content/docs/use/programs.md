@@ -18,7 +18,7 @@ The package list is short on purpose: anything not named here is not in the imag
 | Hardware | PipeWire and WirePlumber, bluez, bolt, fwupd, brightnessctl; [`quarkos-control`](/use/control/) drives them |
 | Security | USBGuard, SELinux (enforcing), YubiKey tools (`pcscd`, `ykman`), grype and betterleaks scans, restic and age |
 | Containers and VMs | podman; QEMU/KVM without libvirt (`qemu-system-x86_64 -enable-kvm`, `swtpm` for a guest TPM, `virtiofsd`, UEFI firmware for guests) |
-| Passwords | the 1Password CLI (`op`) |
+| Passwords | the 1Password CLI (`op`) and the 1Password extension in Brave, installed by policy |
 | Tools per user | mise: the tool list is yours, see [mise tools and provenance](/security/developer-tools/) |
 | Fonts | Inter, JetBrainsMono Nerd Font Mono, Liberation |
 

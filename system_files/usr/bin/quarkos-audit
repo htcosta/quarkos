@@ -479,6 +479,9 @@ bashdots=""; for f in .bashrc .bash_profile .bash_logout .bashrc.d; do [ -e "$RO
 [ -r "$ROOT/etc/profile.d/quarkos-mise.sh" ] && ok "interactive bash activates mise from /etc/profile.d" || fail "/etc/profile.d/quarkos-mise.sh is missing"
 [ ! -e "$ROOT/etc/skel/.config/k9s" ] && ! grep -q -E '^(k9s|popeye) ' "$ROOT/etc/skel/.config/mise/config.toml" 2>/dev/null && ok "no k9s or popeye in the starting tools" || fail "k9s or popeye is still in /etc/skel"
 grep -q '"DefaultBrowserSettingEnabled": false' "$ROOT/etc/brave/policies/managed/20-quarkos-defaults.json" 2>/dev/null && [ -r "$ROOT/etc/xdg/mimeapps.list" ] && ok "Brave does not try to become the default browser (that write is refused by SELinux)" || fail "Brave's default-browser check is not switched off"
+# the 1Password extension: its id is the one that 1Password's own download page links, installed from
+# the Chrome Web Store by policy
+grep -q 'aeblfdkhhhdcdjpifhhbdiojplfjncoa;https://clients2.google.com/service/update2/crx' "$ROOT/etc/brave/policies/managed/40-quarkos-extensions.json" 2>/dev/null && ok "Brave installs the 1Password extension by policy" || fail "40-quarkos-extensions.json does not force-install the 1Password extension"
 rpm --root "${ROOT:-/}" -q gtklock > /dev/null 2>&1 && [ -x "$ROOT/usr/bin/quarkos-lock" ] && [ -r "$ROOT/usr/share/quarkos/sway/gtklock.ui" ] && ok "the lock screen is gtklock with the quarkos layout" || fail "gtklock, quarkos-lock or gtklock.ui is missing"
 # one wallpaper for the desktop, the lock screen and the login screen: they all read the two links
 # that quarkos-wallpaper keeps
