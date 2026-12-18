@@ -7,7 +7,7 @@ RUN dnf -y install --setopt=install_weak_deps=False --setopt=tsflags=nodocs \
     # the kernel and what boots it (the ISO's initramfs is built from these by
     # installer/build-iso.sh)
     kernel-core kernel-modules-core kernel-modules dracut dracut-live systemd systemd-udev \
-    # Wi-Fi and wired network, with the firmware the same ThinkPads need (same set as the quarkos
+    # Wi-Fi and wired network, with the firmware the image needs (same set as the quarkos
     # image)
     NetworkManager NetworkManager-wifi wpa_supplicant iw iproute iputils \
     iwlwifi-mvm-firmware iwlwifi-mld-firmware iwlwifi-dvm-firmware realtek-firmware mt7xxx-firmware mediatek-firmware atheros-firmware \

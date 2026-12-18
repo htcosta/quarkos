@@ -429,7 +429,7 @@ func (t *fwTab) formView(w, h int) string {
 		}
 	}
 	if f.mode == 1 {
-		lines = append(lines, "", styWarn.Render("▲")+" anywhere means anyone on the network the laptop is on, a café included.")
+		lines = append(lines, "", styWarn.Render("▲")+" anywhere means anyone on the network the machine is on, a café included.")
 	}
 	if f.err != "" {
 		lines = append(lines, "", styBad.Render(f.err))

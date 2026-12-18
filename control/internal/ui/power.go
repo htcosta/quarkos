@@ -451,7 +451,7 @@ func (t *powerTab) batteryPanel(w, h int) string {
 	}
 	var l4 string
 	if b.StopLimit < 0 {
-		l4 = kv("charge limit", styMuted.Render("not supported by this laptop"))
+		l4 = kv("charge limit", styMuted.Render("not supported by this machine"))
 	} else {
 		v := "no limit"
 		if t.limit < 100 {

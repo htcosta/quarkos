@@ -124,7 +124,7 @@ bindsym $mod+Shift+bracketright move container to workspace next
 bindsym $mod+Tab workspace back_and_forth
 
 # With an external screen, it is the main one: workspaces 1 to 5 live on it and 6 to 9 on the laptop
-# panel. With no external screen the laptop has 1 to 9.
+# panel. With no external screen the panel has 1 to 9.
 # Each line lists the outputs in order and sway uses the first one that exists, so nothing is
 # configured per machine: when an external screen is plugged in, 1 to 5 move to it, and when it is
 # unplugged they come back. Super+1 .. Super+5 go to the main screen and Super+6 .. Super+9 to the

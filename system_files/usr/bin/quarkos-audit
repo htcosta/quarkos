@@ -82,7 +82,7 @@ if [ ! -f "$MODS" ]; then fail "missing $MODS"; else
   total=$(entries "$MODS" | grep -c '^install .* /bin/false$')
   if [ "$STATIC" = 1 ]; then
     [ "$total" -gt 0 ] && ok "$total modules listed" || fail "no modules in $MODS"
-    # nothing the laptop needs may be on the list
+    # nothing the image needs may be on the list
     for m in uvcvideo iwlwifi btusb bluetooth nvme xhci_hcd usbhid i915 xe amdgpu radeon nouveau snd_hda_intel thinkpad_acpi vfat ext4 xfs btrfs overlay tun wireguard nft_ct \
       thunderbolt squashfs udf 9p 9pnet_virtio joydev cdc_ether rndis_host cdc_ncm cdc_mbim ipheth usbnet usb_storage uas; do
       if grep -q "^install $m " "$MODS"; then fail "$m must not be blocked"; fi

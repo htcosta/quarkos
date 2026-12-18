@@ -3,7 +3,7 @@ Description=Collect the quarkos-motd data 4 times a day and shortly after login
 
 [Timer]
 # 90 s after the session starts (the first status appears minutes after the first login), then every
-# 6 hours; Persistent catches up after the laptop was off or asleep.
+# 6 hours; Persistent catches up after the machine was off or asleep.
 OnStartupSec=90s
 OnCalendar=*-*-* 00,06,12,18:00:00
 Persistent=true

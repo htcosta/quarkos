@@ -2,12 +2,12 @@
 
 set -ouex pipefail
 
-# Trim the Fedora bootc base down to what this laptop needs. This runs first so a removal can
-# never take a package installed below with it; anything still required gets pulled back in.
+# Trim the Fedora bootc base down to what a laptop workstation needs. This runs first so a removal
+# can never take a package installed below with it; anything still required gets pulled back in.
 
-# Firmware for hardware a ThinkPad does not have: Broadcom, NXP and TI radios and the NPU. The
-# linux-firmware main package STAYS: besides misc firmware it holds what ThinkPads need that no
-# vendor subpackage has (TI TAS2781 speaker amplifiers for Lenovo laptops, the SDCA/SoundWire audio
+# Firmware for hardware the image does not support: Broadcom, NXP and TI radios and the NPU. The
+# linux-firmware main package STAYS: besides misc firmware it holds what laptops need that no
+# vendor subpackage has (TI TAS2781 speaker amplifiers, the SDCA/SoundWire audio
 # firmware of newer models, the LENOVO directory, Realtek NIC firmware for docks and USB ethernet,
 # card readers). Everything else the hardware needs is named explicitly in the hardware block below.
 # Never remove the linux-firmware metapackage: dnf then auto-removes every firmware subpackage
@@ -46,7 +46,7 @@ dnf5 remove -y \
     'console-login-helper-messages*' kmscon sos socat whois-nls \
     iptables-services rdma-core-common sg3_utils nvme-cli
 
-# Things the base ships that a one-person laptop never uses: 7zip, the mDNS daemon (avahi), the
+# Things the base ships that a one-person workstation never uses: 7zip, the mDNS daemon (avahi), the
 # stock editors (nano and vim: the editor is Helix, installed below, EDITOR=hx), toolbox and the
 # Flatpak session helper that only toolbox wanted (there is no Flatpak in this image), and passim
 # (it shares firmware metadata with other machines on the local network; fwupd works without it,
@@ -114,7 +114,7 @@ dnf5 install -y --setopt=install_weak_deps=False \
     rsms-inter-fonts \
     glibc-langpack-en
 
-# Network and radios, on any ThinkPad X1 (no radio, camera, audio or reader may be left out, see
+# Network and radios, on any laptop (no radio, camera, audio or reader may be left out, see
 # docs/src/content/docs/start/install.md):
 #  - Wi-Fi: NetworkManager with iwd as its Wi-Fi backend (WPA2 and WPA3
 #    personal are all that is needed, and iwd is a much smaller daemon than
@@ -153,7 +153,7 @@ dnf5 install -y --setopt=install_weak_deps=False \
 rpm -q wpa_supplicant > /dev/null 2>&1 && rpm -e wpa_supplicant
 
 # Camera and hardware diagnostics. UVC webcams need nothing but the kernel; the MIPI cameras of
-# newer X1 Carbon/Nano models need Intel's VSC firmware and libcamera, which PipeWire exposes to
+# newer laptops need Intel's VSC firmware and libcamera, which PipeWire exposes to
 # browsers through the camera portal. There is NO fingerprint stack on purpose (a fingerprint is
 # not a secret and would skip the 14-character password rule; the
 # YubiKey is the second factor).

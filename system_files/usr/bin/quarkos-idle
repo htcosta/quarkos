@@ -10,7 +10,7 @@
 # screen has nothing to save.
 # Dimming: after the "dim" time (default 30 seconds on battery, never on mains power) the backlight
 # goes down to 30 % and comes back at the first key or touch. The full-brightness panel is the
-# largest part of the power a laptop draws (about 6 W of 14 on the ThinkPad X220), and nobody is
+# largest part of the power a laptop draws (about 6 W of 14 in one measurement), and nobody is
 # looking at it.
 # Every few seconds it looks at the file and at the power source, and starts swayidle again with the
 # new times when either changed.

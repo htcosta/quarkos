@@ -8,7 +8,7 @@ import (
 )
 
 func TestDDCRequests(t *testing.T) {
-	// seen on the X220 with a Samsung U32R59x: the request for the brightness (VCP 0x10) ends in 0xAC
+	// seen with an external monitor: the request for the brightness (VCP 0x10) ends in 0xAC
 	if got := hex.EncodeToString(ddcGetRequest(0x10)); got != "51820110ac" {
 		t.Fatalf("get request %s", got)
 	}

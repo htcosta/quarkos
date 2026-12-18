@@ -203,7 +203,7 @@ func (t *hwTab) key(k string) (tab, tea.Cmd) {
 			if t.updates() == 0 {
 				return t, status("No firmware update is waiting.")
 			}
-			t.flow.ask("hardware", []backend.AdminStep{{Title: "Install the firmware updates (the laptop must stay plugged in; most finish at the next restart)", Body: "fwupdmgr update\n", Script: "fwupdmgr update\n"}})
+			t.flow.ask("hardware", []backend.AdminStep{{Title: "Install the firmware updates (the machine must stay plugged in; most finish at the next restart)", Body: "fwupdmgr update\n", Script: "fwupdmgr update\n"}})
 		}
 	case hpUSB:
 		switch {

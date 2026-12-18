@@ -1,14 +1,14 @@
 #!/bin/sh
 # quarkos-console-font: picks the text console font from the width of the screen. The 16x32 font the
 # kernel arguments ask for (vconsole.font) is right for a 2880 px laptop panel and far too big on a
-# 1366 px one (an old ThinkPad X220 showed the installer in giant letters), so from 2200 px up it
+# 1366 px one (a low-resolution panel showed the installer in giant letters), so from 2200 px up it
 # stays 16x32 and below that it is the ordinary 8x16. Run by the live installer (before the
 # installer starts) and by a step after every run of systemd-vconsole-setup (a drop-in, installed
 # system and live medium).
 # The width comes from the framebuffer (/sys/class/graphics/fb0) when there is one; the Fedora
-# kernel may have none (the X220 had no fb0), then from the first mode of the built-in panel's DRM
-# connector (eDP, LVDS, DSI: the preferred mode is the panel's native one), else of the first
-# connected connector.
+# kernel may have none (some machines have no fb0), then from the first mode of the built-in
+# panel's DRM connector (eDP, LVDS, DSI: the preferred mode is the panel's native one), else of the
+# first connected connector.
 # Overrides for tests: QUARKOS_FB_WIDTH (the width itself), QUARKOS_SYS (a copy of /sys),
 # QUARKOS_FONT_DRY_RUN (print the font, change nothing).
 sys="${QUARKOS_SYS:-/sys}"

@@ -127,7 +127,7 @@ allow unconfined_service_t self:capability2 mac_admin;
 allow initrc_t self:capability2 mac_admin;
 
 # power-profiles-daemon looks the user up in /etc/passwd (for polkit) and the base policy does not
-# let powerprofiles_t read it: one AVC at every start (found on the X220, the daemon still works).
+# let powerprofiles_t read it: one AVC at every start (the daemon still works).
 # Reading the user database is what every service that resolves a user name may do.
 gen_require(`
 	type powerprofiles_t, passwd_file_t;
@@ -139,7 +139,6 @@ allow powerprofiles_t passwd_file_t:file { getattr open read };
 # unconfined_t enter chronyc_exec_t (AVC entrypoint, the exec fails with "Permission denied") nor
 # chronyd_t answer a datagram to unconfined_t (sendto). The first rule lets chronyc start, the
 # second lets chronyd reply on the command socket (/run/chrony, root and chrony only: cmdport is 0).
-# Found on the X220, tried with runcon.
 gen_require(`
 	type chronyd_t, chronyc_exec_t;
 ')

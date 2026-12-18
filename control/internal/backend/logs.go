@@ -89,7 +89,7 @@ type journalProblem struct {
 	SliceField string          `json:"_SYSTEMD_SLICE"`
 }
 
-// knownProblems are explanations for messages seen on this kind of laptop. A message that is not
+// knownProblems are explanations for messages that laptops commonly log. A message that is not
 // here is shown without one.
 var knownProblems = []struct{ match, text string }{
 	{"Microcode SW error", "The Wi-Fi card's firmware crashed and the driver restarted it. A one-off is harmless; if it repeats, the connection drops each time."},
