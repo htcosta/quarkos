@@ -8,6 +8,7 @@ arguments that colour the text console. PNGs are rendered at image build time (r
 import json, math, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
 import earth as g
 from wrapcomments import wrap_comments
 

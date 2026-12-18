@@ -39,6 +39,7 @@ with the rest removed.
 | `Containerfile`, `build_files/` | the image build |
 | `system_files/` | everything copied onto `/` in the image |
 | `design/` | the design system as code and the generators of every theme file |
+| `scripts/` | helpers for working on the repository: the module blacklist generator, the comment wrapper the generators use |
 | `control/` | `quarkos-control`, the terminal control center (Go) |
 | `installer/` | `quarkos-install`, the installer, its live environment and the ISO build (Go) |
 | `docs/` | the documentation site |

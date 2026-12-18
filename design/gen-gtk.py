@@ -9,6 +9,7 @@ quarkos-theme-switch sets the gtk-theme key together with the colour scheme, so 
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
 import earth as g
 from wrapcomments import wrap_comments
 SF = os.path.join(os.path.dirname(HERE), "system_files")

@@ -9,7 +9,7 @@ Read this before changing anything. It is short on purpose.
   kind of file (shell, Containerfile, YAML, TOML, Python, Go, configuration files). The lint stage
   checks it (`ci/policy/comment-style.py`). Code and strings are not comments: do not reflow them
   only to fix their width. The generated files get the same rule from the generators
-  (`design/wrapcomments.py`), so change the generator, not the output.
+  (`scripts/wrapcomments.py`), so change the generator, not the output.
 - **No em-dashes** in chat, comments, commit messages or documentation. Use commas, colons or
   periods.
 - **Comments are plain sentences.** No separator lines or banners (a line of dashes or equal signs,
