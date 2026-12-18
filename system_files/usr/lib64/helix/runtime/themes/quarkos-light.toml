@@ -5,41 +5,41 @@
 # strings sage; functions slate; types ochre; preprocessor, macros, attributes and escapes teal.
 # Every text color is at least 4.5:1 against its background.
 "comment" = { fg = "#5B5752", modifiers = ["italic"] }
-"keyword" = "#525176"
-"keyword.directive" = "#266D74"
-"string" = "#3E6E49"
-"string.regexp" = "#266D74"
-"string.special" = "#266D74"
-"constant" = "#885627"
-"constant.character.escape" = "#266D74"
-"function" = "#2B6991"
-"function.macro" = "#266D74"
-"type" = "#6F6429"
-"constructor" = "#6F6429"
-"namespace" = "#6F6429"
-"attribute" = "#266D74"
-"tag" = "#525176"
+"keyword" = "#4B4A6E"
+"keyword.directive" = "#03575E"
+"string" = "#285834"
+"string.regexp" = "#03575E"
+"string.special" = "#03575E"
+"constant" = "#72420F"
+"constant.character.escape" = "#03575E"
+"function" = "#0E5379"
+"function.macro" = "#03575E"
+"type" = "#594E0E"
+"constructor" = "#594E0E"
+"namespace" = "#594E0E"
+"attribute" = "#03575E"
+"tag" = "#4B4A6E"
 "label" = "#3F3BB6"
 "variable" = "#1D1A16"
-"variable.builtin" = "#885627"
+"variable.builtin" = "#72420F"
 "variable.parameter" = { fg = "#1D1A16", modifiers = ["italic"] }
 "operator" = "#1D1A16"
 "punctuation" = "#5B5752"
-"special" = "#266D74"
+"special" = "#03575E"
 
 "markup.heading" = { fg = "#3F3BB6", modifiers = ["bold"] }
 "markup.bold" = { modifiers = ["bold"] }
 "markup.italic" = { modifiers = ["italic"] }
 "markup.strikethrough" = { modifiers = ["crossed_out"] }
-"markup.link.url" = { fg = "#2B6991", modifiers = ["underlined"] }
-"markup.link.text" = "#266D74"
-"markup.raw" = "#3E6E49"
+"markup.link.url" = { fg = "#0E5379", modifiers = ["underlined"] }
+"markup.link.text" = "#03575E"
+"markup.raw" = "#285834"
 "markup.list" = "#3F3BB6"
 "markup.quote" = { fg = "#5B5752", modifiers = ["italic"] }
 
-"diff.plus" = "#3E6E49"
-"diff.minus" = "#944A49"
-"diff.delta" = "#6F6429"
+"diff.plus" = "#285834"
+"diff.minus" = "#7F3737"
+"diff.delta" = "#594E0E"
 
 "ui.text" = "#1D1A16"
 "ui.text.focus" = { bg = "#D8D2C9" }
@@ -63,17 +63,17 @@
 "ui.statusline.inactive" = { fg = "#5B5752", bg = "#E8E2D9" }
 "ui.statusline.normal" = { fg = "#F4EEE4", bg = "#483ED5", modifiers = ["bold"] }
 "ui.statusline.insert" = { fg = "#FFFFFF", bg = "#514E80", modifiers = ["bold"] }
-"ui.statusline.select" = { fg = "#F4EEE4", bg = "#2B6991", modifiers = ["bold"] }
+"ui.statusline.select" = { fg = "#F4EEE4", bg = "#0E5379", modifiers = ["bold"] }
 "ui.bufferline" = { fg = "#5B5752", bg = "#E8E2D9" }
 "ui.bufferline.active" = { fg = "#F4EEE4", bg = "#483ED5", modifiers = ["bold"] }
 "ui.bufferline.background" = { bg = "#E8E2D9" }
 
-"error" = "#944A49"
-"warning" = "#6F6429"
-"info" = "#2B6991"
+"error" = "#7F3737"
+"warning" = "#594E0E"
+"info" = "#0E5379"
 "hint" = "#5B5752"
-"diagnostic.error" = { underline = { color = "#944A49", style = "curl" } }
-"diagnostic.warning" = { underline = { color = "#6F6429", style = "curl" } }
-"diagnostic.info" = { underline = { color = "#2B6991", style = "curl" } }
+"diagnostic.error" = { underline = { color = "#7F3737", style = "curl" } }
+"diagnostic.warning" = { underline = { color = "#594E0E", style = "curl" } }
+"diagnostic.info" = { underline = { color = "#0E5379", style = "curl" } }
 "diagnostic.hint" = { underline = { color = "#5B5752", style = "curl" } }
 "diagnostic.unnecessary" = { modifiers = ["dim"] }

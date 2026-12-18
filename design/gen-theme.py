@@ -482,6 +482,9 @@ marker_copied = {{ fg = "{A('success')}", bg = "{A('success')}" }}
 marker_cut = {{ fg = "{A('error')}", bg = "{A('error')}" }}
 marker_marked = {{ fg = "{A('ansi-cyan')}", bg = "{A('ansi-cyan')}" }}
 marker_selected = {{ fg = "{A('warning')}", bg = "{A('warning')}" }}
+# the row under the cursor is the same iris as the active tab and the active workspace; yazi's
+# default (reversed text) is a black bar in the light theme
+hovered = {{ fg = "{A('on-accent')}", bg = "{A('accent-solid')}" }}
 count_copied = {{ fg = "{A('canvas')}", bg = "{A('success')}" }}
 count_cut = {{ fg = "{A('canvas')}", bg = "{A('error')}" }}
 count_selected = {{ fg = "{A('canvas')}", bg = "{A('warning')}" }}

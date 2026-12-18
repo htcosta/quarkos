@@ -44,7 +44,7 @@ entry selection {
     color: #F4EEE4;
 }
 #error-label, #warning-label {
-    color: #944A49;
+    color: #7F3737;
     font-size: 13px;
     min-height: 18px;
 }

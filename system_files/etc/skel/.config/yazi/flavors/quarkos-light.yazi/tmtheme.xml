@@ -3,16 +3,16 @@
 <plist version="1.0"><dict><key>name</key><string>quarkos-light</string><key>settings</key><array>
 <dict><key>settings</key><dict><key>background</key><string>#F4EEE4</string><key>foreground</key><string>#1D1A16</string><key>caret</key><string>#3F3BB6</string><key>selection</key><string>#D8D2C9</string><key>lineHighlight</key><string>#E8E2D9</string></dict></dict>
 <dict><key>scope</key><string>comment</string><key>settings</key><dict><key>foreground</key><string>#5B5752</string><key>fontStyle</key><string>italic</string></dict></dict>
-<dict><key>scope</key><string>string</string><key>settings</key><dict><key>foreground</key><string>#3E6E49</string></dict></dict>
-<dict><key>scope</key><string>constant.numeric, constant.language, constant.character</string><key>settings</key><dict><key>foreground</key><string>#885627</string></dict></dict>
-<dict><key>scope</key><string>keyword, storage</string><key>settings</key><dict><key>foreground</key><string>#525176</string></dict></dict>
-<dict><key>scope</key><string>entity.name.function, support.function</string><key>settings</key><dict><key>foreground</key><string>#2B6991</string></dict></dict>
-<dict><key>scope</key><string>entity.name.type, entity.name.class, support.type, support.class</string><key>settings</key><dict><key>foreground</key><string>#6F6429</string></dict></dict>
+<dict><key>scope</key><string>string</string><key>settings</key><dict><key>foreground</key><string>#285834</string></dict></dict>
+<dict><key>scope</key><string>constant.numeric, constant.language, constant.character</string><key>settings</key><dict><key>foreground</key><string>#72420F</string></dict></dict>
+<dict><key>scope</key><string>keyword, storage</string><key>settings</key><dict><key>foreground</key><string>#4B4A6E</string></dict></dict>
+<dict><key>scope</key><string>entity.name.function, support.function</string><key>settings</key><dict><key>foreground</key><string>#0E5379</string></dict></dict>
+<dict><key>scope</key><string>entity.name.type, entity.name.class, support.type, support.class</string><key>settings</key><dict><key>foreground</key><string>#594E0E</string></dict></dict>
 <dict><key>scope</key><string>entity.name.tag, markup.heading</string><key>settings</key><dict><key>foreground</key><string>#3F3BB6</string><key>fontStyle</key><string>bold</string></dict></dict>
 <dict><key>scope</key><string>variable.parameter</string><key>settings</key><dict><key>foreground</key><string>#1D1A16</string><key>fontStyle</key><string>italic</string></dict></dict>
 <dict><key>scope</key><string>punctuation, keyword.operator</string><key>settings</key><dict><key>foreground</key><string>#5B5752</string></dict></dict>
-<dict><key>scope</key><string>entity.other.attribute-name, meta.preprocessor</string><key>settings</key><dict><key>foreground</key><string>#266D74</string></dict></dict>
-<dict><key>scope</key><string>markup.inserted</string><key>settings</key><dict><key>foreground</key><string>#3E6E49</string></dict></dict>
-<dict><key>scope</key><string>markup.deleted</string><key>settings</key><dict><key>foreground</key><string>#944A49</string></dict></dict>
-<dict><key>scope</key><string>markup.changed</string><key>settings</key><dict><key>foreground</key><string>#6F6429</string></dict></dict>
+<dict><key>scope</key><string>entity.other.attribute-name, meta.preprocessor</string><key>settings</key><dict><key>foreground</key><string>#03575E</string></dict></dict>
+<dict><key>scope</key><string>markup.inserted</string><key>settings</key><dict><key>foreground</key><string>#285834</string></dict></dict>
+<dict><key>scope</key><string>markup.deleted</string><key>settings</key><dict><key>foreground</key><string>#7F3737</string></dict></dict>
+<dict><key>scope</key><string>markup.changed</string><key>settings</key><dict><key>foreground</key><string>#594E0E</string></dict></dict>
 </array></dict></plist>

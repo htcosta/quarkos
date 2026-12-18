@@ -50,7 +50,15 @@ bindkey '^[[1;5D' backward-word
 _quarkos_mode0="dark"
 _quarkos_user_fzf=false
 _quarkos_user_eza=false
-[ -n "${EZA_COLORS:-}" ] && _quarkos_user_eza=true
+# /etc/profile.d/quarkos-ls.sh exports the dark colours at login and the session passes them on, so
+# a value equal to one of the two quarkos files is ours, not the user's
+if [ -n "${EZA_COLORS:-}" ]; then
+    _quarkos_user_eza=true
+    for _quarkos_f in /usr/share/quarkos/eza/quarkos-dark.colors /usr/share/quarkos/eza/quarkos-light.colors; do
+        [ -r "${_quarkos_f}" ] && [ "${EZA_COLORS}" = "$(< "${_quarkos_f}")" ] && _quarkos_user_eza=false
+    done
+    unset _quarkos_f
+fi
 [ -n "${FZF_DEFAULT_OPTS:-}" ] && _quarkos_user_fzf=true
 _quarkos_apply_mode() {
     local m="$1"

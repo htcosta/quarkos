@@ -10,6 +10,9 @@ marker_copied = { fg = "#92BE9A", bg = "#92BE9A" }
 marker_cut = { fg = "#D2918E", bg = "#D2918E" }
 marker_marked = { fg = "#83BDC3", bg = "#83BDC3" }
 marker_selected = { fg = "#D1C58D", bg = "#D1C58D" }
+# the row under the cursor is the same iris as the active tab and the active workspace; yazi's
+# default (reversed text) is a black bar in the light theme
+hovered = { fg = "#13110E", bg = "#8E9AFF" }
 count_copied = { fg = "#13110E", bg = "#92BE9A" }
 count_cut = { fg = "#13110E", bg = "#D2918E" }
 count_selected = { fg = "#13110E", bg = "#D1C58D" }

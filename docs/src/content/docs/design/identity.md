@@ -32,7 +32,7 @@ Inter is a Fedora package. The Nerd Font build of JetBrains Mono is a pinned, ch
 
 ## The contrast rule
 
-Every text colour is fitted so it clears 4.5:1 on every ground it can sit on, in both themes. `python3 design/iris.py` prints the report and lists any pair that fails. Colours are chosen in OKLCH, where equal steps look equal, and moved away from the ground until the ratio is met. A new colour cannot be added by eye and quietly fail.
+Every text colour is fitted so it clears 4.5:1 on every ground it can sit on, in both themes. The terminal colours, which carry syntax and status, are held higher: 7:1 on the canvas and 4.5:1 on the selection colour behind a selected line (the light theme's are fitted to 5.5:1 on that selection, because dusty colours at the bare 4.5:1 were hard to read in a light terminal). `python3 design/iris.py` prints the report and lists any pair that fails. Colours are chosen in OKLCH, where equal steps look equal, and moved away from the ground until the ratio is met. A new colour cannot be added by eye and quietly fail.
 
 Readable is not enough: the seven terminal colours must also be distinguishable. They differ in hue, and no two are closer than about 5 apart (OKLab distance x100) in either theme. They are dusty tones on purpose; a palette where every colour has the same lightness and no chroma passes the contrast report and is still unreadable as syntax and diff colours.
 

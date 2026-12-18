@@ -32,7 +32,8 @@ MDS = {
                   iris_surface="#ECEFFF", iris_border="#C5CEFF"),
 }
 ACCENT2_H = 285   # the second accent: a pale tint of iris
-# terminal colours: (lightness to start from, chroma, hue); fit() moves the lightness until 4.5:1
+# terminal colours: (lightness to start from, chroma, hue); fit() moves the lightness until the
+# colour clears the floor on every ground it can sit on (canvas, window and the selection colour)
 ANSI = {
     "dark": {
         "norm": {"red": (.72, .08, 22), "orange": (.76, .075, 62), "yellow": (.82, .075, 98),
@@ -51,6 +52,11 @@ ANSI = {
                    "magenta": (.42, .10, 325)},
     },
 }
+# the contrast floor those colours must clear on every ground. The dark colours clear 7:1 on the
+# canvas already; the light ones are held to 5.5:1 on the darkest ground (the selection), which is
+# about 7:1 on the canvas, so a light terminal reads as well as the dark one (the dusty colours at
+# 4.5:1 were hard to read, measured in the VM with ls, Helix, btop and quarkos-control).
+FLOOR = {"dark": {"norm": 4.5, "bright": 4.5}, "light": {"norm": 5.5, "bright": 6.8}}
 # the hue of each soft background (the tint behind a message of that kind)
 SOFT_H = {"success": 148, "warning": 100, "error": 22, "info": 248}
 
@@ -78,10 +84,11 @@ def build(theme):
     fg, bg = t["foreground"], t["background"]
     window = t["surface"] if dark else t["secondary"]
     raised = t["secondary"] if dark else t["surface"]
-    grounds = [bg, window]
+    sel = mix(fg, bg, 0.16 if dark else 0.13)
+    grounds = [bg, window, sel]
     g = {
         "canvas": bg, "window": window, "raised": raised,
-        "selection": mix(fg, bg, 0.16 if dark else 0.13),
+        "selection": sel,
         "line": _alpha(t["border"]), "line-strong": t["border_strong"],
         "rule": mix(fg, bg, 0.20 if dark else 0.17),
         "text": fg, "text-muted": t["muted"],
@@ -91,12 +98,12 @@ def build(theme):
         # iris as a quiet surface: the focused workspace button, the current page of the docs
         "accent-surface": t["iris_surface"], "accent-border": t["iris_border"],
     }
-    g["accent-2"] = fit(0.06, ACCENT2_H, 0.80 if dark else 0.45, grounds, 4.5, dark)
+    g["accent-2"] = fit(0.06, ACCENT2_H, 0.80 if dark else 0.45, grounds, FLOOR[theme]["norm"], dark)
     g["accent-2-solid"] = lch(0.74, 0.06, ACCENT2_H) if dark else lch(0.45, 0.08, ACCENT2_H)
     g["on-accent-2"] = bg if dark else "#FFFFFF"
     sp = ANSI[theme]
-    nm = {k: fit(c, h, lt, grounds, 4.5, dark) for k, (lt, c, h) in sp["norm"].items()}
-    br = {k: fit(c, h, lt, grounds, 4.5, dark) for k, (lt, c, h) in sp["bright"].items()}
+    nm = {k: fit(c, h, lt, grounds, FLOOR[theme]["norm"], dark) for k, (lt, c, h) in sp["norm"].items()}
+    br = {k: fit(c, h, lt, grounds, FLOOR[theme]["bright"], dark) for k, (lt, c, h) in sp["bright"].items()}
     for k in ("red", "green", "yellow", "blue", "cyan", "magenta"):
         g["ansi-" + k] = nm[k]
         g["ansi-bright-" + k] = br[k]
@@ -146,6 +153,13 @@ def report():
         for k in T[th]:
             if k.startswith("ansi-") and k != "ansi-black":
                 chk(k + " on canvas", val(th, k), val(th, "canvas"))
+                # the terminal colours (not the muted grey) are read as syntax and status colours:
+                # 7:1 on the canvas, and 4.5:1 on the selection colour behind a selected line
+                if k not in ("ansi-bright-black", "ansi-bright-white"):  # the greys: muted text
+                    chk(k + " on canvas (7:1)", val(th, k), val(th, "canvas"), 7.0)
+                    chk(k + " on selection", val(th, k), val(th, "selection"))
+        for k in ("accent-2", "syntax-number", "success", "warning", "error", "info"):
+            chk(k + " on selection", val(th, k), val(th, "selection"))
         for s in ("accent-solid", "accent-solid-hover"):
             chk("on-accent on " + s, val(th, "on-accent"), val(th, s))
         chk("on-accent-2 on accent-2-solid", val(th, "on-accent-2"), val(th, "accent-2-solid"))
@@ -155,7 +169,7 @@ def report():
         chk("accent on selection", val(th, "accent"), val(th, "selection"))
         chk("accent on accent-surface", val(th, "accent"), val(th, "accent-surface"))
         chk("accent on accent-border", val(th, "accent"), val(th, "accent-border"))
-        print(f"== {th} ({names[th]}): " + ("every text colour clears 4.5:1" if not rows else f"{len(rows)} below 4.5:1"))
+        print(f"== {th} ({names[th]}): " + ("every text colour clears its contrast floor" if not rows else f"{len(rows)} below 4.5:1"))
         for r in rows:
             print(r)
     return bad

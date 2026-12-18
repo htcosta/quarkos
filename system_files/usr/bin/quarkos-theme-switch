@@ -180,10 +180,6 @@ echo "Switched to: $new_mode"
 # Sway image: relink the sway/waybar/mako/lock screen variants and reload them.
 apply_sway "$new_mode"
 
-# Brave: the one step that asks for the administrator password (see apply_brave). --init does not do
-# this: nobody can type a password at login.
-apply_brave "$new_mode"
-
 # The mode file: read by the zsh prompt (starship, fzf and eza colors) and by quarkos-motd before
 # every prompt.
 mode_file="/tmp/theme_switcher.mode"
@@ -213,3 +209,11 @@ fix_atuin_theme "$new_mode"
 # Tell the user (the toggle can come from a key, the control center or a schedule, and the windows
 # change colour one by one).
 command -v notify-send > /dev/null 2>&1 && notify-send --app-name=quarkos --expire-time=3000 -h string:x-canonical-private-synchronous:quarkos-theme "Theme: $new_mode" "Terminals, the bar and the lock screen follow." || true
+
+# Brave: the one step that asks for the administrator password (see apply_brave), so it is the last:
+# Ctrl+C at the prompt skips it, and it must not take any of the steps above with it (it used to,
+# and the prompt, fzf, eza, Helix and btop stayed in the old theme). --init does not do this:
+# nobody can type a password at login. The trap keeps this script alive when Ctrl+C reaches it
+# along with run0 (a command that is not ignored by the trap still gets the default action).
+trap 'echo "Brave keeps its other theme."' INT
+apply_brave "$new_mode" || true
