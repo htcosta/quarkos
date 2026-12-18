@@ -12,7 +12,7 @@
 #   tools      the command-line tools of the image: the newest release of each project, verified (a
 #     signature where the project has one), laid out as a file tree
 #   build      builds the image (with that file tree) and pushes the candidate
-#     ghcr.io/htcosta/quarkos-tst:sha-<commit> (a pull request builds, pushes nothing)
+#     ghcr.io/<owner>/<repository>:sha-<commit> (a pull request builds, pushes nothing)
 #   scan       SBOM (syft), vulnerabilities (grype), licences (grant) of the candidate; the findings
 #     go to the Security tab
 #   audit      the image's own audit (quarkos-audit) on the candidate
@@ -53,7 +53,9 @@ permissions:
   contents: read
 
 env:
-  IMAGE: ghcr.io/htcosta/quarkos-tst
+  # the image lives in the registry of the repository that runs the pipeline (lower case by GitHub's
+  # naming rules for owners and repositories)
+  IMAGE: ghcr.io/${{ github.repository }}
 
 jobs:
   lint:
@@ -332,3 +334,44 @@ jobs:
           MISE_DATA_DIR: /opt/mise
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: mise exec gh -- bash ci/adapters/github-release.sh
+
+  # the installer of the release: built from the image that was just signed and released, and
+  # published as an image of its own (an ISO is too big for a release file)
+  iso:
+    name: iso
+    needs: [build, release]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write
+      packages: write
+    env:
+      DIGEST: ${{ needs.build.outputs.digest }}
+      VERSION: ${{ needs.build.outputs.version }}
+      REGISTRY: ghcr.io
+      REGISTRY_USER: ${{ github.actor }}
+      REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+      COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+      SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+    container:
+      image: cgr.dev/chainguard/wolfi-base@sha256:349d1adbd25aa286f696c7b98fecf82e61949dffb6bc10f408958125ef678464
+      options: --privileged
+      volumes:
+        - /mnt:/mnt
+    steps:
+      - run: apk add --no-cache bash git ca-certificates-bundle libstdc++ libatomic
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/stage
+        with:
+          stage: iso
+          upload-sarif: 'false'
+      - name: Attach the checksum to the release and tell the release page about the installer
+        env:
+          MISE_DATA_DIR: /opt/mise
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: mise exec gh -- bash ci/adapters/github-release-installer.sh

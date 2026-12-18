@@ -1,7 +1,7 @@
 #!/bin/bash
 # The image's own audit (quarkos-audit --static: every setting the documentation promises), run on
 # the image that was pushed, not on the one that was built.
-#   ci/run.sh audit IMAGE-REFERENCE     (docker://ghcr.io/htcosta/quarkos-tst@sha256:...)
+#   ci/run.sh audit IMAGE-REFERENCE     (docker://ghcr.io/htcosta/quarkos@sha256:...)
 # apk: buildah
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"

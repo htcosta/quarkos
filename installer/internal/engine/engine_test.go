@@ -227,7 +227,7 @@ func TestInstallSequence(t *testing.T) {
 		}
 	}
 	j := strings.Join(pod.Args, " ")
-	for _, w := range []string{"run --rm --privileged", "localhost/quarkos:dev bootc install to-filesystem", "--root-mount-spec UUID=2222-uuid", "--boot-mount-spec UUID=2222-uuid", "--karg rd.luks.uuid=1111-luks", "--karg vconsole.keymap=us-intl", "-v " + work + "/target:/target", " /target"} {
+	for _, w := range []string{"run --rm --privileged", "localhost/quarkos:dev bootc install to-filesystem", "--target-imgref ghcr.io/htcosta/quarkos:stable", "--root-mount-spec UUID=2222-uuid", "--boot-mount-spec UUID=2222-uuid", "--karg rd.luks.uuid=1111-luks", "--karg vconsole.keymap=us-intl", "-v " + work + "/target:/target", " /target"} {
 		if !strings.Contains(j, w) {
 			t.Errorf("podman lacks %q: %s", w, j)
 		}

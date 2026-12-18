@@ -23,13 +23,18 @@ type Answers struct {
 	Time       Time       `toml:"time"`
 }
 
+// DefaultImageTarget is what an installed system follows for updates unless the answers file says
+// otherwise: the registry's tag of the newest released and signed image. The container policy that
+// the image carries accepts that repository only with a valid cosign signature.
+const DefaultImageTarget = "ghcr.io/htcosta/quarkos:stable"
+
 // Image says where the system comes from and what the installed system follows for updates.
 type Image struct {
 	// Source is a containers-image reference the payload is read from, normally
 	// "oci:/run/initramfs/live/quarkos-oci" (an unpacked OCI layout on the medium).
 	Source string `toml:"source"`
-	// Target is the reference the installed system tracks for `bootc upgrade`. Empty means the same as
-	// Source.
+	// Target is the reference the installed system tracks for `bootc upgrade`. Empty means
+	// DefaultImageTarget.
 	Target string `toml:"target"`
 }
 

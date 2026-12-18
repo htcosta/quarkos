@@ -373,5 +373,44 @@ check "motd: the key of a hint is in the accent colour" grep -q -E $'\033\\[38;2
 check "motd: the box is not wider than the terminal" [ "$(motd 60 | strip | head -n1 | wc -m)" -le 61 ]
 
 
+# --------------------------------------------------------------------------------------------------
+# installer/flash.sh: writes the installer ISO to a stick only when the device is a safe target
+F="${T}/flash"
+mkdir -p "${F}/bin"
+printf 'iso-bytes-iso-bytes' > "${F}/q.iso"
+printf 'dev' > "${F}/stick"
+for n in dd sudo; do printf '#!/bin/sh\nprintf "%%s %%s\\n" "$(basename "$0")" "$*" >> "%s/calls"\n' "${F}" > "${F}/bin/${n}"; done
+printf '#!/bin/sh\ncase "$*" in *MOUNTPOINTS*) cat "%s/mounted" 2>/dev/null ;; *PKNAME*) echo sda ;; *) echo "sdz 1G Test usb" ;; esac\n' "${F}" > "${F}/bin/lsblk"
+printf '#!/bin/sh\necho /dev/sda1\n' > "${F}/bin/findmnt"
+printf '#!/bin/sh\ncat "%s/size"\n' "${F}" > "${F}/bin/blockdev"
+chmod +x "${F}"/bin/*
+flash() { # flash ANSWER ARGS... -> the output and the status of flash.sh
+    local answer="$1"
+    shift
+    printf '%s\n' "${answer}" | PATH="${F}/bin:${PATH}" QUARKOS_FLASH_TEST=1 bash installer/flash.sh "$@" 2>&1
+    echo "rc=$?"
+}
+echo 1000 > "${F}/size"
+: > "${F}/calls"
+out="$(flash "${F}/stick" --iso "${F}/q.iso" "${F}/stick")"
+check "flash: a confirmed write runs dd on the device with fsync" has "$(cat "${F}/calls")" "dd if=${F}/q.iso of=${F}/stick bs=4M conv=fsync"
+check "flash: and ends well" has "${out}" "rc=0"
+: > "${F}/calls"
+out="$(flash "wrong" --iso "${F}/q.iso" "${F}/stick")"
+check "flash: a wrong confirmation writes nothing" [ ! -s "${F}/calls" ]
+check "flash: and says so" has "${out}" "not confirmed"
+echo 5 > "${F}/size"
+out="$(flash "${F}/stick" --iso "${F}/q.iso" "${F}/stick")"
+check "flash: a stick smaller than the ISO is refused" has "${out}" "smaller than the ISO"
+echo 1000 > "${F}/size"
+echo "/media/stick" > "${F}/mounted"
+out="$(flash "${F}/stick" --iso "${F}/q.iso" "${F}/stick")"
+check "flash: a mounted device is refused" has "${out}" "mounted file system"
+rm -f "${F}/mounted"
+out="$(flash "/dev/sda" --iso "${F}/q.iso" /dev/sda)"
+check "flash: the disk of the running system is refused" has "${out}" "holds the running system"
+out="$(flash "x" --iso "${F}/q.iso")"
+check "flash: no device is an error, not a guess" has "${out}" "name the device"
+
 echo "${passes} passed, ${fails} failed"
 [ "${fails}" = 0 ]

@@ -615,9 +615,9 @@ func (e *Engine) bootc(ctx context.Context) error {
 	args = append(args, imgArgs...)
 	target := e.A.Image.Target
 	if target == "" {
-		// what the installed system follows for updates (until a registry exists, `bootc switch` points
-		// it somewhere real)
-		target = e.imageRef()
+		// what the installed system follows for updates: the registry, whose images the container
+		// policy of the installed system accepts only with the quarkos signature
+		target = answers.DefaultImageTarget
 	}
 	args = append(args, "--target-imgref", target)
 	// --skip-finalize: by default bootc ends by mounting the new system read-only; the installer still

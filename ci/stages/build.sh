@@ -5,14 +5,14 @@
 # not move until a version tag is cut and the later stages pass.
 # The version of the build (YYYYMMDD.N, see image_version in ci/lib.sh) goes into the image
 # (os-release, labels) and into ci-out/version; the release stage tags with it.
-#   IMAGE           the repository, e.g. ghcr.io/htcosta/quarkos-tst
+#   IMAGE           the repository, e.g. ghcr.io/htcosta/quarkos
 #   PUSH=1          push (needs REGISTRY, REGISTRY_USER, REGISTRY_TOKEN)
 # Writes ci-out/digest (the digest of the pushed candidate) and ci-out/version.
 # tools: jq
 # apk: buildah skopeo
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
-: "${IMAGE:?set IMAGE, e.g. ghcr.io/htcosta/quarkos-tst}"
+: "${IMAGE:?set IMAGE, e.g. ghcr.io/htcosta/quarkos}"
 commit=$(git rev-parse HEAD)
 tag="sha-${commit::8}"
 container_host

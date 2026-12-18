@@ -1,0 +1,87 @@
+#!/bin/bash
+# installer/flash.sh: takes the installer ISO out of the installer image (or uses an ISO you already
+# have), checks it against its checksum and writes it to a USB stick.
+#   flash.sh [--image REFERENCE] DEVICE       REFERENCE defaults to ghcr.io/htcosta/quarkos-installer:stable
+#   flash.sh --iso FILE DEVICE
+#   flash.sh --extract-only [--image REFERENCE]   leave quarkos-installer.iso in the current folder
+# DEVICE is the whole stick, for example /dev/sdb, never a partition and never a disk in use. It is
+# refused when it is mounted, when it holds the running system, or when it is smaller than the ISO,
+# and you type its name to confirm before anything is written. Everything on it is erased.
+# Needs podman or docker for --image, and root (sudo is used when you are not root) to write.
+set -euo pipefail
+
+IMAGE="ghcr.io/htcosta/quarkos-installer:stable"
+ISO=""
+EXTRACT_ONLY=0
+DEVICE=""
+die() { echo "flash: $*" >&2; exit 1; }
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --image) IMAGE="${2:?--image needs a reference}"; shift 2 ;;
+    --iso) ISO="${2:?--iso needs a file}"; shift 2 ;;
+    --extract-only) EXTRACT_ONLY=1; shift ;;
+    -h | --help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -*) die "unknown option $1" ;;
+    *) [ -z "$DEVICE" ] || die "one device only"; DEVICE="$1"; shift ;;
+  esac
+done
+[ "$EXTRACT_ONLY" = 1 ] || [ -n "$DEVICE" ] || die "name the device to write to (see: lsblk), for example /dev/sdb"
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/quarkos-flash.XXXXXX")
+cleanup() { rm -rf "$work"; if [ -n "${ctr:-}" ]; then "$engine" rm "$ctr" > /dev/null 2>&1 || true; fi; }
+trap cleanup EXIT
+
+if [ -z "$ISO" ]; then
+  engine=$(command -v podman || command -v docker || true)
+  [ -n "$engine" ] || die "podman or docker is needed to take the ISO out of the image (or give --iso FILE)"
+  engine=$(basename "$engine")
+  echo "== pulling $IMAGE"
+  "$engine" pull "$IMAGE" > /dev/null
+  # the image has no program to run: create only reads it
+  ctr=$("$engine" create "$IMAGE" /flash.sh)
+  "$engine" cp "$ctr:/quarkos-installer.iso" "$work/quarkos-installer.iso"
+  "$engine" cp "$ctr:/quarkos-installer.iso.sha256" "$work/quarkos-installer.iso.sha256"
+  echo "== checking the ISO against its checksum"
+  (cd "$work" && sha256sum -c quarkos-installer.iso.sha256) || die "the ISO does not match its checksum: nothing is written"
+  ISO="$work/quarkos-installer.iso"
+fi
+[ -f "$ISO" ] || die "$ISO is not a file"
+
+if [ "$EXTRACT_ONLY" = 1 ]; then
+  [ "$ISO" = "$work/quarkos-installer.iso" ] && mv "$ISO" ./quarkos-installer.iso && ISO=./quarkos-installer.iso
+  echo "the ISO is $ISO"
+  exit 0
+fi
+
+# the device: a whole disk, not in use, big enough
+if [ "${QUARKOS_FLASH_TEST:-}" != 1 ]; then
+  [ -b "$DEVICE" ] || die "$DEVICE is not a block device"
+  [ "$(lsblk -dno TYPE "$DEVICE" 2> /dev/null)" = disk ] || die "$DEVICE is not a whole disk (name the stick, for example /dev/sdb, not a partition)"
+fi
+if lsblk -nro MOUNTPOINTS "$DEVICE" 2> /dev/null | grep -q .; then
+  die "$DEVICE has a mounted file system: unmount it first"
+fi
+root_src=$(findmnt -no SOURCE / 2> /dev/null || true)
+root_disk=$(lsblk -no PKNAME "$root_src" 2> /dev/null | head -n1 || true)
+if [ -n "$root_disk" ] && [ "$DEVICE" = "/dev/$root_disk" ]; then
+  die "$DEVICE holds the running system"
+fi
+need=$(stat -c %s "$ISO")
+have=$(blockdev --getsize64 "$DEVICE" 2> /dev/null || stat -c %s "$DEVICE")
+[ "$have" -ge "$need" ] || die "$DEVICE ($have bytes) is smaller than the ISO ($need bytes)"
+
+echo
+echo "About to write the installer to:"
+lsblk -dno NAME,SIZE,MODEL,TRAN "$DEVICE" 2> /dev/null | sed 's/^/  /' || true
+echo "Everything on it is erased."
+printf 'Type the device name to confirm (%s): ' "$DEVICE"
+read -r answer
+[ "$answer" = "$DEVICE" ] || die "not confirmed: nothing is written"
+
+sudo=""
+[ "$(id -u)" = 0 ] || sudo="sudo"
+echo "== writing"
+$sudo dd if="$ISO" of="$DEVICE" bs=4M conv=fsync status=progress
+$sudo sync
+echo "done: boot the machine from this stick in UEFI mode (Secure Boot can stay on)."

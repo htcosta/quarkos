@@ -2,6 +2,20 @@
     "default": [{ "type": "reject" }],
     "transports": {
         "docker": {
+            "ghcr.io/htcosta/quarkos": [
+                {
+                    "type": "sigstoreSigned",
+                    "keyPath": "/etc/pki/containers/quarkos-cosign.pub",
+                    "signedIdentity": { "type": "matchRepository" }
+                }
+            ],
+            "ghcr.io/htcosta/quarkos-installer": [
+                {
+                    "type": "sigstoreSigned",
+                    "keyPath": "/etc/pki/containers/quarkos-cosign.pub",
+                    "signedIdentity": { "type": "matchRepository" }
+                }
+            ],
             "ghcr.io/htcosta/quarkos-tst": [
                 {
                     "type": "sigstoreSigned",
