@@ -349,6 +349,16 @@ if [ "$STATIC" != 1 ]; then
   else
     ok "no boot entry starts a shell, another init, a rescue target or turns SELinux off"
   fi
+  # GRUB runs custom.cfg (and user.cfg) as commands; the only thing that may be in custom.cfg is the
+  # theme block quarkos-grub-theme writes
+  if [ -f /boot/grub2/custom.cfg ]; then
+    extra=$(sed '/^# BEGIN quarkos-grub-theme/,/^# END quarkos-grub-theme/d' /boot/grub2/custom.cfg | grep -v '^[[:space:]]*\(#.*\)\?$' || true)
+    if [ -n "$extra" ]; then
+      fail "/boot/grub2/custom.cfg has commands that are not the quarkos theme (GRUB runs them at every boot): $(printf '%s' "$extra" | head -1)"
+    else
+      ok "/boot/grub2/custom.cfg holds only the quarkos GRUB theme"
+    fi
+  fi
   if command -v mokutil > /dev/null 2>&1; then
     if sb=$(mokutil --sb-state 2>&1); then
       case "$sb" in
@@ -575,6 +585,8 @@ fi
 # rm is the trash: the alias in zsh (user and root), and trash-it itself
 if grep -q '^alias rm="trash-it"' "$ROOT/etc/quarkos/zsh-aliases.zsh" 2>/dev/null && [ -x "$ROOT/usr/bin/trash-it" ]; then ok "rm is an alias for trash-it (the trash is ~/.trash, /root/.trash for root)"; else fail "rm is not the trash: alias rm=trash-it or /usr/bin/trash-it is missing"; fi
 grep -q 'alias rm=' "$ROOT"/etc/profile.d/*.sh 2>/dev/null && fail "a bash profile aliases rm: the emergency shell must keep the real rm (a full disk)" || ok "bash keeps the real rm (only zsh has the trash alias)"
+if [ -f "$ROOT/usr/share/quarkos/grub/theme/theme.txt" ] && [ -f "$ROOT/usr/share/quarkos/grub/theme/select_c.png" ] && [ -x "$ROOT/usr/libexec/quarkos/quarkos-grub-theme" ] && [ -f "$ROOT/usr/share/grub/unicode.pf2" ]; then ok "the GRUB theme and the script that puts it on /boot are in the image"; else fail "the GRUB theme is incomplete (usr/share/quarkos/grub/theme, quarkos-grub-theme, or GRUB's unicode.pf2 is missing)"; fi
+[ -L "$ROOT/etc/systemd/system/multi-user.target.wants/quarkos-grub-theme.service" ] && ok "quarkos-grub-theme.service is enabled" || fail "quarkos-grub-theme.service is not enabled"
 nwall=$(ls "$ROOT"/usr/share/quarkos/wallpapers/*-dark.svg 2>/dev/null | wc -l)
 [ "$nwall" -ge 2 ] && [ "$(ls "$ROOT"/usr/share/quarkos/wallpapers/*-light.svg 2>/dev/null | wc -l)" -ge "$nwall" ] && ok "$nwall wallpapers to choose from, each in a dark and a light version" || fail "fewer than 2 wallpapers in /usr/share/quarkos/wallpapers"
 stray=$(grep -l 'usr/share/backgrounds' "$ROOT"/usr/share/quarkos/sway/sway-colors-*.conf "$ROOT"/usr/share/quarkos/sway/gtklock-*.css "$ROOT/etc/greetd/greeter.css" 2>/dev/null || true)

@@ -597,7 +597,7 @@ systemctl enable usbguard.service
 systemctl --global enable quarkos-usbguard-notify.service
 # the VPN clients: NetBird idles until `netbird up`, Twingate until `twingate setup`
 systemctl enable netbird.service twingate.service
-systemctl enable quarkos-setup.service
+systemctl enable quarkos-setup.service quarkos-grub-theme.service
 systemctl enable quarkos-os-status.timer quarkos-etc-drift.timer
 # a user timer, started in every user's session (the quarkos-motd data)
 systemctl --global enable quarkos-motd.timer

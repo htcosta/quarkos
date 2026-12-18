@@ -247,6 +247,7 @@ func (e *Engine) configure(ctx context.Context) error {
 	if err := e.account(ctx); err != nil {
 		return err
 	}
+	e.grubTheme(ctx)
 	return e.relabel(ctx)
 }
 
@@ -443,4 +444,18 @@ func (e *Engine) labelBootMountpoints(ctx context.Context) error {
 		e.log("could not label /boot/efi: %v", err)
 	}
 	return nil
+}
+
+// grubTheme puts the image's GRUB theme on the new /boot, so the first boot already has it (the
+// image's quarkos-grub-theme.service keeps it the same after that). The script is the image's own,
+// run on the new disk. Best effort: without the theme GRUB shows its plain menu.
+func (e *Engine) grubTheme(ctx context.Context) {
+	script := filepath.Join(e.st.deploy, "usr/libexec/quarkos/quarkos-grub-theme")
+	if _, err := os.Stat(script); err != nil && !e.O.DryRun {
+		e.log("the image has no GRUB theme; leaving GRUB plain")
+		return
+	}
+	if _, err := e.cmd(ctx, "sh", script, e.st.target+"/boot", e.st.deploy); err != nil {
+		e.log("could not install the GRUB theme: %v", err)
+	}
 }

@@ -1,0 +1,13 @@
+[Unit]
+Description=Put the quarkos GRUB theme on /boot
+ConditionPathExists=/run/ostree-booted
+ConditionPathIsDirectory=/boot/grub2
+RequiresMountsFor=/boot
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/quarkos/quarkos-grub-theme
+
+[Install]
+WantedBy=multi-user.target

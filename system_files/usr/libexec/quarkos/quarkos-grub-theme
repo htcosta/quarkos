@@ -1,0 +1,72 @@
+#!/bin/sh
+# Puts the quarkos GRUB theme on /boot, where GRUB reads it, and keeps it the same as the image's.
+#
+#   quarkos-grub-theme [BOOT [IMAGE_ROOT]]
+#
+# BOOT is the folder /boot is mounted on (default /boot); IMAGE_ROOT is the root of the image that
+# holds the theme (default /). The installer runs it on the new disk before the first boot, and
+# quarkos-grub-theme.service runs it at every boot, so an updated image brings its theme along.
+#
+# What it writes, all under BOOT/grub2: themes/quarkos/ (theme.txt, the iris selection bar, the
+# wordmark), fonts/unicode.pf2 (GRUB's own Unifont) and custom.cfg, the file GRUB's own grub.cfg
+# reads last (bootupd rewrites grub.cfg on every update and never touches custom.cfg). custom.cfg
+# is changed only between the two marker lines; anything else in it stays as it is.
+set -u
+BOOT=${1:-/boot}
+ROOT=${2:-}
+ROOT=${ROOT%/}
+G=$BOOT/grub2
+SRC=$ROOT/usr/share/quarkos/grub/theme
+FONT=$ROOT/usr/share/grub/unicode.pf2
+MARK=quarkos-grub-theme
+
+# nothing to do on a system GRUB was not installed on in the usual way, or an image without a theme
+[ -d "$G" ] && [ -f "$SRC/theme.txt" ] && [ -f "$FONT" ] || exit 0
+
+# /boot may be mounted read-only; open it for this and close it again
+reopen=0
+if ! touch "$G/.quarkos-w" 2>/dev/null; then
+    mount -o remount,rw "$BOOT" 2>/dev/null && reopen=1
+else
+    rm -f "$G/.quarkos-w"
+fi
+done_() { [ "$reopen" = 1 ] && mount -o remount,ro "$BOOT" 2>/dev/null; return 0; }
+
+put() { # put FILE DEST: copy when different
+    cmp -s "$1" "$2" 2>/dev/null || install -D -m 0644 "$1" "$2" || { echo "quarkos-grub-theme: cannot write $2" >&2; done_; exit 1; }
+}
+
+for f in "$SRC"/*; do put "$f" "$G/themes/quarkos/$(basename "$f")"; done
+[ -f "$ROOT/usr/share/quarkos/quarkos-wordmark-sand.png" ] && put "$ROOT/usr/share/quarkos/quarkos-wordmark-sand.png" "$G/themes/quarkos/wordmark.png"
+put "$FONT" "$G/fonts/unicode.pf2"
+
+# the lines GRUB runs: the graphical terminal, the font, the theme. gfxterm and png are built into
+# Fedora's signed GRUB, so Secure Boot has nothing to refuse.
+block=$(cat <<CFG
+# BEGIN $MARK (written by quarkos-grub-theme; edit outside these lines)
+if loadfont \$prefix/fonts/unicode.pf2; then
+  set gfxmode=auto
+  set gfxpayload=keep
+  insmod all_video
+  insmod gfxterm
+  insmod png
+  terminal_output gfxterm
+  set theme=\$prefix/themes/quarkos/theme.txt
+fi
+# END $MARK
+CFG
+)
+cfg=$G/custom.cfg
+old=
+[ -f "$cfg" ] && old=$(sed "/^# BEGIN $MARK/,/^# END $MARK/d" "$cfg")
+if [ -n "$old" ]; then new=$(printf '%s\n%s\n' "$old" "$block"); else new=$block; fi
+if [ "$new" != "$(cat "$cfg" 2>/dev/null)" ]; then
+    if ! { printf '%s\n' "$new" > "$cfg.new" && mv -f "$cfg.new" "$cfg"; }; then
+        echo "quarkos-grub-theme: cannot write $cfg" >&2; done_; exit 1
+    fi
+fi
+
+# files written from the live installer have no SELinux label; at run time the policy gives them one
+command -v restorecon > /dev/null 2>&1 && [ -z "$ROOT" ] && restorecon -R "$G/themes" "$G/fonts" "$cfg" > /dev/null 2>&1
+done_
+exit 0
