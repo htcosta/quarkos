@@ -9,11 +9,11 @@ window {
     background-image: url("/etc/quarkos/background/light.png");
     background-size: cover;
     background-position: center;
-    color: #1D1A17;
+    color: #1D1A16;
 }
 #card {
-    background-color: rgba(239, 232, 221, 0.96);
-    border: 1px solid #DDD3C3;
+    background-color: rgba(237, 231, 222, 0.96);
+    border: 1px solid #D8D2C9;
     border-radius: 0;
     padding: 28px 44px 28px 44px;
 }
@@ -22,10 +22,10 @@ window {
     font-weight: 600;
 }
 entry {
-    background-color: #EBE4D8;
-    color: #1D1A17;
-    caret-color: #974101;
-    border: 1px solid #DDD3C3;
+    background-color: #E8E2D9;
+    color: #1D1A16;
+    caret-color: #3F3BB6;
+    border: 1px solid #D8D2C9;
     border-radius: 0;
     padding: 10px 14px;
     min-height: 22px;
@@ -33,31 +33,31 @@ entry {
     box-shadow: none;
 }
 entry:focus {
-    border-color: #974101;
+    border-color: #3F3BB6;
     box-shadow: none;
 }
 entry:disabled {
     opacity: 0.6;
 }
 entry selection {
-    background-color: #A74909;
-    color: #FAF6F0;
+    background-color: #483ED5;
+    color: #F4EEE4;
 }
 #error-label, #warning-label {
-    color: #AC4541;
+    color: #944A49;
     font-size: 13px;
     min-height: 18px;
 }
 #message-box label {
-    color: #5A5249;
+    color: #5B5752;
     font-size: 13px;
 }
 #clock-label {
-    color: #974101;
+    color: #3F3BB6;
     font-size: 22px;
     font-weight: 600;
 }
 #date-label {
-    color: #5A5249;
+    color: #5B5752;
     font-size: 13px;
 }

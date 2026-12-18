@@ -6,50 +6,50 @@
     font-size: 15spx;
 }
 window#greeter {
-    background-color: #14120F;
+    background-color: #13110E;
     background-image: url("/etc/quarkos/background/dark.png");
     background-size: cover;
     background-position: center;
-    color: #EDE4D3;
+    color: #EDE7DD;
 }
 #card {
-    background-color: rgba(24, 21, 18, 0.96);
-    border: 1px solid #352F29;
+    background-color: rgba(25, 22, 19, 0.96);
+    border: 1px solid #36332F;
     border-radius: 0;
     padding: 40spx 44spx 28spx 44spx;
 }
 entry {
-    background-color: #1B1815;
-    color: #EDE4D3;
-    caret-color: #E88855;
-    border: 1px solid #352F29;
+    background-color: #1E1B17;
+    color: #EDE7DD;
+    caret-color: #ADB8FF;
+    border: 1px solid #36332F;
     border-radius: 0;
     padding: 10spx 14spx;
     min-height: 22spx;
     box-shadow: none;
 }
 entry:focus {
-    border-color: #E88855;
+    border-color: #ADB8FF;
     box-shadow: none;
 }
 entry:disabled {
     opacity: 0.6;
 }
 entry selection {
-    background-color: #E67F48;
-    color: #14120F;
+    background-color: #8E9AFF;
+    color: #13110E;
 }
 #message {
-    color: #EA837B;
+    color: #D2918E;
     font-size: 13spx;
     min-height: 18spx;
 }
 #clock {
-    color: #E88855;
+    color: #ADB8FF;
     font-size: 22spx;
     font-weight: 600;
 }
 #date {
-    color: #A89E8E;
+    color: #9F9B93;
     font-size: 13spx;
 }

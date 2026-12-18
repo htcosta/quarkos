@@ -33,7 +33,7 @@
   --sl-color-gray-7: var(--q-window);
   --sl-color-black: var(--q-canvas);
 
-  /* the accent is clay */
+  /* the accent is iris */
   --sl-color-accent-low: color-mix(in oklab, var(--q-accent-solid) 22%, var(--q-canvas));
   --sl-color-accent: var(--q-accent-solid);
   --sl-color-accent-high: var(--q-accent);

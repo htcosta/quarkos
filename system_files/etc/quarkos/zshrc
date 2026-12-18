@@ -42,7 +42,7 @@ bindkey '^[[1;5D' backward-word
     source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
 
 # Dark or light, for the things that cannot follow the terminal's 16 colors by themselves: the
-# prompt (clay is not an ANSI color, so there is one starship config per mode,
+# prompt (iris is not an ANSI color, so there is one starship config per mode,
 # /etc/quarkos/starship-dark.toml) and fzf (its --color options are fixed when it starts).
 # The mode is what quarkos-theme-switch last wrote to /tmp/theme_switcher.mode, read before every
 # prompt without starting a process;

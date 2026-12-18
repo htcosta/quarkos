@@ -1,19 +1,19 @@
 ---
 title: "Identity"
-description: "The quarkos look: earth tones, a clay accent, Inter and JetBrains Mono, and the rule that every text colour is measured."
+description: "The quarkos look: warm grounds, one iris accent, Inter and JetBrains Mono, and the rule that every text colour is measured."
 ---
 
-The design system is code. One file, `design/earth.py`, defines the palette. One generator, `design/gen-theme.py`, writes the theme files of the image and the stylesheet of this site from it, and two more generators cover the rest of the desktop ([Generators](/design/generators/)). Nothing is copied by hand, so the desktop and the documentation cannot drift apart.
+The design system is code. One file, `design/iris.py`, defines the palette. One generator, `design/gen-theme.py`, writes the theme files of the image and the stylesheet of this site from it, and two more generators cover the rest of the desktop ([Generators](/design/generators/)). Nothing is copied by hand, so the desktop and the documentation cannot drift apart.
 
 ## The idea
 
-Warm, quiet and a little geological. The dark theme is a brown-black, not grey, and the light theme is paper. The accent is **clay**, a burnt orange, and the second accent is **fig**, a muted violet. The status colours (sage, ochre, brick, slate) are earthy as well, so a warning never shouts louder than the content.
+Warm and quiet. The grounds are the brown-black of the dark theme and the paper of the light theme, taken from the Monnad Design System. The accent is **iris**, a blue-violet, and it is the only vivid colour: the second accent is a pale tint of iris, not another hue, and the terminal and status colours are dusty tones (low chroma) that stay out of the way, so a screen full of output stays calm.
 
-The wallpapers are the same idea drawn: a flat canvas with quiet hairlines and a little clay. There are four (contours, strata, ridges and lattice), each in a dark and a light version. See [Look](/use/look/).
+The wallpapers are the same idea drawn: the ground and shades of iris, nothing else. There are two (dusk and layers), each in a dark and a light version. See [Look](/use/look/).
 
 ## The wordmark
 
-The name is always lower case, `quarkos`, set in Inter Bold with tight spacing and stored as an outline (`design/wordmark.json`), so it looks the same everywhere without the font. The monogram is the `q` on a clay rounded square.
+The name is always lower case, `quarkos`, set in Inter Bold with tight spacing and stored as an outline (`design/wordmark.json`), so it looks the same everywhere without the font. The monogram is the `q` on an iris rounded square.
 
 <div class="q-brand">
   <img src="/wordmark-sand.svg" alt="quarkos wordmark, light on dark" class="q-brand-dark" height="40">
@@ -32,11 +32,11 @@ Inter is a Fedora package. The Nerd Font build of JetBrains Mono is a pinned, ch
 
 ## The contrast rule
 
-Every text colour is fitted so it clears 4.5:1 on every ground it can sit on, in both themes. `python3 design/earth.py` prints the report and lists any pair that fails. Colours are chosen in OKLCH, where equal steps look equal, and moved away from the ground until the ratio is met. A new colour cannot be added by eye and quietly fail.
+Every text colour is fitted so it clears 4.5:1 on every ground it can sit on, in both themes. `python3 design/iris.py` prints the report and lists any pair that fails. Colours are chosen in OKLCH, where equal steps look equal, and moved away from the ground until the ratio is met. A new colour cannot be added by eye and quietly fail.
 
-Readable is not enough: the seven terminal colours must also be distinguishable. They have different hues and enough chroma that no two are closer than about 7 apart (OKLab distance x100), in either theme. A palette where every colour has the same lightness and low chroma passes the contrast report and is still unreadable as syntax and diff colours.
+Readable is not enough: the seven terminal colours must also be distinguishable. They differ in hue, and no two are closer than about 5 apart (OKLab distance x100) in either theme. They are dusty tones on purpose; a palette where every colour has the same lightness and no chroma passes the contrast report and is still unreadable as syntax and diff colours.
 
-Lines are not text. Boxes, rules and separators use their own token, `rule` (dark `#3F3C36`, light `#C5BFB7`, about 1.6 to 1.7:1 on the ground), far quieter than the muted text colour.
+Lines are not text. Boxes, rules and separators use their own token, `rule` (dark `#3F3C37`, light `#CFCAC1`, about 1.4 to 1.7:1 on the ground), far quieter than the muted text colour.
 
 ## Where the tokens go
 

@@ -11,13 +11,13 @@ import (
 
 // The look follows the terminal: text and the semantic colours are the terminal's own palette (so
 // the dark/light theme switch recolours quarkos-control with everything else), and only the accent
-// is fixed, the clay of the quarkos design in its dark or light variant.
+// is fixed, iris of the quarkos design in its dark or light variant.
 var (
-	accent = lipgloss.Color("#E88855")
-	selBg  = lipgloss.Color("#352F29") // the selected row, the same as the terminal's selection colour
+	accent = lipgloss.Color("#ADB8FF")
+	selBg  = lipgloss.Color("#36332F") // the selected row, the same as the terminal's selection colour
 	muted  = lipgloss.Color("8")
-	// lines and borders only: far quieter than the muted text colour (design/earth.py, token "rule")
-	rule = lipgloss.Color("#3F3C36")
+	// lines and borders only: far quieter than the muted text colour (design/iris.py, token "rule")
+	rule = lipgloss.Color("#3F3C37")
 	good = lipgloss.Color("2")
 	warn = lipgloss.Color("3")
 	bad  = lipgloss.Color("1")
@@ -47,13 +47,13 @@ func readMode() string {
 
 func applyMode(mode string) {
 	if mode == "light" {
-		accent = lipgloss.Color("#974101")
-		selBg = lipgloss.Color("#DDD3C3")
-		rule = lipgloss.Color("#C5BFB7")
+		accent = lipgloss.Color("#3F3BB6")
+		selBg = lipgloss.Color("#D8D2C9")
+		rule = lipgloss.Color("#CFCAC1")
 	} else {
-		accent = lipgloss.Color("#E88855")
-		selBg = lipgloss.Color("#352F29")
-		rule = lipgloss.Color("#3F3C36")
+		accent = lipgloss.Color("#ADB8FF")
+		selBg = lipgloss.Color("#36332F")
+		rule = lipgloss.Color("#3F3C37")
 	}
 	styRule = styRule.Foreground(rule)
 	styAccent = styAccent.Foreground(accent)

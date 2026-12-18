@@ -2,18 +2,18 @@
 # pictures are drawn by build_files/render-plymouth.py;
 # what is on the screen, where, and in which colours is decided here.
 #
-#   boot splash   the wordmark and a clay line sweeping across a hairline track (36 frames, each
+#   boot splash   the wordmark and an iris line sweeping across a hairline track (36 frames, each
 #     with the wordmark in it)
-#   unlock        the box of the login screen (square, field fill, clay border), one dot per typed
+#   unlock        the box of the login screen (square, field fill, iris border), one dot per typed
 #     character, and a line under it that
 #                 says what is asked: "TPM PIN" or "Disk passphrase" (the rest of what systemd asks
 #                 is not shown), and a line for a refused attempt
 #
-# Colours are the dark-theme tokens of design/earth.py (the boot screen is always dark): canvas
-# #14120F, muted text #A89E8E, error #EA837B.
+# Colours are the dark-theme tokens of design/iris.py (the boot screen is always dark): canvas
+# #13110E, muted text #9F9B93, error #D2918E.
 
-Window.SetBackgroundTopColor(0.078, 0.071, 0.059);
-Window.SetBackgroundBottomColor(0.078, 0.071, 0.059);
+Window.SetBackgroundTopColor(0.075, 0.067, 0.055);
+Window.SetBackgroundBottomColor(0.075, 0.067, 0.055);
 
 screen_w = Window.GetWidth();
 screen_h = Window.GetHeight();
@@ -136,7 +136,7 @@ fun display_message(text) {
         notice.SetOpacity(0);
         return;
     }
-    local.img = Image.Text(text, 0.918, 0.514, 0.482, 1, "Inter 13");
+    local.img = Image.Text(text, 0.824, 0.569, 0.557, 1, "Inter 13");
     notice.SetImage(local.img);
     notice.SetPosition(screen_w / 2 - local.img.GetWidth() / 2, box_y + box_h + 44 * scale, 12);
     notice.SetOpacity(1);
@@ -150,7 +150,7 @@ fun show_label(prompt) {
             display_message("The PIN was not accepted. Type the disk passphrase.");
         }
         global.label_text = local.text;
-        local.img = Image.Text(local.text, 0.659, 0.620, 0.557, 1, "Inter 13");
+        local.img = Image.Text(local.text, 0.624, 0.608, 0.576, 1, "Inter 13");
         place_under_box(label, local.img, 14);
     }
     label.SetOpacity(1);
@@ -177,7 +177,7 @@ fun display_question(prompt, entry) {
         dots[local.k].SetOpacity(0);
     }
     if (entry != "") {
-        local.img = Image.Text(entry, 0.929, 0.894, 0.827, 1, "Inter 13");
+        local.img = Image.Text(entry, 0.929, 0.906, 0.867, 1, "Inter 13");
         typed.SetImage(local.img);
         typed.SetPosition(DOT_FIRST, box_y + box_h / 2 - local.img.GetHeight() / 2, 12);
         typed.SetOpacity(1);

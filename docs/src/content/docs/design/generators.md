@@ -9,10 +9,11 @@ The design system is code in `design/`. Nothing in it runs inside the image: the
 
 | File | What it is |
 |---|---|
-| `earth.py` | the palette: grounds, clay and fig accents, earth-toned status and terminal colours, and the contrast report (`python3 design/earth.py`) |
+| `iris.py` | the palette: the grounds and the iris primary of the Monnad Design System, a pale second accent, dusty terminal colours, and the contrast report (`python3 design/iris.py`) |
+| `earth.py` | the colour maths of the palette (OKLCH and the contrast fit); the earlier earth palette is still in the file |
 | `wordmark.json` | the outlined `quarkos` wordmark and the geometry of the `q` monogram |
-| `wallpapers.py` | the four wallpapers (contours, strata, ridges, lattice), one SVG per theme, with no random numbers |
-| `starship.base.toml` | the part of the starship config shared by both themes (`@CLAY@` is replaced per mode) |
+| `wallpapers.py` | the two wallpapers (dusk and layers), one SVG per theme, with no random numbers |
+| `starship.base.toml` | the part of the starship config shared by both themes (`@IRIS@` is replaced per mode) |
 | `gen-theme.py` | writes the theme files of the terminal tools, the boot screen, the kernel console colours and this site |
 | `gen-gtk.py` | writes the GTK3 themes `quarkos-dark` and `quarkos-light` |
 | `gen-sway.py` | writes the colours of sway, waybar, mako, the lock screen, the greeter and sofka |
@@ -27,7 +28,7 @@ After changing a token:
 python3 design/gen-theme.py
 python3 design/gen-gtk.py
 python3 design/gen-sway.py
-python3 design/earth.py       # the contrast report: it must list no failure
+python3 design/iris.py       # the contrast report: it must list no failure
 ```
 
 `mise run docs-build` runs `gen-theme.py` first, and so does the `docs` pipeline stage, so the site always carries the current tokens. The generators wrap the comments they write to 100 columns with `scripts/wrapcomments.py`: change the generator, not its output ([Procedures](/build/procedures/) lists the helper scripts).

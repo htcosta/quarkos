@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the quarkos Brave themes (dark and light) from the design tokens (design/earth.py). Run from the repo root: python3 design/gen-brave.py
+"""Writes the quarkos Brave themes (dark and light) from the design tokens (design/iris.py). Run from the repo root: python3 design/gen-brave.py
 
 Brave (Chromium) takes its colours from a theme extension, and a theme has ONE set of colours. So there are two themes, and the managed policy names the one
 that matches the desktop. This builds both, packs each as a CRX3 file and writes the pieces that make Brave install one by itself, with no click and no network:
@@ -18,7 +18,7 @@ Needs only python3 and the openssl command."""
 import base64, hashlib, io, json, os, struct, subprocess, sys, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import earth as g
+import iris as g
 SF = os.path.join(os.path.dirname(HERE), "system_files")
 VERSION = "1.0.0"
 
@@ -83,7 +83,7 @@ def build(scheme):
     # a private window is darker still; the light theme leaves private windows to Brave's own dark
     # one
     if scheme == "dark":
-        colors.update({"frame_incognito": rgb("#0E0C0A"), "frame_incognito_inactive": rgb("#0E0C0A")})
+        colors.update({"frame_incognito": rgb("#0D0C0A"), "frame_incognito_inactive": rgb("#0D0C0A")})
     manifest = {
         "manifest_version": 3, "name": f"quarkos {scheme}", "version": VERSION,
         "description": f"quarkos {scheme} theme, generated from the design system tokens (design/gen-brave.py)",

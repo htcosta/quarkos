@@ -10,7 +10,7 @@ import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
-import earth as g
+import iris as g
 from wrapcomments import wrap_comments
 SF = os.path.join(os.path.dirname(HERE), "system_files")
 
@@ -42,9 +42,9 @@ def css(mode):
     err, ok, warn = v("error"), v("success"), v("warning")
     base = "gtk-contained-dark.css" if mode == "dark" else "gtk-contained.css"
     # the hover tone of a row (between the window and the selection colour) and the colour of a
-    # pressed primary button (a deeper clay)
+    # pressed primary button (a deeper iris)
     hov = mix(selection, window, 0.55)
-    apress = "#BB6A3F" if mode == "dark" else "#7A3401"
+    apress = mix(asolid, v("canvas"), 0.78) if mode == "dark" else mix(asolid, v("text"), 0.8)
 
     # generated: the states of the buttons (see the comment above {states} in the template)
     def sel(prefixes, base, states):
@@ -60,7 +60,7 @@ def css(mode):
     sec = "button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton)"
     flat = "button.flat:not(.suggested-action)"
     blocks = [
-        # the main button: clay, a lighter clay on hover, a deeper clay pressed, never blue
+        # the main button: iris, a lighter iris on hover, a deeper iris pressed
         (sel(where, prim, n_normal), f"background-color: {asolid}; color: {onacc}; border-color: {asolid};"),
         (sel(where, prim, n_hover), f"background-color: {ahover}; color: {onacc}; border-color: {ahover};"),
         (sel(where, prim, n_press), f"background-color: {apress}; color: {onacc}; border-color: {apress};"),
@@ -78,7 +78,7 @@ def css(mode):
         (sel(where[:3], flat, n_off), f"background-color: transparent; color: {muted}; border-color: transparent; opacity: 0.6;"),
     ]
     states = "\n".join(f"{selectors} {{ {flatten} {decl} }}" for selectors, decl in blocks)
-    # the focus ring of the keyboard: one clay line, two pixels outside the control
+    # the focus ring of the keyboard: one iris line, two pixels outside the control
     ring = ",\n".join(f"{b}:focus" for b in ("button", "combobox button", "button.suggested-action", "button.flat", "checkbutton", "radiobutton", "switch"))
     states += f"\n{ring} {{ outline-style: solid; outline-width: 1px; outline-color: {accent}; outline-offset: 2px; }}"
 
@@ -195,7 +195,7 @@ button.suggested-action:disabled {{ background-color: {selection}; color: {muted
 button.destructive-action {{
     background-image: none;
     background-color: {err};
-    color: {canvas if mode == "dark" else "#FAF6F0"};
+    color: {canvas if mode == "dark" else v("raised")};
     border-color: {err};
 }}
 headerbar button, headerbar button.titlebutton {{

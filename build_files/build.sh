@@ -419,7 +419,7 @@ else
 fi
 
 mkdir -p /usr/share/backgrounds/quarkos
-# Every wallpaper (design/wallpapers.py: quarkos = Contours, strata, ridges, lattice) as
+# Every wallpaper (design/wallpapers.py: dusk and layers) as
 # NAME-dark.png and NAME-light.png; quarkos-wallpaper picks one.
 for svg in /usr/share/quarkos/wallpapers/*.svg; do
     rsvg-convert -w 2880 -h 1800 "${svg}" -o "/usr/share/backgrounds/quarkos/$(basename "${svg}" .svg).png"
@@ -427,8 +427,8 @@ done
 # The wallpaper in use: two links in /etc (kept over updates; quarkos-wallpaper changes them). sway,
 # gtklock and the greeter read only these.
 mkdir -p /etc/quarkos/background
-ln -sfn /usr/share/backgrounds/quarkos/quarkos-dark.png /etc/quarkos/background/dark.png
-ln -sfn /usr/share/backgrounds/quarkos/quarkos-light.png /etc/quarkos/background/light.png
+ln -sfn /usr/share/backgrounds/quarkos/dusk-dark.png /etc/quarkos/background/dark.png
+ln -sfn /usr/share/backgrounds/quarkos/dusk-light.png /etc/quarkos/background/light.png
 # The greeter (gtkgreet) draws the wordmark as the background image of its login box (see
 # /etc/greetd/gtkgreet.css).
 rsvg-convert -h 96 /usr/share/quarkos/quarkos-wordmark-sand.svg -o /usr/share/quarkos/quarkos-wordmark-sand.png

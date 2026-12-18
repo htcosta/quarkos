@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Draws the pictures of the quarkos Plymouth theme (the script theme quarkos.script lays them out) with rsvg-convert.
 
-The boot splash is the wordmark with a clay segment sweeping across a hairline track below it. The theme
+The boot splash is the wordmark with an iris segment sweeping across a hairline track below it. The theme
 plays 36 "throbber" frames; every frame already contains the wordmark, so nothing else has to line up with it.
 Sizes (1x; the script doubles them on a tall panel): entry 305x44, bullet 10x10.
-Colors are the dark-theme tokens of design/earth.py. Usage: render-plymouth.py <theme dir>
+Colors are the dark-theme tokens of design/iris.py. Usage: render-plymouth.py <theme dir>
 """
 import re
 import subprocess
@@ -12,10 +12,10 @@ import sys
 
 OUT = sys.argv[1]
 FRAMES = 36
-LINE_STRONG = "#5a5248"
-ACCENT = "#e88855"
-TEXT = "#ede4d3"
-FIELD = "#1b1815"
+LINE_STRONG = "#6c6862"
+ACCENT = "#8e9aff"
+TEXT = "#ede7dd"
+FIELD = "#1e1b17"
 WORDMARK = open("/usr/share/quarkos/quarkos-wordmark-sand.svg").read()
 PATH = re.search(r' d="([^"]+)"', WORDMARK).group(1)
 VIEWBOX = [float(x) for x in re.search(r'viewBox="([^"]+)"', WORDMARK).group(1).split()]
@@ -56,7 +56,7 @@ for i in range(FRAMES):
     render(frame(i), f"throbber-{i + 1:04d}.png")
 
 # The input box is the greeter's field (etc/greetd/greeter.css, entry): the field fill, a square 1
-# px border, the clay border while it has the focus (it always has here).
+# px border, the iris border while it has the focus (it always has here).
 render(f"""<svg xmlns="http://www.w3.org/2000/svg" width="305" height="44" viewBox="0 0 305 44">
   <rect x="0.5" y="0.5" width="304" height="43" fill="{FIELD}" stroke="{ACCENT}" stroke-width="1"/>
 </svg>""", "entry.png")

@@ -1,11 +1,10 @@
-"""quarkos wallpapers: every picture is drawn from the design tokens (design/earth.py), one SVG per theme, deterministic (no random numbers).
+"""quarkos wallpapers: every picture is drawn from the design tokens (design/iris.py), one SVG per theme, deterministic (no random numbers; the grain is an SVG filter with a fixed seed)
 
-A wallpaper has to stay quiet: windows, the bar and a centred card sit on it. So the strongest line is a hairline at about the strength of the
-contour lines of the first wallpaper, and the accent (clay) is used once, sparingly, in each picture.
+A wallpaper has to stay quiet: windows and the bar sit on it. Both use one hue only, the ground and shades of iris at a low chroma, and the gradients are sampled in OKLCH (stops written out), because an SVG gradient between two colours goes through grey in sRGB.
 
     wallpaper(name, theme) -> SVG text (viewBox 1600 x 1000, 16:10, fill-scaled by sway)
 
-NAMES lists the wallpapers; DESCRIPTIONS says what each one is. Used by design/gen-theme.py (the files in the image) and by the design canvas.
+NAMES lists the wallpapers; DESCRIPTIONS says what each one is. Used by design/gen-theme.py (the files in the image).
 """
 import math
 import os
@@ -13,150 +12,84 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import earth as g  # noqa: E402
+import iris as g  # noqa: E402
 
 W, H = 1600, 1000
 
-NAMES = ["quarkos", "strata", "ridges", "lattice"]
+NAMES = ["dusk", "layers"]
 DESCRIPTIONS = {
-    "quarkos": "Contours: topographic lines around a hill, every sixth one in clay. The original.",
-    "strata": "Strata: layers of rock, each a barely different earth tone, with one clay seam.",
-    "ridges": "Ridges: ranges of hills one behind the other, hazier in the distance, in a faint clay haze.",
-    "lattice": "Lattice: a fine grid of dots that swells into a soft halftone sphere, with a few clay dots.",
+    "dusk": "Dusk: iris at two strengths on the ground, a deep field rising from the lower right and a faint one at the top left, with fine grain.",
+    "layers": "Layers: five flat waves in stepped shades of iris, darkest at the back in the dark theme and palest in the light one.",
 }
-
-
-# colour helpers
-def _rgb(h):
-    h = h.lstrip("#")
-    return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
-
-
-def mix(a, b, t):
-    """a over b at strength t, as #RRGGBB."""
-    x, y = _rgb(a[:7]), _rgb(b[:7])
-    return "#" + "".join(f"{round(p * t + q * (1 - t)):02X}" for p, q in zip(x, y))
 
 
 def tok(theme, k):
     return g.val(theme, k)[:7]
 
 
-def _hairline(theme):
-    """The colour and opacity of the quiet line: the design system's own `line` token (text colour at about 12 percent)."""
-    v = g.val(theme, "line")
-    return v[:7], int(v[7:9], 16) / 255
+def _stops(pairs):
+    return "".join(f'<stop offset="{o}" stop-color="{c}"' + (f' stop-opacity="{a}"' if a is not None else "") + "/>" for o, c, a in pairs)
 
 
-# one-dimensional smooth noise
-# from sines (no random numbers)
-def _noise(x, seed, octaves=5, base=1.0):
-    total, amp, freq, norm = 0.0, 1.0, base, 0.0
-    for o in range(octaves):
-        total += amp * math.sin(freq * x * 2 * math.pi + seed * 1.7 + o * 2.3 + math.sin(seed * 0.9 + o))
-        norm += amp
-        amp *= 0.5
-        freq *= 2.1
-    return total / norm
+def _ramp(theme, hue, l0, c0, l1, n=7):
+    """n opaque stops from (l0, c0) at the centre to the canvas at the edge, all of one hue, in OKLCH"""
+    out = []
+    for k in range(n - 1):
+        t = k / (n - 1)
+        out.append((round(t, 2), g.lch(l0 + (l1 - l0) * t ** 0.8, c0 * (1 - t) ** 1.1, hue), None))
+    out.append((1, tok(theme, "canvas"), None))
+    return out
 
 
-def _f(v):
-    return f"{v:.1f}"
+def _alpha_ramp(color, a0, n=6):
+    return [(round(k / (n - 1), 2), color, round(a0 * (1 - k / (n - 1)) ** 1.6, 3)) for k in range(n)]
 
 
-# 1. contours (the original)
-def _contours(theme):
-    line, op = _hairline(theme)
-    accent = tok(theme, "accent")
-    cx, cy, step, n = 1180, 700, 46, 30
-    out = ""
-    for i in range(1, n + 1):
+def _grain(op):
+    return ('<filter id="n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7"/>'
+            f'<feColorMatrix values="0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 {op} 0"/></filter>'
+            f'<rect width="{W}" height="{H}" filter="url(#n)"/>')
+
+
+def _dusk(theme):
+    dark = theme == "dark"
+    deep = _ramp(theme, 280, 0.38 if dark else 0.90, 0.095 if dark else 0.045, 0.165 if dark else 0.955)
+    faint = g.lch(0.30, 0.035, 280) if dark else g.lch(0.925, 0.02, 280)
+    out = ["<defs>",
+           f'<radialGradient id="i" gradientUnits="userSpaceOnUse" cx="1250" cy="960" r="1150">{_stops(deep)}</radialGradient>',
+           f'<radialGradient id="c" gradientUnits="userSpaceOnUse" cx="230" cy="20" r="800">{_stops(_alpha_ramp(faint, 0.6 if dark else 0.7))}</radialGradient>',
+           "</defs>",
+           f'<rect width="{W}" height="{H}" fill="url(#i)"/>', f'<rect width="{W}" height="{H}" fill="url(#c)"/>',
+           _grain(0.06 if dark else 0.045)]
+    return "\n".join(out) + "\n"
+
+
+def _layers(theme):
+    dark = theme == "dark"
+    out = []
+    n = 5
+    for k in range(n):
+        t = k / (n - 1)
+        # back to front: the darkest first in the dark theme, the palest first in the light one; one hue, stepped lightness and chroma
+        col = g.lch(0.215 + 0.17 * t, 0.012 + 0.058 * t, 280) if dark else g.lch(0.925 - 0.16 * t, 0.010 + 0.05 * t, 280)
+        base = 470 + k * 118
+        amp = 62 - k * 6
+        ph = 0.9 + k * 1.15
         pts = []
-        for a in range(0, 361, 3):
-            t = math.radians(a)
-            w = 0.085 * math.sin(2 * t + 0.9 + 0.020 * i) + 0.055 * math.sin(3 * t + 2.1 - 0.015 * i) + 0.028 * math.sin(5 * t + 0.4 + 0.03 * i)
-            r = step * i * (1 + w)
-            pts.append(f"{cx + r * math.cos(t):.1f},{cy + r * math.sin(t) * 0.82:.1f}")
-        idx = i % 6 == 0
-        out += (f'<polygon points="{" ".join(pts)}" fill="none" stroke="{accent if idx else line}" '
-                f'stroke-width="{2.1 if idx else 1.5}" stroke-opacity="{0.55 if idx else op}" stroke-linejoin="round"/>\n')
-    return out
+        for x in range(-20, W + 21, 20):
+            y = base + amp * math.sin(x * 0.0034 + ph) + amp * 0.45 * math.sin(x * 0.0087 + ph * 1.6)
+            pts.append(f"{x} {y:.1f}")
+        out.append(f'<path d="M{" L".join(pts)} L{W + 20} {H + 20} L-20 {H + 20}Z" fill="{col}"/>')
+    return "\n".join(out) + "\n"
 
 
-# 2. strata
-def _strata(theme):
-    canvas, window, raised, selection = (tok(theme, k) for k in ("canvas", "window", "raised", "selection"))
-    accent = tok(theme, "accent")
-    line, op = _hairline(theme)
-    # from the canvas at the top, step by step to a darker (dark theme: lighter) earth tone at the
-    # bottom
-    far = mix(raised if theme == "dark" else selection, canvas, 1.0)
-    n = 15
-    out = ""
-    seam = 9  # the clay seam is the edge of this layer
-    for i in range(n):
-        y0 = 70 + i * 62
-        pts = [(x, y0 + 26 * _noise(x / W, i * 1.3 + 0.4, 4, 0.7) + 10 * math.sin(x / 240 + i)) for x in range(-20, W + 41, 20)]
-        d = "M" + " L".join(f"{_f(x)},{_f(y)}" for x, y in pts) + f" L{W + 20},{H + 20} L-20,{H + 20} Z"
-        out += f'<path d="{d}" fill="{mix(far, canvas, i / (n - 1))}"/>\n'
-        edge = "M" + " L".join(f"{_f(x)},{_f(y)}" for x, y in pts)
-        if i == seam:
-            out += f'<path d="{edge}" fill="none" stroke="{accent}" stroke-width="2" stroke-opacity="0.55"/>\n'
-        else:
-            out += f'<path d="{edge}" fill="none" stroke="{line}" stroke-width="1.2" stroke-opacity="{op}"/>\n'
-    return out
-
-
-# 3. ridges
-def _ridges(theme):
-    canvas, window, raised, selection = (tok(theme, k) for k in ("canvas", "window", "raised", "selection"))
-    accent = tok(theme, "accent")
-    line, op = _hairline(theme)
-    haze = mix(accent, canvas, 0.10 if theme == "dark" else 0.16)
-    out = ""
-    n = 7
-    for i in range(n):
-        base = 470 + i * 78
-        amp = 70 + i * 9
-        pts = [(x, base - amp * (0.5 + 0.5 * _noise(x / W, i * 2.9 + 1.0, 5, 0.9)) - 8 * i) for x in range(-20, W + 41, 16)]
-        top = "M" + " L".join(f"{_f(x)},{_f(y)}" for x, y in pts)
-        # far ranges are hazy (toward the clay haze), near ranges are the canvas colour itself
-        fill = mix(haze, canvas, 1 - i / (n - 1)) if i < n - 1 else canvas
-        out += f'<path d="{top} L{W + 20},{H + 20} L-20,{H + 20} Z" fill="{fill}"/>\n'
-        out += f'<path d="{top}" fill="none" stroke="{line}" stroke-width="1.3" stroke-opacity="{op + 0.03}"/>\n'
-    return out
-
-
-# 4. lattice (a halftone sphere)
-def _lattice(theme):
-    line, _ = _hairline(theme)
-    accent = tok(theme, "accent")
-    pitch = 40
-    fx, fy, rad = 1100, 600, 640
-    out = ""
-    clay = {(24, 14), (25, 16), (28, 15), (27, 12), (22, 17), (29, 18)}
-    for j in range(0, H // pitch + 2):
-        for i in range(0, W // pitch + 2):
-            x, y = i * pitch + 20, j * pitch + 20
-            d = math.hypot((x - fx) / 1.0, (y - fy) / 0.85)
-            swell = max(0.0, 1 - d / rad)
-            r = 1.1 + 6.2 * swell ** 1.4
-            o = 0.16 + 0.42 * swell
-            if (i, j) in clay:
-                out += f'<circle cx="{x}" cy="{y}" r="{r:.2f}" fill="{accent}" fill-opacity="0.7"/>\n'
-            else:
-                out += f'<circle cx="{x}" cy="{y}" r="{r:.2f}" fill="{line}" fill-opacity="{o * 0.55:.3f}"/>\n'
-    return out
-
-
-_DRAW = {"quarkos": _contours, "strata": _strata, "ridges": _ridges, "lattice": _lattice}
+_DRAW = {"dusk": _dusk, "layers": _layers}
 
 
 def wallpaper(name, theme):
-    canvas = tok(theme, "canvas")
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}">\n'
             f'<!-- quarkos wallpaper "{name}", {theme} (drawn by design/wallpapers.py from the design tokens) -->\n'
-            f'<rect width="{W}" height="{H}" fill="{canvas}"/>\n' + _DRAW[name](theme) + '</svg>\n')
+            f'<rect width="{W}" height="{H}" fill="{tok(theme, "canvas")}"/>\n' + _DRAW[name](theme) + "</svg>\n")
 
 
 if __name__ == "__main__":

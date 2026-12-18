@@ -6,7 +6,7 @@ dir="$(xdg-user-dir DOWNLOAD 2>/dev/null || echo "${HOME}/downloads")/screenshot
 mkdir -p "${dir}"
 file="${dir}/$(date +%F_%H-%M-%S).png"
 case "${1:-area}" in
-    area) grim -g "$(slurp -b '#14120f99' -c '#e88855' -w 2)" "${file}" ;;
+    area) grim -g "$(slurp -b '#13110e99' -c '#8e9aff' -w 2)" "${file}" ;;
     window) grim -g "$(swaymsg -t get_tree | jq -r '.. | select(.focused? == true) | .rect | "\(.x),\(.y) \(.width)x\(.height)"')" "${file}" ;;
     screen) grim "${file}" ;;
     *) echo "usage: quarkos-screenshot area|screen|window" >&2; exit 2 ;;

@@ -576,7 +576,7 @@ fi
 if grep -q '^alias rm="trash-it"' "$ROOT/etc/quarkos/zsh-aliases.zsh" 2>/dev/null && [ -x "$ROOT/usr/bin/trash-it" ]; then ok "rm is an alias for trash-it (the trash is ~/.trash, /root/.trash for root)"; else fail "rm is not the trash: alias rm=trash-it or /usr/bin/trash-it is missing"; fi
 grep -q 'alias rm=' "$ROOT"/etc/profile.d/*.sh 2>/dev/null && fail "a bash profile aliases rm: the emergency shell must keep the real rm (a full disk)" || ok "bash keeps the real rm (only zsh has the trash alias)"
 nwall=$(ls "$ROOT"/usr/share/quarkos/wallpapers/*-dark.svg 2>/dev/null | wc -l)
-[ "$nwall" -ge 4 ] && [ "$(ls "$ROOT"/usr/share/quarkos/wallpapers/*-light.svg 2>/dev/null | wc -l)" -ge "$nwall" ] && ok "$nwall wallpapers to choose from, each in a dark and a light version" || fail "fewer than 4 wallpapers in /usr/share/quarkos/wallpapers"
+[ "$nwall" -ge 2 ] && [ "$(ls "$ROOT"/usr/share/quarkos/wallpapers/*-light.svg 2>/dev/null | wc -l)" -ge "$nwall" ] && ok "$nwall wallpapers to choose from, each in a dark and a light version" || fail "fewer than 2 wallpapers in /usr/share/quarkos/wallpapers"
 stray=$(grep -l 'usr/share/backgrounds' "$ROOT"/usr/share/quarkos/sway/sway-colors-*.conf "$ROOT"/usr/share/quarkos/sway/gtklock-*.css "$ROOT/etc/greetd/greeter.css" 2>/dev/null || true)
 [ -z "$stray" ] && grep -q 'etc/quarkos/background/dark.png' "$ROOT/etc/greetd/greeter.css" 2>/dev/null && ok "sway, the lock screen and the login screen name no wallpaper file, only the links" || fail "a wallpaper file is named directly in: ${stray:-greeter.css}"
 # GTK3 CSS has no 8-digit hex colours: one in the greeter or lock CSS makes the whole stylesheet

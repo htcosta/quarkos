@@ -2,39 +2,39 @@
    edit. */
 @import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css");
 
-@define-color theme_fg_color #1D1A17;
-@define-color theme_text_color #1D1A17;
-@define-color theme_bg_color #EBE4D8;
+@define-color theme_fg_color #1D1A16;
+@define-color theme_text_color #1D1A16;
+@define-color theme_bg_color #E8E2D9;
 @define-color theme_base_color #F4EEE4;
-@define-color theme_selected_bg_color #A74909;
-@define-color theme_selected_fg_color #FAF6F0;
-@define-color insensitive_bg_color #EBE4D8;
-@define-color insensitive_fg_color #5A5249;
+@define-color theme_selected_bg_color #483ED5;
+@define-color theme_selected_fg_color #F4EEE4;
+@define-color insensitive_bg_color #E8E2D9;
+@define-color insensitive_fg_color #5B5752;
 @define-color insensitive_base_color #F4EEE4;
-@define-color theme_unfocused_fg_color #5A5249;
-@define-color theme_unfocused_text_color #1D1A17;
-@define-color theme_unfocused_bg_color #EBE4D8;
+@define-color theme_unfocused_fg_color #5B5752;
+@define-color theme_unfocused_text_color #1D1A16;
+@define-color theme_unfocused_bg_color #E8E2D9;
 @define-color theme_unfocused_base_color #F4EEE4;
-@define-color theme_unfocused_selected_bg_color #DDD3C3;
-@define-color theme_unfocused_selected_fg_color #1D1A17;
-@define-color unfocused_insensitive_color #A99E8C;
-@define-color borders #A99E8C;
-@define-color unfocused_borders rgba(29, 26, 23, 0.13);
-@define-color warning_color #75661D;
-@define-color error_color #AC4541;
-@define-color success_color #397234;
-@define-color wm_title #1D1A17;
-@define-color wm_unfocused_title #5A5249;
+@define-color theme_unfocused_selected_bg_color #D8D2C9;
+@define-color theme_unfocused_selected_fg_color #1D1A16;
+@define-color unfocused_insensitive_color #8B8780;
+@define-color borders #8B8780;
+@define-color unfocused_borders rgba(29, 26, 22, 0.09);
+@define-color warning_color #6F6429;
+@define-color error_color #944A49;
+@define-color success_color #3E6E49;
+@define-color wm_title #1D1A16;
+@define-color wm_unfocused_title #5B5752;
 @define-color wm_highlight transparent;
 @define-color wm_borders_edge transparent;
-@define-color wm_bg_a #EBE4D8;
-@define-color wm_bg_b #EBE4D8;
-@define-color wm_border rgba(29, 26, 23, 0.13);
-@define-color wm_button_hover_color_a #DDD3C3;
-@define-color wm_button_hover_color_b #DDD3C3;
-@define-color wm_button_active_color_a #DDD3C3;
-@define-color wm_button_active_color_b #DDD3C3;
-@define-color wm_button_active_color_c #DDD3C3;
+@define-color wm_bg_a #E8E2D9;
+@define-color wm_bg_b #E8E2D9;
+@define-color wm_border rgba(29, 26, 22, 0.09);
+@define-color wm_button_hover_color_a #D8D2C9;
+@define-color wm_button_hover_color_b #D8D2C9;
+@define-color wm_button_active_color_a #D8D2C9;
+@define-color wm_button_active_color_b #D8D2C9;
+@define-color wm_button_active_color_c #D8D2C9;
 @define-color content_view_bg #F4EEE4;
 @define-color text_view_bg #F4EEE4;
 
@@ -44,33 +44,33 @@
 }
 
 window, dialog, .background {
-    background-color: #EBE4D8;
-    color: #1D1A17;
+    background-color: #E8E2D9;
+    color: #1D1A16;
 }
 
 /* header bar: flat, one hairline under it */
 headerbar, .titlebar {
     background-image: none;
-    background-color: #EBE4D8;
-    color: #1D1A17;
+    background-color: #E8E2D9;
+    color: #1D1A16;
     border: none;
-    border-bottom: 1px solid #A99E8C;
+    border-bottom: 1px solid #8B8780;
     box-shadow: none;
     min-height: 40px;
 }
 headerbar:backdrop, .titlebar:backdrop {
-    background-color: #EBE4D8;
-    color: #5A5249;
+    background-color: #E8E2D9;
+    color: #5B5752;
 }
 headerbar .title { font-weight: 600; }
-headerbar .subtitle { color: #5A5249; }
+headerbar .subtitle { color: #5B5752; }
 
 /* buttons */
 button {
     background-image: none;
-    background-color: #FAF6F0;
-    color: #1D1A17;
-    border: 1px solid #A99E8C;
+    background-color: #FCF6EC;
+    color: #1D1A16;
+    border: 1px solid #8B8780;
     border-radius: 0;
     box-shadow: none;
     padding: 4px 12px;
@@ -78,42 +78,42 @@ button {
 }
 button:hover {
     background-image: none;
-    background-color: #DDD3C3;
-    border-color: #A99E8C;
+    background-color: #D8D2C9;
+    border-color: #8B8780;
     box-shadow: none;
 }
 button:active, button:checked {
     background-image: none;
-    background-color: #DDD3C3;
-    color: #974101;
-    border-color: #974101;
+    background-color: #D8D2C9;
+    color: #3F3BB6;
+    border-color: #3F3BB6;
     box-shadow: none;
 }
 button:disabled {
     background-image: none;
-    background-color: #EBE4D8;
-    color: #5A5249;
-    border-color: rgba(29, 26, 23, 0.13);
+    background-color: #E8E2D9;
+    color: #5B5752;
+    border-color: rgba(29, 26, 22, 0.09);
 }
-button:focus { outline-color: #974101; }
+button:focus { outline-color: #3F3BB6; }
 button.flat, headerbar button.flat, button.image-button.flat {
     background-color: transparent;
     border-color: transparent;
 }
-button.flat:hover { background-color: #DDD3C3; }
+button.flat:hover { background-color: #D8D2C9; }
 button.suggested-action, headerbar button.suggested-action {
     background-image: none;
-    background-color: #A74909;
-    color: #FAF6F0;
-    border-color: #A74909;
+    background-color: #483ED5;
+    color: #F4EEE4;
+    border-color: #483ED5;
 }
-button.suggested-action:hover { background-color: #8E3C02; border-color: #8E3C02; }
-button.suggested-action:disabled { background-color: #DDD3C3; color: #5A5249; border-color: rgba(29, 26, 23, 0.13); }
+button.suggested-action:hover { background-color: #4239BA; border-color: #4239BA; }
+button.suggested-action:disabled { background-color: #D8D2C9; color: #5B5752; border-color: rgba(29, 26, 22, 0.09); }
 button.destructive-action {
     background-image: none;
-    background-color: #AC4541;
-    color: #FAF6F0;
-    border-color: #AC4541;
+    background-color: #944A49;
+    color: #FCF6EC;
+    border-color: #944A49;
 }
 headerbar button, headerbar button.titlebutton {
     background-image: none;
@@ -124,70 +124,70 @@ headerbar button, headerbar button.titlebutton {
 entry, spinbutton, spinbutton:not(.vertical) {
     background-image: none;
     background-color: #F4EEE4;
-    color: #1D1A17;
-    caret-color: #974101;
-    border: 1px solid #A99E8C;
+    color: #1D1A16;
+    caret-color: #3F3BB6;
+    border: 1px solid #8B8780;
     border-radius: 0;
     box-shadow: none;
     min-height: 24px;
 }
 entry:focus, spinbutton:focus {
-    border-color: #974101;
-    box-shadow: inset 0 0 0 1px #974101;
+    border-color: #3F3BB6;
+    box-shadow: inset 0 0 0 1px #3F3BB6;
 }
-entry:disabled { color: #5A5249; background-color: #EBE4D8; }
+entry:disabled { color: #5B5752; background-color: #E8E2D9; }
 entry selection, textview text selection, label selection {
-    background-color: #A74909;
-    color: #FAF6F0;
+    background-color: #483ED5;
+    color: #F4EEE4;
 }
-entry image { color: #5A5249; }
+entry image { color: #5B5752; }
 
 /* lists, trees, text views: the file list */
 .view, iconview, textview text, treeview.view {
     background-color: #F4EEE4;
-    color: #1D1A17;
+    color: #1D1A16;
 }
 .view:selected, .view:selected:focus, iconview:selected, treeview.view:selected, treeview.view:selected:focus {
-    background-color: #DDD3C3;
-    color: #1D1A17;
+    background-color: #D8D2C9;
+    color: #1D1A16;
 }
 textview text:selected {
-    background-color: #A74909;
-    color: #FAF6F0;
+    background-color: #483ED5;
+    color: #F4EEE4;
 }
-treeview.view { border-color: rgba(29, 26, 23, 0.13); }
-treeview.view:hover { background-color: #E3DBCC; }
-treeview.view:selected:hover { background-color: #DDD3C3; color: #1D1A17; }
+treeview.view { border-color: rgba(29, 26, 22, 0.09); }
+treeview.view:hover { background-color: #DFD9D0; }
+treeview.view:selected:hover { background-color: #D8D2C9; color: #1D1A16; }
 treeview.view header button {
     background-image: none;
-    background-color: #EBE4D8;
-    color: #5A5249;
+    background-color: #E8E2D9;
+    color: #5B5752;
     border: none;
-    border-bottom: 1px solid #A99E8C;
-    border-right: 1px solid rgba(29, 26, 23, 0.13);
+    border-bottom: 1px solid #8B8780;
+    border-right: 1px solid rgba(29, 26, 22, 0.09);
     border-radius: 0;
     box-shadow: none;
     font-weight: 600;
 }
-treeview.view header button:hover { background-color: #DDD3C3; color: #1D1A17; }
-list, listview { background-color: #F4EEE4; color: #1D1A17; }
-list row, row { background-color: transparent; color: #1D1A17; }
-list row:hover, row:hover { background-color: #E3DBCC; }
-list row:selected, row:selected { background-color: #DDD3C3; color: #1D1A17; }
-scrolledwindow { border-color: #A99E8C; }
+treeview.view header button:hover { background-color: #D8D2C9; color: #1D1A16; }
+list, listview { background-color: #F4EEE4; color: #1D1A16; }
+list row, row { background-color: transparent; color: #1D1A16; }
+list row:hover, row:hover { background-color: #DFD9D0; }
+list row:selected, row:selected { background-color: #D8D2C9; color: #1D1A16; }
+scrolledwindow { border-color: #8B8780; }
 scrolledwindow viewport { background-color: #F4EEE4; }
 
 /* the places sidebar of the file chooser */
 .sidebar, placessidebar, placessidebar.sidebar, placessidebar list {
-    background-color: #EBE4D8;
-    color: #1D1A17;
-    border-color: #A99E8C;
+    background-color: #E8E2D9;
+    color: #1D1A16;
+    border-color: #8B8780;
 }
-placessidebar row { color: #1D1A17; border-radius: 0; margin: 1px 6px; }
-placessidebar row:hover { background-color: #E3DBCC; }
-placessidebar row:selected, placessidebar row:selected:hover { background-color: #DDD3C3; color: #1D1A17; }
-placessidebar row:selected image, placessidebar row:selected label { color: #1D1A17; }
-placessidebar separator { background-color: #A99E8C; }
+placessidebar row { color: #1D1A16; border-radius: 0; margin: 1px 6px; }
+placessidebar row:hover { background-color: #DFD9D0; }
+placessidebar row:selected, placessidebar row:selected:hover { background-color: #D8D2C9; color: #1D1A16; }
+placessidebar row:selected image, placessidebar row:selected label { color: #1D1A16; }
+placessidebar separator { background-color: #8B8780; }
 
 /* the file chooser list shows names only: the coloured (blue) folder and file icons clash with the palette, and GTK has no setting to
    hide them, so they are scaled to nothing (the places sidebar and the buttons keep their symbolic icons) */
@@ -205,166 +205,166 @@ filechooser treeview.view:selected:focus {
 .linked.path-bar > button.toggle:checked:not(:last-child) {
     border-right-style: solid;
     border-right-width: 1px;
-    border-right-color: #974101;
+    border-right-color: #3F3BB6;
 }
 combobox button, combobox button.combo { background-image: none; }
 popover, popover.background, .popup, menu, .menu, .context-menu {
-    background-color: #FAF6F0;
-    color: #1D1A17;
-    border: 1px solid #A99E8C;
+    background-color: #FCF6EC;
+    color: #1D1A16;
+    border: 1px solid #8B8780;
     border-radius: 0;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 popover.background { padding: 2px; }
-menu menuitem, .menu menuitem, modelbutton { color: #1D1A17; border-radius: 0; padding: 4px 8px; }
-menu menuitem:hover, .menu menuitem:hover, modelbutton:hover { background-color: #DDD3C3; color: #1D1A17; }
-menuitem:disabled, modelbutton:disabled { color: #5A5249; }
-separator { background-color: #A99E8C; min-height: 1px; min-width: 1px; }
+menu menuitem, .menu menuitem, modelbutton { color: #1D1A16; border-radius: 0; padding: 4px 8px; }
+menu menuitem:hover, .menu menuitem:hover, modelbutton:hover { background-color: #D8D2C9; color: #1D1A16; }
+menuitem:disabled, modelbutton:disabled { color: #5B5752; }
+separator { background-color: #8B8780; min-height: 1px; min-width: 1px; }
 tooltip, tooltip.background {
-    background-color: #FAF6F0;
-    color: #1D1A17;
-    border: 1px solid #A99E8C;
+    background-color: #FCF6EC;
+    color: #1D1A16;
+    border: 1px solid #8B8780;
     border-radius: 0;
     box-shadow: none;
 }
-tooltip * { color: #1D1A17; }
+tooltip * { color: #1D1A16; }
 
 /* check boxes, radios, switches */
 check, radio {
     background-image: none;
     background-color: #F4EEE4;
-    border: 1px solid #A99E8C;
+    border: 1px solid #8B8780;
     box-shadow: none;
-    color: #FAF6F0;
+    color: #F4EEE4;
 }
 check:checked, radio:checked, check:indeterminate, radio:indeterminate {
     background-image: none;
-    background-color: #A74909;
-    border-color: #A74909;
-    color: #FAF6F0;
+    background-color: #483ED5;
+    border-color: #483ED5;
+    color: #F4EEE4;
 }
-check:hover, radio:hover { border-color: #974101; }
+check:hover, radio:hover { border-color: #3F3BB6; }
 switch {
     background-image: none;
-    background-color: #FAF6F0;
-    border: 1px solid #A99E8C;
-    color: #1D1A17;
+    background-color: #FCF6EC;
+    border: 1px solid #8B8780;
+    color: #1D1A16;
     box-shadow: none;
 }
-switch:checked { background-color: #A74909; border-color: #A74909; color: #FAF6F0; }
+switch:checked { background-color: #483ED5; border-color: #483ED5; color: #F4EEE4; }
 switch slider {
     background-image: none;
-    background-color: #1D1A17;
+    background-color: #1D1A16;
     border: none;
     box-shadow: none;
 }
-scale trough { background-image: none; background-color: #FAF6F0; border: 1px solid #A99E8C; }
-scale highlight { background-image: none; background-color: #A74909; border: none; }
-scale slider { background-image: none; background-color: #1D1A17; border: 1px solid #A99E8C; box-shadow: none; }
-progressbar trough { background-image: none; background-color: #FAF6F0; border: 1px solid #A99E8C; }
-progressbar progress { background-image: none; background-color: #A74909; border: none; }
+scale trough { background-image: none; background-color: #FCF6EC; border: 1px solid #8B8780; }
+scale highlight { background-image: none; background-color: #483ED5; border: none; }
+scale slider { background-image: none; background-color: #1D1A16; border: 1px solid #8B8780; box-shadow: none; }
+progressbar trough { background-image: none; background-color: #FCF6EC; border: 1px solid #8B8780; }
+progressbar progress { background-image: none; background-color: #483ED5; border: none; }
 
 /* scroll bars: thin, no arrows */
 scrollbar { background-color: transparent; border: none; }
 scrollbar slider {
-    background-color: #A99E8C;
+    background-color: #8B8780;
     border: 2px solid transparent;
     border-radius: 0;
     min-width: 8px;
     min-height: 8px;
 }
-scrollbar slider:hover { background-color: #5A5249; }
-scrollbar slider:active { background-color: #974101; }
+scrollbar slider:hover { background-color: #5B5752; }
+scrollbar slider:active { background-color: #3F3BB6; }
 scrollbar trough { background-color: transparent; }
 
 /* the same colours while the window does not have the focus: Adwaita greys that state out with literal colours of its own (a grey list
    and a blue selected row in the sidebar) */
-window:backdrop, dialog:backdrop, .background:backdrop { background-color: #EBE4D8; color: #1D1A17; }
-button:backdrop { background-image: none; background-color: #FAF6F0; color: #5A5249; border-color: #A99E8C; }
-button:backdrop:disabled { background-color: #EBE4D8; color: #5A5249; border-color: rgba(29, 26, 23, 0.13); }
-entry:backdrop, spinbutton:backdrop { background-image: none; background-color: #F4EEE4; color: #1D1A17; border-color: #A99E8C; }
+window:backdrop, dialog:backdrop, .background:backdrop { background-color: #E8E2D9; color: #1D1A16; }
+button:backdrop { background-image: none; background-color: #FCF6EC; color: #5B5752; border-color: #8B8780; }
+button:backdrop:disabled { background-color: #E8E2D9; color: #5B5752; border-color: rgba(29, 26, 22, 0.09); }
+entry:backdrop, spinbutton:backdrop { background-image: none; background-color: #F4EEE4; color: #1D1A16; border-color: #8B8780; }
 .view:backdrop, treeview.view:backdrop, list:backdrop, listview:backdrop, iconview:backdrop, textview text:backdrop,
-scrolledwindow viewport:backdrop { background-color: #F4EEE4; color: #1D1A17; }
+scrolledwindow viewport:backdrop { background-color: #F4EEE4; color: #1D1A16; }
 .view:selected:backdrop, treeview.view:selected:backdrop, row:selected:backdrop, placessidebar row:selected:backdrop,
-placessidebar row:selected:backdrop label, placessidebar row:selected:backdrop image { background-color: #E3DBCC; color: #5A5249; }
-.sidebar:backdrop, placessidebar:backdrop, placessidebar list:backdrop { background-color: #EBE4D8; color: #1D1A17; }
-treeview.view header button:backdrop { background-image: none; background-color: #EBE4D8; color: #5A5249; }
-check:backdrop, radio:backdrop { background-image: none; background-color: #F4EEE4; border-color: #A99E8C; }
-scrollbar slider:backdrop { background-color: #A99E8C; }
-notebook > header:backdrop { background-color: #EBE4D8; }
+placessidebar row:selected:backdrop label, placessidebar row:selected:backdrop image { background-color: #DFD9D0; color: #5B5752; }
+.sidebar:backdrop, placessidebar:backdrop, placessidebar list:backdrop { background-color: #E8E2D9; color: #1D1A16; }
+treeview.view header button:backdrop { background-image: none; background-color: #E8E2D9; color: #5B5752; }
+check:backdrop, radio:backdrop { background-image: none; background-color: #F4EEE4; border-color: #8B8780; }
+scrollbar slider:backdrop { background-color: #8B8780; }
+notebook > header:backdrop { background-color: #E8E2D9; }
 
 /* The primary button (Select, Open, Save) in every state. Adwaita paints it with a blue background-IMAGE per state (focused, unfocused,
    pressed, disabled), and an image covers background-color, so every state needs background-image: none as well. */
 button.suggested-action:backdrop,
 button.suggested-action:active, button.suggested-action:checked,
 button.suggested-action:backdrop:active, button.suggested-action:backdrop:checked {
-    background-image: none; background-color: #A74909; color: #FAF6F0; border-color: #A74909; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none;
+    background-image: none; background-color: #483ED5; color: #F4EEE4; border-color: #483ED5; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none;
 }
 button.suggested-action:disabled, button.suggested-action:backdrop:disabled,
 button.suggested-action:disabled:active, button.suggested-action:disabled:checked,
 button.suggested-action:backdrop:disabled:active, button.suggested-action:backdrop:disabled:checked {
-    background-image: none; background-color: #DDD3C3; color: #5A5249; border-color: rgba(29, 26, 23, 0.13); box-shadow: none; text-shadow: none; -gtk-icon-shadow: none;
+    background-image: none; background-color: #D8D2C9; color: #5B5752; border-color: rgba(29, 26, 22, 0.09); box-shadow: none; text-shadow: none; -gtk-icon-shadow: none;
 }
 button.suggested-action.flat, button.suggested-action.flat:backdrop, button.suggested-action.flat:disabled, button.suggested-action.flat:backdrop:disabled {
-    background-image: none; background-color: transparent; border-color: transparent; color: #974101; box-shadow: none; text-shadow: none;
+    background-image: none; background-color: transparent; border-color: transparent; color: #3F3BB6; box-shadow: none; text-shadow: none;
 }
 /* checked boxes, selected text, links and the other places Adwaita puts its blue */
 check:checked:hover, radio:checked:hover, check:indeterminate:hover, radio:indeterminate:hover {
-    background-image: none; background-color: #8E3C02; border-color: #8E3C02; color: #FAF6F0;
+    background-image: none; background-color: #4239BA; border-color: #4239BA; color: #F4EEE4;
 }
 check:checked:backdrop, radio:checked:backdrop, check:indeterminate:backdrop, radio:indeterminate:backdrop {
-    background-image: none; background-color: #A74909; border-color: #A74909; color: #FAF6F0;
+    background-image: none; background-color: #483ED5; border-color: #483ED5; color: #F4EEE4;
 }
 .view.content-view.check:not(list), .view.content-view.check:hover:not(list), .view.content-view.check:active:not(list),
 .view.content-view.check:checked:not(list), .view.content-view.check:checked:hover:not(list), .view.content-view.check:checked:active:not(list) {
-    background-image: none; background-color: #A74909; border-color: #A74909; color: #FAF6F0;
+    background-image: none; background-color: #483ED5; border-color: #483ED5; color: #F4EEE4;
 }
-.view text:selected:focus, .view text:selected { background-color: #A74909; color: #FAF6F0; }
-label:disabled selection, label:backdrop selection:disabled { background-color: #DDD3C3; color: #5A5249; }
-treeview.view:disabled:selected, treeview.view:disabled:selected:backdrop, treeview.view.expander:selected:backdrop { color: #5A5249; }
-treeview.view.trough:selected:focus { background-color: #DDD3C3; border-color: #A99E8C; }
-treeview.view button.dnd:active, treeview.view acceleditor > label { background-color: #A74909; color: #FAF6F0; }
-spinbutton:focus:not(.vertical), treeview entry.flat:focus { border-color: #974101; }
-spinbutton:not(.vertical) image:active, spinbutton:not(.vertical) progress { background-color: #A74909; color: #FAF6F0; }
-paned > separator:selected { background-color: #A74909; }
-button:link > label, button:link > label:active, button:link > label:backdrop { color: #974101; }
-button:link > label:visited, *:selected button:link > label:visited { color: #974101; }
-button:link > label:hover { color: #8E3C02; }
-stacksidebar row.needs-attention > label { background-image: radial-gradient(#974101, #974101); }
+.view text:selected:focus, .view text:selected { background-color: #483ED5; color: #F4EEE4; }
+label:disabled selection, label:backdrop selection:disabled { background-color: #D8D2C9; color: #5B5752; }
+treeview.view:disabled:selected, treeview.view:disabled:selected:backdrop, treeview.view.expander:selected:backdrop { color: #5B5752; }
+treeview.view.trough:selected:focus { background-color: #D8D2C9; border-color: #8B8780; }
+treeview.view button.dnd:active, treeview.view acceleditor > label { background-color: #483ED5; color: #F4EEE4; }
+spinbutton:focus:not(.vertical), treeview entry.flat:focus { border-color: #3F3BB6; }
+spinbutton:not(.vertical) image:active, spinbutton:not(.vertical) progress { background-color: #483ED5; color: #F4EEE4; }
+paned > separator:selected { background-color: #483ED5; }
+button:link > label, button:link > label:active, button:link > label:backdrop { color: #3F3BB6; }
+button:link > label:visited, *:selected button:link > label:visited { color: #3F3BB6; }
+button:link > label:hover { color: #4239BA; }
+stacksidebar row.needs-attention > label { background-image: radial-gradient(#3F3BB6, #3F3BB6); }
 
 /* Adwaita's remaining hard-coded blues (these selectors are as specific as its own, so they are
    repeated here) */
-* { -gtk-secondary-caret-color: #974101; }
-row.activatable:selected:backdrop, placessidebar row.sidebar-row:selected:backdrop { background-color: #DDD3C3; color: #1D1A17; }
+* { -gtk-secondary-caret-color: #3F3BB6; }
+row.activatable:selected:backdrop, placessidebar row.sidebar-row:selected:backdrop { background-color: #D8D2C9; color: #1D1A16; }
 treeview.view:selected, treeview.view:selected:backdrop { border-left-color: transparent; }
-treeview.view.expander:selected { color: #1D1A17; }
+treeview.view.expander:selected { color: #1D1A16; }
 rubberband, .rubberband, treeview.view rubberband, .content-view rubberband {
-    border: 1px solid #974101;
-    background-color: rgba(151, 65, 1, 0.20);
+    border: 1px solid #3F3BB6;
+    background-color: rgba(63, 59, 182, 0.20);
 }
-notebook > header.top > tabs > tab:checked { box-shadow: inset 0 -3px #974101; }
-notebook > header.bottom > tabs > tab:checked { box-shadow: inset 0 3px #974101; }
-scrollbar slider:hover:active { background-color: #974101; }
-scrollbar button:active, scrollbar button:checked { color: #974101; }
-switch:backdrop:checked { background-color: #A74909; border-color: #A74909; }
-menubar > menuitem:hover, .menubar > menuitem:hover { box-shadow: inset 0 -3px #974101; color: #1D1A17; }
-button.suggested-action.flat { color: #974101; }
-.selection-mode headerbar, .selection-mode.titlebar:not(headerbar) { background-image: none; background-color: #A74909; color: #FAF6F0; }
+notebook > header.top > tabs > tab:checked { box-shadow: inset 0 -3px #3F3BB6; }
+notebook > header.bottom > tabs > tab:checked { box-shadow: inset 0 3px #3F3BB6; }
+scrollbar slider:hover:active { background-color: #3F3BB6; }
+scrollbar button:active, scrollbar button:checked { color: #3F3BB6; }
+switch:backdrop:checked { background-color: #483ED5; border-color: #483ED5; }
+menubar > menuitem:hover, .menubar > menuitem:hover { box-shadow: inset 0 -3px #3F3BB6; color: #1D1A16; }
+button.suggested-action.flat { color: #3F3BB6; }
+.selection-mode headerbar, .selection-mode.titlebar:not(headerbar) { background-image: none; background-color: #483ED5; color: #F4EEE4; }
 
 /* tabs, notebooks, frames, info bars, links */
-notebook > header { background-color: #EBE4D8; border-color: #A99E8C; }
-notebook > header > tabs > tab { background-image: none; background-color: transparent; color: #5A5249; border-color: transparent; }
-notebook > header > tabs > tab:checked { background-color: #F4EEE4; color: #1D1A17; border-color: #A99E8C; }
+notebook > header { background-color: #E8E2D9; border-color: #8B8780; }
+notebook > header > tabs > tab { background-image: none; background-color: transparent; color: #5B5752; border-color: transparent; }
+notebook > header > tabs > tab:checked { background-color: #F4EEE4; color: #1D1A16; border-color: #8B8780; }
 notebook > stack { background-color: #F4EEE4; }
-frame > border, .frame { border-color: #A99E8C; }
-infobar, infobar.info, infobar.question, infobar.warning, infobar.error { background-color: #FAF6F0; color: #1D1A17; border: 1px solid #A99E8C; }
-infobar.error { border-color: #AC4541; }
-infobar.warning { border-color: #75661D; }
-*:link, *:visited, button:link, button:visited { color: #974101; }
-label.dim-label, .dim-label { color: #5A5249; }
-*:disabled { color: #5A5249; }
-*:selected { background-color: #A74909; color: #FAF6F0; }
-*:focus { outline-color: rgba(151, 65, 1, 0.60); }
+frame > border, .frame { border-color: #8B8780; }
+infobar, infobar.info, infobar.question, infobar.warning, infobar.error { background-color: #FCF6EC; color: #1D1A16; border: 1px solid #8B8780; }
+infobar.error { border-color: #944A49; }
+infobar.warning { border-color: #6F6429; }
+*:link, *:visited, button:link, button:visited { color: #3F3BB6; }
+label.dim-label, .dim-label { color: #5B5752; }
+*:disabled { color: #5B5752; }
+*:selected { background-color: #483ED5; color: #F4EEE4; }
+*:focus { outline-color: rgba(63, 59, 182, 0.60); }
 /* the file picker design (approved 2026-12-15): every state of the buttons, in every place a button sits
    Adwaita sets the primary button in the header bar (Save, Open) with selectors that are more specific than a plain `button.suggested-action:hover`, which is where the
    blue came back on a click. Every combination of state and place is spelled out here, in the order normal, hover, pressed, disabled, and last in the file. */
@@ -395,7 +395,7 @@ dialog headerbar button.suggested-action:backdrop:focus,
 actionbar button.suggested-action,
 actionbar button.suggested-action:focus,
 actionbar button.suggested-action:backdrop,
-actionbar button.suggested-action:backdrop:focus { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: #A74909; color: #FAF6F0; border-color: #A74909; }
+actionbar button.suggested-action:backdrop:focus { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: #483ED5; color: #F4EEE4; border-color: #483ED5; }
 button.suggested-action:hover,
 button.suggested-action:focus:hover,
 button.suggested-action:backdrop:hover,
@@ -416,7 +416,7 @@ dialog headerbar button.suggested-action:backdrop:hover,
 .dialog-action-area button.suggested-action:backdrop:hover,
 actionbar button.suggested-action:hover,
 actionbar button.suggested-action:focus:hover,
-actionbar button.suggested-action:backdrop:hover { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: #8E3C02; color: #FAF6F0; border-color: #8E3C02; }
+actionbar button.suggested-action:backdrop:hover { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: #4239BA; color: #F4EEE4; border-color: #4239BA; }
 button.suggested-action:active,
 button.suggested-action:checked,
 button.suggested-action:hover:active,
@@ -493,7 +493,7 @@ actionbar button.suggested-action:checked:hover,
 actionbar button.suggested-action:focus:checked,
 actionbar button.suggested-action:backdrop:active,
 actionbar button.suggested-action:backdrop:checked,
-actionbar button.suggested-action:backdrop:hover:active { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: #7A3401; color: #FAF6F0; border-color: #7A3401; }
+actionbar button.suggested-action:backdrop:hover:active { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: #3F37AF; color: #F4EEE4; border-color: #3F37AF; }
 button.suggested-action:disabled,
 button.suggested-action:backdrop:disabled,
 button.suggested-action:disabled:hover,
@@ -535,7 +535,7 @@ actionbar button.suggested-action:backdrop:disabled,
 actionbar button.suggested-action:disabled:hover,
 actionbar button.suggested-action:disabled:active,
 actionbar button.suggested-action:disabled:checked,
-actionbar button.suggested-action:disabled:hover:active { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: #DDD3C3; color: #5A5249; border-color: rgba(29, 26, 23, 0.13); }
+actionbar button.suggested-action:disabled:hover:active { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: #D8D2C9; color: #5B5752; border-color: rgba(29, 26, 22, 0.09); }
 button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton),
 button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):focus,
 button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):backdrop,
@@ -547,7 +547,7 @@ headerbar button:not(.suggested-action):not(.destructive-action):not(.flat):not(
 .titlebar button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton),
 .titlebar button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):focus,
 .titlebar button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):backdrop,
-.titlebar button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):backdrop:focus { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: #FAF6F0; color: #1D1A17; border-color: #A99E8C; }
+.titlebar button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):backdrop:focus { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: #FCF6EC; color: #1D1A16; border-color: #8B8780; }
 button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):hover,
 button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):focus:hover,
 button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):backdrop:hover,
@@ -556,7 +556,7 @@ headerbar button:not(.suggested-action):not(.destructive-action):not(.flat):not(
 headerbar button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):backdrop:hover,
 .titlebar button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):hover,
 .titlebar button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):focus:hover,
-.titlebar button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):backdrop:hover { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: #DDD3C3; color: #1D1A17; border-color: #A99E8C; }
+.titlebar button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):backdrop:hover { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: #D8D2C9; color: #1D1A16; border-color: #8B8780; }
 button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):active,
 button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):checked,
 button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):hover:active,
@@ -589,7 +589,7 @@ headerbar button:not(.suggested-action):not(.destructive-action):not(.flat):not(
 .titlebar button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):focus:checked,
 .titlebar button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):backdrop:active,
 .titlebar button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):backdrop:checked,
-.titlebar button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):backdrop:hover:active { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: #DDD3C3; color: #974101; border-color: #974101; }
+.titlebar button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):backdrop:hover:active { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: #D8D2C9; color: #3F3BB6; border-color: #3F3BB6; }
 button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):disabled,
 button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):backdrop:disabled,
 button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):disabled:hover,
@@ -607,7 +607,7 @@ headerbar button:not(.suggested-action):not(.destructive-action):not(.flat):not(
 .titlebar button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):disabled:hover,
 .titlebar button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):disabled:active,
 .titlebar button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):disabled:checked,
-.titlebar button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):disabled:hover:active { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: #EBE4D8; color: #5A5249; border-color: rgba(29, 26, 23, 0.13); }
+.titlebar button:not(.suggested-action):not(.destructive-action):not(.flat):not(.titlebutton):disabled:hover:active { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: #E8E2D9; color: #5B5752; border-color: rgba(29, 26, 22, 0.09); }
 button.flat:not(.suggested-action),
 button.flat:not(.suggested-action):focus,
 button.flat:not(.suggested-action):backdrop,
@@ -628,7 +628,7 @@ headerbar button.flat:not(.suggested-action):focus:hover,
 headerbar button.flat:not(.suggested-action):backdrop:hover,
 .titlebar button.flat:not(.suggested-action):hover,
 .titlebar button.flat:not(.suggested-action):focus:hover,
-.titlebar button.flat:not(.suggested-action):backdrop:hover { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: #DDD3C3; border-color: transparent; }
+.titlebar button.flat:not(.suggested-action):backdrop:hover { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: #D8D2C9; border-color: transparent; }
 button.flat:not(.suggested-action):active,
 button.flat:not(.suggested-action):checked,
 button.flat:not(.suggested-action):hover:active,
@@ -661,7 +661,7 @@ headerbar button.flat:not(.suggested-action):backdrop:hover:active,
 .titlebar button.flat:not(.suggested-action):focus:checked,
 .titlebar button.flat:not(.suggested-action):backdrop:active,
 .titlebar button.flat:not(.suggested-action):backdrop:checked,
-.titlebar button.flat:not(.suggested-action):backdrop:hover:active { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: #DDD3C3; color: #974101; border-color: #974101; }
+.titlebar button.flat:not(.suggested-action):backdrop:hover:active { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: #D8D2C9; color: #3F3BB6; border-color: #3F3BB6; }
 button.flat:not(.suggested-action):disabled,
 button.flat:not(.suggested-action):backdrop:disabled,
 button.flat:not(.suggested-action):disabled:hover,
@@ -679,11 +679,11 @@ headerbar button.flat:not(.suggested-action):disabled:hover:active,
 .titlebar button.flat:not(.suggested-action):disabled:hover,
 .titlebar button.flat:not(.suggested-action):disabled:active,
 .titlebar button.flat:not(.suggested-action):disabled:checked,
-.titlebar button.flat:not(.suggested-action):disabled:hover:active { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: transparent; color: #5A5249; border-color: transparent; opacity: 0.6; }
+.titlebar button.flat:not(.suggested-action):disabled:hover:active { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; background-color: transparent; color: #5B5752; border-color: transparent; opacity: 0.6; }
 button:focus,
 combobox button:focus,
 button.suggested-action:focus,
 button.flat:focus,
 checkbutton:focus,
 radiobutton:focus,
-switch:focus { outline-style: solid; outline-width: 1px; outline-color: #974101; outline-offset: 2px; }
+switch:focus { outline-style: solid; outline-width: 1px; outline-color: #3F3BB6; outline-offset: 2px; }

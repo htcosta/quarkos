@@ -53,17 +53,15 @@ The desktop, the lock screen and the login screen always show **the same wallpap
 ```bash
 quarkos-wallpaper list          # the wallpapers in the image, the current one marked with *
 quarkos-wallpaper current       # only the name of the current one
-quarkos-wallpaper set ridges    # use ridges everywhere (asks for the administrator password)
+quarkos-wallpaper set layers    # use layers everywhere (asks for the administrator password)
 ```
 
 Each wallpaper is drawn from the design tokens by `design/wallpapers.py` and exists in a dark and a light version. The picture follows the theme: the dark version shows in the dark theme, the light one in the light theme, and **the login screen is always dark**.
 
 | Name | What it is |
 |---|---|
-| `quarkos` | **Contours**: topographic lines around a hill, every sixth one in clay. The default |
-| `strata` | Layers of rock, each a barely different earth tone, with one clay seam |
-| `ridges` | Ranges of hills one behind the other, hazier in the distance, in a faint clay haze |
-| `lattice` | A fine grid of dots that swells into a soft halftone sphere, with a few clay dots |
+| `dusk` | **Dusk**: iris at two strengths on the ground, a deep field rising from the lower right and a faint one at the top left, with fine grain. The default |
+| `layers` | **Layers**: five flat waves in stepped shades of iris, darkest at the back in the dark theme and palest in the light one |
 
 The image keeps every wallpaper as `NAME-dark.png` and `NAME-light.png` in `/usr/share/backgrounds/quarkos`. The choice is two links in `/etc/quarkos/background`:
 

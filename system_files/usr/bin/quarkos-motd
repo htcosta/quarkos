@@ -12,13 +12,13 @@ STATE_FILE="${QUARKOS_MOTD_STATE:-${XDG_STATE_HOME:-${HOME}/.local/state}/quarko
 [ -f "${STATE_FILE}" ] || exit 0
 
 # quarkos colors: the status colors are the terminal's own ANSI slots (sage, ochre, brick, comment
-# grey), the heading is the clay accent of the current mode (dark #E88855, light #974101; clay is
+# grey), the heading is the iris accent of the current mode (dark #ADB8FF, light #3F3BB6; iris is
 # not an ANSI slot).
 mode=dark
 [ -r /tmp/theme_switcher.mode ] && read -r mode < /tmp/theme_switcher.mode
 # RULE draws the lines of the box: much quieter than GRAY (the muted text), the token "rule" of
-# design/earth.py (dark #3F3C36, light #C5BFB7).
-case "${mode}" in light) ACCENT=$'\033[38;2;151;65;1m' RULE=$'\033[38;2;197;191;183m' ;; *) ACCENT=$'\033[38;2;232;136;85m' RULE=$'\033[38;2;63;60;54m' ;; esac
+# design/iris.py (dark #3F3C37, light #CFCAC1).
+case "${mode}" in light) ACCENT=$'\033[38;2;63;59;182m' RULE=$'\033[38;2;207;202;193m' ;; *) ACCENT=$'\033[38;2;173;184;255m' RULE=$'\033[38;2;63;60;55m' ;; esac
 RESET=$'\033[0m' BOLD=$'\033[1m' RED=$'\033[31m' GREEN=$'\033[32m' YELLOW=$'\033[33m' GRAY=$'\033[90m'
 
 declare -A data
