@@ -11,7 +11,7 @@ The installer erases the whole disk you choose. Read the summary page before you
 
 ## Requirements
 
-| | |
+| Requirement | What it needs |
 |---|---|
 | Processor | x86-64, Intel or AMD. |
 | Firmware | UEFI. BIOS boot is not supported. |

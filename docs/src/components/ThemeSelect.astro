@@ -1,0 +1,19 @@
+---
+// The theme switch of the docs pages: one button, dark or light, the same as the landing page's. It
+// stores the choice where Starlight's own theme provider reads it, so a page load keeps it.
+---
+<button id="q-theme" type="button" aria-label="Switch between dark and light theme">
+  <span class="on-dark" aria-hidden="true">Light</span><span class="on-light" aria-hidden="true">Dark</span>
+</button>
+<script is:inline>
+  document.getElementById('q-theme').addEventListener('click', function () {
+    var next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('starlight-theme', next); } catch (e) {}
+  });
+</script>
+<style>
+  #q-theme { font: inherit; font-size: 0.85rem; font-weight: 500; color: var(--q-text); background: var(--q-raised); border: 1px solid var(--q-line-strong); border-radius: var(--q-radius); padding: 0.3rem 0.85rem; cursor: pointer; }
+  #q-theme:hover { border-color: var(--q-accent); }
+  :global(:root[data-theme='dark']) .on-light, :global(:root[data-theme='light']) .on-dark { display: none; }
+</style>

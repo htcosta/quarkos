@@ -7,7 +7,9 @@ import { readFileSync } from 'node:fs';
 
 const tokens = JSON.parse(readFileSync(new URL('./src/styles/tokens.json', import.meta.url), 'utf8'));
 
-// Code blocks wear the same earth palette: comments muted, strings sage, keywords clay, numbers ochre, functions slate, types fig.
+// Code blocks wear the same colours as the Helix theme (system_files/usr/lib64/helix/runtime/themes, generated from the same
+// tokens): comments muted and italic, keywords fig, strings sage, numbers and constants ochre, functions slate, types yellow,
+// attributes, directives and escapes cyan, plain variables and operators in the text colour.
 function codeTheme(mode) {
   const t = tokens[mode];
   const rule = (scope, foreground, fontStyle) => ({ scope, settings: { foreground, ...(fontStyle ? { fontStyle } : {}) } });
@@ -24,15 +26,28 @@ function codeTheme(mode) {
       'terminal.ansiBlue': t['ansi-blue'], 'terminal.ansiMagenta': t['ansi-magenta'], 'terminal.ansiCyan': t['ansi-cyan'],
     },
     tokenColors: [
-      rule(['comment', 'punctuation.definition.comment'], t['text-muted'], 'italic'),
+      rule(['variable', 'variable.other', 'meta.object-literal.key', 'variable.other.property'], t.text),
+      rule(['variable.language', 'support.variable'], t['syntax-number']),
+      rule(['variable.parameter'], t.text, 'italic'),
+      rule(['keyword', 'storage', 'storage.type', 'storage.modifier', 'keyword.control', 'keyword.operator.new'], t['accent-2']),
+      rule(['meta.preprocessor', 'keyword.other.directive', 'punctuation.definition.directive'], t['ansi-cyan']),
       rule(['string', 'string.quoted', 'punctuation.definition.string'], t.success),
-      rule(['keyword', 'storage', 'storage.type', 'keyword.control', 'keyword.operator.new'], t.accent),
-      rule(['constant.numeric', 'constant.language', 'constant.character', 'support.constant'], t['syntax-number']),
-      rule(['entity.name.function', 'support.function', 'meta.function-call'], t.info),
-      rule(['entity.name.type', 'entity.name.class', 'support.type', 'support.class', 'entity.other.attribute-name'], t['accent-2']),
-      rule(['variable.parameter', 'variable.other.property', 'meta.object-literal.key'], t.text),
-      rule(['entity.name.tag', 'markup.heading', 'entity.name.section'], t.accent),
-      rule(['punctuation', 'meta.brace', 'keyword.operator'], t['text-muted']),
+      rule(['string.regexp', 'constant.character.escape', 'constant.other.symbol'], t['ansi-cyan']),
+      rule(['constant.numeric', 'constant.language', 'constant.character', 'support.constant', 'constant.other'], t['syntax-number']),
+      rule(['entity.name.function', 'entity.name.command', 'support.function', 'meta.function-call'], t['ansi-blue']),
+      rule(['entity.name.function.macro'], t['ansi-cyan']),
+      rule(['entity.name.type', 'entity.name.class', 'entity.name.namespace', 'support.type', 'support.class', 'entity.other.inherited-class'], t['ansi-yellow']),
+      rule(['entity.other.attribute-name'], t['ansi-cyan']),
+      rule(['entity.name.tag'], t['accent-2']),
+      rule(['entity.name.label'], t.accent),
+      rule(['keyword.operator'], t.text),
+      rule(['punctuation', 'meta.brace'], t['text-muted']),
+      rule(['comment', 'punctuation.definition.comment'], t['text-muted'], 'italic'),
+      rule(['markup.heading', 'entity.name.section'], t.accent, 'bold'),
+      rule(['markup.bold'], t.text, 'bold'), rule(['markup.italic'], t.text, 'italic'),
+      rule(['markup.underline.link'], t['ansi-blue'], 'underline'),
+      rule(['markup.inline.raw', 'markup.raw'], t.success),
+      rule(['markup.quote'], t['text-muted'], 'italic'),
       rule(['markup.inserted'], t.success), rule(['markup.deleted'], t.error), rule(['markup.changed'], t.warning),
     ],
   });
@@ -54,8 +69,9 @@ export default defineConfig({
       ],
       expressiveCode: {
         themes: [codeTheme('dark'), codeTheme('light')],
-        styleOverrides: { borderRadius: '10px', borderColor: 'var(--q-line)', codeFontFamily: 'var(--q-font-mono)' },
+        styleOverrides: { borderRadius: '3px', borderColor: 'var(--q-line)', codeFontFamily: 'var(--q-font-mono)' },
       },
+      components: { ThemeSelect: './src/components/ThemeSelect.astro' },
       lastUpdated: false,
       pagination: true,
       sidebar: [

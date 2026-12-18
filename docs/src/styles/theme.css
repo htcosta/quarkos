@@ -103,3 +103,20 @@ site-search button[data-open-modal], starlight-theme-select select, .sidebar-con
 
 /* keys: <kbd> in the key binding tables */
 kbd { font-family: var(--q-font-mono); font-size: 0.8em; background: var(--q-raised); border: 1px solid var(--q-line-strong); border-bottom-width: 2px; border-radius: 3px; padding: 0.05em 0.45em; white-space: nowrap; }
+
+/* code blocks: the title bar is a table header (same colour), the corners are the table corners */
+:root[data-theme] .expressive-code.expressive-code {
+  --ec-frm-trmTtbBg: var(--q-raised);
+  --ec-frm-edTabBarBg: var(--q-raised);
+  --ec-frm-edActTabBg: var(--q-raised);
+  --ec-frm-trmTtbBrdBtmCol: var(--q-line);
+  --ec-frm-edTabBarBrdBtmCol: var(--q-line);
+  --ec-frm-trmTtbDotsFg: var(--q-line-strong);
+  --ec-frm-trmTtbDotsOpa: 1;
+  --ec-frm-frameBoxShdCssVal: none;
+}
+
+/* the previous and next page links: a line of text in a box, not a banner */
+.pagination-links a[rel] { padding: 0.65rem 1rem; gap: 0.6rem; border-radius: var(--q-radius); box-shadow: none; border-color: var(--q-line); }
+.pagination-links a[rel] .link-title { font-size: var(--sl-text-base); font-weight: 600; }
+.pagination-links a[rel]:hover { border-color: var(--q-accent); }
