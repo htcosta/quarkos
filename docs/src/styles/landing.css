@@ -17,7 +17,7 @@ code, pre { font-family: var(--q-font-mono); }
 .top nav { display: flex; align-items: center; gap: 1.4rem; }
 .top nav a { color: var(--q-text-muted); text-decoration: none; font-weight: 500; font-size: 0.95rem; }
 .top nav a:hover { color: var(--q-text); }
-#theme { font: inherit; font-size: 0.85rem; font-weight: 500; color: var(--q-text); background: var(--q-raised); border: 1px solid var(--q-line-strong); border-radius: var(--q-radius); padding: 0.3rem 0.85rem; cursor: pointer; }
+#theme { display: inline-grid; place-items: center; width: 2.1rem; height: 2.1rem; padding: 0; color: var(--q-text); background: transparent; border: 1px solid var(--q-line-strong); border-radius: var(--q-radius); cursor: pointer; }
 #theme:hover { border-color: var(--q-accent); }
 
 .hero { position: relative; isolation: isolate; border-bottom: 1px solid var(--q-line); overflow: hidden; }

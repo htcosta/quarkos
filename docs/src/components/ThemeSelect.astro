@@ -1,19 +1,23 @@
 ---
-// The theme switch of the docs pages: one button, dark or light, the same as the landing page's. It
-// stores the choice where Starlight's own theme provider reads it, so a page load keeps it.
+// The theme switch of the docs pages: an icon button, dark or light, like the landing page's. Starlight
+// renders this component twice (the header and the mobile menu), so the buttons have a class, not an
+// id, and one handler for the page serves both. The choice is stored where Starlight's own theme
+// provider reads it, so a page load keeps it.
 ---
-<button id="q-theme" type="button" aria-label="Switch between dark and light theme">
-  <span class="on-dark" aria-hidden="true">Light</span><span class="on-light" aria-hidden="true">Dark</span>
+<button class="q-theme" type="button" aria-label="Switch between dark and light theme" title="Switch between dark and light theme">
+  <svg class="on-dark" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+  <svg class="on-light" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
 </button>
-<script is:inline>
-  document.getElementById('q-theme').addEventListener('click', function () {
-    var next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+<script>
+  document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element) || !event.target.closest('.q-theme')) return;
+    const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
     document.documentElement.dataset.theme = next;
     try { localStorage.setItem('starlight-theme', next); } catch (e) {}
   });
 </script>
 <style>
-  #q-theme { font: inherit; font-size: 0.85rem; font-weight: 500; color: var(--q-text); background: var(--q-raised); border: 1px solid var(--q-line-strong); border-radius: var(--q-radius); padding: 0.3rem 0.85rem; cursor: pointer; }
-  #q-theme:hover { border-color: var(--q-accent); }
-  :global(:root[data-theme='dark']) .on-light, :global(:root[data-theme='light']) .on-dark { display: none; }
+  .q-theme { display: inline-grid; place-items: center; width: 2.1rem; height: 2.1rem; padding: 0; color: var(--q-text); background: transparent; border: 1px solid var(--q-line-strong); border-radius: var(--q-radius); cursor: pointer; }
+  .q-theme:hover { border-color: var(--q-accent); }
+  :global(:root[data-theme='dark']) .q-theme .on-light, :global(:root[data-theme='light']) .q-theme .on-dark { display: none; }
 </style>

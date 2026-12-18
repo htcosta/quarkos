@@ -17,7 +17,7 @@ function codeTheme(mode) {
     name: `quarkos-${mode}`,
     type: mode,
     colors: {
-      'editor.background': t.window,
+      'editor.background': t.canvas,
       'editor.foreground': t.text,
       'editorLineNumber.foreground': t['text-muted'],
       'editor.selectionBackground': t.selection,

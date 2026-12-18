@@ -52,7 +52,7 @@
 :root[data-theme='light'] {
   /* Starlight's light scale runs the other way round: white is the darkest ink, black the lightest ground */
   --sl-color-bg: var(--q-canvas);
-  --sl-color-bg-nav: var(--q-raised);
+  --sl-color-bg-nav: var(--q-window);
   --sl-color-bg-sidebar: var(--q-window);
   --sl-color-bg-inline-code: var(--q-window);
   --sl-color-gray-2: color-mix(in oklab, var(--q-text) 70%, var(--q-text-muted));
@@ -89,7 +89,7 @@ table { width: 100%; }
 .sl-markdown-content table { display: table; border-radius: var(--q-radius); border-collapse: separate; border-spacing: 0; overflow: hidden; border: 1px solid var(--q-line); font-size: 0.9rem; }
 .sl-markdown-content :is(th, td) { border-inline: 0; border-top: 0; border-bottom: 1px solid var(--q-line); padding: 0.55rem 0.8rem; }
 .sl-markdown-content tr:last-child td { border-bottom: 0; }
-.sl-markdown-content th { background: var(--q-raised); font-weight: 600; }
+.sl-markdown-content th { background: var(--q-window); font-weight: 600; }
 .starlight-aside { border-radius: var(--q-radius); border-inline-start-width: 3px; }
 
 /* buttons, cards */
@@ -104,11 +104,11 @@ site-search button[data-open-modal], starlight-theme-select select, .sidebar-con
 /* keys: <kbd> in the key binding tables */
 kbd { font-family: var(--q-font-mono); font-size: 0.8em; background: var(--q-raised); border: 1px solid var(--q-line-strong); border-bottom-width: 2px; border-radius: 3px; padding: 0.05em 0.45em; white-space: nowrap; }
 
-/* code blocks: the title bar is a table header (same colour), the corners are the table corners */
+/* code blocks: the title bar is a table header and the sidebar (same colour), the body is the page's, the corners are the table corners */
 :root[data-theme] .expressive-code.expressive-code {
-  --ec-frm-trmTtbBg: var(--q-raised);
-  --ec-frm-edTabBarBg: var(--q-raised);
-  --ec-frm-edActTabBg: var(--q-raised);
+  --ec-frm-trmTtbBg: var(--q-window);
+  --ec-frm-edTabBarBg: var(--q-window);
+  --ec-frm-edActTabBg: var(--q-window);
   --ec-frm-trmTtbBrdBtmCol: var(--q-line);
   --ec-frm-edTabBarBrdBtmCol: var(--q-line);
   --ec-frm-trmTtbDotsFg: var(--q-line-strong);
