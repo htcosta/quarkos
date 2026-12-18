@@ -16,3 +16,7 @@ installer/live/quarkos-install
 ci-out/
 tools-out/
 iso-out/
+
+# editor swap files
+*.swp
+*.swo
