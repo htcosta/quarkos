@@ -1,28 +1,36 @@
 # quarkos
 
-A small, hardened Linux workstation with a tiling desktop (sway), built as one [bootc](https://containers.github.io/bootc/) image on Fedora and updated as one unit. quarkos is opinionated: **one tool for each job**, chosen for you, with the rest removed. You get one good tool instead of ten.
+quarkos is my personal custom Fedora build: a hardened workstation with a tiling desktop (sway),
+built as one [bootc](https://containers.github.io/bootc/) image on Fedora 45 and updated as one
+unit. It is made for my own needs and is opinionated: **one tool for each job**, chosen for me,
+with the rest removed.
 
-- **Secure by default:** an encrypted disk (unlocked by a passphrase, or by the TPM with a PIN), Secure Boot, SELinux enforcing, a firewall, DNS over TLS, a confined browser. None of it is a setting to turn on.
-- **One look:** a warm palette carried through the login screen, the desktop, the terminal and the editor, with a dark and a light theme.
-- **Nothing to repeat after an install:** no package manager on the running system; developer tools come per user from a lock file.
+## Features
 
-## Status
-
-Pre-release. The image installs and boots in a virtual machine (QEMU/KVM, with Secure Boot firmware and a software TPM) and has run on one older laptop. There is no image registry or signing key yet, so images are built from this repository. What still needs real hardware is listed in the hardware checklist of the Admin guide.
-
-## Documentation
-
-The documentation is a static site in `docs/` (`mise run docs-build`, or `mise run docs-dev` to read it with live reload), in two parts:
-
-- **User guide:** what quarkos is and why, how to install it, how to use it, what protects you, what hardware it supports.
-- **Admin guide:** how the image is built, verified and tested, the records of decisions and test results, the design system, the project history.
-
-## Build it
-
-```bash
-sudo podman build -t localhost/quarkos:dev -f Containerfile .    # the image; the build runs the audit and fails if a promised setting is missing
-installer/build-iso.sh <image archive>                            # the installer ISO (see the Admin guide: Operational procedures)
-```
+- **One image, updated as a unit.** No package manager on the running system: `bootc` stages the
+  next image and the machine never reboots by itself. A rolling release, versioned `YYYYMMDD.N`,
+  built, scanned and signed by a GitHub Actions pipeline.
+- **Secure by default.** An encrypted btrfs disk (LUKS2) unlocked by a passphrase, by the TPM, or by
+  the TPM and a PIN; Secure Boot; SELinux enforcing; an nftables firewall; DNS over TLS; time over
+  NTS; USBGuard; setuid removed (one helper excepted); hardened kernel arguments and a module
+  blacklist; `run0` instead of sudo.
+- **A small sway desktop.** Wayland only (no Xwayland), waybar, mako, kitty, zsh, Helix and Yazi, a
+  login screen and lock screen of its own, and Brave confined in its own SELinux domain. There is
+  no program launcher.
+- **One look.** One palette in code, carried through the boot screen, the login, the desktop, the
+  terminal and the editor, with a dark and a light theme and one switch for both.
+- **A control center in the terminal.** `quarkos-control` drives Wi-Fi, Bluetooth, network, the
+  firewall, sound, displays, power, SELinux, logs, updates and backups.
+- **Its own installer.** `quarkos-install` runs from a live ISO: UEFI, Secure Boot, encrypted
+  btrfs, one account.
+- **Command-line tools included.** From Fedora: atuin, btop, eza, fd, fzf, Helix, lazygit, restic,
+  ripgrep. From their developers, verified before the build: grype, betterleaks, age, starship,
+  Yazi.
+- **VPN and passwords.** NetBird and Twingate with an entry each in the bar, and the 1Password CLI.
+- **Developer tools per user.** Languages and project tools come from mise, pinned in a lock file
+  and checked against a provenance policy.
+- **Audit and status.** `quarkos-audit` checks every promised setting, and a status box at login
+  shows updates, vulnerabilities (grype) and secrets left in the home folder (betterleaks).
 
 ## Layout
 
@@ -34,6 +42,7 @@ installer/build-iso.sh <image archive>                            # the installe
 | `control/` | `quarkos-control`, the terminal control center (Go) |
 | `installer/` | `quarkos-install`, the installer, its live environment and the ISO build (Go) |
 | `docs/` | the documentation site |
+| `tests/` | the tests of the scripts and tools |
 
 ## Licence
 

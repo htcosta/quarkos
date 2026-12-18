@@ -7,11 +7,15 @@ Read this before changing anything. It is short on purpose.
 - **Comments are at most 100 characters wide.** Wrap a longer comment onto the next line, and
   move a comment that trails code onto its own line above it. This applies to every comment in every
   kind of file (shell, Containerfile, YAML, TOML, Python, Go, configuration files). The lint stage
-  checks it (`ci/policy/comment-width.py`). Code and strings are not comments: do not reflow them
+  checks it (`ci/policy/comment-style.py`). Code and strings are not comments: do not reflow them
   only to fix their width. The generated files get the same rule from the generators
   (`design/wrapcomments.py`), so change the generator, not the output.
 - **No em-dashes** in chat, comments, commit messages or documentation. Use commas, colons or
   periods.
+- **Comments are plain sentences.** No separator lines or banners (a line of dashes or equal signs,
+  or a title between two of them), no ASCII art, no decoration: a part of a long file is named by
+  one ordinary comment line above it. Use the same style in every kind of file. The lint stage
+  rejects a banner too.
 - **Comments say why, not what**, and only what is true today. When the thing a comment describes
   changes, change the comment in the same commit.
 - Documentation is in `docs/src/content/docs`. A change of behavior is documented in the same
@@ -23,6 +27,13 @@ Read this before changing anything. It is short on purpose.
   is not obvious. **No AI attribution lines** (no `Co-Authored-By`, no session links).
 - Never commit `ci-out/` or `tools-out/` (they are in `.gitignore`), tokens, private keys or
   signing material.
+
+## Tests
+
+- Tests are in `tests/`, and every file there starts with `test_` (`test_scripts.sh`,
+  `test_fetch_tools.py`, `test_vpn.py`). A test of a new program is a new `test_*` file, started by
+  the `test-scripts` stage (`ci/stages/test-scripts.sh`); Go tests sit next to their code
+  (`*_test.go`).
 
 ## Checking your work
 
@@ -36,9 +47,7 @@ Read this before changing anything. It is short on purpose.
 
 - The image is `quarkos`, a rolling release. The version is `YYYYMMDD.N`; the tags are the version
   and `stable` (the one machines follow). A release is a git tag `YYYYMMDD.N` on main, cut by a
-  person with `mise run release`; a push to main never releases. Neither the desktop (sway) nor the
-  Fedora release goes into the image name or the version. Program names such as
-  `quarkos-sway-session` are not image names.
+  person with `mise run release`; a push to main never releases.
 - The VPN clients (NetBird, Twingate) and the 1Password CLI are in the image, taken from their
   developers like the other tools that Fedora lacks (`build_files/tools/*.toml`). Developer tools
   you install yourself come from mise.
