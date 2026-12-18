@@ -46,6 +46,7 @@ The quick stages run at once, and `build` waits for all of them and for `tools`,
 | `audit` | `quarkos-audit --static` run on the pushed image, not on the one that was built | any FAIL |
 | `posture` | cnspec on the repository's own settings (branch protection, secret scanning, workflow permissions) | nothing: it is a report |
 | `release` | see below | no signing key; a signature that does not verify; a tag that is not on `main`; a version that already exists |
+| `pages` | on `main` only: publishes the documentation site that the docs job built to GitHub Pages, at <https://quarkos.org>. It waits for the docs job alone, so a failing image build does not hold the documentation back | a failed deployment |
 | `iso` | on a release only: the installer ISO is built from the image that was just released and published as `ghcr.io/htcosta/quarkos-installer` ([The installer](/build/installer/)) | a signature that does not verify; a failed build; no signing key |
 
 Output goes to the job summary, to annotations on the file and line a tool names, to the Security tab (xgrep's SAST and secret findings and grype's image findings, one category each), and to the artifacts of the run (`ci-out-<stage>`: logs, SBOMs, SARIF and JSON reports; kept 30 days).

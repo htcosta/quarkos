@@ -54,7 +54,7 @@ function codeTheme(mode) {
 }
 
 export default defineConfig({
-  site: 'https://quarkos.invalid',
+  site: 'https://quarkos.org',
   integrations: [
     starlight({
       title: 'quarkos',

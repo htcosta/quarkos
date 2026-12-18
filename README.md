@@ -5,6 +5,8 @@ built as one [bootc](https://containers.github.io/bootc/) image on Fedora 45 and
 unit. It is made for my own needs and is opinionated: **one tool for each job**, chosen for me,
 with the rest removed.
 
+Documentation: <https://quarkos.org>
+
 ## Features
 
 - **One image, updated as a unit.** No package manager on the running system: `bootc` stages the
