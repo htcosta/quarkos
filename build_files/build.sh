@@ -432,6 +432,9 @@ ln -sfn /usr/share/backgrounds/quarkos/dusk-light.png /etc/quarkos/background/li
 # The greeter (gtkgreet) draws the wordmark as the background image of its login box (see
 # /etc/greetd/gtkgreet.css).
 rsvg-convert -h 96 /usr/share/quarkos/quarkos-wordmark-sand.svg -o /usr/share/quarkos/quarkos-wordmark-sand.png
+# the GRUB menu's wordmark: GRUB draws an image at its own size, so this one is made 168 px wide
+# (the left = 50%-84 in the theme)
+rsvg-convert -w 168 /usr/share/quarkos/quarkos-wordmark-sand.svg -o /usr/share/quarkos/grub/theme/wordmark.png
 
 # The monogram as the icon os-release's LOGO= names (what other tools that look it up show).
 install -Dm0644 /usr/share/quarkos/quarkos-monogram.svg /usr/share/icons/hicolor/scalable/apps/quarkos-logo-icon.svg

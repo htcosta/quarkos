@@ -319,10 +319,11 @@ kargs = ["rhgb", "quiet", "loglevel=3", "vconsole.font=latarcyrheb-sun32", "vt.d
 
 # GRUB theme: the boot menu in the Plymouth colours, the selected entry a solid iris bar (the same
 # colour as the active workspace and the active kitty tab), the wordmark above it. The theme is
-# plain files (theme.txt, one PNG, the wordmark copied from the image at install time): GRUB under
+# plain files (theme.txt, one PNG; the wordmark PNG is rendered at image build time): GRUB under
 # Secure Boot already has the graphical menu and PNG support built in, so no package is needed.
 # /usr/libexec/quarkos/quarkos-grub-theme puts the files on /boot, which is where GRUB reads them.
-# The font is GRUB's own Unifont (unicode.pf2), copied from the image too.
+# The font is GRUB's own Unifont, built into the signed GRUB ((memdisk)/fonts/unicode.pf2): Secure
+# Boot refuses to load a font file from /boot.
 def solid_png(rgb, n=8):
     import struct, zlib
     raw = b"".join(b"\x00" + bytes(rgb) * n for _ in range(n))
@@ -342,10 +343,8 @@ terminal-font: "{FONT}"
 
 + image {{
     file = "wordmark.png"
-    left = 50%-100
-    top = 20%
-    width = 200
-    height = 52
+    left = 50%-84
+    top = 22%
 }}
 
 + boot_menu {{
@@ -362,7 +361,7 @@ terminal-font: "{FONT}"
     item_spacing = 4
     icon_width = 0
     icon_height = 0
-    item_icon_space = 0
+    item_icon_space = 14
     scrollbar = false
     selected_item_pixmap_style = "select_*.png"
 }}
