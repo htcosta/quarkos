@@ -4,7 +4,7 @@
 :root {
   --q-font: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --q-font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
-  --q-radius: 10px;
+  --q-radius: 4px;
 
   --sl-font: var(--q-font);
   --sl-font-mono: var(--q-font-mono);
@@ -74,7 +74,7 @@ h1, h2, h3, h4 { letter-spacing: -0.022em; }
 .sl-markdown-content a:not(.sl-link-button) { text-decoration-thickness: 1px; text-underline-offset: 0.18em; text-decoration-color: color-mix(in oklab, var(--q-accent) 55%, transparent); }
 .sl-markdown-content a:not(.sl-link-button):hover { text-decoration-color: var(--q-accent); }
 code { font-family: var(--q-font-mono); font-size: 0.875em; }
-:not(pre) > code { border: 1px solid var(--q-line); border-radius: 6px; padding: 0.1em 0.35em; }
+:not(pre) > code { border: 1px solid var(--q-line); border-radius: 3px; padding: 0.1em 0.35em; }
 
 /* chrome */
 .site-title img, .site-title svg { height: 1.35rem; width: auto; }
@@ -93,9 +93,13 @@ table { width: 100%; }
 .starlight-aside { border-radius: var(--q-radius); border-inline-start-width: 3px; }
 
 /* buttons, cards */
+.sl-link-button { border-radius: var(--q-radius); }
+/* the same small radius on Starlight's own controls */
+:root { --sl-search-corners: var(--q-radius); --pagefind-ui-border-radius: var(--q-radius); }
+site-search button[data-open-modal], starlight-theme-select select, .sidebar-content a { border-radius: var(--q-radius); }
 .sl-link-button.primary { background: var(--q-accent-solid); color: var(--q-on-accent); border-color: var(--q-accent-solid); font-weight: 600; }
 .sl-link-button.primary:hover { background: var(--q-accent-solid-hover); border-color: var(--q-accent-solid-hover); }
 .card { border-radius: var(--q-radius); }
 
 /* keys: <kbd> in the key binding tables */
-kbd { font-family: var(--q-font-mono); font-size: 0.8em; background: var(--q-raised); border: 1px solid var(--q-line-strong); border-bottom-width: 2px; border-radius: 6px; padding: 0.05em 0.45em; white-space: nowrap; }
+kbd { font-family: var(--q-font-mono); font-size: 0.8em; background: var(--q-raised); border: 1px solid var(--q-line-strong); border-bottom-width: 2px; border-radius: 3px; padding: 0.05em 0.45em; white-space: nowrap; }
