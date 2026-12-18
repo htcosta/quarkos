@@ -258,8 +258,6 @@ dnf5 install -y --setopt=install_weak_deps=False \
 
 # Brave Origin from its own repo (see system_files/etc/yum.repos.d).
 # Brave installs under /opt, which is a normal read-only directory in this image.
-# The VPN clients (NetBird, Twingate) and the 1Password CLI are in the image too, but not as Fedora
-# packages: they come from their vendors with the other tools below.
 # A package host is sometimes unreachable for a few minutes (it failed two builds): retry the
 # install.
 for attempt in 1 2 3 4 5 6; do
@@ -274,6 +272,28 @@ rm -f /etc/cron.daily/brave-*
 # the command the package and its desktop entries start is replaced by quarkos's launcher (it sets
 # GSETTINGS_BACKEND=memory, see the file)
 ln -sfn /usr/libexec/quarkos/brave-origin /usr/bin/brave-origin-stable
+
+# The VPN clients (NetBird, Twingate) and the 1Password CLI, from their vendors' own repositories
+# (system_files/etc/yum.repos.d). The install scripts of the packages are not run
+# (tsflags=noscripts): NetBird's runs `netbird service install`, which fails without a running init
+# system (the unit is a file of the image instead,
+# system_files/usr/lib/systemd/system/netbird.service); 1Password's makes op setgid, and the image
+# has no setgid file; Twingate's makes the device id, which every machine has to make for itself.
+for attempt in 1 2 3 4 5 6; do
+    if dnf5 install -y --setopt=install_weak_deps=False --setopt=retries=5 --setopt=tsflags=noscripts \
+        netbird 1password-cli twingate-latest; then
+        break
+    fi
+    [ "${attempt}" -lt 6 ] || { echo "the VPN clients and op failed six times" >&2; exit 1; }
+    echo "attempt ${attempt} failed, retrying in 120 s" >&2
+    sleep 120
+done
+# Twingate's desktop notifier and its autostart entry are not used (the bar shows the state)
+rm -f /usr/bin/twingate-notifier /usr/lib/systemd/user/twingate-desktop-notifier.service \
+    /etc/xdg/autostart/twingate-autostart.desktop
+# the package ships the command as twingate-classic; `twingate` is the name the documentation and
+# the bar use
+ln -sfn twingate-classic /usr/bin/twingate
 # USBGuard (docs/src/content/docs/admin/hardening/inventory.md I4): the daemon that blocks every USB
 # device that no rule allows. usbguard-selinux confines the daemon. Not installed: usbguard-notifier
 # and usbguard-dbus, they pull in cairo, gdk-pixbuf, glycin and fonts (about 40 MB) that the image
@@ -314,31 +334,21 @@ for attempt in 1 2 3 4 5 6; do
     sleep 120
 done
 
-# The command-line tools that are not Fedora packages: grype, betterleaks, age, starship and Yazi,
-# each from its developer's own GitHub release, and the 1Password CLI, NetBird and Twingate from
-# their vendors (a GitHub release, or the vendor's RPM repository). They were fetched
+# The command-line tools that are not packages: grype, betterleaks, age, starship and Yazi, each
+# from its developer's own GitHub release. They were fetched
 # and verified BEFORE this build (ci/stages/tools.sh runs build_files/fetch-tools.py; the checks per
 # tool are in build_files/tools/*.toml: a signature of the project where it publishes one, otherwise
 # its checksum list, otherwise the SHA-256 that GitHub recorded) and arrive as a ready file tree,
 # with the zsh completions and licences. tools.lock.json says which version of each was taken and
 # how it was checked.
 cp -a --no-preserve=ownership /ctx/tools_rootfs/usr/. /usr/
-# the settings that Twingate's package carries (/etc/twingate)
-cp -a --no-preserve=ownership /ctx/tools_rootfs/etc/. /etc/
 install -Dm 0644 /ctx/tools_rootfs/tools.lock.json /usr/share/quarkos/tools.lock.json
 # every program must run here (static builds, or the libraries of this Fedora; the loop also covers
-# the nine Fedora packages installed above), and Helix must find its runtime folder
+# the packages installed above), and Helix must find its runtime folder
 for tool in grype betterleaks atuin age age-keygen fzf fd rg eza lazygit btop starship yazi ya netbird op; do
     "${tool}" --version > /dev/null 2>&1 || "${tool}" version > /dev/null 2>&1 || { echo "${tool} does not run" >&2; exit 1; }
 done
 restic version > /dev/null
-# Twingate's programs are linked against libraries of the vendor's Fedora, which the image must
-# have too:
-twingate_missing="$(ldd /usr/bin/twingated /usr/bin/twingate-classic 2>&1 | grep 'not found' || true)"
-if [ -n "${twingate_missing}" ]; then
-    echo "Twingate misses a library: ${twingate_missing}" >&2
-    exit 1
-fi
 case "$(hx --health 2>&1)" in *'/usr/lib64/helix/runtime'*) ;; *) echo "Helix does not find its runtime folder" >&2; exit 1 ;; esac
 
 

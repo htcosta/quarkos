@@ -1,0 +1,7 @@
+# Twingate's own repository. Twingate signs neither the index nor the packages, so dnf can only
+# check the hashes that the index lists: what protects this download is HTTPS to Twingate.
+[twingate]
+name=Twingate
+baseurl=https://packages.twingate.com/rpm/
+enabled=1
+gpgcheck=0

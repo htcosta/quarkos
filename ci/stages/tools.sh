@@ -5,7 +5,7 @@
 # it was checked.
 # A failed check stops the stage, and so the build: nothing unverified is used.
 # tools: cosign jq
-# apk: python-3.14 gpg gpg-agent gpgv rpm
+# apk: python-3.14
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
 OUT="${TOOLS_OUT:-tools-out}"

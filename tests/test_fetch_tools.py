@@ -54,13 +54,13 @@ class Refusals(unittest.TestCase):
             ft.verify({"name": "t", "check": "github-digest"}, "b/", "v1", "1", "t.tgz", b"x", "/tmp", {})
 
     def test_checksum_list_mismatch_is_refused(self):
-        ft.R.fetch = lambda url, binary=True: (f"{'0' * 64}  t.tgz\n" if not binary else b"")
+        ft.fetch = lambda url, binary=True: (f"{'0' * 64}  t.tgz\n" if not binary else b"")
         with self.assertRaises(SystemExit):
             ft.verify({"name": "t", "check": "checksums", "checksums": "sums.txt"}, "b/", "v1", "1", "t.tgz", b"payload", "/tmp", {})
 
     def test_checksum_list_that_matches_is_accepted(self):
         data = b"payload"
-        ft.R.fetch = lambda url, binary=True: f"{sha(data)}  t.tgz\n"
+        ft.fetch = lambda url, binary=True: f"{sha(data)}  t.tgz\n"
         how = ft.verify({"name": "t", "check": "checksums", "checksums": "sums.txt"}, "b/", "v1", "1", "t.tgz", data, "/tmp", {"t.tgz": "sha256:" + sha(data)})
         self.assertIn("GitHub's recorded SHA-256 matches", how)
 
@@ -99,28 +99,12 @@ class Layout(unittest.TestCase):
 
     def test_every_description_is_complete(self):
         tools = ft.load_tools([])
-        self.assertEqual(len(tools), 8)
+        self.assertEqual(len(tools), 5)
         for t in tools:
-            self.assertTrue(any(i.get("to", "").startswith(("usr/bin/", "usr/sbin/", "usr/lib64/")) for i in t["install"]), t["name"] + " installs no program")
-            if t.get("source") == "rpm-repo":
-                for key in ("base", "package"):
-                    self.assertIn(key, t, t["name"])
-                # a key is pinned by its fingerprint or the repository is unsigned (and says so)
-                self.assertEqual("gpg_key" in t, "gpg_fingerprint" in t, t["name"])
-                continue
-            self.assertIn(t["check"], ("sigstore", "gpg", "checksums", "sha256-file", "github-digest"), t["name"])
-            if t["check"] in ("sigstore", "gpg"):
+            self.assertIn(t["check"], ("sigstore", "checksums", "sha256-file", "github-digest"), t["name"])
+            self.assertTrue(any(i.get("to", "").startswith(("usr/bin/", "usr/lib64/")) for i in t["install"]), t["name"] + " installs no program")
+            if t["check"] == "sigstore":
                 self.assertIn("checksums", t)
-
-    def test_a_text_item_is_written_as_the_description_has_it(self):
-        t = {"name": "t", "install": [{"to": "usr/lib/systemd/system/x.service.d/10.conf", "text": "[Service]\nRestartSec=30s\n"}]}
-        with tempfile.TemporaryDirectory() as out:
-            done = ft.install(t, {}, out, None)
-            path = os.path.join(out, "usr/lib/systemd/system/x.service.d/10.conf")
-            with open(path) as fh:
-                self.assertEqual(fh.read(), "[Service]\nRestartSec=30s\n")
-            self.assertEqual(oct(os.stat(path).st_mode & 0o777), "0o644")
-        self.assertEqual(len(done), 1)
 
 
 if __name__ == "__main__":

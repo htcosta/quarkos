@@ -1,40 +1,51 @@
 ---
 title: "Command-line tools"
-description: "Nine command-line tools are Fedora packages; eight programs (grype, betterleaks, age, starship, Yazi, NetBird, Twingate, the 1Password CLI) come from their developers or vendors, verified before the build and listed with their versions in every release."
+description: "Nine command-line tools are Fedora packages, three programs (NetBird, Twingate, the 1Password CLI) come from their vendors' repositories, and five tools come from their developers' releases, verified before the build and listed with their versions in every release."
 sidebar:
   order: 34
 ---
 
 Fedora packages the operating system and **nine of the command-line tools**: atuin, btop, eza, fd, fzf, Helix (with its `helix-parsers`), lazygit, restic and ripgrep. For these the Fedora version is the developer's newest or a release or two behind, which does not matter for tools like these; they are updated, signed and scanned with the image like any other package.
 
-**Eight programs come straight from their developers**, because Fedora does not have them (starship, Yazi, NetBird, Twingate, the 1Password CLI) or its copy lags too far (Fedora 45 has grype 0.105 from January while upstream is at 0.122, betterleaks 1.8 while upstream is at 2.0, age 1.3 while upstream is at 1.4). grype and betterleaks are security scanners, where a stale copy means stale detection, and Fedora's old copies brought old Go libraries with them. The VPN clients and the 1Password CLI are in the image because this is one person's workstation: they are updated with the image like everything else.
+**Three programs come from their vendors' own RPM repositories**, installed with `dnf` while the image is built (like Brave and mise): the VPN clients NetBird and Twingate and the 1Password CLI. They are in the image because this is one person's workstation, and they are updated with the image like everything else.
+
+**Five tools come straight from their developers' GitHub releases**, because Fedora does not have them (starship, Yazi) or its copy lags too far (Fedora 45 has grype 0.105 from January while upstream is at 0.122, betterleaks 1.8 while upstream is at 2.0, age 1.3 while upstream is at 1.4). grype and betterleaks are security scanners, where a stale copy means stale detection, and Fedora's old copies brought old Go libraries with them.
 
 ## The list
 
 Fedora packages (installed by `build_files/build.sh`): atuin, btop, eza, fd, fzf, Helix, lazygit, restic, ripgrep.
 
-From their developers or vendors:
+From their developers' releases (`build_files/tools/*.toml`):
 
-| Tool | What it is | Source and check |
+| Tool | What it is | Checked against |
 |---|---|---|
-| grype | vulnerability scanner of the MOTD | GitHub release; a sigstore signature of the release's checksum list, from grype's own release workflow |
-| betterleaks | secrets scanner of the MOTD | GitHub release; the same, from betterleaks' own release workflow |
-| starship | prompt | GitHub release; the project's `.sha256` file, and GitHub's recorded SHA-256 |
-| age, Yazi | encryption, file manager | GitHub release; GitHub's recorded SHA-256 only: the projects publish nothing else |
-| NetBird | VPN client (the program and its service) | GitHub release; the project's checksum list (not signed), and GitHub's recorded SHA-256 |
-| 1Password CLI (`op`) | password manager command line | 1Password's RPM repository; the signature of the repository index and of the package, against 1Password's key (the fingerprint is pinned) |
-| Twingate | VPN client (the daemon, `twingate`, the vendor's unit and settings) | Twingate's RPM repository, which is unsigned: the SHA-256 chain from the repository index to the package, and HTTPS to the vendor |
+| grype | vulnerability scanner of the MOTD | a sigstore signature of the release's checksum list, from grype's own release workflow |
+| betterleaks | secrets scanner of the MOTD | the same, from betterleaks' own release workflow |
+| starship | prompt | the project's `.sha256` file, and GitHub's recorded SHA-256 |
+| age, Yazi | encryption, file manager | GitHub's recorded SHA-256 only: the projects publish nothing else |
 
-"GitHub's recorded SHA-256" is the `sha256:...` that GitHub stores and shows next to every release file. It catches a file that was changed after it was uploaded; it cannot catch a compromised release, which only a signature from the project can. For two tools nothing better exists, and that is accepted. age publishes a transparency-log proof (`.proof`) that is not checked yet. Twingate is the weakest of the list: nothing signs its repository.
+"GitHub's recorded SHA-256" is the `sha256:...` that GitHub stores and shows next to every release file. It catches a file that was changed after it was uploaded; it cannot catch a compromised release, which only a signature from the project can. For two tools nothing better exists, and that is accepted. age publishes a transparency-log proof (`.proof`) that is not checked yet.
+
+From their vendors' repositories (`system_files/etc/yum.repos.d`):
+
+| Package | Repository | Checked against |
+|---|---|---|
+| `netbird` | NetBird's | the signature of the index and of the package, with NetBird's key |
+| `1password-cli` (`op`) | 1Password's | the same, with 1Password's key |
+| `twingate-latest` | Twingate's | nothing is signed: the hashes in the index, and HTTPS to Twingate. The weakest of the list |
+
+The two signing keys are files of the image (`/usr/share/quarkos/rpm-keys`), committed with their fingerprints checked when they were added (NetBird `AA9C09AA9DEA2F58112B40DFDFFEAB2FD267A61F`, 1Password `3FEF9748469ADBE15DA7CA80AC2D62742012EA22`). The repository files name those files, so a key that a vendor changes makes the build fail instead of being trusted silently.
+
+The packages are installed **without their install scripts**: NetBird's runs `netbird service install`, which fails without a running init system (its unit is a file of the image), 1Password's makes `op` setgid for the desktop app unlock (the audit forbids setgid files; `op` asks for the account password or uses a service account token), and Twingate's makes the device id, which each machine has to make for itself. Twingate's desktop notifier and autostart entry are removed after the install.
 
 The clients are services of the image: `netbird.service` and `twingate.service` are enabled and idle until you log in (`netbird up`, `twingate setup`). The bar shows one entry each (`quarkos-vpn status`).
 
 ## How it works
 
-1. **One description file per tool**, `build_files/tools/<name>.toml`: the project, the release file to take, how it is verified, and what to install (the program, its zsh completion, its licence). Four zsh completions (grype, starship, NetBird, `op`) are generated by running the downloaded program once, as the projects intend.
-2. **The `tools` stage** runs `build_files/fetch-tools.py`: it takes the **newest release** of each project (GitHub's "latest", never a pre-release; for the two RPM repositories, the newest package), downloads the file, verifies it, and lays the files out in their place in `tools-out/`. A failed check stops the stage and so the build.
-3. **The Containerfile copies `tools-out/` into the image** and checks that every program starts and that Helix finds its runtime folder. The image's own audit checks that all the programs are there, that the nine are Fedora packages and the others are not (two copies would hide which one runs), and that the lock file lists the 8.
-4. **`/usr/share/quarkos/tools.lock.json`** in the image says, for every tool, which version was taken, from which URL, its SHA-256 and how it was checked. It lists the eight tools from their developers or vendors; the nine Fedora packages are in the package list. It is also an artifact of the pipeline run.
+1. **One description file per tool**, `build_files/tools/<name>.toml`: the project, the release file to take, how it is verified, and what to install (the program, its zsh completion, its licence). Two zsh completions (grype, starship) are generated by running the downloaded program once, as the projects intend.
+2. **The `tools` stage** runs `build_files/fetch-tools.py`: it takes the **newest release** of each project (GitHub's "latest", never a pre-release), downloads the file, verifies it, and lays the files out in their place in `tools-out/`. A failed check stops the stage and so the build.
+3. **The Containerfile copies `tools-out/` into the image** and checks that every program starts and that Helix finds its runtime folder. The image's own audit checks that all the programs are there, that the nine Fedora packages and the three vendor packages are installed, that the five others are not packages (two copies would hide which one runs), and that the lock file lists the 5.
+4. **`/usr/share/quarkos/tools.lock.json`** in the image says, for every tool, which version was taken, from which URL, its SHA-256 and how it was checked. It lists the five tools from their developers; the packages are in the package list. It is also an artifact of the pipeline run.
 
 Because the newest release is taken at build time, the tools move with the image: the pipeline builds weekly and when Fedora publishes a new base image, so a tool is at most about a week old, and an urgent fix is one manual run of the pipeline away. Nothing is edited by hand to update a tool.
 
@@ -47,7 +58,7 @@ Because the newest release is taken at build time, the tools move with the image
 | licences | `/usr/share/licenses/<name>/` |
 | btop and Helix themes | `/usr/share/btop/themes` and `/usr/lib64/helix/runtime/themes` (Fedora's packages own the folders; the quarkos themes are added to them) |
 
-The tools from their developers and vendors have no man pages installed; the Fedora packages bring theirs. fzf's shell integration stays `fzf --zsh`.
+The five tools from their developers have no man pages installed; the packages bring theirs. fzf's shell integration stays `fzf --zsh`.
 
 ## Adding or changing a tool
 

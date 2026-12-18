@@ -16,7 +16,7 @@ end up in a layer of their own. The last line is `bootc container lint`.
 
 1. removes what a workstation does not need from the base (the trimming runs first so a removal cannot take a package installed later with it);
 2. installs the packages, including the hardware block a laptop needs (firmware, audio, Wi-Fi, Bluetooth, camera, Thunderbolt);
-3. adds the vendor repositories (Brave and mise; the VPN clients and the 1Password CLI come with the other tools from their vendors, see [Command-line tools](/admin/build/tools/));
+3. adds the vendor repositories (Brave, mise, NetBird, 1Password and Twingate, see [Command-line tools](/admin/build/tools/));
 4. builds `quarkos-control` with a Go toolchain that is installed and removed again in the same step;
 5. copies `system_files/` onto `/`, renders the wallpaper PNGs, the greeter wordmark and the Plymouth pictures from the generated SVGs;
 6. compiles and loads the SELinux modules (and removes the compiler packages);

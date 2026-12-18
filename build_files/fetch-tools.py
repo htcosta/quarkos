@@ -1,26 +1,21 @@
 #!/usr/bin/env python3
-"""Download the command-line tools of the image from their developers, verify them, and lay them out as a root file system.
+"""Download the command-line tools of the image from their developers' GitHub releases, verify them, and lay them out as a root file system.
 
     build_files/fetch-tools.py --out tools-out [--only NAME ...] [--list]
 
-Each tool is described in build_files/tools/<name>.toml: where it comes from, how it is verified, and what to install.
-A tool comes from a GitHub release (the newest one, "latest": no pre-release) or, with `source = "rpm-repo"`, from the vendor's RPM repository (the
-newest package; the repository's index, hashes and, when the description names the vendor's key, the signatures are followed down to the package).
-Nothing is trusted that cannot be checked. For a GitHub release:
+Each tool is described in build_files/tools/<name>.toml: the project, the release file to take, how it is verified, and what to install.
+The newest release of each project is taken (GitHub's "latest": no pre-release). Nothing is trusted that cannot be checked:
   sigstore        the release's checksum list is signed (cosign, keyless): the signature must verify AND come from the project's own release workflow
-  gpg             the release's checksum list is signed with the project's GPG key, whose fingerprint is pinned in the description
   checksums       the release publishes a checksum list (or one .sha256 file per release file); the download must match it
   github-digest   the project publishes nothing: the download must match the SHA-256 that GitHub recorded when the file was uploaded
-For the last two, the GitHub digest is also compared when GitHub has one. For an RPM repository the check is the signature of the index and of the package
-against a pinned key fingerprint (`gpg_key`, `gpg_fingerprint`), or, when the vendor signs nothing, the SHA-256 chain of the index (HTTPS is all there is).
-A failed check stops everything: no partial result is used.
+For the last two, the GitHub digest is also compared when GitHub has one. A failed check stops everything: no partial result is used.
 
 --out gets the files in their place (usr/bin/grype, usr/share/zsh/site-functions/_grype, ...); the Containerfile copies it into the image. The folder also
 gets tools.lock.json: for every tool its version, file, URL, SHA-256 and the way it was checked, which goes into the release.
-The download and signature helpers are in build_files/verify.py.
 """
 import argparse
 import bz2
+import hashlib
 import io
 import json
 import os
@@ -30,14 +25,34 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import tomllib
 import urllib.request
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OIDC_GITHUB = "https://token.actions.githubusercontent.com"
-sys.path.insert(0, HERE)
-import verify as R  # noqa: E402
+UA = "quarkos-build"
+TIMEOUT = 60
+
+
+def fetch(url, binary=True):
+    """a download, tried three times: network errors are retried, then reported"""
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    last = None
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+                data = resp.read()
+            return data if binary else data.decode()
+        except Exception as e:
+            last = e
+            time.sleep(2 * (attempt + 1))
+    raise RuntimeError(f"download of {url} failed: {last}")
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
 
 
 def die(msg):
@@ -52,7 +67,7 @@ def say(msg):
 # GitHub
 def gh_json(path):
     """GitHub's API, with the token of the pipeline when there is one (without it, 60 requests an hour per address)"""
-    headers = {"User-Agent": R.UA, "Accept": "application/vnd.github+json"}
+    headers = {"User-Agent": UA, "Accept": "application/vnd.github+json"}
     if os.environ.get("GITHUB_TOKEN"):
         headers["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
     req = urllib.request.Request("https://api.github.com/" + path, headers=headers)
@@ -61,20 +76,19 @@ def gh_json(path):
         try:
             # the token goes to api.github.com and nowhere else (the URL is built above from a fixed
             # host)
-            resp = urllib.request.urlopen(req, timeout=R.TIMEOUT)  # nosemgrep: python-sensitive-data-exfiltration
+            resp = urllib.request.urlopen(req, timeout=TIMEOUT)  # nosemgrep: python-sensitive-data-exfiltration
             with resp:
                 return json.load(resp)
         except Exception as e:
             last = e
-            import time
             time.sleep(2 * (attempt + 1))
     raise RuntimeError(f"GitHub API {path}: {last}")
 
 
 def latest_tag(repo):
     """the tag of the newest release (the page 'releases/latest' redirects to it; no pre-release, no draft)"""
-    req = urllib.request.Request(f"https://github.com/{repo}/releases/latest", method="HEAD", headers={"User-Agent": R.UA})
-    with urllib.request.urlopen(req, timeout=R.TIMEOUT) as resp:
+    req = urllib.request.Request(f"https://github.com/{repo}/releases/latest", method="HEAD", headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
         return resp.geturl().rstrip("/").rsplit("/", 1)[-1]
 
 
@@ -99,8 +113,8 @@ def check_digest(data, asset, digests):
     want = digests.get(asset, "")
     if not want.startswith("sha256:"):
         return False
-    if R.sha256(data) != want[7:]:
-        die(f"{asset}: SHA-256 {R.sha256(data)} differs from the one GitHub recorded for the release file ({want[7:]})")
+    if sha256(data) != want[7:]:
+        die(f"{asset}: SHA-256 {sha256(data)} differs from the one GitHub recorded for the release file ({want[7:]})")
     return True
 
 
@@ -110,7 +124,7 @@ def verify(t, base, tag, version, asset, data, work, digests):
     fmt = lambda s: s.format(version=version, tag=tag)
     if method == "sigstore":
         sums_name, bundle_name = fmt(t["checksums"]), fmt(t["bundle"])
-        sums, bundle = R.fetch(base + sums_name), R.fetch(base + bundle_name)
+        sums, bundle = fetch(base + sums_name), fetch(base + bundle_name)
         sp, bp = os.path.join(work, "sums"), os.path.join(work, "bundle.json")
         open(sp, "wb").write(sums)
         open(bp, "wb").write(bundle)
@@ -121,34 +135,23 @@ def verify(t, base, tag, version, asset, data, work, digests):
         want = parse_sums(sums.decode(), asset)
         if not want:
             die(f"{t['name']}: {asset} is not in the signed checksum list {sums_name}")
-        if R.sha256(data) != want:
-            die(f"{t['name']}: {asset} has SHA-256 {R.sha256(data)}, the signed list says {want}")
+        if sha256(data) != want:
+            die(f"{t['name']}: {asset} has SHA-256 {sha256(data)}, the signed list says {want}")
         return f"signed checksum list ({sums_name}), cosign keyless, signer {t['identity']}"
-    if method == "gpg":
-        sums_name, sig_name = fmt(t["checksums"]), fmt(t["signature"])
-        sums, sig = R.fetch(base + sums_name), R.fetch(base + sig_name)
-        key = R.VendorKey({"gpg_key": t["gpg_key"], "gpg_fingerprint": t["gpg_fingerprint"]}, work)
-        key.verify_detached(sums, sig, work, sums_name)
-        want = parse_sums(sums.decode(), asset)
-        if not want:
-            die(f"{t['name']}: {asset} is not in the signed checksum list {sums_name}")
-        if R.sha256(data) != want:
-            die(f"{t['name']}: {asset} has SHA-256 {R.sha256(data)}, the signed list says {want}")
-        return f"GPG-signed checksum list ({sums_name}), key {t['gpg_fingerprint']}"
     if method == "checksums":
         sums_name = fmt(t["checksums"])
-        want = parse_sums(R.fetch(base + sums_name, binary=False), asset)
+        want = parse_sums(fetch(base + sums_name, binary=False), asset)
         if not want:
             die(f"{t['name']}: {asset} is not in the checksum list {sums_name}")
-        if R.sha256(data) != want:
-            die(f"{t['name']}: {asset} has SHA-256 {R.sha256(data)}, the project's checksum list says {want}")
+        if sha256(data) != want:
+            die(f"{t['name']}: {asset} has SHA-256 {sha256(data)}, the project's checksum list says {want}")
         extra = "; GitHub's recorded SHA-256 matches too" if check_digest(data, asset, digests) else ""
         return f"checksum list of the same release ({sums_name}), not signed{extra}"
     if method == "sha256-file":
-        txt = R.fetch(base + asset + ".sha256", binary=False).split()
+        txt = fetch(base + asset + ".sha256", binary=False).split()
         want = (txt[0] if txt else "").lower()
-        if R.sha256(data) != want:
-            die(f"{t['name']}: {asset} has SHA-256 {R.sha256(data)}, {asset}.sha256 says {want}")
+        if sha256(data) != want:
+            die(f"{t['name']}: {asset} has SHA-256 {sha256(data)}, {asset}.sha256 says {want}")
         extra = "; GitHub's recorded SHA-256 matches too" if check_digest(data, asset, digests) else ""
         return f"{asset}.sha256 of the same release, not signed{extra}"
     if method == "github-digest":
@@ -237,11 +240,6 @@ def install(t, files, out, extra):
             if n == 0:
                 die(f"{t['name']}: nothing under '{pat}' in the archive")
             done.append(f"/{to}/ ({n} files)")
-        elif "text" in item:
-            # a file whose content is in the description (a systemd unit or a drop-in), not in the
-            # download
-            put(out, to, item["text"].encode(), int(item.get("mode", "0644"), 8))
-            done.append(f"/{to} (written by the description)")
         elif "generate" in item:
             exe = os.path.join(out, item["binary"])
             cmd = [exe if a == "{binary}" else a for a in item["generate"]]
@@ -275,27 +273,6 @@ def load_tools(only):
     return tools
 
 
-def from_rpm_repo(t, out):
-    """a tool taken from the vendor's RPM repository: the newest package, checked down from the index
-    (see verify.py), unpacked, and laid out like a release archive. Returns the lock entry."""
-    src = {k: t[k] for k in ("base", "package", "gpg_key", "gpg_fingerprint") if k in t}
-    say(f"== {t['name']}: package {src['package']} from {src['base']}")
-    try:
-        version = R.rpm_latest(src)
-        data, _, how, _ = R.rpm_get(src, version)
-    except RuntimeError as e:
-        die(f"{t['name']}: {e}")
-    say(f"   {version}; checked: {how}")
-    p = subprocess.run(["rpm2archive", "-"], input=data, capture_output=True)
-    if p.returncode != 0:
-        die(f"{t['name']}: rpm2archive failed: " + p.stderr.decode(errors="replace")[:200])
-    done = install(t, members(p.stdout, "package.tar.gz"), out, None)
-    for d in done:
-        say(f"   {d}")
-    return {"name": t["name"], "repo": src["base"], "version": version, "tag": version, "file": src["package"],
-            "url": src["base"], "sha256": R.sha256(data), "checked": how, "installed": done}
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", help="the folder to lay the files out in (created; must be empty or missing)")
@@ -305,12 +282,6 @@ def main():
     tools = load_tools(a.only)
     if a.list:
         for t in tools:
-            if t.get("source") == "rpm-repo":
-                try:
-                    print(f"{t['name']:12} {R.rpm_latest(t):12} {t['base']}  (rpm-repo)")
-                except RuntimeError as e:
-                    die(f"{t['name']}: {e}")
-                continue
             tag = latest_tag(t["repo"])
             print(f"{t['name']:12} {tag:12} {t['repo']}  ({t['check']})")
         return
@@ -321,9 +292,6 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     lock = []
     for t in tools:
-        if t.get("source") == "rpm-repo":
-            lock.append(from_rpm_repo(t, a.out))
-            continue
         repo = t["repo"]
         tag = latest_tag(repo)
         prefix = t.get("tag_prefix", "v")
@@ -333,7 +301,7 @@ def main():
         say(f"== {t['name']} {tag}: {asset}")
         with tempfile.TemporaryDirectory() as work:
             try:
-                data = R.fetch(base + asset)
+                data = fetch(base + asset)
             except RuntimeError as e:
                 die(f"{t['name']}: {e}")
             try:
@@ -352,7 +320,7 @@ def main():
             def extra(name, t=t, base=base, digests=digests, tag=tag, version=version):
                 """another file of the release (the completions of eza): it must pass the digest check, the project publishes nothing for it"""
                 name = name.format(version=version, tag=tag)
-                blob = R.fetch(base + name)
+                blob = fetch(base + name)
                 if not check_digest(blob, name, digests):
                     die(f"{t['name']}: GitHub records no SHA-256 for {name}: refused")
                 return members(blob, name)
@@ -360,7 +328,7 @@ def main():
         for d in done:
             say(f"   {d}")
         lock.append({"name": t["name"], "repo": repo, "version": version, "tag": tag, "file": asset, "url": base + asset,
-                     "sha256": R.sha256(data), "checked": how, "installed": done})
+                     "sha256": sha256(data), "checked": how, "installed": done})
     with open(os.path.join(a.out, "tools.lock.json"), "w") as fh:
         json.dump({"tools": lock}, fh, indent=2)
         fh.write("\n")

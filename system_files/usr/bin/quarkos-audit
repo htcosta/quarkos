@@ -229,13 +229,19 @@ else
   [ "$(update-crypto-policies --show 2>/dev/null)" = "FUTURE:RSA2048" ] && ok "crypto policy FUTURE:RSA2048" || fail "crypto policy is not FUTURE:RSA2048"
 fi
 section "VPN clients and the 1Password CLI"
-for f in usr/bin/netbird usr/bin/op usr/bin/twingated usr/bin/twingate-classic usr/bin/quarkos-vpn \
-  usr/lib/systemd/system/netbird.service usr/lib/systemd/system/twingate.service etc/twingate/config.json; do
+for f in usr/bin/netbird usr/bin/op usr/sbin/twingated usr/bin/twingate usr/bin/quarkos-vpn \
+  usr/lib/systemd/system/netbird.service usr/lib/systemd/system/twingate.service \
+  usr/lib/systemd/system/twingate.service.d/10-quarkos.conf etc/twingate/config.json \
+  usr/share/quarkos/rpm-keys/netbird.asc usr/share/quarkos/rpm-keys/1password.asc; do
   [ -e "$ROOT/$f" ] && ok "/$f" || fail "missing /$f"
 done
-# 1Password's package makes op setgid for the desktop app unlock; the image has no setgid file and
-# op works without it
+# the three come from their vendors' repositories, without their install scripts: 1Password's makes
+# op setgid for the desktop app unlock, and the image has no setgid file
+missing_pkgs=""
+for p in netbird 1password-cli twingate-latest; do rpm --root "${ROOT:-/}" -q "$p" > /dev/null 2>&1 || missing_pkgs="$missing_pkgs $p"; done
+[ -z "$missing_pkgs" ] && ok "netbird, 1password-cli and twingate-latest are installed packages" || fail "not installed:$missing_pkgs"
 [ ! -g "$ROOT/usr/bin/op" ] && ok "op is not setgid" || fail "op is setgid"
+[ ! -e "$ROOT/usr/bin/twingate-notifier" ] && [ ! -e "$ROOT/etc/xdg/autostart/twingate-autostart.desktop" ] && ok "Twingate's desktop notifier and autostart entry are removed" || fail "Twingate's desktop notifier or autostart entry is in the image"
 for u in netbird twingate; do
   if [ "$STATIC" = 1 ]; then
     [ -n "$(find "$ROOT/etc/systemd/system" -name "$u.service" -path '*.wants/*' 2>/dev/null)" ] && ok "$u.service is enabled" || fail "$u.service is not enabled"
@@ -442,17 +448,16 @@ else
   [ "$(systemctl is-enabled quarkos-traffic.service 2>/dev/null)" != enabled ] && ok "the Traffic collector is not enabled at boot" || skip "the Traffic collector is enabled at boot (your choice in quarkos-control)"
 fi
 [ -x "$ROOT/usr/bin/restic" ] && ok "restic is in the image (the Backup section)" || fail "restic is not in the image: the Backup section has nothing to run"
-# nine command-line tools are Fedora packages; five tools and the three clients come from their
-# developers
-# (build_files/tools)
+# nine command-line tools are Fedora packages; five come from their developers' releases
+# (build_files/tools); the clients and op are checked in the section above
 tools_missing=""
 for t in grype betterleaks restic atuin age age-keygen fzf fd rg eza lazygit btop starship yazi ya hx netbird op twingate; do [ -x "$ROOT/usr/bin/$t" ] || tools_missing="$tools_missing $t"; done
 [ -z "$tools_missing" ] && ok "the command-line tools (grype, betterleaks, restic, atuin, age, fzf, fd, ripgrep, eza, lazygit, btop, Helix, starship, Yazi) and the clients (NetBird, Twingate, 1Password CLI) are in the image" || fail "command-line tools missing:$tools_missing"
 [ -d "$ROOT/usr/lib64/helix/runtime/grammars" ] && [ -d "$ROOT/usr/share/btop/themes" ] && ok "Helix has its runtime folder (grammars, queries, themes) and btop its themes" || fail "Helix has no runtime folder (no syntax highlighting), or btop has no themes"
 tools_lock="$ROOT/usr/share/quarkos/tools.lock.json"
-[ -s "$tools_lock" ] && [ "$(grep -c '"sha256"' "$tools_lock")" -eq 8 ] && ok "tools.lock.json lists the 8 tools from their developers with their versions and SHA-256" || fail "tools.lock.json is missing or does not list 8 tools"
+[ -s "$tools_lock" ] && [ "$(grep -c '"sha256"' "$tools_lock")" -eq 5 ] && ok "tools.lock.json lists the 5 tools from their developers with their versions and SHA-256" || fail "tools.lock.json is missing or does not list 5 tools"
 tools_rpm=""
-for t in grype betterleaks age starship yazi netbird twingate twingate-latest 1password-cli; do rpm --root "${ROOT:-/}" -q "$t" > /dev/null 2>&1 && tools_rpm="$tools_rpm $t"; done
+for t in grype betterleaks age starship yazi; do rpm --root "${ROOT:-/}" -q "$t" > /dev/null 2>&1 && tools_rpm="$tools_rpm $t"; done
 [ -z "$tools_rpm" ] && ok "none of the tools that come from their developers is also a Fedora package (two copies would hide which one runs)" || fail "Fedora packages of tools that come from their developers:$tools_rpm"
 tools_not_rpm=""
 for t in restic atuin fzf ripgrep lazygit btop fd-find eza helix helix-parsers; do rpm --root "${ROOT:-/}" -q "$t" > /dev/null 2>&1 || tools_not_rpm="$tools_not_rpm $t"; done
