@@ -10,7 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// Everything that draws the frame of the interface: titled rounded panels, the header, the sidebar,
+// Everything that draws the frame of the interface: titled square panels, the header, the sidebar,
 // meters and sparklines. The sections only fill panels with text.
 
 // trunc shortens an already styled string to n cells.
@@ -30,7 +30,7 @@ func fit(s string, n int) string {
 	return s
 }
 
-// panel draws body in a rounded box of w x h cells with the title in the top border (and, when
+// panel draws body in a square box of w x h cells with the title in the top border (and, when
 // given, a note at the right end).
 // The focused panel has an accent border.
 func panel(title, note, body string, w, h int, focused bool) string {
@@ -48,7 +48,7 @@ func panel(title, note, body string, w, h int, focused bool) string {
 	if note != "" {
 		r = " " + note + " "
 	}
-	room := w - 4 // "╭─" and "─╮"
+	room := w - 4 // "┌─" and "─┐"
 	if lipgloss.Width(t)+lipgloss.Width(r) > room {
 		r = trunc(r, max(0, room-lipgloss.Width(t)))
 		if lipgloss.Width(t) > room {
@@ -56,7 +56,7 @@ func panel(title, note, body string, w, h int, focused bool) string {
 		}
 	}
 	fill := room - lipgloss.Width(t) - lipgloss.Width(r)
-	top := bc.Render("╭─") + tc.Render(t) + bc.Render(strings.Repeat("─", fill)) + styMuted.Render(r) + bc.Render("─╮")
+	top := bc.Render("┌─") + tc.Render(t) + bc.Render(strings.Repeat("─", fill)) + styMuted.Render(r) + bc.Render("─┐")
 	inner := w - 4
 	rows := strings.Split(body, "\n")
 	out := []string{top}
@@ -68,7 +68,7 @@ func panel(title, note, body string, w, h int, focused bool) string {
 		}
 		out = append(out, side+" "+fit(line, inner)+" "+side)
 	}
-	out = append(out, bc.Render("╰"+strings.Repeat("─", w-2)+"╯"))
+	out = append(out, bc.Render("└"+strings.Repeat("─", w-2)+"┘"))
 	return strings.Join(out, "\n")
 }
 

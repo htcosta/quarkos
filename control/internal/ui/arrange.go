@@ -74,10 +74,10 @@ func arrangement(outs []backend.Output, selected string, w, h int) []string {
 			put(b.x, y, '│', b.sel)
 			put(b.x+b.w-1, y, '│', b.sel)
 		}
-		put(b.x, b.y, '╭', b.sel)
-		put(b.x+b.w-1, b.y, '╮', b.sel)
-		put(b.x, b.y+b.h-1, '╰', b.sel)
-		put(b.x+b.w-1, b.y+b.h-1, '╯', b.sel)
+		put(b.x, b.y, '┌', b.sel)
+		put(b.x+b.w-1, b.y, '┐', b.sel)
+		put(b.x, b.y+b.h-1, '└', b.sel)
+		put(b.x+b.w-1, b.y+b.h-1, '┘', b.sel)
 		for i, r := range []rune(b.name) {
 			put(b.x+2+i, b.y+1, r, b.sel)
 		}

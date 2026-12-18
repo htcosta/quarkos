@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"os"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -8,10 +9,12 @@ import (
 
 // The look follows the terminal: text and the semantic colours are the terminal's own palette (on
 // the console the kernel command line carries the quarkos palette), and only the accent is fixed:
-// iris, the accent of the quarkos design. Symbols are plain ASCII so the Linux console font has
-// them all.
+// iris, the accent of the quarkos design: on the Linux console (TERM=linux) it is palette slot 12,
+// which the kernel command line sets to iris, because the console snaps an RGB colour to the
+// nearest of the 16 slots and lands on the wrong one. Symbols are plain ASCII so the Linux
+// console font has them all.
 var (
-	accent = lipgloss.Color("#ADB8FF")
+	accent = accentColor()
 	muted  = lipgloss.Color("8")
 	good   = lipgloss.Color("2")
 	warn   = lipgloss.Color("3")
@@ -27,6 +30,13 @@ var (
 	styBox    = lipgloss.NewStyle().Border(lipgloss.NormalBorder()).BorderForeground(muted).Padding(0, 2)
 	styWarnBx = lipgloss.NewStyle().Border(lipgloss.NormalBorder()).BorderForeground(warn).Padding(0, 2)
 )
+
+func accentColor() lipgloss.Color {
+	if os.Getenv("TERM") == "linux" {
+		return lipgloss.Color("12")
+	}
+	return lipgloss.Color("#ADB8FF")
+}
 
 // clip shortens s to n display cells.
 func clip(s string, n int) string {

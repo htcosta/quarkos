@@ -13,7 +13,7 @@ The wallpapers are the same idea drawn: the ground and shades of iris, nothing e
 
 ## The wordmark
 
-The name is always lower case, `quarkos`, set in Inter Bold with tight spacing and stored as an outline (`design/wordmark.json`), so it looks the same everywhere without the font. The monogram is the `q` on an iris rounded square.
+The name is always lower case, `quarkos`, set in Inter Bold with tight spacing and stored as an outline (`design/wordmark.json`), so it looks the same everywhere without the font. The monogram is the `q` on an iris square.
 
 <div class="q-brand">
   <img src="/wordmark-sand.svg" alt="quarkos wordmark, light on dark" class="q-brand-dark" height="40">

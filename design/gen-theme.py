@@ -58,7 +58,7 @@ def kitty_theme(t):
     lines += [f"active_border_color {A('accent')}", f"inactive_border_color {A('line-strong')}", f"bell_border_color {A('accent-2')}",
               f"tab_bar_background {A('canvas')}",
               f"active_tab_foreground {A('on-accent')}", f"active_tab_background {A('accent-solid')}",
-              f"inactive_tab_foreground {A('text-muted')}", f"inactive_tab_background {A('window')}"]
+              f"inactive_tab_foreground {A('text-muted')}", f"inactive_tab_background {A('selection')}"]
     return "\n".join(lines) + "\n"
 for name, t in (("dark", "dark"), ("light", "light"), ("no-preference", "light")):
     write_dot(f"kitty/{name}-theme.auto.conf", kitty_theme(t))
@@ -246,7 +246,7 @@ def wordmark_svg(fill):
 write("usr/share/quarkos/quarkos-wordmark-sand.svg", wordmark_svg(v("dark", "text")))
 write("usr/share/quarkos/quarkos-wordmark-ink.svg", wordmark_svg(g.INK))
 
-def monogram(bg, fg, rx=28):
+def monogram(bg, fg, rx=0):
     m = W["mono"]
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {m["S"]} {m["S"]}"><rect width="{m["S"]}" height="{m["S"]}" rx="{rx}" fill="{bg}"/>'
             f'<path transform="translate({m["tx"]:.2f} {m["ty"]:.2f}) scale({m["s"]:.4f})" fill="{fg}" d="{W["q_path"]}"/></svg>\n')
@@ -292,7 +292,7 @@ write_docs("src/assets/wordmark-ink.svg", wordmark_svg(g.INK))
 write_docs("src/styles/tokens.json", json.dumps({t: {k: v(t, k) for k in TOKEN_KEYS} for t in ("dark", "light")}, indent=1) + "\n")
 write_docs("public/wordmark-sand.svg", wordmark_svg(v("dark", "text")))
 write_docs("public/wordmark-ink.svg", wordmark_svg(g.INK))
-write_docs("public/favicon.svg", monogram(v("dark", "accent-solid"), v("dark", "on-accent"), rx=96))
+write_docs("public/favicon.svg", monogram(v("dark", "accent-solid"), v("dark", "on-accent")))
 write_docs("public/monogram.svg", monogram(v("dark", "accent-solid"), v("dark", "on-accent")))
 for t in ("dark", "light"):
     write_docs(f"public/wallpaper-{t}.svg", wallpapers.wallpaper("dusk", t))

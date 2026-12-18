@@ -3,6 +3,7 @@
 @define-color window rgba(30, 27, 23, 1.00);
 @define-color raised rgba(41, 38, 34, 1.00);
 @define-color selection rgba(54, 51, 47, 1.00);
+@define-color rule rgba(63, 60, 55, 1.00);
 @define-color line rgba(237, 231, 221, 0.11);
 @define-color line_strong rgba(108, 104, 98, 1.00);
 @define-color text rgba(237, 231, 221, 1.00);
@@ -17,7 +18,7 @@
 @define-color warning rgba(209, 197, 141, 1.00);
 @define-color error rgba(210, 145, 142, 1.00);
 @define-color info rgba(123, 178, 217, 1.00);
-@define-color button rgba(30, 27, 23, 0.88);
+@define-color button rgba(54, 51, 47, 1.00);
 
 * {
     font-family: "Inter", "JetBrainsMono Nerd Font Mono", sans-serif;
@@ -34,11 +35,10 @@ window#waybar {
     color: @text;
 }
 /* workspace numbers, the VPN slots, the battery and the control center button are the same kind of
-   button: a little rounded, with the same space around each */
+   button: square, with the same space around each */
 #workspaces button, #custom-control, #battery, #custom-vpn1, #custom-vpn2 {
     padding: 0 11px;
     margin: 3px 3px;
-    border-radius: 6px;
     color: @text_muted;
     background: @button;
 }
@@ -51,14 +51,15 @@ window#waybar {
     font-size: 16px;
 }
 #workspaces button:hover, #custom-control:hover, #battery:hover, #custom-vpn1:hover, #custom-vpn2:hover {
-    background: @selection;
+    background: @rule;
     color: @text;
     box-shadow: none;
 }
-/* the focused workspace is iris as a quiet surface, not the bright primary: the bar stays dark */
+/* the focused workspace is the same iris button as the active tab of kitty (accent-solid with the
+   text colour on it); every other button is the inactive tab: the selection colour, solid */
 #workspaces button.focused {
-    background: @accent_border;
-    color: @accent;
+    background: @accent_solid;
+    color: @on_accent;
 }
 #workspaces button.urgent {
     background: @error;
@@ -69,7 +70,6 @@ window#waybar {
     color: @on_accent_2;
     padding: 0 10px;
     margin: 3px 3px;
-    border-radius: 6px;
 }
 #clock {
     padding: 0 10px;
@@ -86,7 +86,6 @@ window#waybar {
     background: @button;
     margin: 3px 3px;
     padding: 0 9px;
-    border-radius: 6px;
 }
 #clockbox #clock {
     padding: 0 3px;
@@ -129,7 +128,6 @@ window#waybar {
 tooltip {
     background: @raised;
     border: 1px solid @line_strong;
-    border-radius: 6px;
 }
 tooltip label {
     color: @text;

@@ -21,6 +21,7 @@ const (
 	kWarn
 	kGood
 	kBad
+	kHead // the header of the screen: a quiet line, the title and the step in the accent
 )
 
 func lineStyle(k kind) lipgloss.Style {
@@ -38,6 +39,9 @@ func lineStyle(k kind) lipgloss.Style {
 }
 
 func titleStyleOf(k kind) lipgloss.Style {
+	if k == kHead {
+		return styTitle
+	}
 	if k == kMuted {
 		return styBold
 	}
@@ -74,6 +78,10 @@ func panelBox(title, note, body string, w, h, vpad int, k kind) string {
 		w = 12
 	}
 	bc, tc := lineStyle(k), titleStyleOf(k)
+	nc := styMuted
+	if k == kHead {
+		nc = styAccent
+	}
 	t, r := " "+title+" ", ""
 	if note != "" {
 		r = " " + note + " "
@@ -89,7 +97,7 @@ func panelBox(title, note, body string, w, h, vpad int, k kind) string {
 	if fill < 0 {
 		fill = 0
 	}
-	top := bc.Render("┌─") + tc.Render(t) + bc.Render(strings.Repeat("─", fill)) + styMuted.Render(r) + bc.Render("─┐")
+	top := bc.Render("┌─") + tc.Render(t) + bc.Render(strings.Repeat("─", fill)) + nc.Render(r) + bc.Render("─┐")
 	inner := w - 6
 	lines := []string{}
 	if body != "" {
@@ -356,7 +364,7 @@ func (m *model) frame(main string, hints string) string {
 		if gap < 2 {
 			gap = 2
 		}
-		out = append(out, panelBox("quarkos installer", note, left+strings.Repeat(" ", gap)+right, bw, 0, 1, kMuted), "")
+		out = append(out, panelBox("quarkos installer", note, left+strings.Repeat(" ", gap)+right, bw, 0, 1, kHead), "")
 		side := panelBox("steps", "", strings.Join(m.stepList(false), "\n"), sideW, rows, 1, kMuted)
 		body := lipgloss.JoinHorizontal(lipgloss.Top, side, "  ", strings.Join(lines, "\n"))
 		out = append(out, body)
@@ -366,7 +374,7 @@ func (m *model) frame(main string, hints string) string {
 		if gap < 1 {
 			gap = 1
 		}
-		out = append(out, title+strings.Repeat(" ", gap)+styMuted.Render(note), m.stepStrip(bw), "")
+		out = append(out, title+strings.Repeat(" ", gap)+styAccent.Render(note), m.stepStrip(bw), "")
 		out = append(out, strings.Join(lines, "\n"))
 	}
 	out = append(out, "", footer(hints, bw))
