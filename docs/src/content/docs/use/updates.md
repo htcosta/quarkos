@@ -45,15 +45,17 @@ Your home folder and `/etc` are carried over; the image's own files under `/usr`
 
 ## Where the images come from
 
-The image is published at **`ghcr.io/htcosta/quarkos-tst`** by the GitHub workflow of the repository, which builds it, scans it, signs it with cosign and then sets the tags. The machine accepts that repository **only with a valid signature** (`/etc/containers/policy.json`, see [Container images](/security/hardening/)): an unsigned image, an image signed with another key and an image from any other registry are refused. Archives you load by hand (`run0 bootc switch --transport oci-archive <file>`) and the local image store are accepted, because they are files you chose.
+The image is published at **`ghcr.io/htcosta/quarkos`** by the GitHub workflow of the repository, which builds it, scans it, signs it with cosign and then sets the tags. A system made by the installer follows `ghcr.io/htcosta/quarkos:stable` from its first boot (`image.target` in an answers file gives another reference, see [The installer](/build/installer/)).
 
-A system made by the installer follows `localhost/quarkos:dev`, which exists nowhere. Point it at the registry once:
+The machine accepts that repository **only with a valid signature** (`/etc/containers/policy.json`, see [Container images](/security/hardening/)): an unsigned image, an image signed with another key and an image from any other registry are refused. The installer images (`ghcr.io/htcosta/quarkos-installer`) are accepted the same way, with the same key. Archives you load by hand (`run0 bootc switch --transport oci-archive <file>`) and the local image store are accepted, because they are files you chose.
+
+A system that follows something else, for example a lab image named `localhost/quarkos:dev`, is pointed at the registry with one command:
 
 ```bash
-run0 bootc switch ghcr.io/htcosta/quarkos-tst:stable
+run0 bootc switch ghcr.io/htcosta/quarkos:stable
 ```
 
-After that `bootc upgrade`, and the daily staging described above, follow the registry. The first switch is made by a machine that has no policy yet, so it is the one pull that is not signature checked; the image it brings has the policy, and every later pull is checked. How staging works inside is on [Updates and staging](/build/updates/).
+The pull is checked like every other: the policy comes with the image the machine runs, so an unsigned image is refused. How staging works inside is on [Updates and staging](/build/updates/).
 
 ## Firmware
 

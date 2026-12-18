@@ -3,7 +3,7 @@ title: "The pipeline"
 description: "One script per stage, the same on GitHub and on your machine: what each stage checks, what stops a release, how a release is cut and signed."
 ---
 
-GitHub Actions builds, tests and releases the image and publishes it as `ghcr.io/htcosta/quarkos-tst`. A machine installed from quarkos follows the tag `stable` ([Updates](/use/updates/)).
+GitHub Actions builds, tests and releases the image and publishes it as `ghcr.io/htcosta/quarkos`, with the installer next to it as `ghcr.io/htcosta/quarkos-installer`. A machine installed from quarkos follows the tag `stable` ([Updates](/use/updates/)).
 
 ## Scripts, not workflow files
 
@@ -24,7 +24,7 @@ Inside a stage, each tool runs as a gate (a failure fails the stage) or as a rep
 | pull request | the quick stages, `tools` and `build`. The build pushes nothing, and no scan, audit or release runs |
 | push to `main` | everything up to the audit, with a candidate image `sha-<commit>` pushed. Nothing is released |
 | Monday, 04:17 UTC | the same as a push to `main`: `main` is built and tested on the current Fedora packages, so a release can be cut when it is green |
-| a tag `YYYYMMDD.N` | the same, with that version in the image, and then the release stage |
+| a tag `YYYYMMDD.N` | the same, with that version in the image, and then the release stage and the iso stage |
 | manual (`workflow_dispatch`) | the same as a push to `main` |
 
 The quick stages run at once, and `build` waits for all of them and for `tools`, so a lint error does not cost a build.
@@ -39,13 +39,14 @@ The quick stages run at once, and `build` waits for all of them and for `tools`,
 | `deps` | osv-scanner on `control/go.mod`, `installer/go.mod` and `docs/pnpm-lock.yaml`, govulncheck (only vulnerabilities whose function is called), and the SBOM and licences of the source (reported) | CVSS 7 or more; a reachable Go vulnerability |
 | `test-go` | `go vet` and `go test` in `control/` and `installer/` | a failure |
 | `test-scripts` | `tests/test_scripts.sh`, `tests/test_vpn.py`, `tests/test_fetch_tools.py` | a failure |
-| `docs` | `design/gen-theme.py`, then the documentation site builds, with no broken link | a failure |
+| `docs` | every internal link and anchor of the documentation resolves (`tests/test_docs_links.py`; the site build does not check links), then `design/gen-theme.py` and the site build | a broken link; a failure |
 | `tools` | fetches and verifies the newest release of each command-line tool ([Command-line tools](/build/tools/)) and writes `tools-out/` | a failed check |
 | `build` | buildah builds the image with `--no-cache` and the version as a build argument. The build runs `quarkos-audit --static` and `bootc container lint`. The base image's digest and the commit go into the image labels. On a push the candidate is pushed as `sha-<commit>` | the build or its audit |
 | `scan` | syft makes the SBOM of the pushed candidate, grype reads it with `ci/policy/grype.yaml`, grant reports the licences | a Critical vulnerability with a fix; a High one with a fix in a Fedora package; the guards of the kernel exceptions (the kernel is not older than 6.7.12, and `smc`, `rose` and `jfs` stay blocked). A vulnerability with no fix does not fail it |
 | `audit` | `quarkos-audit --static` run on the pushed image, not on the one that was built | any FAIL |
 | `posture` | cnspec on the repository's own settings (branch protection, secret scanning, workflow permissions) | nothing: it is a report |
 | `release` | see below | no signing key; a signature that does not verify; a tag that is not on `main`; a version that already exists |
+| `iso` | on a release only: the installer ISO is built from the image that was just released and published as `ghcr.io/htcosta/quarkos-installer` ([The installer](/build/installer/)) | a signature that does not verify; a failed build; no signing key |
 
 Output goes to the job summary, to annotations on the file and line a tool names, to the Security tab (xgrep's SAST and secret findings and grype's image findings, one category each), and to the artifacts of the run (`ci-out-<stage>`: logs, SBOMs, SARIF and JSON reports; kept 30 days).
 
@@ -61,7 +62,8 @@ quarkos is a rolling release: there is no release number to move between, only n
 
 | What | Standard |
 |---|---|
-| Image | `ghcr.io/htcosta/quarkos-tst`. The name has no desktop and no Fedora number in it |
+| Image | `ghcr.io/<owner>/<repository>` of the repository that runs the pipeline, `ghcr.io/htcosta/quarkos`. The name has no desktop and no Fedora number in it |
+| Installer image | the image name with `-installer`: `ghcr.io/htcosta/quarkos-installer`, tagged with the same version and `stable` |
 | Version | `YYYYMMDD.N`, for example `20261217.0`: the UTC day of the release and a counter from 0. A second release the same day gets the next number |
 | Tags | `<version>`, which never moves and is never released twice; `stable`, the newest release and the one machines follow, which moves only when a release is made; `sha-<commit>`, a candidate that is built and scanned but not released |
 | In the image | `/usr/lib/os-release` has `NAME="quarkos"`, `ID=quarkos`, `IMAGE_ID=quarkos`, and `IMAGE_VERSION` and `BUILD_ID` set to the version. `VERSION_ID` stays the Fedora release the packages come from, because vulnerability feeds and package tools read it. The image labels carry the title, version, creation time, revision, source and the base image's name and digest |
@@ -86,17 +88,31 @@ The image is built with that version, tested, scanned and audited. Then the `rel
 3. refuses a commit that is not on `main` and a version that already exists in the registry, and only then sets the tags `<version>` and `stable` on the image and verifies `stable` again;
 4. writes the release notes, and the workflow creates the GitHub release page.
 
-The tag `stable` therefore never points at an image that was not tested and signed.
+The tag `stable` therefore never points at an image that was not tested and signed: the release stage checks the signature again before it sets any tag, so a step that failed earlier cannot leave a tag on an unsigned image.
+
+When the release stage has passed, the `iso` stage builds the installer from the released image, signs it with the same key and attaches its checksum and the commands to get it to the release page.
 
 ## Signing
 
 Images are signed with cosign 2.5.3, the version pinned in `mise.toml`: cosign 3 stores the signature in a form that podman and bootc (containers/image) do not read, so a machine with the quarkos policy would refuse the image. The public key is in the image, `/etc/pki/containers/quarkos-cosign.pub` (`system_files/etc/pki/containers/quarkos-cosign.pub` in the repository). The private key and its password are the repository secrets `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD`.
 
-`/etc/containers/policy.json` rejects every image by default and requires a valid signature for `ghcr.io/htcosta/quarkos-tst`. `/etc/containers/registries.d/quarkos.yaml` tells podman to read the signatures stored next to the image. To check a release by hand:
+`/etc/containers/policy.json` rejects every image by default and requires a valid signature for `ghcr.io/htcosta/quarkos`, `ghcr.io/htcosta/quarkos-installer` and the earlier name `ghcr.io/htcosta/quarkos-tst`. `/etc/containers/registries.d/quarkos.yaml` tells podman to read the signatures stored next to the image. To check a release by hand:
 
 ```bash
-cosign verify --key cosign.pub --insecure-ignore-tlog=true ghcr.io/htcosta/quarkos-tst@sha256:<digest>
+cosign verify --key cosign.pub --insecure-ignore-tlog=true ghcr.io/htcosta/quarkos@sha256:<digest>
 ```
+
+### Rotating the signing key
+
+The public key is in every image, so a machine trusts the key of the image it already runs. Changing the key needs a release that carries both keys first, or machines would refuse the first image signed with the new one:
+
+1. Make the new pair (`cosign generate-key-pair` with cosign 2.5.3) and keep the private key and its password out of the repository.
+2. Put the new public key next to the old one in `system_files/etc/pki/containers`, and in `policy.json` replace `keyPath` by `keyPaths` with both files, for every repository. A policy with `keyPaths` accepts an image signed by any one of the keys; this was tried with skopeo against a registry, with an image signed by the second key.
+3. Release that image, still signed with the **old** private key. Machines that update to it now trust both keys.
+4. Replace the repository secrets `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD` by the new key and release again: the image is signed with the new key, and the machines accept it.
+5. Once every machine has updated, drop the old key from the policy and from the image in a later release.
+
+A machine that skips step 3 and updates straight to an image signed with the new key refuses it, and has to be pointed at a release from step 3 or reinstalled.
 
 ## Tools and containers
 

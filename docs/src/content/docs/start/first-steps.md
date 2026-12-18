@@ -7,16 +7,6 @@ description: "What to do on a freshly installed quarkos: open a terminal, instal
 
 Log in at the greeter. `Super+Space` opens kitty with zsh and the starship prompt. `Super+Return` opens the browser. There is no program launcher: you start programs from the terminal. The gear at the right end of the bar, or `Super+n`, opens [quarkos-control](/use/control/). The full list of keys is in [Key bindings](/use/keys/).
 
-## Point the system at its updates
-
-A system made by the installer follows a local name that exists nowhere. Point it at the registry once:
-
-```bash
-run0 bootc switch ghcr.io/htcosta/quarkos-tst:stable
-```
-
-From then on the system stages new images by itself, see [Updates](/use/updates/).
-
 ## Install your tools
 
 The tool list is `~/.config/mise/config.toml`, copied from `/etc/skel` when your account was made. It holds kubectl, sofka, fnox, talosctl and openbao. One command installs exactly what the lock file next to it holds:

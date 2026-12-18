@@ -32,7 +32,7 @@ quarkos-install check FILE               check an answers file
 
 `--log FILE` sets the installation log (default `/run/quarkos-install.log`). With `--answers` and no `--yes`, the installer shows what will be erased and waits for you to type the disk name.
 
-The answers file has the sections `image`, `disk`, `encryption`, `user`, `host`, `locale`, `network`, `dns` and `time`. `image.source` is where the payload is read from (default `oci:/run/initramfs/live/quarkos-oci`, the unpacked image on the medium). `image.target` is the reference the installed system follows for `bootc upgrade`; when it is empty the installed system follows the reference it was installed from, and you point it at the registry with `run0 bootc switch ghcr.io/htcosta/quarkos-tst:stable` ([Updates](/use/updates/)). `encryption.unlock` is `passphrase` (the default), `tpm` or `tpm-pin`.
+The answers file has the sections `image`, `disk`, `encryption`, `user`, `host`, `locale`, `network`, `dns` and `time`. `image.source` is where the payload is read from (default `oci:/run/initramfs/live/quarkos-oci`, the unpacked image on the medium). `image.target` is the reference the installed system follows for `bootc upgrade`; when it is empty it is `ghcr.io/htcosta/quarkos:stable` (`answers.DefaultImageTarget`), so a new system follows the registry from its first boot ([Updates](/use/updates/)). A lab that has no registry sets it, for example to `localhost/quarkos:dev`. `encryption.unlock` is `passphrase` (the default), `tpm` or `tpm-pin`.
 
 ## The screen
 
@@ -77,10 +77,24 @@ The root is built from `installer/live/Containerfile`: the kernel, NetworkManage
 1. builds `quarkos-install` with Go and puts it in the root;
 2. exports the root and packs it into a zstd squashfs, which the dracut `dmsquash-live` module mounts with an overlay in memory;
 3. copies shim, GRUB and the kernel of the live root, and writes a GRUB menu with two entries, the normal one and one with `nomodeset`;
-4. unpacks the image archive into `quarkos-oci/` on the medium;
+4. unpacks the image archive (or takes an OCI folder, which is what the pipeline gives it) into `quarkos-oci/` on the medium;
 5. makes an EFI image and writes the ISO with `xorriso`. The ISO is also a GPT disk, so `dd` to a stick works.
 
 The kernel command line carries the quarkos console palette, `enforcing=0`, `consoleblank=0`, and what keeps the screen clean between GRUB and the welcome page: `rd.overlay`, `systemd.show_status=false`, and the resolver and time services masked in the live root. Console 1 runs the installer, and when it ends it leaves a shell. Console 2 is a root shell for looking around. The medium holds no secrets, so it has no password.
+
+## Publishing the installer
+
+On a release, the `iso` stage of the pipeline (`ci/stages/iso.sh`) runs after the release stage:
+
+1. it checks the signature of the released image against the key in the repository, and copies the image to an OCI folder with `skopeo`;
+2. it builds `quarkos-install` and runs `installer/build-iso.sh` with that folder as the payload (`INSTALLER_BIN`, `ISO_VERSION` and `PAYLOAD_MOVE=1` tell the script that the program is built and the payload is moved, not copied, to save disk);
+3. it makes an image `FROM scratch` that holds `/quarkos-installer.iso`, its checksum and `/flash.sh`, and pushes it as `ghcr.io/htcosta/quarkos-installer:candidate-<version>`. The layer is the ISO as it is, stored uncompressed: a registry layer can be up to 10 GB and the ISO is about 2.7 GB;
+4. it signs that image with the release key, verifies the signature, and only then sets the tags `<version>` and `stable`;
+5. the release page gets the checksum of the ISO and the commands that get the ISO and write it to a stick ([Install](/start/install/)).
+
+The stage runs in the pipeline's privileged Wolfi container with `podman` and `buildah` in it, with the scratch space on the volume and chroot isolation, the same way the image build runs. The live environment and the tools that make the ISO (`installer/live/Containerfile` and `Containerfile.tools`) are Fedora images that `podman` builds inside it. For a local ISO, `installer/build-iso.sh` uses `sudo podman` and builds the program with Go itself.
+
+`installer/flash.sh` is the other end: it takes the ISO out of an installer image, checks the checksum, and writes it to a stick only when the device is a whole disk that is not mounted, not the running system and big enough, after you type its name.
 
 ## Tests
 

@@ -37,14 +37,22 @@ Not supported: mobile broadband modems, fingerprint readers, ARM.
 
 ## Get the medium
 
-The installer ISO is built from an image archive (`quarkos-<version>.oci.tar`, see [Procedures](/build/procedures/)):
+Every release publishes the installer as an image of its own, `ghcr.io/htcosta/quarkos-installer`, signed with the same key as the system. The ISO is about 2.7 GB, too big for a release file, so it travels as the one layer of that image. `flash.sh` takes the ISO out of the image, checks it against its checksum and writes it to a USB stick:
 
 ```bash
-# from the repository root
-mise run installer-iso -- quarkos-<version>.oci.tar
+podman create --name quarkos-installer ghcr.io/htcosta/quarkos-installer:stable /flash.sh
+podman cp quarkos-installer:/flash.sh .
+podman rm quarkos-installer
+lsblk                          # find the stick: the whole disk, for example /dev/sdb
+bash flash.sh /dev/sdb
 ```
 
-The script builds the installer program, the live environment and the ISO, and prints the path of `quarkos-installer-<version>.iso` with its `.sha256`. Write it to a USB stick with `dd if=quarkos-installer-<version>.iso of=/dev/sdX bs=4M conv=fsync status=progress`, or attach the ISO to a virtual machine, and boot it in UEFI mode. How the ISO is built is on [The installer](/build/installer/).
+`flash.sh` refuses a device that is mounted, a device that holds the running system and one that is smaller than the ISO, and asks you to type the device name before it writes anything. Everything on the stick is erased. It uses podman, or docker when there is no podman.
+
+- **The ISO as a file.** `bash flash.sh --extract-only` leaves `quarkos-installer.iso` in the current folder, for any tool that writes an ISO to a stick. With `dd`: `sudo dd if=quarkos-installer.iso of=/dev/sdb bs=4M conv=fsync status=progress`.
+- **Another version.** `bash flash.sh --image ghcr.io/htcosta/quarkos-installer:<version> /dev/sdb`. The versions are the release tags, and `stable` is the newest.
+- **Check the signature.** `cosign verify --key cosign.pub --insecure-ignore-tlog=true ghcr.io/htcosta/quarkos-installer:stable`. The public key is `etc/pki/containers/quarkos-cosign.pub` in the repository and in every installed system, and a quarkos machine checks it by itself when it pulls the image.
+- **Build it yourself.** From an image archive, see [The installer](/build/installer/).
 
 ## The ten questions
 
@@ -103,10 +111,6 @@ The answers file is TOML with the tables `[image]`, `[disk]`, `[encryption]` (`u
 1. The disk unlock screen on the quarkos boot screen: the passphrase or the PIN, typed on the layout you chose. With the TPM alone it does not appear.
 2. The quarkos greeter, then the sway session, on the same layout.
 3. `systemctl --failed` is empty and SELinux is enforcing. `quarkos-audit` confirms the rest.
-4. The installed system follows `localhost/quarkos:dev` for updates, a name that exists nowhere. Point it at the registry once, then `bootc upgrade` follows the tag `stable`:
-
-   ```bash
-   run0 bootc switch ghcr.io/htcosta/quarkos-tst:stable
-   ```
+4. The installed system follows `ghcr.io/htcosta/quarkos:stable` for updates, the tag of the newest signed release. `run0 bootc upgrade` and the daily staging pick up new releases, see [Updates](/use/updates/).
 
 How boot and login work is on [Boot and login](/use/boot-and-login/). Continue with [First steps](/start/first-steps/).
