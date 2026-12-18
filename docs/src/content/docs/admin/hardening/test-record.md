@@ -5,7 +5,7 @@ sidebar:
   order: 35
 ---
 
-This is the detailed record behind [Decisions, tests and open items](/admin/hardening/deferred/): per item, what the repository contains, what was tested and what was found. Every result here is from
+This is the detailed record behind [Decisions, tests and open items](/decisions/deferred/): per item, what the repository contains, what was tested and what was found. Every result here is from
 **QEMU/KVM with SELinux enforcing (from the third build on), no Secure Boot, no Wi-Fi, no Bluetooth, no camera**, or from containers of the image. What only the laptop can show is in the checklist on the other page.
 The archives named below were exported to the shared output folder; older ones were deleted to save disk, the latest is `quarkos-sway-d23d6ac0.oci.tar`. Build and audit counts changed as items were added (the in-build audit went from 30 checks to 110).
 Tables headed "Test on a booted system" are the tests as they were designed; the checklist on the other page is the consolidated list of what is still open.
@@ -150,7 +150,7 @@ With `ProtectSystem=strict`, `DevicePolicy=closed`, capability and syscall filte
 
 **Installer, final run.** ISO `quarkos-installer-928e5407` attached as a USB stick to a q35 VM with the secure-boot OVMF firmware (Microsoft keys enrolled), 4 GiB of memory, a blank 40 GiB virtio disk. The interface was driven by key presses; the keyboard page chose `de-latin1-nodeadkeys` and a test field showed `yz zy` for the physical keys of `yz zy` on a QWERTZ keyboard. All nine steps finished, the done page showed the recovery key, `lsblk` listed three partitions (EFI 512 MiB, `/boot` 1 GiB ext4, LUKS 38.5 GiB, no scratch partition) and the install log had no warning. The installed disk booted under Secure Boot; the passphrase `zebra yellow quiet river 42`, typed on the German layout, unlocked it; the greeter took the password on the same layout; `getenforce` printed `Enforcing`, the kernel journal had no AVC denial, `df /var` showed a 39 GiB btrfs with 35 GiB free, sway listed the German layout on its keyboards, and `run0 quarkos-audit` ended with 170 OK, 0 FAIL, 0 SKIP.
 
-**What the earlier runs showed.** The same flow failed at every one of these points before it worked (details and fixes in [The installer](/admin/build/installer/)): `lsblk` list shape, cracklib dictionary, `bootc` outside its image, memory, `skopeo` temporary space, the cached "overlay unsupported" answer, `install_t`, the SELinux context of the live process, temporary space in `bootc`, the read-only target, `chpasswd` in PAM, `setfiles` against the wrong policy, `cryptsetup resize`, and the greeter's layout. Each fix was checked by running the step again in the VM.
+**What the earlier runs showed.** The same flow failed at every one of these points before it worked (details and fixes in [The installer](/build/installer/)): `lsblk` list shape, cracklib dictionary, `bootc` outside its image, memory, `skopeo` temporary space, the cached "overlay unsupported" answer, `install_t`, the SELinux context of the live process, temporary space in `bootc`, the read-only target, `chpasswd` in PAM, `setfiles` against the wrong policy, `cryptsetup resize`, and the greeter's layout. Each fix was checked by running the step again in the VM.
 
 **Not verified:** a real Wi-Fi radio (the page was run against a fake backend and the profile file was checked), the laptop's firmware, and a disk with other operating systems on it.
 
@@ -288,7 +288,7 @@ Still needing a person at the machine: a physical USB stick, a call with the cam
 
 ## External monitor brightness over DDC/CI (ThinkPad X220, 2026-12-16)
 
-A Samsung U32R59x on the DisplayPort connector (`DP-1`, 3840 x 2160 at 30 Hz: DisplayPort 1.1 on the X220 cannot do 4K at 60 Hz). Decision and rule: L1 in the [inventory](/admin/hardening/inventory/).
+A Samsung U32R59x on the DisplayPort connector (`DP-1`, 3840 x 2160 at 30 Hz: DisplayPort 1.1 on the X220 cannot do 4K at 60 Hz). Decision and rule: L1 in the [inventory](/security/hardening/).
 
 | Check | Result |
 |---|---|

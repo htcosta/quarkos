@@ -5,7 +5,7 @@ sidebar:
   order: 30
 ---
 
-This page is the **current state**. The proposals are in the [inventory](/admin/hardening/inventory/) (same IDs), and the detailed results of every virtual machine test are in the [VM test record](/admin/hardening/test-record/).
+This page is the **current state**. The proposals are in the [inventory](/security/hardening/) (same IDs), and the detailed results of every virtual machine test are in the [VM test record](/decisions/test-record/).
 The rule behind it: a change that was uncertain, or that cannot be verified in a container, is **not** put into the image until its test has passed.
 
 Last state: image `quarkos-sway-d23d6ac0.oci.tar` (774 packages), in-build audit 110 OK / 0 FAIL, `bootc container lint` clean. The last image booted in the VM (SELinux enforcing) was the one before the mise work, `quarkos-sway-0d17bde9`: runtime audit 148 OK / 0 FAIL. The mise changes were tested in containers of the final image, not booted.
@@ -37,8 +37,8 @@ Nothing has run on the real laptop. The only change to the repository since that
 | H7 | authenticated time: three NTS sources (Cloudflare, PTB, time.nl), at least two must agree | VM and X220 with the earlier sources (Cloudflare, Netnod, PTB); the key exchange with all three current ones was checked from a workstation (TLS and ALPN `ntske/1`), `chronyc` not yet seen with them |
 | H8 | crypto policy `FUTURE:RSA2048` | VM for quay.io, github.com and the lab hosts |
 | I1 I2 I3 | account lockout after 10 failures for 15 minutes, 14-character minimum passwords, `umask` 027 | VM |
-| I4 | [USBGuard](/guide/security/usbguard/): devices present at first start are allowed, internal and storage devices are allowed, anything else is blocked with a notification | VM |
-| J3 | (see [Updates](/guide/using/updates/)) the bootc auto-apply timer is masked (the machine never reboots by itself); `fwupd-refresh.timer` enabled | VM |
+| I4 | [USBGuard](/security/usbguard/): devices present at first start are allowed, internal and storage devices are allowed, anything else is blocked with a notification | VM |
+| J3 | (see [Updates](/use/updates/)) the bootc auto-apply timer is masked (the machine never reboots by itself); `fwupd-refresh.timer` enabled | VM |
 | K1 | Xwayland disabled and its package removed; Brave runs as a native Wayland window | VM |
 | K2 | `tumblerd` masked | VM |
 | T1 | `quarkos-audit` (static in the build, full on the booted system) | VM |
@@ -53,7 +53,7 @@ Nothing has run on the real laptop. The only change to the repository since that
 | A8 | IOMMU strict: `intel_iommu=on`, `iommu=force`, `iommu.strict=1`, `iommu.passthrough=0` | on the laptop: `dmesg \| grep -i -e DMAR -e IOMMU` first (the firmware may already enable it for Thunderbolt), then boot with the arguments and compare NVMe 4k random reads (`fio`), Wi-Fi throughput (`iperf3`), suspend and resume, external display and dock, camera, fingerprint reader. Keep if nothing regresses |
 | C4 (9p) | `9p` and its 7 transport modules are not blocked | find out where 9p is used (VM file sharing with qemu or incus; virtiofs is the alternative and is not blocked). If nothing uses it, move the modules out of `ALLOWED` in `scripts/gen-modprobe-blacklist.py` and regenerate |
 | H5 | NetworkManager service sandbox drop-in (secureblue's `40-sandbox.conf`) | works in the VM for wired and WireGuard; Wi-Fi, rfkill (`DevicePolicy=closed`), a hotspot in shared mode, NetBird and Twingate could not be tried there. Try on the laptop by adding the drop-in by hand in `/etc` and reverting it if Wi-Fi fails |
-| E1 | hardened_malloc | decided: **not enabled** (2026-12-12, it costs speed). Built and tested by hand, kept in `build_files/optional/hardened-malloc.sh`, see [hardened_malloc](/admin/hardening/hardened-malloc/) |
+| E1 | hardened_malloc | decided: **not enabled** (2026-12-12, it costs speed). Built and tested by hand, kept in `build_files/optional/hardened-malloc.sh`, see [hardened_malloc](/decisions/hardened-malloc/) |
 
 ### Ideas not in the image yet (research of 2026-12-15)
 
@@ -209,8 +209,8 @@ Everything here either cannot be tested in the virtual machine or was only seen 
 |---|---|
 | J1, J2 | done in the source on 2026-12-16 (see above): `policy.json` default reject, the quarkos registry allowed only with the cosign signature, `registries.d` reads the signatures next to the image, local transports accepted for archives; the GitHub workflow signs with cosign v2 (the form containers/image verifies). The key pair is kept outside the repository; the private key and its password are repository secrets. Pinning the workflow actions by commit is not done |
 | J3 (rest) | the staging timer exists (`quarkos-os-status.timer` stages with `bootc upgrade` and never reboots); what was missing was a registry to follow, now `ghcr.io/htcosta/quarkos-tst`. Left: switch the X220 to it (`run0 bootc switch ghcr.io/htcosta/quarkos-tst:stable`) and see a newer image staged by the timer |
-| Bootloader | GRUB stays. systemd-boot with Secure Boot was researched and booted in the VM, but needs the composefs backend, a shim we place ourselves and an enrolled key: [Bootloader research](/admin/build/bootloader-research/). Revisit when bootc supports it on the ostree backend and shim trusts Fedora's systemd-boot |
+| Bootloader | GRUB stays. systemd-boot with Secure Boot was researched and booted in the VM, but needs the composefs backend, a shim we place ourselves and an enrolled key: [Bootloader research](/decisions/). Revisit when bootc supports it on the ostree backend and shim trusts Fedora's systemd-boot |
 | Updates that add SELinux types | fixed 2026-12-13: `unconfined_service_t` and `initrc_t` have `capability2 mac_admin` (`quarkos.te`), so `bootc upgrade` or `switch` from a systemd unit works when the new image brings a type the running policy does not know. The interactive `run0 bootc upgrade` never needed it. Takes effect for the update **after** the one that carries it: a machine that still runs an older image needs `setenforce 0` for that one update, a fresh install does not | VM, both unit shapes, with and without the rule |
 | Installer on the laptop | `quarkos-install` has run end to end in the VM only (see the checklist): the Wi-Fi page with real access points, and the first boot on the ThinkPad |
-| mise lock | the shipped lock pins the versions of 2026-12-12 and ages; refresh procedure in the [VM test record](/admin/hardening/test-record/) |
+| mise lock | the shipped lock pins the versions of 2026-12-12 and ages; refresh procedure in the [VM test record](/decisions/test-record/) |
 | Image | done: `quarkos-sway-ef14eb17` carries the documentation move, the VPN generator fix and the keyboard wiring (in-build audit 127 OK / 0 FAIL, lint clean) |

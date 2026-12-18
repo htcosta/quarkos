@@ -2,7 +2,7 @@
 # OPTIONAL, NOT PART OF THE IMAGE: build.sh does not call this file. The work is kept here;
 # hardened_malloc is not used for now because it costs speed (node about 25 to 30 percent slower in
 # the VM test). See
-# docs/src/content/docs/admin/hardening/hardened-malloc.md for the test results and how to switch it
+# docs/src/content/docs/decisions.md for the test results and how to switch it
 # on.
 #
 # Builds GrapheneOS's hardened_malloc from a pinned upstream tag, checks the commit, installs the

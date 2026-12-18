@@ -59,32 +59,25 @@ export default defineConfig({
       lastUpdated: false,
       pagination: true,
       sidebar: [
-        { label: 'User guide', items: [
-          { slug: 'guide' }, { slug: 'guide/what-is-quarkos' }, { slug: 'guide/philosophy' }, { slug: 'guide/install' }, { slug: 'guide/first-steps' },
-          { label: 'Using quarkos', items: [
-            { slug: 'guide/using/boot-and-login' }, { slug: 'guide/using/keys' }, { slug: 'guide/using/programs' }, { slug: 'guide/using/commands' }, { slug: 'guide/using/control' },
-            { slug: 'guide/using/notifications' }, { slug: 'guide/using/theme-switching' }, { slug: 'guide/using/wallpaper' }, { slug: 'guide/using/trash' }, { slug: 'guide/using/home-layout' },
-            { slug: 'guide/using/updates' }, { slug: 'guide/using/troubleshooting' },
-          ] },
-          { label: 'Security', items: [
-            { slug: 'guide/security/overview' }, { slug: 'guide/security/disk-unlock' }, { slug: 'guide/security/network' }, { slug: 'guide/security/usbguard' },
-            { slug: 'guide/security/browser' }, { slug: 'guide/security/selinux' }, { slug: 'guide/security/etc-drift' }, { slug: 'guide/security/developer-tools' },
-          ] },
-          { slug: 'guide/hardware' },
+        { label: 'Start', items: [
+          { slug: 'start/what-is-quarkos' }, { slug: 'start/install' }, { slug: 'start/first-steps' },
         ] },
-        { label: 'Admin guide', items: [
-          { slug: 'admin' }, { slug: 'admin/procedures' }, { slug: 'admin/verification' },
-          { label: 'Building and testing', items: [
-            { slug: 'admin/build/building' }, { slug: 'admin/build/updates' }, { slug: 'admin/build/testing' }, { slug: 'admin/build/pipeline' }, { slug: 'admin/build/tools' }, { slug: 'admin/build/installer' }, { slug: 'admin/build/bootloader-research' }, { slug: 'admin/build/boot-integrity' },
-          ] },
-          { label: 'Hardening records', items: [
-            { slug: 'admin/hardening/services' }, { slug: 'admin/hardening/deferred' }, { slug: 'admin/hardening/test-record' }, { slug: 'admin/hardening/kernel-findings' }, { slug: 'admin/hardening/inventory' }, { slug: 'admin/hardening/hardened-malloc' },
-          ] },
-          { label: 'Design system', items: [
-            { slug: 'admin/design/identity' }, { slug: 'admin/design/palette' }, { slug: 'admin/design/tooling' },
-          ] },
-          { label: 'Project history', collapsed: true, items: [{ slug: 'admin/project/current-state' }, { slug: 'admin/project/log' }, { slug: 'admin/project/archive-gnome-era' }] },
+        { label: 'Use', items: [
+          { slug: 'use/boot-and-login' }, { slug: 'use/keys' }, { slug: 'use/programs' }, { slug: 'use/commands' }, { slug: 'use/control' },
+          { slug: 'use/notifications' }, { slug: 'use/look' }, { slug: 'use/files' }, { slug: 'use/updates' }, { slug: 'use/troubleshooting' },
         ] },
+        { label: 'Security', items: [
+          { slug: 'security/overview' }, { slug: 'security/disk-unlock' }, { slug: 'security/network' }, { slug: 'security/usbguard' },
+          { slug: 'security/browser' }, { slug: 'security/selinux' }, { slug: 'security/etc-drift' }, { slug: 'security/developer-tools' }, { slug: 'security/hardening' },
+        ] },
+        { label: 'Build', items: [
+          { slug: 'build/building' }, { slug: 'build/procedures' }, { slug: 'build/tools' }, { slug: 'build/pipeline' }, { slug: 'build/testing' },
+          { slug: 'build/verification' }, { slug: 'build/installer' }, { slug: 'build/boot-integrity' }, { slug: 'build/updates' },
+        ] },
+        { label: 'Design', items: [
+          { slug: 'design/identity' }, { slug: 'design/palette' }, { slug: 'design/generators' },
+        ] },
+        { slug: 'decisions' },
       ],
     }),
   ],

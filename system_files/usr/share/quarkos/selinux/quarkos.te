@@ -1,6 +1,6 @@
 policy_module(quarkos, 1.0.0)
 
-# quarkos SELinux additions (docs/src/content/docs/admin/hardening/inventory.md F3 and F4). Built
+# quarkos SELinux additions (docs/src/content/docs/security/hardening.md F3 and F4). Built
 # into quarkos.pp at image build time (build.sh) and loaded with the other policy modules.
 #
 # Brave Origin gets its own domain, brave_t. Today it runs as unconfined_t like every program the
@@ -8,7 +8,7 @@ policy_module(quarkos, 1.0.0)
 # matters: creating a user namespace (the Chromium sandbox needs it) is allowed here and, in
 # quarkos-userns.cil, no longer for the user's other programs.
 # It is also the place where Brave can be confined further (F4): rules removed from brave_t, see
-# docs/src/content/docs/admin/hardening/deferred.md.
+# docs/src/content/docs/decisions.md.
 gen_require(`
 	type unconfined_t;
 	role unconfined_r;
@@ -48,11 +48,11 @@ filetrans_pattern(brave_t, data_home_t, brave_home_t, dir, "pki")
 filetrans_pattern(unconfined_t, user_home_dir_t, quarkos_downloads_t, dir, "downloads")
 
 # iwd: the Wi-Fi daemon NetworkManager drives (owner decision 2026-12-13,
-# docs/src/content/docs/guide/security/network.md). Fedora's policy has no domain for it, so without
+# docs/src/content/docs/security/network.md). Fedora's policy has no domain for it, so without
 # this it would run as unconfined_service_t. iwd does its Wi-Fi cryptography through the kernel's
 # AF_ALG sockets; quarkos-sockets.cil takes those away from every domain except bluetooth_t and this
 # one. Written from what iwd needs on a test run with a simulated radio (mac80211_hwsim), see
-# docs/src/content/docs/admin/hardening/test-record.md.
+# docs/src/content/docs/decisions.md.
 gen_require(`
 	type NetworkManager_t;
 ')

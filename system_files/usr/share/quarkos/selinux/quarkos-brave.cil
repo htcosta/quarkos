@@ -1,4 +1,4 @@
-; quarkos SELinux additions (docs/src/content/docs/admin/hardening/inventory.md F4): what the Brave domain (brave_t, see quarkos.te) may NOT touch. brave_t starts with the rules of the user's own domain; these lines
+; quarkos SELinux additions (docs/src/content/docs/security/hardening.md F4): what the Brave domain (brave_t, see quarkos.te) may NOT touch. brave_t starts with the rules of the user's own domain; these lines
 ; take away the parts of the home folder a browser has no business with, so a compromised browser cannot read your keys or plant itself.
 ; Left alone on purpose: microphone, camera, sound and screen sharing (devices and the PipeWire socket), the network, the GPU, /tmp, its own profile and cache (brave_home_t) and ~/downloads (quarkos_downloads_t).
 ;

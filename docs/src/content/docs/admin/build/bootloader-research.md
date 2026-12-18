@@ -74,7 +74,7 @@ The honest case against it today: GRUB under shim already works with Secure Boot
 
 If the goal is a boot chain **you control end to end**, the bigger project is a sealed image: a unified kernel image signed with your own key, systemd-boot, your own keys enrolled in the firmware (replacing the Microsoft keys), and a composefs root. It removes shim and GRUB entirely but also removes the ability to run anything signed only by Fedora or Microsoft, and every kernel update must be signed by you. That is a project of its own, not a bootloader change.
 
-See also [Boot integrity](/admin/build/boot-integrity/): why `/boot` is not encrypted, what that exposes, and what a signed UKI would change.
+See also [Boot integrity](/build/boot-integrity/): why `/boot` is not encrypted, what that exposes, and what a signed UKI would change.
 
 ## Reproducing the tests
 

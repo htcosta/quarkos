@@ -1,4 +1,4 @@
-; quarkos SELinux additions (docs/src/content/docs/admin/hardening/inventory.md F2): no program can open sockets of families it has no use for. The kernel modules of most rare protocols are
+; quarkos SELinux additions (docs/src/content/docs/security/hardening.md F2): no program can open sockets of families it has no use for. The kernel modules of most rare protocols are
 ; blocked (modprobe.d/quarkos-blacklist.conf), but some families are compiled into the Fedora kernel and cannot be blocked that way: CAN, XDP, MCTP, and AF_ALG (the kernel
 ; crypto interface from user space, a long-standing source of kernel bugs). Idea from secureblue (Apache-2.0).
 ;

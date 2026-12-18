@@ -41,7 +41,7 @@ Read this before changing anything. It is short on purpose.
   in the same Wolfi container as GitHub, on a clean checkout. Run it before pushing.
 - The pipeline is the same on every platform: one script per stage in `ci/stages/`, started with
   `ci/run.sh STAGE`. The workflow files only order the stages. See
-  `docs/src/content/docs/admin/build/pipeline.md`.
+  `docs/src/content/docs/build/pipeline.md`.
 
 ## Names
 

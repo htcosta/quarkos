@@ -53,9 +53,10 @@ const status = [
         <img class="on-light" src="/wordmark-ink.svg" alt="quarkos" height="22" />
       </a>
       <nav aria-label="Main">
-        <a href="/guide/">User guide</a>
-        <a href="/admin/">Admin guide</a>
-        <a href="/guide/security/overview/">Security</a>
+        <a href="/start/what-is-quarkos/">Start</a>
+        <a href="/use/boot-and-login/">Use</a>
+        <a href="/security/overview/">Security</a>
+        <a href="/build/building/">Build</a>
         <button id="theme" type="button" aria-label="Switch between dark and light theme">
           <span class="on-dark" aria-hidden="true">Light</span><span class="on-light" aria-hidden="true">Dark</span>
         </button>
@@ -69,8 +70,8 @@ const status = [
           <h1>A workstation you can read from end to end.</h1>
           <p class="lead">quarkos is a lean, hardened sway desktop on Fedora bootc. The whole system, from kernel arguments to terminal colours, is built from one repository into one image.</p>
           <p class="cta">
-            <a class="btn primary" href="/guide/what-is-quarkos/">Read the docs</a>
-            <a class="btn" href="/guide/security/overview/">See the hardening</a>
+            <a class="btn primary" href="/start/what-is-quarkos/">Read the docs</a>
+            <a class="btn" href="/security/overview/">See the hardening</a>
           </p>
         </div>
       </section>
@@ -87,7 +88,7 @@ const status = [
           <h2 id="v">Security you can check</h2>
           <p>A hardening claim that cannot be checked is a wish. Every setting the image promises has a line in <code>quarkos-audit</code>, and the same audit runs at the end of the image build, so a missing setting stops the build instead of shipping.</p>
           <p>It runs again on the booted system, where it also looks at what is really in effect: kernel arguments, sysctls, units, the firewall, DNS, SELinux and the provenance of your tools.</p>
-          <p><a class="more" href="/guide/security/overview/">How the layers fit together</a></p>
+          <p><a class="more" href="/security/overview/">How the layers fit together</a></p>
         </div>
         <figure class="term" aria-label="Output of quarkos-audit">
           <pre><code>{auditLines.map((l) => (
@@ -106,7 +107,7 @@ const status = [
         <ul class="swatches" aria-label="Palette">
           {swatches.map((k) => (<li><span class="chip" style={`background: var(--q-${k})`}></span><span class="nm">{k}</span></li>))}
         </ul>
-        <p><a class="more" href="/admin/design/palette/">The palette and the contrast rule</a></p>
+        <p><a class="more" href="/design/palette/">The palette and the contrast rule</a></p>
       </section>
 
       <section class="section" aria-labelledby="s">
@@ -119,7 +120,7 @@ const status = [
 
       <section class="section end">
         <h2>Start with the overview.</h2>
-        <p class="cta"><a class="btn primary" href="/guide/what-is-quarkos/">What is quarkos</a><a class="btn" href="/guide/install/">Install</a></p>
+        <p class="cta"><a class="btn primary" href="/start/what-is-quarkos/">What is quarkos</a><a class="btn" href="/start/install/">Install</a></p>
       </section>
     </main>
 

@@ -8,7 +8,7 @@ sidebar:
 :::caution[Archive]
 Everything on this page describes the **GNOME image** (theme name "Aurora"), the sibling repository `../ublue-workstation` that the sway image was copied from on 2026-12-10. It is kept because some lessons still apply
 (the initramfs ownership bug, the Plymouth plugin crash, the build lessons), but the desktop, the theme name, the terminal, the first-boot setup and the install route it describes are **not** what quarkos is now.
-Read [Current state](/admin/project/current-state/) for that.
+Read [Current state](/decisions/current-state/) for that.
 :::
 
 Lessons that still apply to the sway image:

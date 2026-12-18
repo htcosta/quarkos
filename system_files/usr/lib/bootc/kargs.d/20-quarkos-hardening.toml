@@ -1,7 +1,7 @@
-# Kernel hardening arguments (docs/src/content/docs/admin/hardening/inventory.md items A1 A2 A3 A5
+# Kernel hardening arguments (docs/src/content/docs/security/hardening.md items A1 A2 A3 A5
 # A6 A9 A11). Added next to 10-quarkos.toml (the quiet boot). bootc merges every file here.
 # Ideas taken from secureblue (Apache-2.0). Held back for testing on the laptop: A8 (IOMMU), see
-# docs/src/content/docs/admin/hardening/deferred.md. Not taken: SMT off, lockdown=confidentiality,
+# docs/src/content/docs/decisions.md. Not taken: SMT off, lockdown=confidentiality,
 # slab_debug, forced ssbd and L1D flushes (speed or features), proc_mem.force_override (not verified
 # on the Fedora kernel).
 kargs = [
@@ -28,7 +28,7 @@ kargs = [
   # access), load unsigned modules or kexec unsigned code. Secure Boot already sets this level by
   # itself; the argument makes it independent of Secure Boot. Owner decision 2026-12-12: not
   # "confidentiality", which makes systemd's BPF filesystem restriction fail to load at every boot
-  # and disables kernel tracing (tested, see docs/src/content/docs/admin/hardening/deferred.md).
+  # and disables kernel tracing (tested, see docs/src/content/docs/decisions.md).
   "lockdown=integrity",
   # A11 no root shell in the initramfs when boot fails (recovery is the live ISO), no automatic ssh
   # into the vsock

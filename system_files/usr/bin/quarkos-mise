@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""quarkos-mise: puts the provenance policy between your tool list and the lock file of mise (docs/src/content/docs/admin/hardening/inventory.md, mise).
+"""quarkos-mise: puts the provenance policy between your tool list and the lock file of mise (docs/src/content/docs/security/hardening.md, mise).
 
   quarkos-mise lock [--bump]   lock the global tool list (`mise lock --global`), then check what was locked against your policy; if something is weaker than the policy
                                allows, the lock file is put back as it was and nothing new can be installed. --bump moves "latest" to the newest version allowed by the 7 day rule.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # quarkos-audit: checks that the hardening of the image
-# (docs/src/content/docs/admin/hardening/inventory.md) is really in place. Read only.
+# (docs/src/content/docs/security/hardening.md) is really in place. Read only.
 #
 #   quarkos-audit            on a running system: kernel command line, live sysctl values, blocked
 #     modules, masked units, firewall table, resolver

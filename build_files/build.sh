@@ -15,8 +15,8 @@ set -ouex pipefail
 # AMD and NVIDIA graphics are supported, so amd-gpu-firmware (amdgpu),
 # nvidia-gpu-firmware (nouveau with the GSP firmware) and amd-ucode-firmware (AMD CPU microcode, a
 # security item) are KEPT: they were removed here while the image was only for Intel machines. Not
-# tested on that hardware yet, see docs/src/content/docs/guide/hardware.md and the proposal in
-# docs/src/content/docs/admin/hardening/deferred.md.
+# tested on that hardware yet, see docs/src/content/docs/start/install.md and the proposal in
+# docs/src/content/docs/decisions.md.
 dnf5 remove -y \
     brcmfmac-firmware nxpwireless-firmware tiwilink-firmware intel-npu-firmware
 
@@ -115,7 +115,7 @@ dnf5 install -y --setopt=install_weak_deps=False \
     glibc-langpack-en
 
 # Network and radios, on any ThinkPad X1 (no radio, camera, audio or reader may be left out, see
-# docs/src/content/docs/guide/hardware.md):
+# docs/src/content/docs/start/install.md):
 #  - Wi-Fi: NetworkManager with iwd as its Wi-Fi backend (WPA2 and WPA3
 #    personal are all that is needed, and iwd is a much smaller daemon than
 #    wpa_supplicant; it needs the kernel's AF_ALG sockets, which quarkos-sockets.cil allows for
@@ -295,7 +295,7 @@ rm -f /usr/bin/twingate-notifier /usr/lib/systemd/user/twingate-desktop-notifier
 # the package ships the command as twingate-classic; `twingate` is the name the documentation and
 # the bar use
 ln -sfn twingate-classic /usr/bin/twingate
-# USBGuard (docs/src/content/docs/admin/hardening/inventory.md I4): the daemon that blocks every USB
+# USBGuard (docs/src/content/docs/security/hardening.md I4): the daemon that blocks every USB
 # device that no rule allows. usbguard-selinux confines the daemon. Not installed: usbguard-notifier
 # and usbguard-dbus, they pull in cairo, gdk-pixbuf, glycin and fonts (about 40 MB) that the image
 # deliberately does not have; quarkos-usbguard-notify (a small user service with notify-send and
@@ -303,7 +303,7 @@ ln -sfn twingate-classic /usr/bin/twingate
 # quarkos-usbguard-init.service.
 dnf5 install -y --setopt=install_weak_deps=False usbguard usbguard-selinux
 
-# quarkos SELinux policy (docs/src/content/docs/admin/hardening/inventory.md F2 F3 F4): quarkos.pp
+# quarkos SELinux policy (docs/src/content/docs/security/hardening.md F2 F3 F4): quarkos.pp
 # (the Brave domain and the labels of its folders, source in /usr/share/quarkos/selinux, compiled
 # here with selinux-policy-devel) and three CIL modules (no AF_ALG/CAN/XDP/MCTP sockets; no user
 # namespaces for the user's own programs and unconfined services; what the Brave domain may not
@@ -592,7 +592,7 @@ systemctl enable bluetooth.service
 systemctl enable power-profiles-daemon.service
 systemctl enable thermald.service
 # The firewall is nftables only (no firewalld): one ruleset, /etc/nftables/quarkos.nft, loaded by
-# nftables.service (docs/src/content/docs/admin/hardening/inventory.md H1).
+# nftables.service (docs/src/content/docs/security/hardening.md H1).
 rpm -q nftables nftables-services > /dev/null
 systemctl enable nftables.service
 systemctl enable usbguard.service
@@ -616,7 +616,7 @@ systemctl enable pcscd.socket
 systemctl enable iwd.service
 systemctl set-default graphical.target
 
-# Hardening, phase 1 (docs/src/content/docs/admin/hardening/inventory.md). The kernel arguments,
+# Hardening, phase 1 (docs/src/content/docs/security/hardening.md). The kernel arguments,
 # sysctl values, blocked modules, nftables ruleset, NetworkManager and resolved settings are plain
 # files in system_files. What needs a command is here:
 # - units that are masked (the list is /usr/share/quarkos/hardening/masked-units, so quarkos-audit
