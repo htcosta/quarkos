@@ -213,15 +213,15 @@ dnf5 install -y --setopt=install_weak_deps=False \
     virtiofsd
 
 # Shell and developer tooling from Fedora: git, zsh and its plugins, jq, curl, unzip, the
-# libraries, and nine command-line tools (atuin, btop, eza, fd, fzf, helix, lazygit, restic,
-# ripgrep: Fedora's versions are close enough to the developers' for these). The other five (grype,
-# betterleaks, age, starship, Yazi) are NOT Fedora packages: Fedora lacks them or is far behind, so
-# they come from their developers' own releases, verified before the build, and are laid into the
-# image below (build_files/tools/*.toml, build_files/fetch-tools.py). There is no C
-# compiler, make or Rust in
-# the image on purpose (owner's decision 2026-12-11): nothing here builds from source. libatomic is
-# the one runtime library of gcc that is still needed: the Node.js binaries mise downloads link
-# against libatomic.so.1 (without it node, and so every npm language server, fails to start).
+# libraries, and ten command-line tools (atuin, btop, eza, fd, fzf, helix, lazygit, restic,
+# ripgrep and yq: Fedora's versions are close enough to the developers' for these). The other five
+# (grype, betterleaks, age, starship, Yazi) are NOT Fedora packages: Fedora lacks them or is far
+# behind, so they come from their developers' own releases, verified before the build, and are laid
+# into the image below (build_files/tools/*.toml, build_files/fetch-tools.py). There is no C
+# compiler, make or Rust in the image on purpose (owner's decision 2026-12-11): nothing here builds
+# from source. libatomic is the one runtime library of gcc that is still needed: the Node.js
+# binaries mise downloads link against libatomic.so.1 (without it node, and so every npm language
+# server, fails to start).
 # Language servers are not packages: Helix only has the client, the servers come from mise
 # (~/.config/mise/config.toml, which /etc/skel gives a new user;
 # system_files/etc/skel/.config/mise/config.toml in this repo).
@@ -245,7 +245,8 @@ dnf5 install -y --setopt=install_weak_deps=False \
     helix-parsers \
     lazygit \
     restic \
-    ripgrep
+    ripgrep \
+    yq
 
 # YubiKey: smart-card daemon, USB CCID driver, ykman, pam_u2f (packages only, no PAM config). Kept
 # in the image on purpose (decided 2026-12-17, after the alternative was weighed: ykman has no

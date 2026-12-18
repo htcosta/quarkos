@@ -22,6 +22,17 @@ specifiers = ["latest"]
 checksum = "sha256:dbb78632a3ce9f64c5dbe98bf4200d3063ef67f806745cdf95caf0e1497f4ca8"
 url = "https://dl.k8s.io/v1.37.4/bin/linux/amd64/kubectl"
 
+[[tools.openbao]]
+version = "2.7.3"
+backend = "aqua:openbao/openbao/bao"
+specifiers = ["latest"]
+
+[tools.openbao."platforms.linux-x64"]
+checksum = "sha256:131df9a21cf3dd2dff47107110b369c9974cbdaa482bcbc723b81b3403c68ecd"
+url = "https://github.com/openbao/openbao/releases/download/v2.7.3/openbao_2.7.3_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/openbao/openbao/releases/assets/768932611"
+provenance = "cosign"
+
 [[tools.sofka]]
 version = "0.44.1"
 backend = "aqua:nklmilojevic/sofka"
@@ -33,13 +44,13 @@ url = "https://github.com/nklmilojevic/sofka/releases/download/v0.44.1/sofka-v0.
 url_api = "https://api.github.com/repos/nklmilojevic/sofka/releases/assets/856465940"
 provenance = "github-attestations"
 
-[[tools.yq]]
-version = "4.54.3"
-backend = "aqua:mikefarah/yq"
+[[tools.talosctl]]
+version = "1.14.8"
+backend = "aqua:siderolabs/talos"
 specifiers = ["latest"]
 
-[tools.yq."platforms.linux-x64"]
-checksum = "sha256:129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973"
-url = "https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64"
-url_api = "https://api.github.com/repos/mikefarah/yq/releases/assets/726219936"
+[tools.talosctl."platforms.linux-x64"]
+checksum = "sha256:cb13f4841d9c41763bf5e95a8a069bfac5d5e914bb99d4d0f3d53ce3b63a7ece"
+url = "https://github.com/siderolabs/talos/releases/download/v1.14.8/talosctl-linux-amd64"
+url_api = "https://api.github.com/repos/siderolabs/talos/releases/assets/855010468"
 provenance = "cosign"

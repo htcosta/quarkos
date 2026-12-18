@@ -448,7 +448,7 @@ else
   [ "$(systemctl is-enabled quarkos-traffic.service 2>/dev/null)" != enabled ] && ok "the Traffic collector is not enabled at boot" || skip "the Traffic collector is enabled at boot (your choice in quarkos-control)"
 fi
 [ -x "$ROOT/usr/bin/restic" ] && ok "restic is in the image (the Backup section)" || fail "restic is not in the image: the Backup section has nothing to run"
-# nine command-line tools are Fedora packages; five come from their developers' releases
+# ten command-line tools are Fedora packages; five come from their developers' releases
 # (build_files/tools); the clients and op are checked in the section above
 tools_missing=""
 for t in grype betterleaks restic atuin age age-keygen fzf fd rg eza lazygit btop starship yazi ya hx netbird op twingate; do [ -x "$ROOT/usr/bin/$t" ] || tools_missing="$tools_missing $t"; done
@@ -460,8 +460,8 @@ tools_rpm=""
 for t in grype betterleaks age starship yazi; do rpm --root "${ROOT:-/}" -q "$t" > /dev/null 2>&1 && tools_rpm="$tools_rpm $t"; done
 [ -z "$tools_rpm" ] && ok "none of the tools that come from their developers is also a Fedora package (two copies would hide which one runs)" || fail "Fedora packages of tools that come from their developers:$tools_rpm"
 tools_not_rpm=""
-for t in restic atuin fzf ripgrep lazygit btop fd-find eza helix helix-parsers; do rpm --root "${ROOT:-/}" -q "$t" > /dev/null 2>&1 || tools_not_rpm="$tools_not_rpm $t"; done
-[ -z "$tools_not_rpm" ] && ok "restic, atuin, fzf, ripgrep, lazygit, btop, fd, eza and Helix are Fedora packages (updated with the image)" || fail "not Fedora packages, but they should be:$tools_not_rpm"
+for t in restic atuin fzf ripgrep lazygit btop fd-find eza helix helix-parsers yq; do rpm --root "${ROOT:-/}" -q "$t" > /dev/null 2>&1 || tools_not_rpm="$tools_not_rpm $t"; done
+[ -z "$tools_not_rpm" ] && ok "restic, atuin, fzf, ripgrep, lazygit, btop, fd, eza, Helix and yq are Fedora packages (updated with the image)" || fail "not Fedora packages, but they should be:$tools_not_rpm"
 
 section "Things a fresh install got wrong once (found by installing the image on an empty disk)"
 grep -q '^z /etc/nftables 0755' "$ROOT/usr/lib/tmpfiles.d/quarkos-perms.conf" 2>/dev/null && ok "/etc/nftables is made readable at every boot (the import left it 0700)" || fail "tmpfiles.d/quarkos-perms.conf does not fix the mode of /etc/nftables"

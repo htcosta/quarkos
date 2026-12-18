@@ -13,7 +13,7 @@
 #
 # This list is small on purpose: the tools you use in every folder, whatever the project, and that
 # have no language runtime behind them. The command-line tools (starship, Yazi, ripgrep, fzf, restic
-# and the others) are NOT here: they are part of the image (Fedora packages for nine of them, the
+# and the others) are NOT here: they are part of the image (Fedora packages for ten of them, the
 # rest from build_files/tools, each from its developer's release, verified when the image is
 # built). Everything else belongs to the project
 # that needs it, in the project's own mise.toml (it needs `mise trust`, waits for the same 7 day
@@ -38,4 +38,5 @@
 kubectl = "latest"
 sofka = "latest"
 fnox = "latest"
-yq = "latest"
+talosctl = "latest"
+openbao = "latest"

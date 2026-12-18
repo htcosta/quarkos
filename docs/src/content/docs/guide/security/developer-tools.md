@@ -29,7 +29,7 @@ the way it is verified. quarkos makes that verification something you can read, 
 | `mise.lock` (and `locks/` once a Python or npm tool is added) | `quarkos-mise lock` | exact versions, checksums, download URLs and how each was verified; `locks/` holds the pinned dependency graphs of the npm and Python tools |
 | `provenance.toml` | you | the policy: the minimum verification each tool must have |
 
-A new account gets all three from `/etc/skel`, with a lock for the **4 starting tools**: `kubectl`, `sofka`, `fnox` and `yq`. `mise install` works at once.
+A new account gets all three from `/etc/skel`, with a lock for the **5 starting tools**: `kubectl`, `sofka`, `fnox`, `talosctl` and `openbao`. `mise install` works at once.
 
 ## What is global and what belongs to a project
 
@@ -63,7 +63,7 @@ The default of the shipped policy is **signed**. Every tool that is weaker has a
 kubectl = { min = "checksum", reason = "dl.k8s.io publishes SHA-256 hashes, mise did not record the signature" }
 ```
 
-One of the 4 starting tools (`kubectl`) is not signed; tighten the policy to refuse it.
+One of the 5 starting tools (`kubectl`) is not signed; tighten the policy to refuse it.
 
 ## Day to day
 

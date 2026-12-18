@@ -17,7 +17,7 @@ The tool list lives in `~/.config/mise/config.toml`, copied from `/etc/skel` whe
 mise install
 ```
 
-The list is short on purpose: `kubectl`, `sofka`, `fnox` and `yq`. Language runtimes, linters and language servers go in the `mise.toml` of the project that needs them. Nothing installs by surprise: auto-install is off. How the lock works, and how to add or update a tool, is on [mise tools and provenance](/guide/security/developer-tools/).
+The list is short on purpose: `kubectl`, `sofka`, `fnox`, `talosctl` and `openbao`. Language runtimes, linters and language servers go in the `mise.toml` of the project that needs them. Nothing installs by surprise: auto-install is off. How the lock works, and how to add or update a tool, is on [mise tools and provenance](/guide/security/developer-tools/).
 
 ## Check the hardening
 
