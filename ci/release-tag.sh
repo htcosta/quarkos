@@ -23,7 +23,8 @@ prev=$(git describe --tags --abbrev=0 --match '[0-9]*' 2> /dev/null || true)
 echo "release $version on main at $(git rev-parse --short HEAD)"
 echo "previous release: ${prev:-none}"
 echo "changes:"
-git log --no-merges --format='  %s (%h)' ${prev:+"$prev..HEAD"} | head -n 30
+# --max-count, not a pipe into head: head closing the pipe would kill this script (pipefail)
+git log --no-merges --max-count=30 --format='  %s (%h)' ${prev:+"$prev..HEAD"}
 if [ "${1:-}" != --push ]; then
   echo
   echo "Cut it with: ci/release-tag.sh --push   (mise run release -- --push)"
