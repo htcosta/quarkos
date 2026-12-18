@@ -4,6 +4,8 @@
 # Taken from the package: the daemon, the command, the vendor's unit and its default settings
 # (/etc/twingate, which the image carries; the account is set up by `twingate setup`). Not taken:
 # the desktop notifier and its autostart entry (the bar shows the state).
+# The package puts the daemon in /usr/sbin, which is a link to /usr/bin in Fedora: it is laid out
+# in /usr/bin, and the vendor's unit, which names /usr/sbin/twingated, finds it through the link.
 name = "twingate"
 source = "rpm-repo"
 base = "https://packages.twingate.com/rpm/"
@@ -11,7 +13,7 @@ package = "twingate-latest"
 
 [[install]]
 from = "usr/sbin/twingated"
-to = "usr/sbin/twingated"
+to = "usr/bin/twingated"
 mode = "0755"
 [[install]]
 from = "usr/bin/twingate-classic"

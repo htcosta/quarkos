@@ -334,7 +334,7 @@ done
 restic version > /dev/null
 # Twingate's programs are linked against libraries of the vendor's Fedora, which the image must
 # have too:
-twingate_missing="$(ldd /usr/sbin/twingated /usr/bin/twingate-classic 2>&1 | grep 'not found' || true)"
+twingate_missing="$(ldd /usr/bin/twingated /usr/bin/twingate-classic 2>&1 | grep 'not found' || true)"
 if [ -n "${twingate_missing}" ]; then
     echo "Twingate misses a library: ${twingate_missing}" >&2
     exit 1

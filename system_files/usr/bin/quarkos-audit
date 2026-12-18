@@ -229,7 +229,7 @@ else
   [ "$(update-crypto-policies --show 2>/dev/null)" = "FUTURE:RSA2048" ] && ok "crypto policy FUTURE:RSA2048" || fail "crypto policy is not FUTURE:RSA2048"
 fi
 section "VPN clients and the 1Password CLI"
-for f in usr/bin/netbird usr/bin/op usr/sbin/twingated usr/bin/twingate-classic usr/bin/quarkos-vpn \
+for f in usr/bin/netbird usr/bin/op usr/bin/twingated usr/bin/twingate-classic usr/bin/quarkos-vpn \
   usr/lib/systemd/system/netbird.service usr/lib/systemd/system/twingate.service etc/twingate/config.json; do
   [ -e "$ROOT/$f" ] && ok "/$f" || fail "missing /$f"
 done
