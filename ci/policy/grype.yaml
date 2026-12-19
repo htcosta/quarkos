@@ -12,10 +12,13 @@ ignore:
 # NetBird 0.85.2 (the vendor's package, the newest release): two Critical findings in pion/dtls
 # 3.0.9, a client authentication bypass (GHSA-hhpj-h56m-9f2p) and a handshake signature confusion
 # (GHSA-7c2r-jhm9-43vf). govulncheck on the binary (-mode=binary) lists both as affecting it, so the
-# code is linked in; whether NetBird ever runs the DTLS code that is wrong could not be shown.
-# NetBird is a WireGuard client and no release has pion/dtls 3.1.13 or later yet, so there is
-# nothing to update to. Review: the scan lists these lines as stale once NetBird ships a fixed
-# pion/dtls, and no later than 2027-01-15.
+# code is linked in. NetBird uses DTLS only as a client, to reach a TURN server over UDP
+# (dtls.Client in its ICE fork and in the STUN client), and never listens for DTLS: the bypass is a
+# flaw of a side that checks client certificates. The signature confusion could let someone on the
+# path pose as a TURN server, which only relays traffic that WireGuard has already encrypted.
+# pion/dtls 3.1.13 and 3.1.14 exist, but NetBird's main (checked on 2026-12-19) still requires
+# 3.0.9, so the fix waits for NetBird. Review: the scan lists these lines as stale once NetBird
+# ships a fixed pion/dtls, and no later than 2027-01-15.
   - vulnerability: GHSA-hhpj-h56m-9f2p
     package:
       location: /usr/bin/netbird
@@ -26,6 +29,127 @@ ignore:
       location: /usr/bin/netbird
       name: github.com/pion/dtls/v3
       version: v3.0.9   # fixed in 3.1.13
+
+# NetBird 0.85.2, the other findings in pion/dtls 3.0.9 and in pion/stun 3.1.0. Most are denial of
+# service by a malicious TURN server (much CPU or memory, or a panic of the client): a loss of
+# availability of the VPN client and not a way into the machine. GHSA-9f3f-wv7r-qc8r (random nonces
+# with AES-GCM) weakens the DTLS session to the TURN server, which carries only data that WireGuard
+# has encrypted. NetBird acts only as a DTLS client (see above). Review: the scan lists these lines
+# as stale once NetBird ships a fixed pion/dtls and pion/stun, and no later than 2027-01-15.
+  - vulnerability: GHSA-jm57-r6vj-mwg9
+    package:
+      location: /usr/bin/netbird
+      name: github.com/pion/dtls/v3
+      version: v3.0.9   # fixed in 3.1.13
+  - vulnerability: GHSA-cqhp-ggp7-58qj
+    package:
+      location: /usr/bin/netbird
+      name: github.com/pion/dtls/v3
+      version: v3.0.9   # fixed in 3.1.14
+  - vulnerability: GHSA-qpgj-64qg-5m4r
+    package:
+      location: /usr/bin/netbird
+      name: github.com/pion/dtls/v3
+      version: v3.0.9   # fixed in 3.1.13
+  - vulnerability: GHSA-jp25-wc3w-p9xp
+    package:
+      location: /usr/bin/netbird
+      name: github.com/pion/dtls/v3
+      version: v3.0.9   # fixed in 3.1.13
+  - vulnerability: GHSA-9f3f-wv7r-qc8r
+    package:
+      location: /usr/bin/netbird
+      name: github.com/pion/dtls/v3
+      version: v3.0.9   # fixed in 3.0.11
+  - vulnerability: GHSA-wg4g-wm44-ch5j
+    package:
+      location: /usr/bin/netbird
+      name: github.com/pion/dtls/v3
+      version: v3.0.9   # fixed in 3.1.4
+  - vulnerability: GHSA-34rh-wp3j-6cxc
+    package:
+      location: /usr/bin/netbird
+      name: github.com/pion/stun/v3
+      version: v3.1.0   # fixed in 3.1.5
+
+# NetBird 0.85.2: gopacket and cilium/ebpf are linked in only through go-rosenpass (Rosenpass, the
+# post-quantum key exchange), which runs only with --enable-rosenpass. That flag is off by default
+# and NetBird has marked it deprecated. Review: the scan lists these lines as stale once NetBird
+# ships fixed versions, and no later than 2027-01-15.
+  - vulnerability: GHSA-6r28-9ppf-4hj5
+    package:
+      location: /usr/bin/netbird
+      name: github.com/gopacket/gopacket
+      version: v1.4.0   # fixed in 1.6.1
+  - vulnerability: GHSA-g6v3-7xmc-w563
+    package:
+      location: /usr/bin/netbird
+      name: github.com/gopacket/gopacket
+      version: v1.4.0   # fixed in 1.6.1
+  - vulnerability: GHSA-358w-w75h-x6rx
+    package:
+      location: /usr/bin/netbird
+      name: github.com/gopacket/gopacket
+      version: v1.4.0   # fixed in 1.7.2
+  - vulnerability: GHSA-xhgw-qwwf-pg32
+    package:
+      location: /usr/bin/netbird
+      name: github.com/cilium/ebpf
+      version: v0.19.0   # fixed in 0.22.0
+
+# NetBird 0.85.2: github.com/pkg/sftp is linked in only through NetBird's own SSH server, which
+# runs only with --allow-server-ssh (off by default). github.com/klauspost/compress is reached
+# through the log rotation library only; no path from network input to it was found. Review: the
+# scan lists these lines as stale once NetBird ships fixed versions, and no later than 2027-01-15.
+  - vulnerability: GO-2026-7077
+    package:
+      location: /usr/bin/netbird
+      name: github.com/pkg/sftp
+      version: v1.13.9   # fixed in 1.13.13
+  - vulnerability: GHSA-fpmh-frq8-7rj8
+    package:
+      location: /usr/bin/netbird
+      name: github.com/klauspost/compress
+      version: v1.18.7   # fixed in 1.20.2
+
+# NetBird 0.85.2 is the newest release (2026-12-17) and was built with Go 1.26.10 and
+# golang.org/x/net 0.60.0, which have fixes in Go 1.26.12 and x/net 0.64.0: denial of service in
+# parsing of media types and multipart forms, in IDNA host names and in HTTP/1 servers, and a
+# proxy connection that is pooled under the wrong host. govulncheck on the binary shows that the
+# code is linked in; whether NetBird's client calls it was not examined, and the flaws need an
+# attacker who controls a host name, a header or a form that the client reads. The fix is a NetBird
+# release built with a newer Go. Review: the scan lists these lines as stale once that release is
+# out, and no later than 2027-01-15.
+  - vulnerability: GO-2026-7051
+    package:
+      location: /usr/bin/netbird
+      name: golang.org/x/net
+      version: v0.60.0   # fixed in 0.64.0
+  - vulnerability: GO-2026-7051
+    package:
+      location: /usr/bin/netbird
+      name: stdlib
+      version: go1.26.10   # fixed in go 1.26.12
+  - vulnerability: GO-2026-6859
+    package:
+      location: /usr/bin/netbird
+      name: stdlib
+      version: go1.26.10   # fixed in go 1.26.11
+  - vulnerability: GO-2026-7037
+    package:
+      location: /usr/bin/netbird
+      name: stdlib
+      version: go1.26.10   # fixed in go 1.26.12
+  - vulnerability: GO-2026-7039
+    package:
+      location: /usr/bin/netbird
+      name: stdlib
+      version: go1.26.10   # fixed in go 1.26.12
+  - vulnerability: GO-2026-7049
+    package:
+      location: /usr/bin/netbird
+      name: stdlib
+      version: go1.26.10   # fixed in go 1.26.12
 
 # restic 0.19.1 and yq 4.53.3 (Fedora 45's packages): one Critical finding each in golang.org/x/net
 # 0.55.0, a double flow control refund on HTTP/2 server streams (GO-2026-6612, fixed in 0.60.0).
