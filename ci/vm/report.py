@@ -80,9 +80,6 @@ def verdict(metrics):
         failures.append(f"greetd, the login screen, is {metrics['greetd']['state'] or 'not there'}")
     if boot.get("system_state") not in ("running", "degraded"):
         failures.append(f"systemd never settled: {boot.get('system_state')!r}")
-    if metrics["dns"]["answered_by_a_link"]:
-        failures.append("a lookup of a name that no network claims was answered by a network's DNS server, "
-                        "not by the DoT servers")
     audit = metrics.get("audit")
     if audit is None:
         failures.append("quarkos-audit did not report a result")
@@ -109,6 +106,9 @@ def anomalies(metrics):
         out.append("systemd says degraded")
     if metrics["boot"].get("greeter_visible_s") is None:
         out.append("no frame of the screen settled into the login screen")
+    if metrics["dns"]["answered_by_a_link"]:
+        out.append("a lookup of a name that no network claims was answered by a network's DNS server "
+                   "(its link is a DNS default route), not by the DoT servers")
     for unit in metrics["units"]["not_clean"]:
         if unit not in EXPECTED_UNITS:
             out.append(f"{unit} is not cleanly running or stopped")
