@@ -210,15 +210,16 @@ dnf5 install -y --setopt=install_weak_deps=False \
     virtiofsd
 
 # Shell and developer tooling from Fedora: git, zsh and its plugins, jq, curl, unzip, the
-# libraries, and ten command-line tools (atuin, btop, eza, fd, fzf, helix, lazygit, restic,
-# ripgrep and yq: Fedora's versions are close enough to the developers' for these). The other five
-# (grype, betterleaks, age, starship, Yazi) are NOT Fedora packages: Fedora lacks them or is far
+# libraries, and eight command-line tools (atuin, btop, eza, fd, fzf, helix, lazygit and ripgrep:
+# Fedora's versions are close enough to the developers' for these). The other five
+# (grype, betterleaks, age, starship, restic) are NOT Fedora packages: Fedora lacks them or is far
 # behind, so they come from their developers' own releases, verified before the build, and are laid
-# into the image below (build_files/tools/*.toml, build_files/fetch-tools.py). There is no C
-# compiler, make or Rust in the image on purpose: nothing here builds
-# from source. libatomic is the one runtime library of gcc that is still needed: the Node.js
-# binaries mise downloads link against libatomic.so.1 (without it node, and so every npm language
-# server, fails to start).
+# into the image below (build_files/tools/*.toml, build_files/fetch-tools.py). yq is not in the
+# image: it is a mise tool of the user (the starting list in /etc/skel), so it is always recent.
+# There is no C compiler, make or Rust in the image on purpose: nothing here builds from source.
+# libatomic is the one runtime library of gcc that is still needed: the Node.js binaries mise
+# downloads link against libatomic.so.1 (without it node, and so every npm language server, fails
+# to start).
 # Language servers are not packages: Helix only has the client, the servers come from mise
 # (~/.config/mise/config.toml, which /etc/skel gives a new user;
 # system_files/etc/skel/.config/mise/config.toml in this repo).
@@ -241,9 +242,7 @@ dnf5 install -y --setopt=install_weak_deps=False \
     helix \
     helix-parsers \
     lazygit \
-    restic \
-    ripgrep \
-    yq
+    ripgrep
 
 # YubiKey: smart-card daemon, USB CCID driver, ykman, pam_u2f (packages only, no PAM config). Kept
 # in the image on purpose (decided 2026-12-17, after the alternative was weighed: ykman has no
@@ -319,7 +318,7 @@ dnf5 remove -y $(comm -13 /tmp/selinux-before.txt /tmp/selinux-after.txt)
 rm -f /tmp/selinux-before.txt /tmp/selinux-after.txt
 
 # mise, from its own signed RPM repo (system_files/etc/yum.repos.d/mise.repo). Only mise itself: the
-# tools stay per user (the dotfiles' sync-global-tools.sh). starship and Yazi are not mise tools:
+# tools stay per user (the dotfiles' sync-global-tools.sh). starship and restic are not mise tools:
 # they are installed below.
 # mise's package host is sometimes unreachable for a few minutes too: retry like the Brave install
 # above
@@ -332,7 +331,7 @@ for attempt in 1 2 3 4 5 6; do
     sleep 120
 done
 
-# The command-line tools that are not packages: grype, betterleaks, age, starship and Yazi, each
+# The command-line tools that are not packages: grype, betterleaks, age, starship and restic, each
 # from its developer's own GitHub release. They were fetched
 # and verified BEFORE this build (ci/stages/tools.sh runs build_files/fetch-tools.py; the checks per
 # tool are in build_files/tools/*.toml: a signature of the project where it publishes one, otherwise
@@ -343,10 +342,9 @@ cp -a --no-preserve=ownership /ctx/tools_rootfs/usr/. /usr/
 install -Dm 0644 /ctx/tools_rootfs/tools.lock.json /usr/share/quarkos/tools.lock.json
 # every program must run here (static builds, or the libraries of this Fedora; the loop also covers
 # the packages installed above), and Helix must find its runtime folder
-for tool in grype betterleaks atuin age age-keygen fzf fd rg eza lazygit btop starship yazi ya netbird op; do
+for tool in grype betterleaks atuin age age-keygen fzf fd rg eza lazygit btop starship restic netbird op; do
     "${tool}" --version > /dev/null 2>&1 || "${tool}" version > /dev/null 2>&1 || { echo "${tool} does not run" >&2; exit 1; }
 done
-restic version > /dev/null
 case "$(hx --health 2>&1)" in *'/usr/lib64/helix/runtime'*) ;; *) echo "Helix does not find its runtime folder" >&2; exit 1 ;; esac
 
 

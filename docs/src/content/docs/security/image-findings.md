@@ -38,14 +38,6 @@ NetBird is the vendor's own package and 0.85.2 is its newest release (2026-12-17
 | `GO-2026-6860`, `GO-2026-6866` | NetBird | They are about `x/net/html`, which NetBird does not import |
 | `GO-2026-7052` | grype, betterleaks, NetBird | It is about `ReverseProxy`, which none of the three contains |
 
-### Fedora's restic and yq
-
-| Findings | Where from | Why it is accepted | Ends when |
-|---|---|---|---|
-| `GO-2026-6612` (Critical) | x/net 0.55.0 in restic 0.19.1 and yq 4.53.3 | A double flow control refund on HTTP/2 server streams. Both programs are clients and run no HTTP/2 server | Fedora rebuilds the packages, or the programs come from their developers |
-
-Fedora built both in July 2026 and has not rebuilt them since. They bundle their Go libraries at the versions their developers pinned, so a fix needs a new build by the packager. The other findings of these two programs are not accepted, see below.
-
 ### age 1.4.0
 
 | Findings | Where from | Why it is accepted | Ends when |
@@ -73,8 +65,6 @@ These stay in the Security tab.
 
 | Program | Findings | Where from | What it waits for |
 |---|---|---|---|
-| restic 0.19.1 (Fedora) | 32 | Go libraries from July 2026 and the Go 1.27 release candidate it was built with | a rebuild by Fedora, or a release from the developer |
-| yq 4.53.3 (Fedora) | 12 | the same | the same |
 | age 1.4.0 (3 programs) | 22 each | Go 1.27.0, x/crypto 0.55.0 | an age release built with Go 1.27.5 or later |
 | podman, skopeo (Fedora) | 10 and 9 | x/net 0.60.0 and 0.61.0, built in November | the next Fedora build |
 | kitten (Fedora) | 3 | built in September | the next Fedora build |

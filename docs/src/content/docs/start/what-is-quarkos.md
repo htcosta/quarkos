@@ -19,7 +19,7 @@ If you want to choose your own tools, quarkos is the wrong base. That is a fair 
 - **One look.** One palette, carried through the boot screen, the login, the desktop, the terminal, the editor and this site, in a dark and a light theme with one switch. See [Look](/use/look/).
 - **A hardened base.** An encrypted btrfs disk (LUKS2) that unlocks with a passphrase, the TPM, or the TPM and a PIN; Secure Boot; kernel arguments and sysctls; a module blacklist; no setuid helpers; an nftables firewall; DNS over TLS; authenticated time (NTS); USBGuard; SELinux enforcing with policy modules of its own; and Brave confined in its own SELinux domain. See [Security](/security/overview/).
 - **A control center in the terminal.** `quarkos-control` (Super+n) drives Wi-Fi, Bluetooth, network, firewall, traffic, sound, displays, power, SELinux, logs, updates and backups. See [quarkos-control](/use/control/).
-- **Command-line tools included.** From Fedora: atuin, btop, eza, fd, fzf, helix, lazygit, restic, ripgrep, yq. From their developers, verified at build time: grype, betterleaks, age, starship, yazi. See [Programs](/use/programs/).
+- **Command-line tools included.** From Fedora: atuin, btop, eza, fd, fzf, helix, lazygit, ripgrep. From their developers, verified at build time: grype, betterleaks, age, starship, restic. See [Programs](/use/programs/).
 - **VPN and passwords.** NetBird and Twingate, each with an entry in the bar, the 1Password CLI (`op`) and the 1Password extension in Brave. The VPN services are enabled and idle until you log in.
 - **Developer tools per user.** Languages and project tools come from [mise](/security/developer-tools/), installed from a lock file that records where each tool came from. The starting set is kubectl, sofka, fnox, talosctl and openbao.
 - **Its own installer.** `quarkos-install` runs from a live ISO: UEFI, encrypted btrfs, one account. See [Install](/start/install/).
@@ -49,7 +49,6 @@ If you want to choose your own tools, quarkos is the wrong base. That is a fair 
 | Terminal | `kitty`, with its own panes and tabs | Alacritty, GNOME Terminal, tmux |
 | Shell | `zsh` with `starship`, `atuin` and `fzf` | bash dot files in a new account |
 | Editor | `helix` | vim, Neovim, nano |
-| Files | `yazi` | a graphical file manager |
 | Delete a file | `trash-it` (`rm` is an alias for it in zsh) | a trash that only a desktop environment can see |
 | Browser | Brave Origin, confined by [SELinux](/security/selinux/) | a second browser |
 | Look | [`quarkos-theme-switch`](/use/look/): one switch for everything | per-program themes |

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # quarkos-theme-switch: flips between dark and light: GNOME's color scheme and the GTK theme
 # (quarkos-dark/-light, what the file chooser and other GTK3 windows use; the wallpaper follows the
-# scheme), and the quarkos themes of kitty, Helix, btop, Atuin and Yazi.
+# scheme), and the quarkos themes of kitty, Helix, btop and Atuin.
 # The OS never writes into a home on its own after the user was created (only on request,
-# --update-themes): the starting configs (kitty colors, Helix, btop, Atuin, Yazi, mise) come from
+# --update-themes): the starting configs (kitty colors, Helix, btop, Atuin, mise) come from
 # /etc/skel when the account is made, and are the user's from then on. A tool whose config file is
 # not there is simply skipped below.
 #
@@ -15,7 +15,7 @@
 #   quarkos-theme-switch --brave make Brave's theme match the current scheme (asks for the
 #   administrator password; the toggle asks it too)
 #   quarkos-theme-switch --update-themes [--dry-run]
-#                                copy the theme files of the image (kitty, Atuin, Yazi) from
+#                                copy the theme files of the image (kitty, Atuin) from
 #                                /etc/skel over the user's copies, on demand
 #                                (the only time this script writes theme files into a home; nothing
 #                                else is touched, see update_themes)
@@ -27,8 +27,7 @@
 # has nothing to do for it), Helix (quarkos-dark / quarkos-light, the theme line of
 # ~/.config/helix/config.toml, reloaded live with SIGUSR1), btop (quarkos-dark / quarkos-light) and
 # Atuin (theme name in config.toml).
-# Yazi follows the terminal's dark/light by itself ([flavor] dark / light). starship and fzf follow
-# through /tmp/theme_switcher.mode.
+# starship and fzf follow through /tmp/theme_switcher.mode.
 #
 # Requires gsettings (the dconf key org.gnome.desktop.interface color-scheme) for the dark/light
 # detection this is all built on.
@@ -110,7 +109,7 @@ fix_btop_theme() {
 
 # --update-themes: /etc/skel is only read when an account is made, so a theme the image changed
 # later never reaches existing users. This brings them over on request. Only the theme files are
-# copied (kitty *-theme.auto.conf and tab_bar.py, Atuin themes, Yazi flavors), and only when they
+# copied (kitty *-theme.auto.conf and tab_bar.py, Atuin themes), and only when they
 # differ: the user's config.toml / theme.toml / mise config are never touched, nor are themes the
 # user added under another name. A theme file the user edited under a quarkos name IS overwritten
 # (that is what was asked for); --dry-run lists what would change. QUARKOS_SKEL overrides /etc/skel.
@@ -120,7 +119,7 @@ update_themes() {
   while IFS= read -r -d '' src; do
     rel="${src#"$skel"/.config/}"
     case "$rel" in
-      kitty/*-theme.auto.conf | kitty/tab_bar.py | atuin/themes/* | yazi/flavors/*) ;;
+      kitty/*-theme.auto.conf | kitty/tab_bar.py | atuin/themes/*) ;;
       *) continue ;;
     esac
     dst="$cfg/$rel"
@@ -134,7 +133,7 @@ update_themes() {
   if [ "$dry" = 1 ]; then echo "$changed file(s) would change (dry run)"; return 0; fi
   echo "$changed file(s) written"
   # kitty re-reads its config (and the *-theme.auto.conf files) on SIGUSR1; Helix/btop themes are
-  # system-wide, Atuin/Yazi read at start.
+  # system-wide, Atuin reads at start.
   pkill -USR1 -x kitty 2>/dev/null || true
 }
 

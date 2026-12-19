@@ -40,7 +40,7 @@ Lines are not text. Boxes, rules and separators use their own token, `rule` (dar
 
 ## Where the tokens go
 
-The same tokens become the colours of the boot screen and the greeter, the wallpaper, sway and waybar, mako, the lock screen, kitty, Helix, btop, Atuin, Yazi, the starship prompt, fzf, eza, the GTK file chooser, Brave's theme and this site. [Generators](/design/generators/) lists the file each one writes.
+The same tokens become the colours of the boot screen and the greeter, the wallpaper, sway and waybar, mako, the lock screen, kitty, Helix, btop, Atuin, the starship prompt, fzf, eza, the GTK file chooser, Brave's theme and this site. [Generators](/design/generators/) lists the file each one writes.
 
 <style>
 .q-brand { display: flex; gap: 2rem; align-items: center; flex-wrap: wrap; padding: 1.5rem; border: 1px solid var(--q-line); border-radius: var(--q-radius); background: var(--q-window); }

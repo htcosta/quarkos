@@ -12,10 +12,11 @@
 # here, add it to provenance.toml if it is not signed, `quarkos-mise lock`, `mise install`.
 #
 # This list is small on purpose: the tools you use in every folder, whatever the project, and that
-# have no language runtime behind them. The command-line tools (starship, Yazi, ripgrep, fzf, restic
-# and the others) are NOT here: they are part of the image (Fedora packages for ten of them, the
+# have no language runtime behind them. The command-line tools (starship, restic, ripgrep, fzf and
+# the others) are NOT here: they are part of the image (Fedora packages for eight of them, the
 # rest from build_files/tools, each from its developer's release, verified when the image is
-# built). Everything else belongs to the project
+# built). yq is here because it is a tool you want at its newest, and a mise release is newer than
+# any package. Everything else belongs to the project
 # that needs it, in the project's own mise.toml (it needs `mise trust`, waits for the same 7 day
 # rule and gets its own mise.lock), for example:
 #
@@ -40,3 +41,4 @@ sofka = "latest"
 fnox = "latest"
 talosctl = "latest"
 openbao = "latest"
+yq = "latest"
