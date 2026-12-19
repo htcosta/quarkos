@@ -8,6 +8,8 @@ docs/dist/
 docs/.astro/
 cosign.password
 tools-in/
+vm-work/
+vm-out/
 *.token
 design/brave/*.pem
 control/quarkos-control

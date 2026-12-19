@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Boot a disk that has the image on it, in a virtual machine, and measure it.
+    run_boot.py --disk disk.img --out vm-out --code OVMF_CODE.fd --vars OVMF_VARS.fd --image REF
+The machine boots with Secure Boot on. A screenshot is taken all the time from the start, so that the time
+to the login screen is read off the screen and not guessed. On the serial console a root shell (the test
+overlay, ci/vm/overlay) runs ci/vm/guest-collect.sh. Written to --out: metrics.json, report.md, the serial
+log, every screen that changed, the raw output of the guest, one file for each part of it.
+Exit status 1 when the verdict has failures; whatever was measured is written in any case."""
+import argparse
+import json
+import os
+import shutil
+import sys
+import tempfile
+import time
+import traceback
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import report  # noqa: E402
+import vmlib  # noqa: E402
+
+
+def write(path, text):
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+
+
+def main(argv):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--disk", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--code", required=True, help="OVMF firmware code with Secure Boot")
+    ap.add_argument("--vars", required=True, help="OVMF variables template with the Microsoft keys enrolled")
+    ap.add_argument("--image", default="(unknown)")
+    ap.add_argument("--memory", type=int, default=4096)
+    ap.add_argument("--cpus", type=int, default=2)
+    ap.add_argument("--boot-timeout", type=int, default=420)
+    ap.add_argument("--idle", type=int, default=60, help="seconds of rest before the second look at memory")
+    args = ap.parse_args(argv)
+
+    out = os.path.abspath(args.out)
+    os.makedirs(out, exist_ok=True)
+    # a short path: unix sockets have a limit of about 100 characters
+    work = tempfile.mkdtemp(prefix="vm")
+    varsfile = os.path.join(work, "vars.fd")
+    shutil.copy(args.vars, varsfile)
+    vm = vmlib.Vm(args.disk, work, args.code, varsfile, args.memory, args.cpus)
+    boot, sections, idle_memory, raw_collect, error = {"idle_s": args.idle}, {}, None, "", None
+    poller = None
+    try:
+        vm.start()
+        poller = vmlib.FramePoller(vm.qmp, os.path.join(out, "frames"), vm.t0)
+        poller.start()
+        guest = vmlib.Guest(vm.serial)
+        boot["getty_up_s"] = guest.wait_up(args.boot_timeout) - vm.t0
+        boot["shell_ready_s"] = guest.wait_ready(60) - vm.t0
+        guest.setup()
+        rc, state = guest.run("timeout 240 systemctl is-system-running --wait", 260)
+        boot["system_state"], boot["system_running_s"] = state.strip().splitlines()[-1] if state.strip() else "", vm.elapsed()
+        time.sleep(15)  # the login screen has been drawn by now
+        raw = os.path.join(work, "final.ppm")
+        vm.qmp.screendump(raw)
+        with open(raw, "rb") as fh:
+            ppm = fh.read()
+        with open(os.path.join(out, "greeter.png"), "wb") as fh:
+            fh.write(vmlib.ppm_to_png(ppm))
+        ref = vmlib.frame_signature(ppm)
+        poller.stop()
+        boot["greeter_visible_s"] = vmlib.first_stable_match(poller.frames, ref)
+        boot["greeter_brightness"] = round(vmlib.brightness(ref), 3)
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "guest-collect.sh"), "rb") as fh:
+            guest.put("/tmp/collect.sh", fh.read())
+        rc, raw_collect = guest.run("bash /tmp/collect.sh", 600)
+        sections = vmlib.parse_sections(raw_collect)
+        time.sleep(args.idle)
+        rc, idle_memory = guest.run("free -m", 30)
+        t = time.monotonic()
+        guest.serial.write("systemctl poweroff\n")
+        try:
+            vm.proc.wait(180)
+            boot["shutdown_s"] = time.monotonic() - t
+        except Exception:  # still running after three minutes: reported as no time
+            boot["shutdown_s"] = None
+    except Exception:
+        error = traceback.format_exc()
+        try:  # what the screen shows when it went wrong
+            raw = os.path.join(work, "error.ppm")
+            vm.qmp.screendump(raw)
+            with open(raw, "rb") as fh:
+                with open(os.path.join(out, "screen-at-failure.png"), "wb") as png:
+                    png.write(vmlib.ppm_to_png(fh.read()))
+        except Exception:
+            pass
+    finally:
+        if poller:
+            poller.stop()
+        vm.stop()
+        for name in ("serial.log", "qemu.log"):
+            if os.path.exists(os.path.join(work, name)):
+                shutil.copy(os.path.join(work, name), os.path.join(out, name))
+        shutil.rmtree(work, ignore_errors=True)
+
+    write(os.path.join(out, "collect.txt"), raw_collect)
+    os.makedirs(os.path.join(out, "sections"), exist_ok=True)
+    for name, body in sections.items():
+        write(os.path.join(out, "sections", name + ".txt"), body + "\n")
+    metrics = report.build_metrics(args.image, sections, boot, idle_memory)
+    failures = report.verdict(metrics)
+    if error:
+        failures.append("the test itself stopped: " + error.strip().splitlines()[-1])
+        write(os.path.join(out, "error.txt"), error)
+    notes = report.anomalies(metrics)
+    files = sorted(f for f in os.listdir(out) if not f.startswith("."))
+    write(os.path.join(out, "metrics.json"), json.dumps(dict(metrics, verdict=failures, notes=notes), indent=1, sort_keys=True) + "\n")
+    details = {"SELinux denials": sections.get("selinux-denials", ""), "setuid files": sections.get("suid", ""),
+               "units that are not cleanly running or stopped": sections.get("units-not-clean", ""),
+               "why those units are not clean": sections.get("units-not-clean-journal", ""), "DNS": sections.get("dns", ""),
+               "journal errors this boot": sections.get("journal-errors", ""), "journal warnings this boot": sections.get("journal-warnings", ""),
+               "kernel warnings": sections.get("kernel-messages", "")}
+    write(os.path.join(out, "report.md"), report.render_report(metrics, failures, notes, files, details))
+    print(open(os.path.join(out, "report.md"), encoding="utf-8").read())
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
