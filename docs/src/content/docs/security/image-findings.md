@@ -13,7 +13,7 @@ The list of what is accepted is `ci/policy/grype.yaml`. A test (`tests/test_know
 - **Not accepted** findings stay in the Security tab. Most of them need no decision: they clear when the next release of a program, or the next rebuild of the image, brings the fix. They are listed in the last section with what they wait for.
 - A finding is a statement that a vulnerable *version* is present. It is not a statement that the machine can be attacked. For the Go programs, grype matches by module and does not look at what the program calls, so a finding can be about code that is not in the program at all.
 
-State of this page: the image `20261218.0`, scanned on 2026-12-19. The scan found 144 findings that are not accepted.
+State of this page: the last scan of an image is the one of `20261218.0` on 2026-12-19, which left 142 findings that are not accepted. Since then restic comes from its developer (0.20.0) and yq is no longer in the image. A scan of the restic 0.20.0 release file finds 7 where the Fedora package had 32, so the next scan of an image should leave about 105. The table below is that of the last scan of an image, with restic added; the numbers are replaced after the next one.
 
 ## Accepted
 
@@ -65,11 +65,11 @@ These stay in the Security tab.
 
 | Program | Findings | Where from | What it waits for |
 |---|---|---|---|
+| restic 0.20.0 | 7 (scan of the release file) | Go 1.27.4 and x/net 0.62.0 | a restic release built with Go 1.27.5 or later and x/net 0.64.0 |
 | age 1.4.0 (3 programs) | 22 each | Go 1.27.0, x/crypto 0.55.0 | an age release built with Go 1.27.5 or later |
 | podman, skopeo (Fedora) | 10 and 9 | x/net 0.60.0 and 0.61.0, built in November | the next Fedora build |
 | kitten (Fedora) | 3 | built in September | the next Fedora build |
 | grype, betterleaks | 1 each | x/net 0.63.0 and 0.62.0 (fixed in 0.64.0, a few days old) | their next release; the image takes the newest at every build |
-| shadow-utils (Fedora) | 2 | 4.20.0 in the image, 4.20.5 is in Fedora since 2026-12-18 | the next rebuild of the image. The scan stops a release until then |
 | the kernel | 7 | open upstream, no fix exists | a kernel fix |
 | `quarkos-control` | 1 (Low) | the image's own program | the next build |
 
