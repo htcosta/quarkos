@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""The terminal pictures on the landing page of the documentation: the status box (quarkos-motd)
+and the dashboard of quarkos-control, each in the dark and the light theme.
+
+Both are the programs' own output, not drawings. The status box is the real script run against a
+made-up state file; the dashboard is the real screen drawn by TestRenderDemoDashboard in
+control/internal/ui/demo_test.go with made-up numbers. The colour codes become HTML with the terminal
+colours of design/iris.py, in the font of the terminal (JetBrainsMono Nerd Font Mono), and a headless
+Chrome takes the screenshot (2x).
+
+    CHROME=/path/to/chrome-headless-shell FONT_DIR=/dir/with/the/two/ttf python3 design/gen-cli-shots.py
+
+FONT_DIR holds JetBrainsMonoNerdFontMono-Regular.ttf and -Bold.ttf. The pictures go to
+docs/public/shots/{motd,control}-{dark,light}.png. Without CHROME only the HTML is written, to $OUT
+(default: the temp directory). Needs go on the PATH for the dashboard.
+"""
+import html
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import iris  # noqa: E402
+
+MOTD = os.path.join(ROOT, "system_files/usr/bin/quarkos-motd")
+OUT_DIR = os.path.join(ROOT, "docs/public/shots")
+FONT_SIZE, CELL_W, LINE_H = 40 / 3, 8, 18  # 13.33px: a cell is 8px wide, as in the terminal
+STATE = """timestamp={ts}
+disk_used=27G
+disk_total=232G
+disk_percent=12%
+os_update=none
+os_name=quarkos
+os_version=45.20261218.0
+rpm_installed=772
+etc_known=yes
+etc_changed=0
+etc_watched=0
+mise_installed=5
+mise_outdated=0
+mise_missing=0
+mise_unlocked=0
+grype_available=true
+grype_high=0
+grype_critical=0
+secrets_available=true
+secrets_findings=0
+"""
+PAGE = """<!doctype html><meta charset="utf-8"><style>
+@font-face {{ font-family: JB; src: url("file://{fonts}/JetBrainsMonoNerdFontMono-Regular.ttf"); font-weight: 400; }}
+@font-face {{ font-family: JB; src: url("file://{fonts}/JetBrainsMonoNerdFontMono-Bold.ttf"); font-weight: 700; }}
+html, body {{ margin: 0; background: {bg}; }}
+.win {{ box-sizing: border-box; width: {w}px; height: {h}px; padding: {pad_y}px {pad_x}px; background: {bg};
+  color: {fg}; font: {size}px/{lh}px JB, monospace; white-space: pre; overflow: hidden; }}
+.cur {{ background: {cursor}; }}
+</style><div class="win">{body}</div>
+"""
+ANSI = {30: "ansi-black", 31: "ansi-red", 32: "ansi-green", 33: "ansi-yellow", 34: "ansi-blue",
+        35: "ansi-magenta", 36: "ansi-cyan", 37: "ansi-white", 90: "ansi-bright-black"}
+
+
+def run_motd(mode):
+    """the output of quarkos-motd in the given theme, with colour codes"""
+    with tempfile.TemporaryDirectory() as d:
+        state = os.path.join(d, "state")
+        ts = subprocess.run(["date", "-u", "-d", "3 minutes ago", "+%Y-%m-%dT%H:%M:%SZ"], capture_output=True, text=True, check=True).stdout.strip()
+        open(state, "w").write(STATE.format(ts=ts))
+        open(os.path.join(d, "mode"), "w").write(mode + "\n")
+        script = open(MOTD).read().replace("/tmp/theme_switcher.mode", os.path.join(d, "mode"))
+        script = script.replace('host="$(hostname -s 2> /dev/null || echo quarkos)"', "host=quarkos")
+        env = dict(os.environ, COLUMNS="60", TERM="xterm", QUARKOS_MOTD_STATE=state, QUARKOS_TRASH_STAT=os.path.join(d, "none"))
+        return subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True, env=env).stdout
+
+
+def run_control(mode, cols, rows):
+    """the dashboard of quarkos-control as the terminal sees it, with colour codes"""
+    with tempfile.TemporaryDirectory() as d:
+        out = os.path.join(d, "screen.ansi")
+        env = dict(os.environ, QUARKOS_DEMO_OUT=out, QUARKOS_DEMO_MODE=mode, QUARKOS_DEMO_SIZE=f"{cols}x{rows}")
+        subprocess.run(["go", "test", "-count=1", "-run", "TestRenderDemoDashboard", "./internal/ui"],
+                       cwd=os.path.join(ROOT, "control"), check=True, capture_output=True, env=env)
+        return open(out).read()
+
+
+def to_html(text, theme):
+    """SGR colour codes to spans: the 16 terminal colours, 39 and 0 (default), 1 (bold), 38;2 (truecolor)"""
+    out, color, bold = [], None, False
+    for part in re.split(r"(\x1b\[[0-9;]*m)", text):
+        m = re.fullmatch(r"\x1b\[([0-9;]*)m", part)
+        if not m:
+            if part:
+                style = (f"color:{color};" if color else "") + ("font-weight:700;" if bold else "")
+                out.append(f'<span style="{style}">{html.escape(part)}</span>' if style else html.escape(part))
+            continue
+        codes = [int(c) for c in m[1].split(";") if c] or [0]
+        i = 0
+        while i < len(codes):
+            c = codes[i]
+            if c == 0:
+                color, bold = None, False
+            elif c == 1:
+                bold = True
+            elif c == 22:
+                bold = False
+            elif c == 39:
+                color = None
+            elif c in ANSI:
+                color = iris.val(theme, ANSI[c])[:7]
+            elif c == 38 and codes[i + 1:i + 2] == [2]:
+                color = "#%02X%02X%02X" % tuple(codes[i + 2:i + 5])
+                i += 4
+            else:
+                sys.exit(f"unhandled colour code {c} in the output")
+            i += 1
+    return "".join(out)
+
+
+def window(theme, body_ansi, cols, extra=""):
+    """(HTML, width, height) of a terminal window of this many columns around the text"""
+    tok = lambda k: iris.val(theme, k)[:7]  # noqa: E731
+    body = to_html(body_ansi, theme).rstrip("\n") + extra
+    pad_x, pad_y = 24, 22
+    w, h = cols * CELL_W + 2 * pad_x, (body.count("\n") + 1) * LINE_H + 2 * pad_y
+    doc = PAGE.format(fonts=os.environ["FONT_DIR"], bg=tok("canvas"), fg=tok("text"), cursor=tok("accent-solid"), w=w, h=h,
+                      pad_x=pad_x, pad_y=pad_y, size=FONT_SIZE, lh=LINE_H, body=body)
+    return doc, w, h
+
+
+def pictures(theme):
+    tok = lambda k: iris.val(theme, k)[:7]  # noqa: E731
+    prompt = (f'\n\n<span style="color:{tok("ansi-magenta")}">quarkos</span> <span style="color:{tok("ansi-blue")}">~</span>\n'
+              ': <span class="cur"> </span>')
+    yield "motd", window(theme, run_motd(theme), 68, prompt)
+    yield "control", window(theme, run_control(theme, 154, 41), 154)
+
+
+def main():
+    chrome = os.environ.get("CHROME")
+    if "FONT_DIR" not in os.environ:
+        sys.exit("FONT_DIR is not set (see the top of this file)")
+    os.makedirs(OUT_DIR, exist_ok=True)
+    tmp = os.environ.get("OUT", tempfile.gettempdir())
+    for theme in ("dark", "light"):
+        for name, (doc, w, h) in pictures(theme):
+            path = os.path.join(tmp, f"{name}-{theme}.html")
+            open(path, "w").write(doc)
+            if not chrome:
+                print("wrote", path)
+                continue
+            png = os.path.join(OUT_DIR, f"{name}-{theme}.png")
+            subprocess.run([chrome, "--no-sandbox", "--hide-scrollbars", "--force-device-scale-factor=2",
+                            "--allow-file-access-from-files", f"--window-size={w},{h}", f"--screenshot={png}", f"file://{path}"],
+                           check=True, capture_output=True)
+            print("wrote", png, w, h)
+
+
+if __name__ == "__main__":
+    main()

@@ -79,6 +79,8 @@ code { font-family: var(--q-font-mono); font-size: 0.875em; }
 /* chrome */
 .site-title img, .site-title svg { height: 1.35rem; width: auto; }
 header.header { border-bottom: 1px solid var(--q-line); }
+/* Starlight draws a divider before the theme button (after the social icons, which this site has none of) */
+header.header .social-icons::after { content: none; }
 .sidebar-content { scrollbar-color: var(--q-line-strong) transparent; }
 nav.sidebar a[aria-current='page'] { background: var(--sl-color-accent-low); color: var(--q-accent); font-weight: 600; }
 ::selection { background: var(--q-selection); color: var(--q-text); }
