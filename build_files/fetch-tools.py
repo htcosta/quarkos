@@ -119,11 +119,25 @@ def check_digest(data, asset, digests):
     return True
 
 
+def detached_signature(sig):
+    """True when `sig` holds detached signatures and nothing else. `gpg --verify SIG FILE` checks FILE only against those: given a signed message (an inline signature, a clear-signed text) it checks the message, warns that FILE 'was NOT verified' and still exits 0, so a message that the project's key signed once could pass for the signature of any file."""
+    if sig.lstrip().startswith(b"-----BEGIN PGP "):
+        heads = re.findall(rb"^-----BEGIN PGP ([A-Z ]+)-----[ \t\r]*$", sig, re.M)
+        return bool(heads) and all(h == b"SIGNATURE" for h in heads)
+    # not armoured: one signature packet (tag 2), in the old format (a length of 1, 2 or 4 bytes)
+    # or in the new one
+    return len(sig) > 2 and sig[0] in (0x88, 0x89, 0x8A, 0xC2)
+
+
 def pgp_verify(name, target, sig, keyfile, fingerprint, work):
-    """True when `sig` is a good signature of `target` made by the key with this fingerprint (the primary key; a subkey may have signed). Only the key in `keyfile` is trusted."""
+    """True when `sig` is a good detached signature of `target` made by the key with this fingerprint (the primary key; a subkey may have signed). Only the key in `keyfile` is trusted."""
     fingerprint = re.sub(r"\s", "", fingerprint).upper()
     if not re.fullmatch("[0-9A-F]{40}", fingerprint):
         die(f"{name}: the fingerprint in the manifest is not 40 hex digits")
+    if not detached_signature(sig):
+        die(f"{name}: the signature file is not a detached PGP signature, so gpg would not check the file against it")
+    # an absolute path cannot start with '-', which gpg would read as an option
+    work = os.path.abspath(work)
     home = os.path.join(work, "gnupg")
     os.makedirs(home, mode=0o700, exist_ok=True)
     for fn, blob in (("target", target), ("sig", sig)):
@@ -131,17 +145,23 @@ def pgp_verify(name, target, sig, keyfile, fingerprint, work):
             fh.write(blob)
     gpg = ["gpg", "--homedir", home, "--batch", "--no-tty", "--no-autostart"]
     try:
-        r = subprocess.run(gpg + ["--import", keyfile], capture_output=True, check=False, timeout=60)
+        # Both calls take an argument list, so no shell runs. What reaches gpg is fixed options, a
+        # key file of this repository and two absolute paths made above, none of them from a
+        # download. The scanner's rule cannot tell, hence the markers.
+        r = subprocess.run(gpg + ["--import", keyfile], capture_output=True, check=False, timeout=60)  # nosemgrep: python-command-injection
         if r.returncode != 0:
             die(f"{name}: gpg could not read the key {os.path.basename(keyfile)}: " + r.stderr.decode(errors="replace")[-300:])
-        r = subprocess.run(gpg + ["--status-fd", "1", "--verify", os.path.join(work, "sig"), os.path.join(work, "target")],
-                           capture_output=True, check=False, timeout=60)
+        check = ["--status-fd", "1", "--verify", os.path.join(work, "sig"), os.path.join(work, "target")]
+        r = subprocess.run(gpg + check, capture_output=True, check=False, timeout=60)  # nosemgrep: python-command-injection
     except FileNotFoundError:
         die(f"{name}: gpg is not installed, so the PGP signature cannot be checked")
     status = [ln.split() for ln in r.stdout.decode(errors="replace").splitlines() if ln.startswith("[GNUPG:] ")]
     bad = [ln[1] for ln in status if len(ln) > 1 and ln[1] in ("BADSIG", "EXPKEYSIG", "EXPSIG", "REVKEYSIG", "ERRSIG", "NO_PUBKEY")]
     good = any(ln[1] == "GOODSIG" for ln in status if len(ln) > 1)
     valid = [ln for ln in status if len(ln) > 11 and ln[1] == "VALIDSIG"]
+    # detached_signature() has refused such a file already; gpg saying so is a second reason to stop
+    if b"not a detached signature" in r.stderr:
+        die(f"{name}: gpg says the signature is not a detached one: the file was not checked")
     if r.returncode != 0 or bad or not good or not valid:
         die(f"{name}: the PGP signature does not verify with the project's key ({', '.join(bad) or 'no good signature'})")
     if valid[0][11].upper() != fingerprint:
@@ -155,6 +175,9 @@ def verify(t, base, tag, version, asset, data, work, digests):
     fmt = lambda s: s.format(version=version, tag=tag, asset=asset)
     if method == "pgp":
         # the signature covers the checksum list when the manifest names one, else the file itself
+        # the key is a file of build_files/tools/keys, named without a path
+        if t["key"] != os.path.basename(t["key"]) or t["key"].startswith("."):
+            die(f"{t['name']}: the key '{t['key']}' must be a file name in build_files/tools/keys")
         sig_name = fmt(t["signature"])
         sig = fetch(base + sig_name)
         keyfile = os.path.join(KEYS, t["key"])
