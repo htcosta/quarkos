@@ -35,7 +35,7 @@ The quick stages run at once, and `build` waits for all of them and for `tools`,
 |---|---|---|
 | `lint` | hadolint (Containerfile), shellcheck, actionlint, zizmor (workflow security, high findings), yamllint, taplo (TOML), typos (spelling), gofmt, the comment rules of AGENTS.md (`ci/policy/comment-style.py`: at most 100 columns, no banners), and the repository rules: every workflow container is the Wolfi image pinned in `ci/wolfi-image`, no other container image is used, and the container policy is valid JSON | any of these. Only reported: shfmt, golangci-lint, ruff, shellcheck on programs without a `.sh` name, zizmor's lower findings |
 | `secrets` | betterleaks over the git history and the files, and xgrep's secret rules over every commit | a secret of medium or high confidence. Low confidence is only reported |
-| `sast` | xgrep's built-in rules, no account and no upload | a finding of level error. A false positive gets an inline `# nosemgrep: <rule> (why)` where it is |
+| `sast` | xgrep's built-in rules, no account and no upload | a finding of level error. A false positive gets an inline `# nosemgrep: <rule>` on its line, with the reason in a comment above it: xgrep ignores the marker when text follows the rule name |
 | `deps` | osv-scanner on `control/go.mod`, `installer/go.mod` and `docs/pnpm-lock.yaml`, govulncheck (only vulnerabilities whose function is called), and the SBOM and licences of the source (reported) | CVSS 7 or more; a reachable Go vulnerability |
 | `test-go` | `go vet` and `go test` in `control/` and `installer/` | a failure |
 | `test-scripts` | `tests/test_scripts.sh`, `tests/test_vpn.py`, `tests/test_fetch_tools.py` | a failure |
