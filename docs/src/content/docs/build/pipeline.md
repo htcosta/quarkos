@@ -117,6 +117,12 @@ The public key is in every image, so a machine trusts the key of the image it al
 
 A machine that skips step 3 and updates straight to an image signed with the new key refuses it, and has to be pointed at a release from step 3 or reinstalled.
 
+## Rules for main
+
+The ruleset `protect-main` forbids deleting `main` and rewriting its history. It does not require the checks of the pipeline, so a red commit can reach `main` and fail there, as `sast` did on 2026-12-19. A rule that requires checks was tried on 2026-12-20 and did not work for this repository: it accepted the checks of a push and refused those of a run that was started by hand, so no commit could be pushed to `main` at all. It needs pull requests, which are switched off in the repository settings.
+
+To check a change before it lands, push it to a branch and start the pipeline there: `gh workflow run pipeline.yml --ref BRANCH`, or Actions, pipeline, Run workflow. A push to another branch than `main` runs nothing by itself.
+
 ## Tools and containers
 
 The pipeline's tools are pinned exactly in `mise.toml`, with checksums in `mise.lock`, and installed in the stage's container by `ci/bootstrap.sh`. mise itself is downloaded at a pinned version with a pinned checksum. The same files pin the same tools on your machine. Each stage installs only the tools it lists, and the GitHub runs cache them keyed on `mise.lock`.
