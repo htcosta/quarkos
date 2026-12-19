@@ -1,7 +1,8 @@
 #!/bin/bash
 # Static analysis of the code (SAST) with xgrep's built-in rules: no account, no upload. An ERROR
 # (or HIGH, CRITICAL) finding fails; the lower ones are listed in the SARIF report (the Security tab
-# on GitHub). A false positive gets an inline `# nosemgrep: <rule> (why)` comment where it is.
+# on GitHub). A false positive gets an inline `# nosemgrep: <rule>` comment on its line, with the
+# reason in a comment above it: xgrep ignores the marker when text follows the rule name.
 # tools: node npm:@mondoohq/xgrep jq
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
