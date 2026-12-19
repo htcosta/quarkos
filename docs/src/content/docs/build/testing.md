@@ -51,6 +51,22 @@ Plymouth, the greeter, the boot console and SELinux in enforcing mode cannot be 
 
 The installer ISO is tested the same way: an empty disk, the ISO attached as a USB stick, Secure Boot firmware with the Microsoft keys enrolled, and the installer driven through the monitor socket. Then the installed disk is booted and logged into ([The installer](/build/installer/)).
 
+### The same test in the pipeline
+
+The `vmtest` stage (`ci/stages/vmtest.sh`) does steps 1 to 5 above on every build of `main` and of a release tag, with the image that the build job just pushed, by its digest. It runs on the GitHub runner's own system and not in a Wolfi container, because it needs KVM and root (and, from the next phase, `swtpm`, which Wolfi does not have). It holds no secret.
+
+Phase 1 is the plainest case: `bootc install` writes the image to an unencrypted btrfs disk, and the machine boots with Secure Boot on (OVMF with the Microsoft keys). The disk is not the one that the installer makes, so the unlock methods and the installer itself are not tested yet.
+
+- **What is added to the image.** A thin overlay (`ci/vm/overlay`) on top of the exact image: a login with a root shell on the serial port, which announces itself with `@@VMTEST-UP@@`, and the kernel console on that port. Nothing else. The image has no sshd and no test account, and bootc labels these files for SELinux when it deploys them. The harness types nothing on the serial port before that marker, because the firmware and GRUB read keys from every console that QEMU has: typing early put the first versions of the test into GRUB's boot entry editor.
+- **How the boot time is measured.** A screenshot of the machine's screen is taken all the time from the start. The time to the login screen is when the screen settled into the picture that it still shows once the system is running. `systemd-analyze` and the clock of the guest (greetd active, systemd settled) are recorded next to it, and the time from the `poweroff` command to the machine being gone.
+- **What is recorded** (`metrics.json`, the page `report.md` that is also the job summary, and the raw output in `sections/`): the kernel, the number of packages and the list, memory after boot and after a minute of rest, processes, open files, the size of `/usr`, listening sockets, setuid files, enabled and failed units, loaded modules, SELinux (enforced denials, and the ones of permissive domains, which are logged and allowed), Secure Boot and kernel lockdown, the errors and warnings of the journal, DNS, `systemd-analyze security`, and the whole output of `quarkos-audit`.
+- **What fails it.** Only what is certain: no shell on the console, greetd not active, systemd not settling, `quarkos-audit` with a FAIL or without a result. The rest is listed under "To look at" for a person to read.
+- **What it keeps.** The artifact `vmtest-out` (the report, the metrics, the serial log, and every screen that changed) is kept for 90 days.
+
+The times come from a virtual machine on a shared runner: compare them with the same numbers of an earlier build and not with a real computer.
+
+To run it on a machine with KVM, podman, QEMU and OVMF: `IMAGE_REF=ghcr.io/htcosta/quarkos@sha256:... bash ci/stages/vmtest.sh`. The results are in `vm-out/`. The parts that need no machine are tested by `tests/test_vm_lib.py`.
+
 ### What a virtual machine shows
 
 Boot, the greeter, sway, SELinux denials, services, the audit, the installer flow, a USB device being blocked and allowed, Secure Boot on and off, and the disk unlock by the TPM. A changed Secure Boot state is made by booting with firmware variables that hold no keys. The software TPM keeps its state between boots, so a key sealed in the live installer is opened by the installed system on the same virtual machine.
