@@ -1,13 +1,18 @@
 # restic: backups (https://restic.net), the program behind the Backup section of quarkos-control.
 # Fedora's package is a release behind and carries the Go libraries of its own build; the project's
 # own release is the newest one.
-# Checked: the release's SHA256SUMS list (the project signs it with a PGP key, which is not checked
-# here), and GitHub's recorded SHA-256. The binary is a bzip2 file with the version in its name.
+# Checked: the release's SHA256SUMS list carries a PGP signature (SHA256SUMS.asc) of the project's
+# release key, kept in keys/restic.asc and pinned by its fingerprint, which restic's own
+# documentation (doc/020_installation.rst) states. The file is checked against that signed list.
+# The binary is a bzip2 file with the version in its name.
 name = "restic"
 repo = "restic/restic"
 asset = "restic_{version}_linux_amd64.bz2"
-check = "checksums"
+check = "pgp"
 checksums = "SHA256SUMS"
+signature = "SHA256SUMS.asc"
+key = "restic.asc"
+fingerprint = "CF8F 18F2 8445 7597 3F79  D4E1 91A6 868B D3F7 A907"
 
 [[install]]
 from = "restic_*_linux_amd64"
