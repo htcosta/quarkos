@@ -232,6 +232,12 @@ class Metrics(unittest.TestCase):
         for word in ("foo.service", "1 SELinux denials this boot that were enforced", "1 SELinux denials of permissive", "Permissive", "Secure Boot is not on"):
             self.assertIn(word, text)
 
+    def test_a_name_answered_by_a_networks_dns_server_fails_the_test(self):
+        sec = dict(SECTIONS, dns="example.com: 104.20.23.154   -- link: enp0s3\n")
+        self.assertIn("answered by a network's DNS server", " ".join(report.verdict(report.build_metrics("x", sec, BOOT))))
+        sec = dict(SECTIONS, dns="example.com: 104.20.23.154\n\n-- Information acquired via protocol DNS in 31.3ms.\n")
+        self.assertEqual(report.verdict(report.build_metrics("x", sec, BOOT)), [])
+
     def test_an_error_or_a_unit_that_is_not_expected_is_reported(self):
         sec = dict(SECTIONS, **{"units-not-clean": "twingate.service loaded activating auto-restart X\nfoo.service loaded failed failed Foo",
                                "journal-errors": "errors-this-boot: 3\nwarnings-this-boot: 0\nDec 19 22:03:25 quarkos kernel: virt/tdx: TDX not supported by the host platform\n"

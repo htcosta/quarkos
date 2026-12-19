@@ -29,7 +29,7 @@ The input chain includes every file of that folder. `quarkos-control` (Firewall)
 
 `systemd-resolved` sends every lookup over TLS (port 853) to **Cloudflare's family resolvers** (`1.1.1.3`, `1.0.0.3` and their IPv6 twins), which validate DNSSEC and refuse malware and adult content. If Cloudflare does not answer, it uses **Quad9** (`9.9.9.9`, `149.112.112.112` and their IPv6 twins), which validates DNSSEC and refuses known malware and phishing domains. There is no other fallback, and never plain DNS. The servers come from `/usr/lib/systemd/resolved.conf.d/20-quarkos-dot.conf`.
 
-The default mode is **strict**: if TLS does not work on a network, there is no DNS. NetworkManager passes the setting on to every connection (`connection.dns-over-tls=1`), so the DNS servers that a network hands out (DHCP, a phone hotspot) are used with TLS when they offer it, and only for the names that network claims.
+The default mode is **strict**: if TLS does not work on a network, there is no DNS. NetworkManager passes the setting on to every connection (`connection.dns-over-tls=1`, which is *opportunistic*: 2 would be strict), so the DNS servers that a network hands out (DHCP, a phone hotspot) are used with TLS when they offer it. They are not default routes (`ipv4.dns-default-route=no` and the same for IPv6), so they are asked only for the names that network claims, its search domain or a `~zone` that you add. Every other name goes to the servers above. Before this was set, the DHCP server was asked for every name, and in plain DNS when it had no TLS: the virtual machine test of the pipeline found it.
 
 ```bash
 quarkos-dns                       # show the mode and the state of resolved

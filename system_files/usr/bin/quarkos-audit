@@ -158,6 +158,7 @@ section "DNS over TLS (H6)"
 dot="$ROOT/usr/lib/systemd/resolved.conf.d/20-quarkos-dot.conf"
 grep -q '^DNSOverTLS=yes' "$dot" 2>/dev/null && grep -q '^DNS=.*#[a-z0-9.-]*\.[a-z][a-z]*' "$dot" 2>/dev/null && ok "resolved: DNS over TLS to named servers" || fail "20-quarkos-dot.conf does not set DNSOverTLS=yes with servers"
 grep -q '^connection.dns-over-tls=1' "$nmconf" 2>/dev/null && ok "NetworkManager: network-supplied DNS servers use TLS when they offer it" || fail "NetworkManager 40-quarkos.conf lacks connection.dns-over-tls=1"
+grep -q '^ipv4.dns-default-route=no' "$nmconf" 2>/dev/null && grep -q '^ipv6.dns-default-route=no' "$nmconf" 2>/dev/null && ok "NetworkManager: a network's DNS servers are asked only for its own names" || fail "NetworkManager 40-quarkos.conf lacks ipv4/ipv6.dns-default-route=no (a network's DNS would be asked for every name)"
 [ -x "$ROOT/usr/bin/quarkos-dns" ] && ok "quarkos-dns is there" || fail "quarkos-dns is missing"
 if [ "$STATIC" != 1 ] && command -v resolvectl >/dev/null 2>&1; then
   mode=$(/usr/bin/quarkos-dns status 2>/dev/null | head -1)
