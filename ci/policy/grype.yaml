@@ -155,7 +155,9 @@ ignore:
 # golang.org/x/crypto/openpgp (GO-2026-5932) and ReverseProxy (GO-2026-7052, in x/net and in the
 # standard library) are in no part of the binary. pkg/sftp (GO-2026-7077) is only used as a client
 # to reach an SFTP server; the flaw is in its RequestServer, which the binary does not contain.
-# grype matches by module. Review: the scan lists these lines as stale once the next restic release
+# grype matches by module. The two GO-2026-7052 lines are marked reviewed: the database lists HTTP/2
+# client functions that restic does contain, and the flaw needs ReverseProxy, which it does not.
+# Review: the scan lists these lines as stale once the next restic release
 # has the fixed libraries, and no later than 2027-01-15. The other findings of restic stay visible.
   - vulnerability: GO-2026-5932
     package:
@@ -167,12 +169,12 @@ ignore:
       location: /usr/bin/restic
       name: github.com/pkg/sftp
       version: v1.13.11   # fixed in 1.13.13
-  - vulnerability: GO-2026-7052
+  - vulnerability: GO-2026-7052   # reviewed: shared HTTP/2 client code, no ReverseProxy
     package:
       location: /usr/bin/restic
       name: golang.org/x/net
       version: v0.62.0   # fixed in 0.64.0
-  - vulnerability: GO-2026-7052
+  - vulnerability: GO-2026-7052   # reviewed: shared HTTP/2 client code, no ReverseProxy
     package:
       location: /usr/bin/restic
       name: stdlib
