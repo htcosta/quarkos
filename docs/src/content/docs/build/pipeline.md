@@ -97,7 +97,7 @@ When the release stage has passed, the `iso` stage builds the installer from the
 
 ## Signing
 
-Images are signed with cosign 2.5.3, the version pinned in `mise.toml`: cosign 3 stores the signature in a form that podman and bootc (containers/image) do not read, so a machine with the quarkos policy would refuse the image. The public key is in the image, `/etc/pki/containers/quarkos-cosign.pub` (`system_files/etc/pki/containers/quarkos-cosign.pub` in the repository). The private key and its password are the repository secrets `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD`.
+Images are signed with cosign 2.5.3, the version pinned in `mise.toml`: cosign 3 stores the signature in a form that podman and bootc (containers/image) do not read, so a machine with the quarkos policy would refuse the image. The public key is in the image, `/etc/pki/containers/quarkos-cosign.pub` (`system_files/etc/pki/containers/quarkos-cosign.pub` in the repository). The private key and its password are the secrets `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD` of the GitHub environment `release`. Only the `release` and `iso` jobs name that environment, and the environment accepts nothing but a release tag (`[0-9]*.[0-9]*`), so a workflow that runs from a branch or a pull request cannot read them, even one that was changed to ask. They are not repository secrets.
 
 `/etc/containers/policy.json` rejects every image by default and requires a valid signature for `ghcr.io/htcosta/quarkos` and `ghcr.io/htcosta/quarkos-installer`. `/etc/containers/registries.d/quarkos.yaml` tells podman to read the signatures stored next to the image. To check a release by hand:
 
@@ -112,7 +112,7 @@ The public key is in every image, so a machine trusts the key of the image it al
 1. Make the new pair (`cosign generate-key-pair` with cosign 2.5.3) and keep the private key and its password out of the repository.
 2. Put the new public key next to the old one in `system_files/etc/pki/containers`, and in `policy.json` replace `keyPath` by `keyPaths` with both files, for every repository. A policy with `keyPaths` accepts an image signed by any one of the keys; this was tried with skopeo against a registry, with an image signed by the second key.
 3. Release that image, still signed with the **old** private key. Machines that update to it now trust both keys.
-4. Replace the repository secrets `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD` by the new key and release again: the image is signed with the new key, and the machines accept it.
+4. Replace the secrets `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD` of the `release` environment by the new key and release again: the image is signed with the new key, and the machines accept it.
 5. Once every machine has updated, drop the old key from the policy and from the image in a later release.
 
 A machine that skips step 3 and updates straight to an image signed with the new key refuses it, and has to be pointed at a release from step 3 or reinstalled.
