@@ -63,6 +63,8 @@ The repository files are in `system_files/etc/yum.repos.d`.
 
 The signing keys are files of the image (`/usr/share/quarkos/rpm-keys`), each committed with its fingerprints written in the repository file that names it: NetBird `AA9C09AA9DEA2F58112B40DFDFFEAB2FD267A61F`, 1Password `3FEF9748469ADBE15DA7CA80AC2D62742012EA22`, mise `24853EC9F655CE80B48E6C3A8B81C9D17413A06D` (the one that mise documents), and Brave's three release keys `DBF1A116C220B8C7164F98230686B78420038257`, `47D32A74E9A9E013A4B4926C68D513D36A73CD96` and `B2A3DCA350E67256740DF904DE4EC67BE4B0DCA0`. Brave publishes no fingerprints to check against, so its file was reviewed once, as Brave served it on 2026-12-19. The repository files name those files, so a key that a vendor changes makes the build fail instead of being trusted silently. `tests/test_vendor_repos.py` keeps this true: every repository checks signatures with a key that is a file of the image, the fingerprints in each repository file are the keys of its file, and Twingate's is the one named exception.
 
+The build records what it installed from these repositories in `/usr/share/quarkos/vendor-packages.txt`: for each package its exact version, the hash of its header and the signature that rpm recorded, which for Twingate is `(none)`. It is a record to check against, not a gate: the vendors release when they like.
+
 The packages are installed without their install scripts:
 
 - NetBird's runs `netbird service install`, which fails without a running init system. Its unit is a file of the image.

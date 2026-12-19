@@ -482,6 +482,16 @@ grep -q '^PRETTY_NAME="quarkos"$' /usr/lib/os-release
 grep -q "^IMAGE_VERSION=${IMAGE_VERSION}\$" /usr/lib/os-release
 grep -q "^VERSION_ID=${base_release}\$" /usr/lib/os-release
 
+# What came from the vendors' own repositories, for whoever has to check it later: the exact
+# version, the hash of the package header, and the signature that rpm recorded ("(none)" for
+# Twingate, whose vendor signs nothing). It is recorded and not compared with anything: the vendors
+# release when they like. The file is part of the image, so a release shows what it was built from.
+install -d /usr/share/quarkos
+for pkg in brave-origin netbird 1password-cli twingate-latest mise; do
+    rpm -q --qf 'package %{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\nheader-sha256 %{SHA256HEADER}\n' "${pkg}"
+    rpm -qi "${pkg}" | sed -n 's/^Signature *: */signature /p'
+    echo
+done > /usr/share/quarkos/vendor-packages.txt
 # No package manager on the running system: the image is the only way software changes, so dnf5 and
 # the Fedora repository definitions and keys (which only dnf and rpm-ostree layering use) are
 # removed, together with the repo files of Brave and mise (they were only needed by the installs
