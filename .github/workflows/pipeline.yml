@@ -316,6 +316,40 @@ jobs:
           stage: audit
           args: docker://${{ env.IMAGE }}@${{ needs.build.outputs.digest }}
 
+  # the image in a virtual machine (ci/stages/vmtest.sh). It runs on the runner's own system, not
+  # in a Wolfi container: it needs KVM and root, and swtpm in the next phase, which Wolfi does not
+  # have. No secret is in it.
+  vmtest:
+    name: vmtest
+    needs: [build]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The virtual machine tools, and KVM for this user
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf swtpm
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: The virtual machine test
+        env:
+          IMAGE_REF: ${{ env.IMAGE }}@${{ needs.build.outputs.digest }}
+        run: bash ci/stages/vmtest.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: vmtest-out
+          path: vm-out/
+          if-no-files-found: ignore
+          retention-days: 90
+
   posture:
     name: posture
     if: github.event_name != 'pull_request'
