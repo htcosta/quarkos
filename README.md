@@ -16,7 +16,7 @@ Documentation: <https://quarkos.org>
   the TPM and a PIN; Secure Boot; SELinux enforcing; an nftables firewall; DNS over TLS; time over
   NTS; USBGuard; setuid removed (one helper excepted); hardened kernel arguments and a module
   blacklist; `run0` instead of sudo.
-- **A small sway desktop.** Wayland only (no Xwayland), waybar, mako, kitty, zsh, Helix and Yazi, a
+- **A small sway desktop.** Wayland only (no Xwayland), waybar, mako, kitty, zsh and Helix, a
   login screen and lock screen of its own, and Brave confined in its own SELinux domain. There is
   no program launcher.
 - **One look.** One palette in code, carried through the boot screen, the login, the desktop, the
@@ -25,9 +25,9 @@ Documentation: <https://quarkos.org>
   firewall, sound, displays, power, SELinux, logs, updates and backups.
 - **Its own installer.** `quarkos-install` runs from a live ISO: UEFI, Secure Boot, encrypted
   btrfs, one account.
-- **Command-line tools included.** From Fedora: atuin, btop, eza, fd, fzf, Helix, lazygit, restic,
-  ripgrep, yq. From their developers, verified before the build: grype, betterleaks, age, starship,
-  Yazi.
+- **Command-line tools included.** From Fedora: atuin, btop, eza, fd, fzf, Helix, lazygit, ripgrep.
+  From their developers, verified before the build: grype, betterleaks, age, starship, restic. yq is
+  a mise tool, installed on request at its newest release.
 - **VPN and passwords.** NetBird and Twingate with an entry each in the bar, the 1Password CLI, and the 1Password extension in Brave.
 - **Developer tools per user.** Languages and project tools come from mise, pinned in a lock file
   and checked against a provenance policy.

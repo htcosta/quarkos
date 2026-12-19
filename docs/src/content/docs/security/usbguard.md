@@ -16,7 +16,7 @@ Rules are read in file name order from `/etc/usbguard/rules.d/` and **the first 
 | `30-quarkos-storage.conf` | first **blocks** any device that has an interface of a non-storage class (keyboard, network, audio, hub, printer and so on), then **allows** what has a mass-storage interface. A stick that also shows a keyboard stays blocked |
 | `90-local.conf` | empty, last: where `usbguard allow-device <id> -p` writes your permanent allow rules |
 
-Anything else is blocked. Storage devices are allowed but **never mounted by themselves**: mounting is your decision (`udisksctl mount`, or the file manager). Delete `30-quarkos-storage.conf` to block sticks too.
+Anything else is blocked. Storage devices are allowed but **never mounted by themselves**: mounting is your decision (`udisksctl mount`). Delete `30-quarkos-storage.conf` to block sticks too.
 
 The daemon uses the package defaults: `ImplicitPolicyTarget=block`, `PresentDevicePolicy=apply-policy`, `InsertedDevicePolicy=apply-policy`. Members of `wheel` may use the `usbguard` command without root.
 

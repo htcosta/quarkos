@@ -5,7 +5,7 @@ description: "How the tools in your home folder are installed from a lock file a
 
 Languages and cloud tools are not in the image. They are installed per user by [mise](https://mise.jdx.dev), and that is a supply-chain risk: a tool downloaded from the internet is only as trustworthy as the way it is verified. quarkos makes that verification something you can read, enforce and audit.
 
-The command-line tools of the image (ripgrep, fzf, restic, starship, Yazi and the others, see [Command-line tools](/build/tools/)) are not mise tools. They are part of the image and are verified when it is built.
+The command-line tools of the image (ripgrep, fzf, restic, starship and the others, see [Command-line tools](/build/tools/)) are not mise tools. They are part of the image and are verified when it is built.
 
 ## The rules of the image
 
@@ -30,7 +30,7 @@ Your own `~/.config/mise/config.toml` can override any of these lines; a project
 | `mise.lock` (and `locks/` once a Python or npm tool is added) | `quarkos-mise lock` | exact versions, checksums, download URLs and how each was verified; `locks/` holds the pinned dependency graphs of the npm and Python tools |
 | `provenance.toml` | you | the policy: the minimum verification each tool must have |
 
-A new account gets all three from `/etc/skel`, with a lock for the **five starting tools**: `kubectl`, `sofka`, `fnox`, `talosctl` and `openbao`. `mise install` works at once.
+A new account gets all three from `/etc/skel`, with a lock for the **six starting tools**: `kubectl`, `sofka`, `fnox`, `talosctl`, `openbao` and `yq`. `mise install` works at once.
 
 ## What is global and what belongs to a project
 
@@ -63,7 +63,7 @@ The default of the shipped policy is **signed**. Every tool that is weaker has a
 "kubectl" = { min = "checksum", why = "dl.k8s.io publishes SHA-256 hashes, mise did not record the signature" }
 ```
 
-One of the five starting tools (`kubectl`) is not signed. Remove its entry from `provenance.toml` to refuse it.
+One of the six starting tools (`kubectl`) is not signed. Remove its entry from `provenance.toml` to refuse it.
 
 ## Day to day
 

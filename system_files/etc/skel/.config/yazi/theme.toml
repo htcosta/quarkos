@@ -1,7 +1,0 @@
-# quarkos Yazi theme config (copied from /etc/skel to ~/.config/yazi/theme.toml; the flavors are
-# next to it in flavors/quarkos-*.yazi). Yazi picks dark or light from the terminal's background by
-# itself.
-[flavor]
-dark = "quarkos-dark"
-light = "quarkos-light"
-

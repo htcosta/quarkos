@@ -92,8 +92,8 @@ class Layout(unittest.TestCase):
     def test_zip_and_bz2_members(self):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as zf:
-            zf.writestr("y-1/yazi", b"bin")
-        self.assertIn("y-1/yazi", ft.members(buf.getvalue(), "y.zip"))
+            zf.writestr("y-1/tool", b"bin")
+        self.assertIn("y-1/tool", ft.members(buf.getvalue(), "y.zip"))
         import bz2
         self.assertEqual(ft.members(bz2.compress(b"prog"), "restic_1_linux_amd64.bz2")["restic_1_linux_amd64"][0], b"prog")
 

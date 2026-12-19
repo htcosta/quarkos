@@ -7,8 +7,8 @@ The image carries command-line tools from three sources, chosen by one rule: a t
 
 | Source | Tools | Updated |
 |---|---|---|
-| Fedora packages | atuin, btop, eza, fd, fzf, Helix (with `helix-parsers`), lazygit, restic, ripgrep, yq | with the image, like any package; installed by `build_files/build.sh` |
-| Their developers' GitHub releases | grype, betterleaks, age, starship, Yazi | on every build, to the newest release |
+| Fedora packages | atuin, btop, eza, fd, fzf, Helix (with `helix-parsers`), lazygit, ripgrep | with the image, like any package; installed by `build_files/build.sh` |
+| Their developers' GitHub releases | grype, betterleaks, age, starship, restic | on every build, to the newest release |
 | Their vendors' RPM repositories | NetBird, Twingate, the 1Password CLI | with the image |
 
 grype and betterleaks are security scanners, where a stale copy means stale detection. Developer tools you install yourself come from mise ([Developer tools](/security/developer-tools/)).
@@ -22,16 +22,17 @@ Each tool has a description file, `build_files/tools/<name>.toml`: the project, 
 | grype | vulnerability scanner of the status box | a sigstore signature of the release's checksum list, from grype's own release workflow |
 | betterleaks | secrets scanner of the status box | the same, from betterleaks' own release workflow |
 | starship | prompt | the project's `.sha256` file, and GitHub's recorded SHA-256 |
-| age, Yazi | encryption, file manager | GitHub's recorded SHA-256 only: the projects publish nothing else |
+| restic | backups | the project's `SHA256SUMS` list (it carries a PGP signature that is not checked), and GitHub's recorded SHA-256 |
+| age | encryption | GitHub's recorded SHA-256 only: the project publishes nothing else |
 
-"GitHub's recorded SHA-256" is the `sha256:...` that GitHub stores and shows next to every release file. It catches a file changed after it was uploaded. It cannot catch a compromised release, which only a signature from the project can. For age and Yazi nothing better exists. age publishes a transparency-log proof that is not checked.
+"GitHub's recorded SHA-256" is the `sha256:...` that GitHub stores and shows next to every release file. It catches a file changed after it was uploaded. It cannot catch a compromised release, which only a signature from the project can. For age nothing better exists. age publishes a transparency-log proof that is not checked.
 
 ### How it works
 
 1. The `tools` stage runs `build_files/fetch-tools.py`. It takes the newest release of each project (GitHub's "latest", never a pre-release), downloads the file, verifies it, and lays the files out in their place in `tools-out/`. A failed check stops the stage and so the build. Nothing unverified is used.
 2. The `Containerfile` mounts `tools-out/`, and `build.sh` copies it into `/usr`, then checks that every program starts and that Helix finds its runtime folder.
 3. `/usr/share/quarkos/tools.lock.json` in the image records, for every tool, the version, the URL, the SHA-256 and how it was checked. It lists the five tools from their developers. The same file is an artifact of the pipeline run.
-4. `quarkos-audit` checks that all programs are there, that the ten Fedora packages and the three vendor packages are installed, that the five others are not packages (two copies would hide which one runs), and that the lock file lists the five.
+4. `quarkos-audit` checks that all programs are there, that the eight Fedora packages and the three vendor packages are installed, that the five others are not packages (two copies would hide which one runs), and that the lock file lists the five.
 
 Because the newest release is taken at build time, the tools move with the image. Nothing is edited by hand to update a tool, and a build made on a later day can carry newer tools.
 

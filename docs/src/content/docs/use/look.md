@@ -20,7 +20,6 @@ The look of quarkos is one palette in two variants, dark and light, carried thro
 | sofka (the Kubernetes interface) | `~/.config/sofka/conf.d/10-quarkos-skin.toml` is pointed at the dark or light skin in `/usr/share/quarkos/sofka/`; a running sofka reads it with `:reload`. Your own `config.toml` wins over the skin |
 | starship prompt, fzf, eza | read the mode file `/tmp/theme_switcher.mode` before each prompt |
 | Atuin | the theme name in its config is rewritten |
-| Yazi | follows the terminal's dark or light by itself |
 
 At login `quarkos-theme-switch --init` runs from the session script: it makes the per-user parts match the current colour scheme, and repairs a btop or Atuin theme name that points at a theme that does not exist.
 
@@ -44,7 +43,7 @@ quarkos-theme-switch --update-themes --dry-run   # list what would change
 quarkos-theme-switch --update-themes             # copy the changed files
 ```
 
-Only theme files are copied: kitty's `*-theme.auto.conf` and `tab_bar.py` (the square tabs), Atuin themes and Yazi flavors, and only the ones that differ. `config.toml`, `theme.toml`, the mise files and themes you added under your own names are never touched; a quarkos theme file you edited **is** overwritten. kitty is told to reload. The Helix and btop theme files are system-wide and update with the image by themselves. What is system-wide and what comes from `/etc/skel` is listed in [Generators](/design/generators/).
+Only theme files are copied: kitty's `*-theme.auto.conf` and `tab_bar.py` (the square tabs), and Atuin themes, and only the ones that differ. `config.toml`, `theme.toml`, the mise files and themes you added under your own names are never touched; a quarkos theme file you edited **is** overwritten. kitty is told to reload. The Helix and btop theme files are system-wide and update with the image by themselves. What is system-wide and what comes from `/etc/skel` is listed in [Generators](/design/generators/).
 
 ## Wallpaper
 

@@ -95,7 +95,7 @@ Passwords need at least 14 characters, not a dictionary word and not containing 
 An image update replaces `/usr` as a whole, but **never rewrites your home folder**: the kitty colours, the mise tool list and lock file and the other starting files were copied from `/etc/skel` when the account was made. A home that is several images old can therefore disagree with the new image. The status box of a new shell says so in two lines and names the fix:
 
 ```bash
-quarkos-theme-switch --update-themes   # the kitty, Atuin and Yazi theme files of the image over your copies (--dry-run shows what would change)
+quarkos-theme-switch --update-themes   # the kitty and Atuin theme files of the image over your copies (--dry-run shows what would change)
 quarkos-mise lock                      # check your tool list against your provenance policy and write the lock file
 quarkos-home status                    # and, if it lists something, quarkos-home apply: the folder layout
 ```

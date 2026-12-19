@@ -51,7 +51,7 @@ The quick stages run at once, and `build` waits for all of them and for `tools`,
 
 Output goes to the job summary, to annotations on the file and line a tool names, to the Security tab (xgrep's SAST and secret findings and grype's image findings, one category each), and to the artifacts of the run (`ci-out-<stage>`: logs, SBOMs, SARIF and JSON reports; kept 30 days).
 
-The Security tab receives every finding of the image scan, and the gate stops only on the ones that can be acted on. The scan reads the SBOM that syft writes, which sees inside Go binaries, so the Go libraries of tools such as restic and yq show up there.
+The Security tab receives every finding of the image scan, and the gate stops only on the ones that can be acted on. The scan reads the SBOM that syft writes, which sees inside Go binaries, so the Go libraries of tools such as restic and NetBird show up there.
 
 ## Findings the gate accepts
 
