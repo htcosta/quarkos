@@ -5,13 +5,14 @@ import '@fontsource-variable/jetbrains-mono';
 import '../styles/quarkos-tokens.css';
 import '../styles/landing.css';
 
+// Line icons on a 24 grid, drawn with currentColor so the iris accent colours them.
 const features = [
-  { title: 'One image, one repository', body: 'The kernel arguments, the services, the terminal colours and the tool list are all files in one repository, built into one bootc image. There is no package manager on the running system and nothing to repeat by hand after an install.' },
-  { title: 'Small on purpose', body: 'It starts from Fedora\'s bootc base of about 540 packages and ends at about 770: sway, waybar, mako, kitty, Helix and a browser. No GNOME, no Flatpak, no sudo, no firewalld.' },
-  { title: 'Hardened by default', body: 'Kernel and sysctl hardening, a 738-module blacklist, no setuid helpers, a deny-by-default nftables firewall, DNS over TLS, authenticated time, USBGuard, and SELinux with policy modules of our own.' },
-  { title: 'Verifiable', body: 'quarkos-audit checks every promise against the running system, one line each, from the same config files the image ships. The image build fails if a check fails.' },
-  { title: 'Tools with provenance', body: 'Developer tools install from a lock file, and a policy you control says how each one must have been verified. A tool that is weaker than the policy is refused and the old lock is put back.' },
-  { title: 'One identity', body: 'A warm palette of brown-black, paper and iris, generated from a single source and measured: every text colour clears 4.5:1 in both themes. The desktop and this site share it.' },
+  { title: 'One image, one repository', icon: '<path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/>' },
+  { title: 'Small on purpose', icon: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>' },
+  { title: 'Hardened by default', icon: '<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8 7.5 9.5 4.3-1.5 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m9 12 2.2 2.2L15.5 10"/>' },
+  { title: 'Verifiable', icon: '<path d="M4 6h10M4 12h10M4 18h10"/><path d="m17 5.5 1.3 1.3L21 4M17 11.5l1.3 1.3L21 10M17 17.5l1.3 1.3L21 16"/>' },
+  { title: 'Tools with provenance', icon: '<circle cx="8" cy="12" r="3"/><path d="M11 12h10M17 12v3M20 12v2"/>' },
+  { title: 'One identity', icon: '<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2s-.6-1.7-.6-2.6c0-.9.7-1.4 1.6-1.4h2.4a3.2 3.2 0 0 0 3.2-3.2C20.6 7 16.8 3 12 3Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.2" r="1"/><circle cx="14.5" cy="7.2" r="1"/>' },
 ];
 const auditLines = [
   { t: 'cmd', v: '$ quarkos-audit --static' },
@@ -22,7 +23,6 @@ const auditLines = [
   { t: 'gap', v: '...' },
   { t: 'sum', v: '271 OK, 0 FAIL, 0 SKIP' },
 ];
-const swatches = ['canvas', 'window', 'raised', 'selection', 'text', 'text-muted', 'accent-solid', 'accent-2', 'success', 'warning', 'error', 'info'];
 ---
 <!doctype html>
 <html lang="en" data-theme="dark">
@@ -30,7 +30,7 @@ const swatches = ['canvas', 'window', 'raised', 'selection', 'text', 'text-muted
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>quarkos</title>
-    <meta name="description" content="A lean, hardened sway workstation on Fedora bootc, defined as code." />
+    <meta name="description" content="A lean, hardened and opinionated rebuild of Fedora that uses the sway window manager, built for one person's needs." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script is:inline>
       try {
@@ -48,10 +48,7 @@ const swatches = ['canvas', 'window', 'raised', 'selection', 'text', 'text-muted
         <img class="on-light" src="/wordmark-ink.svg" alt="quarkos" height="22" />
       </a>
       <nav aria-label="Main">
-        <a href="/start/what-is-quarkos/">Start</a>
-        <a href="/use/boot-and-login/">Use</a>
-        <a href="/security/overview/">Security</a>
-        <a href="/build/building/">Build</a>
+        <a href="/start/what-is-quarkos/">Documentation</a>
         <button id="theme" type="button" aria-label="Switch between dark and light theme" title="Switch between dark and light theme"><svg class="on-dark" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg><svg class="on-light" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
       </nav>
     </header>
@@ -59,8 +56,8 @@ const swatches = ['canvas', 'window', 'raised', 'selection', 'text', 'text-muted
     <main id="main">
       <section class="hero">
         <div class="hero-inner">
-          <h1>A workstation you can read from end to end.</h1>
-          <p class="lead">quarkos is a lean, hardened sway desktop on Fedora bootc. The whole system, from kernel arguments to terminal colours, is built from one repository into one image.</p>
+          <h1>A custom Fedora rebuild that focuses on being lean.</h1>
+          <p class="lead">quarkos is a lean, hardened and opinionated rebuild of Fedora that uses the sway window manager. It is built for my needs, so every choice is made, written down in one repository and built into one image.</p>
           <p class="cta">
             <a class="btn primary" href="/start/what-is-quarkos/">Read the docs</a>
             <a class="btn" href="/security/overview/">See the hardening</a>
@@ -70,9 +67,25 @@ const swatches = ['canvas', 'window', 'raised', 'selection', 'text', 'text-muted
 
       <section class="section" aria-labelledby="f">
         <h2 id="f">What it is</h2>
-        <div class="grid">
-          {features.map((f) => (<article class="card"><h3>{f.title}</h3><p>{f.body}</p></article>))}
-        </div>
+        <ol class="feat">
+          {features.map((f, i) => (
+            <li>
+              <span class="num">{String(i + 1).padStart(2, '0')}</span>
+              <h3>{f.title}</h3>
+              <svg class="fi" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={f.icon} />
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section class="section" aria-labelledby="c">
+        <h2 id="c">One control center</h2>
+        <p class="sub"><code>quarkos-control</code> is a terminal program for everything a computer needs to look at and change. The dashboard shows CPU, memory, disk, network, firewall, updates, security, SELinux, logs and backups on one screen. Open a tile to change Wi-Fi, Bluetooth, sound, displays, power or the firewall, and press <kbd>:</kbd> to jump to any section.</p>
+        <figure class="shot">
+          <img class="on-dark" src="/shots/control-dark.png" width="1280" height="782" alt="The quarkos-control dashboard in the dark theme: tiles for CPU, memory, disk, power, Wi-Fi, traffic, firewall, updates, security, SELinux, logs, backup and devices" loading="lazy" />
+          <img class="on-light" src="/shots/control-light.png" width="1280" height="782" alt="The quarkos-control dashboard in the light theme" loading="lazy" />
+        </figure>
+        <p><a class="more" href="/use/control/">What each section does</a></p>
       </section>
 
       <section class="section split" aria-labelledby="v">
@@ -93,12 +106,26 @@ const swatches = ['canvas', 'window', 'raised', 'selection', 'text', 'text-muted
         </figure>
       </section>
 
+      <section class="section split rev" aria-labelledby="m">
+        <figure class="shot">
+          <img class="on-dark" src="/shots/motd-dark.png" width="592" height="314" alt="The quarkos status box in the dark theme: disk, trash, bootc, rpm, etc, mise, grype and secrets, each on one line" loading="lazy" />
+          <img class="on-light" src="/shots/motd-light.png" width="592" height="314" alt="The quarkos status box in the light theme" loading="lazy" />
+        </figure>
+        <div>
+          <h2 id="m">A status box in every shell</h2>
+          <p>Every new terminal starts with a short box: free disk, whether a newer image is available, how many tools are outdated, and the number of vulnerability and secret findings. It reads a file that a timer keeps up to date, so it appears instantly.</p>
+          <p>Green means nothing to do. Yellow or red adds the command that fixes it.</p>
+          <p><a class="more" href="/use/updates/#the-status-box">What the rows mean</a></p>
+        </div>
+      </section>
+
       <section class="section" aria-labelledby="d">
-        <h2 id="d">One identity, generated</h2>
-        <p class="sub">The palette lives in one Python file. A generator writes every theme file from it: the greeter, the terminal, the editor, the file chooser and this page. Switch the theme and these swatches change with it.</p>
-        <ul class="swatches" aria-label="Palette">
-          {swatches.map((k) => (<li><span class="chip" style={`background: var(--q-${k})`}></span><span class="nm">{k}</span></li>))}
-        </ul>
+        <h2 id="d">A small desktop</h2>
+        <p class="sub">The desktop is sway with a bar, notifications and kitty terminals, with no launcher and no panels to configure. Every colour comes from the one palette that also colours this page, in a dark and a light theme.</p>
+        <figure class="shot">
+          <img class="on-dark" src="/shots/desktop-dark.png" width="1280" height="800" alt="The quarkos desktop in the dark theme: two tiled terminals, a bar with the workspace and the clock, and a notification" loading="lazy" />
+          <img class="on-light" src="/shots/desktop-light.png" width="1280" height="800" alt="The quarkos desktop in the light theme" loading="lazy" />
+        </figure>
         <p><a class="more" href="/design/palette/">The palette and the contrast rule</a></p>
       </section>
 

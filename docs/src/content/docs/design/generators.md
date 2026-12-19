@@ -18,6 +18,7 @@ The design system is code in `design/`. Nothing in it runs inside the image: the
 | `gen-gtk.py` | writes the GTK3 themes `quarkos-dark` and `quarkos-light` |
 | `gen-sway.py` | writes the colours of sway, waybar, mako, the lock screen, the greeter and sofka |
 | `gen-brave.py` | builds the two Brave theme extensions and the policies that install them |
+| `gen-cli-shots.py` | takes the terminal pictures of the landing page (the status box and the `quarkos-control` dashboard) from the programs' own output, in both themes; it is run by hand and needs a headless Chrome and the terminal font, see the top of the file |
 | the Plymouth theme | not generated: `quarkos.script` is written by hand in `system_files/usr/share/plymouth/themes/quarkos`, and its pictures are drawn from the dark tokens by `build_files/render-plymouth.py` at image build time |
 
 ## Regenerate
