@@ -13,7 +13,7 @@ The list of what is accepted is `ci/policy/grype.yaml`. A test (`tests/test_know
 - **Not accepted** findings stay in the Security tab. Most of them need no decision: they clear when the next release of a program, or the next rebuild of the image, brings the fix. They are listed in the last section with what they wait for.
 - A finding is a statement that a vulnerable *version* is present. It is not a statement that the machine can be attacked. For the Go programs, grype matches by module and does not look at what the program calls, so a finding can be about code that is not in the program at all.
 
-State of this page: the last scan of an image is the one of `20261218.0` on 2026-12-19, which left 142 findings that are not accepted. Since then restic comes from its developer (0.20.0) and yq is no longer in the image. A scan of the restic 0.20.0 release file finds 7 where the Fedora package had 32, so the next scan of an image should leave about 105. The table below is that of the last scan of an image, with restic added; the numbers are replaced after the next one.
+State of this page: the image built from commit `7fd0944` (2026-12-19, a build that was not released), with restic 0.20.0 from its developer and no yq. The scan found 104 findings that are not accepted.
 
 ## Accepted
 
@@ -34,9 +34,10 @@ NetBird is the vendor's own package and 0.85.2 is its newest release (2026-12-17
 | Findings | Program | Why it is not a problem |
 |---|---|---|
 | `GHSA-4hq8-gpf5-8p68` | podman 6.2.1 (Fedora) | Its Go programs record a pre-release of 6.0.0 as their own version, so grype thinks they are older than the 6.0.0 that has the fix. The package is 6.2.1 |
-| `GO-2026-5932` | NetBird, betterleaks | The advisory is about the deprecated `x/crypto/openpgp` package. Neither program imports it (checked with the build tags of the release, and there is no trace of it in the binary) |
+| `GO-2026-5932` | NetBird, betterleaks, restic | The advisory is about the deprecated `x/crypto/openpgp` package. None of the programs imports it (checked with the build tags of the release, and there is no trace of it in the binary) |
 | `GO-2026-6860`, `GO-2026-6866` | NetBird | They are about `x/net/html`, which NetBird does not import |
-| `GO-2026-7052` | grype, betterleaks, NetBird | It is about `ReverseProxy`, which none of the three contains |
+| `GO-2026-7052` | grype, betterleaks, NetBird, restic | It is about `ReverseProxy`, which none of the four contains |
+| `GO-2026-7077` | restic | It is about the `RequestServer` of pkg/sftp. restic uses pkg/sftp only as a client, to reach an SFTP server, and the binary has no trace of the server code |
 
 ### age 1.4.0
 
@@ -65,7 +66,7 @@ These stay in the Security tab.
 
 | Program | Findings | Where from | What it waits for |
 |---|---|---|---|
-| restic 0.20.0 | 7 (scan of the release file) | Go 1.27.4 and x/net 0.62.0 | a restic release built with Go 1.27.5 or later and x/net 0.64.0 |
+| restic 0.20.0 | 6 | Go 1.27.4 and x/net 0.62.0 | a restic release built with Go 1.27.5 or later and x/net 0.64.0 |
 | age 1.4.0 (3 programs) | 22 each | Go 1.27.0, x/crypto 0.55.0 | an age release built with Go 1.27.5 or later |
 | podman, skopeo (Fedora) | 10 and 9 | x/net 0.60.0 and 0.61.0, built in November | the next Fedora build |
 | kitten (Fedora) | 3 | built in September | the next Fedora build |
