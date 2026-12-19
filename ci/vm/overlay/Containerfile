@@ -1,0 +1,11 @@
+# The image under test, plus the way in for the test harness and nothing else: a root shell on the
+# serial port. The image has no sshd and no test account, and bootc labels these files for SELinux
+# when it deploys them, which a file written on a disk from outside could not get.
+# The login says @@VMTEST-UP@@ when it starts: the harness types nothing on the serial port before
+# that, because the firmware and GRUB read keys from it too.
+ARG BASE
+FROM ${BASE}
+COPY vmtest-kargs.toml /usr/lib/bootc/kargs.d/99-vmtest.toml
+COPY serial-autologin.conf /usr/lib/systemd/system/serial-getty@.service.d/50-vmtest.conf
+RUN mkdir -p /usr/lib/systemd/system/getty.target.wants \
+    && ln -s ../serial-getty@.service /usr/lib/systemd/system/getty.target.wants/serial-getty@ttyS0.service

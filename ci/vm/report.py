@@ -1,0 +1,157 @@
+"""The numbers and the page: what the guest printed (ci/vm/guest-collect.sh) as metrics.json, a verdict
+and the report that goes on the run page. Plain functions, tested in tests/test_vm_lib.py."""
+import re
+
+import vmlib
+
+SCHEMA = 1
+
+# What is known and meant. Narrow on purpose: a unit or an error that is not here is reported.
+EXPECTED_UNITS = {"twingate.service": "idles until `twingate setup`: it exits, and systemd restarts it every 30 s (twingate.service.d)"}
+EXPECTED_ERRORS = [r"virt/tdx: TDX not supported by the host platform",
+                   r"twingate\.service - Twingate Remote Access Client"]
+
+
+def _int(text, default=0):
+    m = re.search(r"-?\d+", text or "")
+    return int(m.group()) if m else default
+
+
+def _kv(text, key):
+    m = re.search(rf"^{re.escape(key)}[:=]\s*(.+)$", text or "", re.M)
+    return m.group(1).strip() if m else None
+
+
+def build_metrics(image, sections, boot, idle_memory=None):
+    """the machine as numbers. `boot` holds the times the harness measured itself; `sections` is what the guest printed"""
+    s = sections
+    free = re.search(r"^Mem:\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)", s.get("memory", ""), re.M)
+    mem = {"total_mb": int(free.group(1)), "used_mb": int(free.group(2)), "available_mb": int(free.group(6))} if free else {}
+    idle = re.search(r"^Mem:\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)", idle_memory or "", re.M)
+    if idle:
+        mem["idle_used_mb"], mem["idle_available_mb"] = int(idle.group(2)), int(idle.group(6))
+    failed = [ln.split()[0] for ln in s.get("units", "").splitlines() if ln.strip() and not ln.startswith(("enabled-unit-files", "running-services"))]
+    sb = [int(x) for x in re.findall(r"\b\d+\b", s.get("secureboot", "").splitlines()[0])] if s.get("secureboot") else []
+    greeter = s.get("greeter", "")
+    lockdown = re.search(r"\[(\w+)\]", s.get("secureboot", ""))
+    enter_us = _int(_kv(greeter, "ActiveEnterTimestampMonotonic") or "0")
+    ports = [ln for ln in s.get("ports", "").splitlines() if ln.strip()]
+    suid = [ln.strip() for ln in s.get("suid", "").splitlines() if ln.strip()]
+    kernel = s.get("kernel", "").splitlines()
+    metrics = {
+        "schema": SCHEMA,
+        "image": image,
+        "kernel": kernel[0] if kernel else "",
+        "boot": dict(boot, **{"greetd_active_s": enter_us / 1e6 if enter_us else None}),
+        "analyze": vmlib.parse_analyze_time(s.get("analyze-time", "")),
+        "greetd": {"state": _kv(greeter, "ActiveState"), "substate": _kv(greeter, "SubState")},
+        "packages": {"rpm_count": _int(_kv(s.get("packages", ""), "rpm-count"))},
+        "units": {"failed": failed, "failed_count": len(failed),
+                  "not_clean": [ln.split()[0] for ln in s.get("units-not-clean", "").splitlines() if ln.strip()],
+                  "enabled_unit_files": _int(_kv(s.get("units", ""), "enabled-unit-files")),
+                  "running_services": _int(_kv(s.get("units", ""), "running-services"))},
+        "memory": mem,
+        "processes": _int(_kv(s.get("cpu", ""), "processes")),
+        "open_files": _int((_kv(s.get("cpu", ""), "open-files") or "0").split()[0]),
+        "disk": {"usr_kb": _int(_kv(s.get("disk", ""), "usr-size-kb"))},
+        "ports": {"listening": len(ports)},
+        "suid": {"count": len(suid), "files": suid},
+        "modules": {"loaded": _int(_kv(s.get("modules", ""), "loaded-modules"))},
+        "selinux": {"mode": (s.get("selinux", "").splitlines() or [""])[0], "avc_denials": _int("\n".join(s.get("selinux", "").splitlines()[1:])),
+                    "enforced_denials": len(re.findall(r"permissive=0", s.get("selinux-denials", ""))),
+                    "permissive_denials": len(re.findall(r"permissive=1", s.get("selinux-denials", "")))},
+        "secureboot": {"enabled": bool(sb) and sb[-1] == 1, "lockdown": lockdown.group(1) if lockdown else ""},
+        "journal": {"errors": _int(_kv(s.get("journal-errors", ""), "errors-this-boot")), "warnings": _int(_kv(s.get("journal-errors", ""), "warnings-this-boot")),
+                    "unexpected_errors": [ln for ln in s.get("journal-errors", "").splitlines()
+                                          if re.match(r"^\w{3} +\d+ [\d:]+ ", ln) and not any(re.search(p, ln) for p in EXPECTED_ERRORS)]},
+        "audit": vmlib.audit_totals(s.get("audit", "")),
+    }
+    return metrics
+
+
+def verdict(metrics):
+    """what stops a release: the failures that are certain. A number that moved is for the person to read, not for a rule"""
+    failures = []
+    boot = metrics["boot"]
+    if not boot.get("shell_ready_s"):
+        failures.append("the machine did not reach a shell on the serial console")
+    if metrics["greetd"]["state"] != "active":
+        failures.append(f"greetd, the login screen, is {metrics['greetd']['state'] or 'not there'}")
+    if boot.get("system_state") not in ("running", "degraded"):
+        failures.append(f"systemd never settled: {boot.get('system_state')!r}")
+    audit = metrics.get("audit")
+    if audit is None:
+        failures.append("quarkos-audit did not report a result")
+    elif audit["fail"]:
+        failures.append(f"quarkos-audit: {audit['fail']} FAIL")
+    return failures
+
+
+def anomalies(metrics):
+    """things to look at that do not stop anything yet"""
+    out = []
+    if metrics["units"]["failed_count"]:
+        out.append("failed units: " + ", ".join(metrics["units"]["failed"]))
+    sel = metrics["selinux"]
+    if sel["enforced_denials"] or (sel["avc_denials"] and not sel["permissive_denials"]):
+        out.append(f"{sel['enforced_denials'] or sel['avc_denials']} SELinux denials this boot that were enforced")
+    if sel["permissive_denials"]:
+        out.append(f"{sel['permissive_denials']} SELinux denials of permissive domains (logged and allowed)")
+    if metrics["selinux"]["mode"] and metrics["selinux"]["mode"] != "Enforcing":
+        out.append(f"SELinux is {metrics['selinux']['mode']}")
+    if not metrics["secureboot"]["enabled"]:
+        out.append("Secure Boot is not on")
+    if metrics["boot"].get("system_state") == "degraded":
+        out.append("systemd says degraded")
+    if metrics["boot"].get("greeter_visible_s") is None:
+        out.append("no frame of the screen settled into the login screen")
+    for unit in metrics["units"]["not_clean"]:
+        if unit not in EXPECTED_UNITS:
+            out.append(f"{unit} is not cleanly running or stopped")
+    for line in metrics["journal"]["unexpected_errors"]:
+        out.append("journal error: " + re.sub(r"^\w{3} +\d+ [\d:]+ \S+ ", "", line)[:160])
+    return out
+
+
+def _f(value, unit="s"):
+    return "n/a" if value is None else f"{value:.1f} {unit}"
+
+
+def render_report(metrics, failures, notes, files, details=None):
+    boot, an, mem = metrics["boot"], metrics["analyze"], metrics["memory"]
+    verdict_line = "**PASS**" if not failures else "**FAIL**: " + "; ".join(failures)
+    lines = [f"## Virtual machine test of {metrics['image']}", "", verdict_line, "",
+             "Phase 1: the image installed to an unencrypted disk by `bootc install`, booted with Secure Boot on, a test overlay for the serial console (see build/testing).", "",
+             "### Boot", "", "| step | time |", "|---|---|",
+             f"| start of the machine to the login on the serial console (the operating system is up) | {_f(boot.get('getty_up_s'))} |",
+             f"| start of the machine to a shell on the serial console | {_f(boot.get('shell_ready_s'))} |",
+             f"| start of the machine to the login screen on screen (frames) | {_f(boot.get('greeter_visible_s'))} |",
+             f"| kernel start to greetd active (guest clock) | {_f(boot.get('greetd_active_s'))} |",
+             f"| start of the machine to systemd settled ({boot.get('system_state')}) | {_f(boot.get('system_running_s'))} |",
+             f"| poweroff command to the machine gone | {_f(boot.get('shutdown_s'))} |", "",
+             f"`systemd-analyze`: kernel {_f(an.get('kernel'))}, initrd {_f(an.get('initrd'))}, userspace {_f(an.get('userspace'))}, total {_f(an.get('total'))}", "",
+             "### The machine", "", "| what | value |", "|---|---|",
+             f"| kernel | {metrics['kernel']} |",
+             f"| packages (rpm) | {metrics['packages']['rpm_count']} |",
+             f"| memory used after boot / after {boot.get('idle_s', 60)} s idle | {mem.get('used_mb', '?')} MB / {mem.get('idle_used_mb', '?')} MB (of {mem.get('total_mb', '?')} MB) |",
+             f"| processes / open files | {metrics['processes']} / {metrics['open_files']} |",
+             f"| size of /usr | {metrics['disk']['usr_kb'] / 1024:.0f} MB |",
+             f"| listening sockets | {metrics['ports']['listening']} |",
+             f"| setuid files | {metrics['suid']['count']} |",
+             f"| enabled unit files / running services / failed | {metrics['units']['enabled_unit_files']} / {metrics['units']['running_services']} / {metrics['units']['failed_count']} |",
+             f"| loaded kernel modules | {metrics['modules']['loaded']} |",
+             f"| SELinux | {metrics['selinux']['mode']}, {metrics['selinux']['enforced_denials']} enforced and {metrics['selinux']['permissive_denials']} permissive denials |",
+             f"| Secure Boot / kernel lockdown | {'on' if metrics['secureboot']['enabled'] else 'OFF'} / {metrics['secureboot']['lockdown'] or '?'} |",
+             f"| journal errors / warnings this boot | {metrics['journal']['errors']} / {metrics['journal']['warnings']} |",
+             f"| quarkos-audit | {('%(ok)d OK, %(fail)d FAIL, %(skip)d SKIP' % metrics['audit']) if metrics['audit'] else 'no result'} |", ""]
+    if notes:
+        lines += ["### To look at", ""] + [f"- {n}" for n in notes] + [""]
+    known = [f"`{u}`: {why}" for u, why in EXPECTED_UNITS.items() if u in metrics["units"]["not_clean"]]
+    if known:
+        lines += ["### Known and meant", ""] + [f"- {k}" for k in known] + [""]
+    for title, body in (details or {}).items():
+        if body.strip():
+            lines += [f"<details><summary>{title}</summary>", "", "```", body.strip()[:4000], "```", "", "</details>", ""]
+    lines += ["### Files", "", ", ".join(f"`{f}`" for f in files), "",
+              "The times come from a virtual machine on a shared runner: compare them with the same numbers of the previous release, not with a real computer.", ""]
+    return "\n".join(lines)
