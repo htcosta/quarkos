@@ -33,7 +33,10 @@ resolvectl query --no-pager example.com 2>&1 | head -6
 echo "-- which servers have been used, and how"
 resolvectl show-server-state --no-pager 2>&1 | head -50
 echo "-- what NetworkManager gave the connection"
-nmcli -t -f connection.dns-over-tls,ipv4.ignore-auto-dns,ipv4.dns-priority,ipv4.dns-default-route connection show --active 2>&1 | head -12
+nmcli -t -f NAME connection show --active 2> /dev/null | while read -r name; do
+  echo "connection: $name"
+  nmcli -t -f connection.dns-over-tls,ipv4.ignore-auto-dns,ipv4.dns-priority connection show "$name" 2>&1 | head -6
+done
 section journal-warnings
 journalctl -b -p warning..warning --no-pager --quiet | cut -c1-220 | tail -40
 section greeter
