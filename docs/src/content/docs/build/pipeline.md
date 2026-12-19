@@ -119,9 +119,11 @@ A machine that skips step 3 and updates straight to an image signed with the new
 
 ## Rules for main
 
-The ruleset `protect-main` forbids deleting `main` and rewriting its history. It does not require the checks of the pipeline, so a red commit can reach `main` and fail there, as `sast` did on 2026-12-19. A rule that requires checks was tried on 2026-12-20 and did not work for this repository: it accepted the checks of a push and refused those of a run that was started by hand, so no commit could be pushed to `main` at all. It needs pull requests, which are switched off in the repository settings.
+Changes reach `main` through a pull request. The ruleset `protect-main` requires one, requires `lint`, `secrets`, `sast`, `test-go`, `test-scripts`, `docs`, `tools`, `build` and `review` (the dependency review) to pass on it, forbids deleting `main` and rewriting its history, and has no bypass: the owner is bound as well. A pull request is merged by rebase or by merge commit, so the commits stay as they were written. Dependabot's pull requests go through the same rules.
 
-To check a change before it lands, push it to a branch and start the pipeline there: `gh workflow run pipeline.yml --ref BRANCH`, or Actions, pipeline, Run workflow. A push to another branch than `main` runs nothing by itself.
+The pipeline on a pull request does not run `audit`, `scan` and `posture`, which need a pushed image; they run on `main` after the merge. `deps` runs on the pull request but is not required, and `scan` is not either: they turn red when a vulnerability is published for something already in the repository or in Fedora, and `main` would then refuse every pull request, the fix included, until someone else's package is updated.
+
+A direct push to `main` is refused, even of a commit whose checks passed on another branch. This was tried on 2026-12-20: GitHub counts the checks of a push and of a pull request for such a rule, and not those of a run started by hand.
 
 ## Tools and containers
 
