@@ -231,7 +231,8 @@ section "VPN clients and the 1Password CLI"
 for f in usr/bin/netbird usr/bin/op usr/sbin/twingated usr/bin/twingate usr/bin/quarkos-vpn \
   usr/lib/systemd/system/netbird.service usr/lib/systemd/system/twingate.service \
   usr/lib/systemd/system/twingate.service.d/10-quarkos.conf etc/twingate/config.json \
-  usr/share/quarkos/rpm-keys/netbird.asc usr/share/quarkos/rpm-keys/1password.asc; do
+  usr/share/quarkos/rpm-keys/netbird.asc usr/share/quarkos/rpm-keys/1password.asc \
+  usr/share/quarkos/rpm-keys/brave.asc usr/share/quarkos/rpm-keys/mise.asc; do
   [ -e "$ROOT/$f" ] && ok "/$f" || fail "missing /$f"
 done
 # the three come from their vendors' repositories, without their install scripts: 1Password's makes

@@ -38,7 +38,7 @@ The quick stages run at once, and `build` waits for all of them and for `tools`,
 | `sast` | xgrep's built-in rules, no account and no upload | a finding of level error. A false positive gets an inline `# nosemgrep: <rule>` on its line, with the reason in a comment above it: xgrep ignores the marker when text follows the rule name |
 | `deps` | osv-scanner on `control/go.mod`, `installer/go.mod` and `docs/pnpm-lock.yaml`, govulncheck (only vulnerabilities whose function is called), and the SBOM and licences of the source (reported) | CVSS 7 or more; a reachable Go vulnerability |
 | `test-go` | `go vet` and `go test` in `control/` and `installer/` | a failure |
-| `test-scripts` | `tests/test_scripts.sh`, `tests/test_vpn.py`, `tests/test_fetch_tools.py` | a failure |
+| `test-scripts` | `tests/test_scripts.sh`, `tests/test_vpn.py`, `tests/test_fetch_tools.py`, `tests/test_vendor_repos.py` | a failure |
 | `docs` | every internal link and anchor of the documentation resolves (`tests/test_docs_links.py`; the site build does not check links), the page of accepted scan findings names the findings of `ci/policy/grype.yaml` (`tests/test_known_findings.py`), then `design/gen-theme.py` and the site build | a broken link; a difference between the page and `grype.yaml`; a failure |
 | `tools` | fetches and verifies the newest release of each command-line tool ([Command-line tools](/build/tools/)) and writes `tools-out/` | a failed check |
 | `build` | buildah builds the image with `--no-cache` and the version as a build argument. The build runs `quarkos-audit --static` and `bootc container lint`. The base image's digest and the commit go into the image labels. On a push the candidate is pushed as `sha-<commit>` | the build or its audit |

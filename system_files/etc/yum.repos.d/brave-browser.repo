@@ -1,6 +1,12 @@
+# Brave's own repository: the packages are signed (the index is not). The key is the file in
+# /usr/share/quarkos/rpm-keys, committed on 2026-12-19 as Brave serves it. It holds Brave's three
+# release keys: DBF1A116C220B8C7164F98230686B78420038257, 47D32A74E9A9E013A4B4926C68D513D36A73CD96
+# and B2A3DCA350E67256740DF904DE4EC67BE4B0DCA0. Brave publishes no fingerprints that could be
+# checked against (the keys are also on keys.openpgp.org), so the file was reviewed once. A key
+# that Brave adds or changes makes the build fail instead of being trusted silently.
 [brave-browser]
 name=Brave Browser
 enabled=1
 gpgcheck=1
-gpgkey=https://brave-browser-rpm-release.s3.brave.com/brave-core.asc
+gpgkey=file:///usr/share/quarkos/rpm-keys/brave.asc
 baseurl=https://brave-browser-rpm-release.s3.brave.com/$basearch
