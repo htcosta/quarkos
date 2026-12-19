@@ -7,6 +7,7 @@ node_modules/
 docs/dist/
 docs/.astro/
 cosign.password
+tools-in/
 *.token
 design/brave/*.pem
 control/quarkos-control

@@ -4,9 +4,11 @@
 #   ci/run.sh scan IMAGE-REFERENCE     (registry:ghcr.io/..@sha256:..., oci-archive:file.tar,
 #     docker-archive:file.tar, ...)
 # What fails: a Critical vulnerability with a fix anywhere in the image, and a High one with a fix
-# in a Fedora (rpm) package. What does not: a vulnerability with no fix, and the findings listed
-# (with the reason) in ci/policy/grype.yaml.
-# tools: syft grype github:anchore/grant jq
+# in a Fedora (rpm) package, and an accepted Go finding in a program that comes from its developer
+# whose vulnerable function govulncheck finds in that very binary (ci/policy/grype-evidence.py).
+# What does not fail: a vulnerability with no fix, and the findings listed (with the reason) in
+# ci/policy/grype.yaml.
+# tools: syft grype github:anchore/grant go:golang.org/x/vuln/cmd/govulncheck go jq
 # apk: python-3.14
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
@@ -28,6 +30,22 @@ gate sbom sbom
 gate grype-scan vulns
 gate grype-critical-with-fix grype "sbom:$SBOM" -c ci/policy/grype.yaml --only-fixed --fail-on critical -o table -q
 gate grype-rules python3 ci/policy/grype-gate.py "$CI_OUT/grype.json" system_files/usr/lib/modprobe.d/quarkos-blacklist.conf
+# The accepted Go findings of the programs that come from their developers, against govulncheck on
+# those very binaries: the tree that the tools stage made, which the pipeline hands over as
+# tools-in/tools-out.tar. Without it on a developer's machine the check says so and passes; on
+# GitHub a missing file fails it.
+evidence() {
+  local tarball="${TOOLS_TAR:-tools-in/tools-out.tar}" dir
+  if [ ! -f "$tarball" ]; then
+    echo "no $tarball: the accepted Go findings are not checked against the binaries"
+    if on_github; then return 1; fi
+    return 0
+  fi
+  dir="$(mktemp -d)"
+  tar -C "$dir" -xf "$tarball"
+  python3 ci/policy/grype-evidence.py ci/policy/grype.yaml "$dir"
+}
+gate grype-evidence evidence
 # the list of packages with a licence the default policy denies is long: it goes to
 # ci-out/grant-image.txt, the log gets the end of it
 licences() { grant check "$CI_OUT/image.cdx.json" > "$CI_OUT/grant-image.txt" 2>&1 || true; tail -n 12 "$CI_OUT/grant-image.txt"; }
