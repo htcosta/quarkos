@@ -61,6 +61,7 @@ def build_metrics(image, sections, boot, idle_memory=None):
                     "enforced_denials": len(re.findall(r"permissive=0", s.get("selinux-denials", ""))),
                     "permissive_denials": len(re.findall(r"permissive=1", s.get("selinux-denials", "")))},
         "secureboot": {"enabled": bool(sb) and sb[-1] == 1, "lockdown": lockdown.group(1) if lockdown else ""},
+        "dns": {"answered_by_a_link": bool(re.search(r"-- link: ", s.get("dns", "")))},
         "journal": {"errors": _int(_kv(s.get("journal-errors", ""), "errors-this-boot")), "warnings": _int(_kv(s.get("journal-errors", ""), "warnings-this-boot")),
                     "unexpected_errors": [ln for ln in s.get("journal-errors", "").splitlines()
                                           if re.match(r"^\w{3} +\d+ [\d:]+ ", ln) and not any(re.search(p, ln) for p in EXPECTED_ERRORS)]},
@@ -79,6 +80,9 @@ def verdict(metrics):
         failures.append(f"greetd, the login screen, is {metrics['greetd']['state'] or 'not there'}")
     if boot.get("system_state") not in ("running", "degraded"):
         failures.append(f"systemd never settled: {boot.get('system_state')!r}")
+    if metrics["dns"]["answered_by_a_link"]:
+        failures.append("a lookup of a name that no network claims was answered by a network's DNS server, "
+                        "not by the DoT servers")
     audit = metrics.get("audit")
     if audit is None:
         failures.append("quarkos-audit did not report a result")
