@@ -57,6 +57,8 @@ The Security tab receives every finding of the image scan, and the gate stops on
 
 `ci/policy/grype.yaml` lists the findings the gate accepts. Each entry names the package and the location it applies to, gives the reason and the way out, and has a review date. After every scan the `grype-stale-rules` report lists the entries that matched nothing in the image, because the package was updated or the finding is gone. It is a report and never a failure: delete the entries it names.
 
+The scan leaves out `/sysroot`, the ostree object store of the image. Fedora's base layers are an ostree repository: each file is an object there and its name under `/usr` is a hard link to it, so a program that is installed is found at two paths. A package that the build removes loses its name under `/usr` but not its object, so the scan also finds the programs of packages that are not installed (nano, vim, sudo, toolbox, libpcap and others). Everything that is installed is scanned under `/usr`; the status box leaves `/sysroot` out of its own scan for the same reason.
+
 ## Names and versions
 
 quarkos is a rolling release: there is no release number to move between, only newer builds. The Fedora release the packages come from is not part of the name or the version.
