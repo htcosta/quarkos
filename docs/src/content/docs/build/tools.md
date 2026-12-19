@@ -57,9 +57,11 @@ The repository files are in `system_files/etc/yum.repos.d`.
 |---|---|---|
 | `netbird` | NetBird's | the signature of the index and of the package, with NetBird's key |
 | `1password-cli` (`op`) | 1Password's | the same, with 1Password's key |
+| `brave-origin` | Brave's | the signature of the package, with Brave's three release keys (the index is not signed) |
+| `mise` | mise's | the signature of the package, with mise's key |
 | `twingate-latest` | Twingate's | nothing is signed: the hashes in the index, and HTTPS to Twingate. This is the weakest check of the list |
 
-The two signing keys are files of the image (`/usr/share/quarkos/rpm-keys`), committed with these fingerprints (NetBird `AA9C09AA9DEA2F58112B40DFDFFEAB2FD267A61F`, 1Password `3FEF9748469ADBE15DA7CA80AC2D62742012EA22`). The repository files name those files, so a key that a vendor changes makes the build fail instead of being trusted silently.
+The signing keys are files of the image (`/usr/share/quarkos/rpm-keys`), each committed with its fingerprints written in the repository file that names it: NetBird `AA9C09AA9DEA2F58112B40DFDFFEAB2FD267A61F`, 1Password `3FEF9748469ADBE15DA7CA80AC2D62742012EA22`, mise `24853EC9F655CE80B48E6C3A8B81C9D17413A06D` (the one that mise documents), and Brave's three release keys `DBF1A116C220B8C7164F98230686B78420038257`, `47D32A74E9A9E013A4B4926C68D513D36A73CD96` and `B2A3DCA350E67256740DF904DE4EC67BE4B0DCA0`. Brave publishes no fingerprints to check against, so its file was reviewed once, as Brave served it on 2026-12-19. The repository files name those files, so a key that a vendor changes makes the build fail instead of being trusted silently. `tests/test_vendor_repos.py` keeps this true: every repository checks signatures with a key that is a file of the image, the fingerprints in each repository file are the keys of its file, and Twingate's is the one named exception.
 
 The packages are installed without their install scripts:
 
