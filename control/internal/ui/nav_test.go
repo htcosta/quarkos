@@ -244,6 +244,20 @@ func TestDashboardColumnsFollowTheWidthAndTilesGrowWithTheHeight(t *testing.T) {
 	}
 }
 
+// The tiles share the whole width, whatever the remainder of the division by the number of columns:
+// every line of the dashboard body is as wide as the window, so the last tile ends where the
+// Devices strip does.
+func TestDashboardTilesUseTheFullWidth(t *testing.T) {
+	for _, w := range []int{81, 100, 123, 153, 154, 155, 193, 196} {
+		for _, l := range strings.Split(sized("", w, 40).secs[0].t.View(w, 34), "\n") {
+			if got := lipgloss.Width(l); got != w {
+				t.Errorf("width %d: a line is %d cells wide: %q", w, got, l)
+				break
+			}
+		}
+	}
+}
+
 // Even smaller: the page scrolls and the focused tile stays in view.
 func TestDashboardScrollsWhenEvenCompactTilesDoNotFit(t *testing.T) {
 	a := sized("", 100, 14)

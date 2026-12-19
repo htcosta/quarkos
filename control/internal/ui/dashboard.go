@@ -666,7 +666,15 @@ func (t *dashboard) View(w, h int) string {
 	cols, th, compact := t.layout(w, h)
 	t.cols = cols
 	gap := 1
-	tw := (w - gap*(cols-1)) / cols
+	// the tiles share the whole width: the cells left over from the division go to the first
+	// columns, one each, so the last tile ends where the Devices strip and the key line end
+	space := w - gap*(cols-1)
+	twOf := func(c int) int {
+		if c < space%cols {
+			return space/cols + 1
+		}
+		return space / cols
+	}
 	rowsN := (len(dashTiles) + cols - 1) / cols
 	showDevices := rowsN*th+3 <= h
 	visible := rowsN // how many rows of tiles the window shows
@@ -687,7 +695,7 @@ func (t *dashboard) View(w, h int) string {
 	for r := first; r < rowsN && r < first+visible; r++ {
 		var blocks []string
 		for c := 0; c < cols && r*cols+c < len(dashTiles); c++ {
-			i := r*cols + c
+			i, tw := r*cols+c, twOf(c)
 			title, note, lines := t.tile(i, tw)
 			if compact {
 				lines = []string{t.compactLine(i, tw)}
