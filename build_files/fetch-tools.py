@@ -6,6 +6,7 @@
 Each tool is described in build_files/tools/<name>.toml: the project, the release file to take, how it is verified, and what to install.
 The newest release of each project is taken (GitHub's "latest": no pre-release). Nothing is trusted that cannot be checked:
   sigstore        the release's checksum list is signed (cosign, keyless): the signature must verify AND come from the project's own release workflow
+  pgp             the release's checksum list (or the file itself) has a detached PGP signature: it must verify with the project's key, which is kept in build_files/tools/keys, and the key's fingerprint must be the one written in the manifest
   checksums       the release publishes a checksum list (or one .sha256 file per release file); the download must match it
   github-digest   the project publishes nothing: the download must match the SHA-256 that GitHub recorded when the file was uploaded
 For the last two, the GitHub digest is also compared when GitHub has one. A failed check stops everything: no partial result is used.
@@ -32,6 +33,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 OIDC_GITHUB = "https://token.actions.githubusercontent.com"
 UA = "quarkos-build"
+KEYS = os.path.join(HERE, "tools", "keys")
 TIMEOUT = 60
 
 
@@ -117,10 +119,60 @@ def check_digest(data, asset, digests):
     return True
 
 
+def pgp_verify(name, target, sig, keyfile, fingerprint, work):
+    """True when `sig` is a good signature of `target` made by the key with this fingerprint (the primary key; a subkey may have signed). Only the key in `keyfile` is trusted."""
+    fingerprint = re.sub(r"\s", "", fingerprint).upper()
+    if not re.fullmatch("[0-9A-F]{40}", fingerprint):
+        die(f"{name}: the fingerprint in the manifest is not 40 hex digits")
+    home = os.path.join(work, "gnupg")
+    os.makedirs(home, mode=0o700, exist_ok=True)
+    for fn, blob in (("target", target), ("sig", sig)):
+        with open(os.path.join(work, fn), "wb") as fh:
+            fh.write(blob)
+    gpg = ["gpg", "--homedir", home, "--batch", "--no-tty", "--no-autostart"]
+    try:
+        r = subprocess.run(gpg + ["--import", keyfile], capture_output=True, check=False, timeout=60)
+        if r.returncode != 0:
+            die(f"{name}: gpg could not read the key {os.path.basename(keyfile)}: " + r.stderr.decode(errors="replace")[-300:])
+        r = subprocess.run(gpg + ["--status-fd", "1", "--verify", os.path.join(work, "sig"), os.path.join(work, "target")],
+                           capture_output=True, check=False, timeout=60)
+    except FileNotFoundError:
+        die(f"{name}: gpg is not installed, so the PGP signature cannot be checked")
+    status = [ln.split() for ln in r.stdout.decode(errors="replace").splitlines() if ln.startswith("[GNUPG:] ")]
+    bad = [ln[1] for ln in status if len(ln) > 1 and ln[1] in ("BADSIG", "EXPKEYSIG", "EXPSIG", "REVKEYSIG", "ERRSIG", "NO_PUBKEY")]
+    good = any(ln[1] == "GOODSIG" for ln in status if len(ln) > 1)
+    valid = [ln for ln in status if len(ln) > 11 and ln[1] == "VALIDSIG"]
+    if r.returncode != 0 or bad or not good or not valid:
+        die(f"{name}: the PGP signature does not verify with the project's key ({', '.join(bad) or 'no good signature'})")
+    if valid[0][11].upper() != fingerprint:
+        die(f"{name}: the PGP signature was made by key {valid[0][11]}, the manifest pins {fingerprint}")
+    return True
+
+
 def verify(t, base, tag, version, asset, data, work, digests):
     """returns a sentence for the lock file naming what was checked"""
     method = t["check"]
-    fmt = lambda s: s.format(version=version, tag=tag)
+    fmt = lambda s: s.format(version=version, tag=tag, asset=asset)
+    if method == "pgp":
+        # the signature covers the checksum list when the manifest names one, else the file itself
+        sig_name = fmt(t["signature"])
+        sig = fetch(base + sig_name)
+        keyfile = os.path.join(KEYS, t["key"])
+        if "checksums" in t:
+            sums_name = fmt(t["checksums"])
+            sums = fetch(base + sums_name)
+            pgp_verify(t["name"], sums, sig, keyfile, t["fingerprint"], work)
+            want = parse_sums(sums.decode(), asset)
+            if not want:
+                die(f"{t['name']}: {asset} is not in the signed checksum list {sums_name}")
+            if sha256(data) != want:
+                die(f"{t['name']}: {asset} has SHA-256 {sha256(data)}, the signed list says {want}")
+            what = f"PGP-signed checksum list ({sums_name}, signature {sig_name})"
+        else:
+            pgp_verify(t["name"], data, sig, keyfile, t["fingerprint"], work)
+            what = f"PGP signature of the file itself ({sig_name})"
+        extra = "; GitHub's recorded SHA-256 matches too" if check_digest(data, asset, digests) else ""
+        return f"{what}, key {re.sub(chr(32), '', t['fingerprint']).upper()}{extra}"
     if method == "sigstore":
         sums_name, bundle_name = fmt(t["checksums"]), fmt(t["bundle"])
         sums, bundle = fetch(base + sums_name), fetch(base + bundle_name)

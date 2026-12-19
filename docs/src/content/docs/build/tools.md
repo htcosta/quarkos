@@ -22,10 +22,12 @@ Each tool has a description file, `build_files/tools/<name>.toml`: the project, 
 | grype | vulnerability scanner of the status box | a sigstore signature of the release's checksum list, from grype's own release workflow |
 | betterleaks | secrets scanner of the status box | the same, from betterleaks' own release workflow |
 | starship | prompt | the project's `.sha256` file, and GitHub's recorded SHA-256 |
-| restic | backups | the project's `SHA256SUMS` list (it carries a PGP signature that is not checked), and GitHub's recorded SHA-256 |
+| restic | backups | a PGP signature of the release's `SHA256SUMS` list, made by the project's release key (pinned by its fingerprint, which restic's documentation states), and GitHub's recorded SHA-256 |
 | age | encryption | GitHub's recorded SHA-256 only: the project publishes nothing else |
 
 "GitHub's recorded SHA-256" is the `sha256:...` that GitHub stores and shows next to every release file. It catches a file changed after it was uploaded. It cannot catch a compromised release, which only a signature from the project can. For age nothing better exists. age publishes a transparency-log proof that is not checked.
+
+The checks a description file can name, strongest first: `sigstore` (the release's checksum list is signed by the project's own release workflow), `pgp` (a detached PGP signature of the checksum list, or of the file; needs `gpg` in the stage), `checksums` or `sha256-file` (a list or a `.sha256` file of the same release, not signed) and `github-digest` (GitHub's record only). For `pgp` the description names the signature file, the key file in `build_files/tools/keys/` and the fingerprint of the key. Both must match: the signature has to verify with that key and the key must be the one pinned, so replacing the key file alone is not enough. Take the fingerprint from the project's own documentation, not from the key file.
 
 ### How it works
 

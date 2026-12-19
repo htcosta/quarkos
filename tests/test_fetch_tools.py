@@ -4,6 +4,8 @@ import hashlib
 import importlib.util
 import io
 import os
+import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -73,6 +75,103 @@ class Refusals(unittest.TestCase):
             ft.one({"a/LICENSE": (b"", 0), "b/LICENSE": (b"", 0)}, "*/LICENSE", "t")
 
 
+@unittest.skipUnless(shutil.which("gpg"), "gpg is not installed")
+class Pgp(unittest.TestCase):
+    """the pgp check, with throw-away keys: a good signature, and every way it must be refused"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp()
+        cls.home = os.path.join(cls.tmp, "home")
+        os.makedirs(cls.home, mode=0o700)
+        cls.keys = {}
+        for who in ("project", "stranger"):
+            subprocess.run(["gpg", "--homedir", cls.home, "--batch", "--no-tty", "--passphrase", "", "--quick-generate-key", f"{who} <{who}@example.org>", "ed25519", "sign", "never"],
+                           check=True, capture_output=True)
+            out = subprocess.run(["gpg", "--homedir", cls.home, "--with-colons", "--fingerprint", f"{who}@example.org"], check=True, capture_output=True, text=True).stdout
+            fpr = next(ln.split(":")[9] for ln in out.splitlines() if ln.startswith("fpr:"))
+            asc = subprocess.run(["gpg", "--homedir", cls.home, "--armor", "--export", fpr], check=True, capture_output=True).stdout
+            cls.keys[who] = (fpr, asc)
+        cls.old_keys = ft.KEYS
+        ft.KEYS = os.path.join(cls.tmp, "keys")
+        os.makedirs(ft.KEYS)
+        for who, (_, asc) in cls.keys.items():
+            with open(os.path.join(ft.KEYS, who + ".asc"), "wb") as fh:
+                fh.write(asc)
+
+    @classmethod
+    def tearDownClass(cls):
+        ft.KEYS = cls.old_keys
+        subprocess.run(["gpgconf", "--homedir", cls.home, "--kill", "gpg-agent"], check=False, capture_output=True)
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def sign(self, who, data):
+        path = os.path.join(self.tmp, "payload")
+        with open(path, "wb") as fh:
+            fh.write(data)
+        return subprocess.run(["gpg", "--homedir", self.home, "--batch", "--no-tty", "--armor", "--detach-sign", "--local-user", self.keys[who][0], "--output", "-", path],
+                              check=True, capture_output=True).stdout
+
+    def run_check(self, files, tool, data=b"payload"):
+        ft.fetch = lambda url, binary=True: files[url.rsplit("/", 1)[-1]]
+        with tempfile.TemporaryDirectory() as work:
+            return ft.verify(tool, "b/", "v1", "1", "t.tgz", data, work, {})
+
+    def tool(self, who="project", **kw):
+        t = {"name": "t", "check": "pgp", "checksums": "SUMS", "signature": "SUMS.asc", "key": who + ".asc", "fingerprint": self.keys[who][0]}
+        t.update(kw)
+        return t
+
+    def test_a_good_signature_of_the_checksum_list_is_accepted(self):
+        sums = f"{sha(b'payload')}  t.tgz\n".encode()
+        how = self.run_check({"SUMS": sums, "SUMS.asc": self.sign("project", sums)}, self.tool())
+        self.assertIn(self.keys["project"][0], how)
+
+    def test_the_fingerprint_may_be_written_in_groups(self):
+        sums = f"{sha(b'payload')}  t.tgz\n".encode()
+        fpr = self.keys["project"][0]
+        spaced = " ".join(fpr[i:i + 4] for i in range(0, 40, 4))
+        self.run_check({"SUMS": sums, "SUMS.asc": self.sign("project", sums)}, self.tool(fingerprint=spaced.lower()))
+
+    def test_a_changed_checksum_list_is_refused(self):
+        sums = f"{sha(b'payload')}  t.tgz\n".encode()
+        with self.assertRaises(SystemExit):
+            self.run_check({"SUMS": sums + b"x", "SUMS.asc": self.sign("project", sums)}, self.tool())
+
+    def test_a_signature_of_another_key_is_refused(self):
+        sums = f"{sha(b'payload')}  t.tgz\n".encode()
+        with self.assertRaises(SystemExit):
+            self.run_check({"SUMS": sums, "SUMS.asc": self.sign("stranger", sums)}, self.tool())
+
+    def test_a_good_signature_from_a_key_other_than_the_pinned_one_is_refused(self):
+        # the key file holds the stranger's key and the stranger signed: the signature is good,
+        # but it is not the pinned fingerprint
+        sums = f"{sha(b'payload')}  t.tgz\n".encode()
+        with self.assertRaises(SystemExit):
+            self.run_check({"SUMS": sums, "SUMS.asc": self.sign("stranger", sums)}, self.tool("stranger", fingerprint=self.keys["project"][0]))
+
+    def test_a_download_that_is_not_in_the_signed_list_is_refused(self):
+        sums = f"{sha(b'payload')}  t.tgz\n".encode()
+        with self.assertRaises(SystemExit):
+            self.run_check({"SUMS": sums, "SUMS.asc": self.sign("project", sums)}, self.tool(), data=b"tampered")
+
+    def test_a_signature_of_the_file_itself(self):
+        t = self.tool(signature="{asset}.asc")
+        del t["checksums"]
+        self.run_check({"t.tgz.asc": self.sign("project", b"payload")}, t)
+        with self.assertRaises(SystemExit):
+            self.run_check({"t.tgz.asc": self.sign("project", b"payload")}, t, data=b"tampered")
+
+    def test_a_missing_or_garbled_signature_is_refused(self):
+        sums = f"{sha(b'payload')}  t.tgz\n".encode()
+        with self.assertRaises(SystemExit):
+            self.run_check({"SUMS": sums, "SUMS.asc": b"not a signature"}, self.tool())
+
+    def test_a_bad_fingerprint_in_the_manifest_is_refused(self):
+        with self.assertRaises(SystemExit):
+            ft.pgp_verify("t", b"x", b"y", os.path.join(ft.KEYS, "project.asc"), "1234", self.tmp)
+
+
 class Layout(unittest.TestCase):
     def test_install_places_binary_licence_dir_and_link(self):
         arc = tar_gz({"pkg-1/bin/tool": (b"#!tool", 0o755), "pkg-1/LICENSE": (b"MIT", 0o644), "pkg-1/runtime/g/a.so": (b"so", 0o755), "pkg-1/runtime/t.toml": (b"t", 0o644)})
@@ -101,10 +200,15 @@ class Layout(unittest.TestCase):
         tools = ft.load_tools([])
         self.assertEqual(len(tools), 5)
         for t in tools:
-            self.assertIn(t["check"], ("sigstore", "checksums", "sha256-file", "github-digest"), t["name"])
+            self.assertIn(t["check"], ("sigstore", "pgp", "checksums", "sha256-file", "github-digest"), t["name"])
             self.assertTrue(any(i.get("to", "").startswith(("usr/bin/", "usr/lib64/")) for i in t["install"]), t["name"] + " installs no program")
             if t["check"] == "sigstore":
                 self.assertIn("checksums", t)
+            if t["check"] == "pgp":
+                for k in ("signature", "key", "fingerprint"):
+                    self.assertIn(k, t, t["name"])
+                self.assertTrue(os.path.isfile(os.path.join(ft.KEYS, t["key"])), t["name"] + ": key file missing")
+                self.assertRegex(t["fingerprint"].replace(" ", ""), "^[0-9A-F]{40}$")
 
 
 if __name__ == "__main__":
