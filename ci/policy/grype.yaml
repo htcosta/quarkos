@@ -93,6 +93,80 @@ ignore:
   - package:
       location: /sysroot/**
 
+# podman 6.2.1 (Fedora 45's package): its Go programs record their own module version as a
+# pre-release of 6.0.0 (v6.0.0-<date>-<commit>+dirty), so grype thinks they are older than the 6.0.0
+# that fixes GHSA-4hq8-gpf5-8p68. The package is 6.2.1: not vulnerable. A false positive of the
+# version comparison. Review: no later than 2027-01-15.
+  - vulnerability: GHSA-4hq8-gpf5-8p68
+    package:
+      location: /usr/bin/podman
+      name: go.podman.io/podman/v6
+  - vulnerability: GHSA-4hq8-gpf5-8p68
+    package:
+      location: /usr/libexec/podman/quadlet
+      name: go.podman.io/podman/v6
+  - vulnerability: GHSA-4hq8-gpf5-8p68
+    package:
+      location: /usr/libexec/podman/rootlessport
+      name: go.podman.io/podman/v6
+
+# golang.org/x/crypto/openpgp (GO-2026-5932): the package is deprecated and unsafe by design, and
+# the advisory has no fixed release of the module. grype matches it by module, but neither NetBird
+# 0.85.2 nor betterleaks 2.0.3 imports the package (go list -deps with the build tags of the
+# release, and no trace of it in the binary). A false positive for both. Review: no later than
+# 2027-01-15.
+  - vulnerability: GO-2026-5932
+    package:
+      location: /usr/bin/netbird
+      name: golang.org/x/crypto
+      version: v0.57.0
+  - vulnerability: GO-2026-5932
+    package:
+      location: /usr/bin/betterleaks
+      name: golang.org/x/crypto
+      version: v0.58.0
+
+# NetBird 0.85.2: golang.org/x/net/html (GO-2026-6860, GO-2026-6866). The client does not import
+# the package (go list -deps with the build tags of the release) and the binary has no trace of it:
+# grype matches by module, not by package. Review: no later than 2027-01-15.
+  - vulnerability: GO-2026-6860
+    package:
+      location: /usr/bin/netbird
+      name: golang.org/x/net
+      version: v0.60.0   # fixed in 0.62.0
+  - vulnerability: GO-2026-6866
+    package:
+      location: /usr/bin/netbird
+      name: golang.org/x/net
+      version: v0.60.0   # fixed in 0.62.0
+
+# GO-2026-7052, excessive CPU in net/http/httputil ReverseProxy when it forwards many trailers, in
+# grype 0.124.0, betterleaks 2.0.3 and NetBird 0.85.2. None of the three binaries contains
+# ReverseProxy, the code the flaw is in. It is reported for golang.org/x/net and, in NetBird, for
+# the standard library too. The fix is x/net 0.64.0 (Go 1.26.12 for the standard library). Review:
+# the scan lists these lines as stale once the next release of each tool has it, and no later than
+# 2027-01-15.
+  - vulnerability: GO-2026-7052
+    package:
+      location: /usr/bin/grype
+      name: golang.org/x/net
+      version: v0.63.0   # fixed in 0.64.0
+  - vulnerability: GO-2026-7052
+    package:
+      location: /usr/bin/betterleaks
+      name: golang.org/x/net
+      version: v0.62.0   # fixed in 0.64.0
+  - vulnerability: GO-2026-7052
+    package:
+      location: /usr/bin/netbird
+      name: golang.org/x/net
+      version: v0.60.0   # fixed in 0.64.0
+  - vulnerability: GO-2026-7052
+    package:
+      location: /usr/bin/netbird
+      name: stdlib
+      version: go1.26.10   # fixed in go 1.26.12
+
 # The kernel, matched as a file. grype reads the version of vmlinuz (7.3.9) and compares it with the
 # version ranges that the NVD gives for the upstream Linux kernel.
 # 61 of the 67 matches have a range with NO upper bound (the NVD lists "all versions"), the rest
