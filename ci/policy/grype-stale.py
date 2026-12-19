@@ -16,13 +16,14 @@ for m in json.load(open(report)).get("ignoredMatches") or []:
         used.add((r.get("vulnerability", ""), p.get("location", ""), p.get("name", ""), p.get("version", ""), p.get("type", "")))
 
 # the file is one flat list of {vulnerability, package: {location, name, version, type}}, written by
-# hand: no YAML library needed
+# hand: no YAML library needed. A rule that starts with "package:" has no vulnerability (it ignores
+# everything at a place, like /sysroot/**).
 rules, cur = [], None
 for line in open(policy):
     line = re.sub(r"\s+#.*$", "", line.rstrip("\n"))
-    m = re.match(r"\s*- vulnerability:\s*(\S+)", line)
+    m = re.match(r"\s*- (?:vulnerability:\s*(\S+)|package:\s*$)", line)
     if m:
-        cur = {"vulnerability": m.group(1)}
+        cur = {"vulnerability": m.group(1) or ""}
         rules.append(cur)
         continue
     m = re.match(r"\s+(location|name|version|type):\s*(\S+)", line)

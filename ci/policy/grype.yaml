@@ -82,17 +82,16 @@ ignore:
       name: stdlib
       version: go1.27.0   # fixed in go 1.27.2
 
-# libpcap: grype compares the installed version without its RPM epoch with a fixed version that has
-# one (Fedora's libpcap has epoch 14), so the installed 1.11.1 looks older than the fixed 14:1.10.7.
-# With the epoch on both it is newer: not vulnerable. A false positive of the version comparison.
-  - vulnerability: CVE-2026-6554
-    package:
-      name: libpcap
-      type: rpm
-  - vulnerability: CVE-2026-0799
-    package:
-      name: libpcap
-      type: rpm
+# The image's ostree object store, /sysroot/ostree/repo/objects. Fedora's base layers are an ostree
+# repository: every file is an object there, and its name under /usr is a hard link to it (the same
+# file, one inode). A program that is in the image is therefore found at two paths and reported
+# twice. A package that the build removes loses its name under /usr in a later layer, but the layer
+# below keeps its object, so the scan also finds programs of packages that are not installed (nano,
+# vim, sudo, toolbox, libpcap and 25 others). Everything that is installed is scanned under /usr,
+# and the status box leaves /sysroot out of its own scan for the same reason. This line is not a
+# finding that waits for a fix: it stays as long as the base image is built this way.
+  - package:
+      location: /sysroot/**
 
 # The kernel, matched as a file. grype reads the version of vmlinuz (7.3.9) and compares it with the
 # version ranges that the NVD gives for the upstream Linux kernel.
