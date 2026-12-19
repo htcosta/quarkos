@@ -3,3 +3,9 @@ minimumReleaseAge: 10080
 onlyBuiltDependencies:
   - esbuild
   - sharp
+# css-what before 8.1.0 has three advisories (a CSS injection and two stack overflows on deeply
+# nested selectors). Only the docs build uses it: astro asks svgo, which asks css-select and
+# css-what 7. Version 8 has the same functions and needs Node 20.19 or newer. Drop this when svgo
+# and css-select ask for css-what 8.1.0 or newer themselves.
+overrides:
+  css-what: 8.1.0
