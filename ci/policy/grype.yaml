@@ -216,6 +216,358 @@ ignore:
       name: stdlib
       version: go1.27.0   # fixed in go 1.27.2
 
+# age 1.4.0, the other findings of the Go standard library and of x/crypto, in age, age-keygen and
+# age-inspect (the same ones for each). age encrypts files and has no network code. The packages
+# that these 18 advisories are about (net/http, crypto/tls, html/template, net/textproto, the
+# openpgp package and the like) are in none of the three programs: a package that is linked in shows
+# up in the function names of the binary, and age's own packages do, these do not, and govulncheck
+# finds no call of them. grype matches the Go version of the compiler. The fix is an age release
+# built with Go 1.27.5 or later and x/crypto 0.56 or later. Review: the scan lists these lines as
+# stale once there is one, ci/policy/grype-evidence.py checks them against the binaries on every
+# scan, and no later than 2027-01-15.
+  - vulnerability: GO-2026-5932
+    package:
+      location: /usr/bin/age
+      name: golang.org/x/crypto
+      version: v0.55.0
+  - vulnerability: GO-2026-5932
+    package:
+      location: /usr/bin/age-keygen
+      name: golang.org/x/crypto
+      version: v0.55.0
+  - vulnerability: GO-2026-5932
+    package:
+      location: /usr/bin/age-inspect
+      name: golang.org/x/crypto
+      version: v0.55.0
+  - vulnerability: GO-2026-6599
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6599
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6599
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6600
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6600
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6600
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6603
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6603
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6603
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6605
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6605
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6605
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6607
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6607
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6607
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6608
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6608
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6608
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6609
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6609
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6609
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6610
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6610
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6610
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6611
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6611
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6611
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6613
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6613
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6613
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6617
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6617
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6617
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.2
+  - vulnerability: GO-2026-6859
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.4
+  - vulnerability: GO-2026-6859
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.4
+  - vulnerability: GO-2026-6859
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.4
+  - vulnerability: GO-2026-7037
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.5
+  - vulnerability: GO-2026-7037
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.5
+  - vulnerability: GO-2026-7037
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.5
+  - vulnerability: GO-2026-7039
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.5
+  - vulnerability: GO-2026-7039
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.5
+  - vulnerability: GO-2026-7039
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.5
+  - vulnerability: GO-2026-7049
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.5
+  - vulnerability: GO-2026-7049
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.5
+  - vulnerability: GO-2026-7049
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.5
+  - vulnerability: GO-2026-7051
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.5
+  - vulnerability: GO-2026-7051
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.5
+  - vulnerability: GO-2026-7051
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.5
+  - vulnerability: GO-2026-7052
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.5
+  - vulnerability: GO-2026-7052
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.5
+  - vulnerability: GO-2026-7052
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.5
+
+# GO-2026-6354 and GO-2026-6355 (x/crypto/ssh) and GO-2026-6809 (crypto/x509) in the same three
+# programs. age links these two packages to read SSH keys and certificates, but the functions that
+# the advisories are about are not in the programs: the channels of an SSH connection and the
+# verification of a certificate chain (checked against the symbol lists of the advisories). Same
+# review as above.
+  - vulnerability: GO-2026-6354
+    package:
+      location: /usr/bin/age
+      name: golang.org/x/crypto
+      version: v0.55.0   # fixed in 0.56.0
+  - vulnerability: GO-2026-6354
+    package:
+      location: /usr/bin/age-keygen
+      name: golang.org/x/crypto
+      version: v0.55.0   # fixed in 0.56.0
+  - vulnerability: GO-2026-6354
+    package:
+      location: /usr/bin/age-inspect
+      name: golang.org/x/crypto
+      version: v0.55.0   # fixed in 0.56.0
+  - vulnerability: GO-2026-6355
+    package:
+      location: /usr/bin/age
+      name: golang.org/x/crypto
+      version: v0.55.0   # fixed in 0.56.0
+  - vulnerability: GO-2026-6355
+    package:
+      location: /usr/bin/age-keygen
+      name: golang.org/x/crypto
+      version: v0.55.0   # fixed in 0.56.0
+  - vulnerability: GO-2026-6355
+    package:
+      location: /usr/bin/age-inspect
+      name: golang.org/x/crypto
+      version: v0.55.0   # fixed in 0.56.0
+  - vulnerability: GO-2026-6809
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.3
+  - vulnerability: GO-2026-6809
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.3
+  - vulnerability: GO-2026-6809
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.3
+
+# GO-2026-7038 (decoding in encoding/json). age and age-keygen do not link encoding/json. age-
+# inspect does, to print its result with --json, and govulncheck sees that call. The advisory is
+# about decoding a malicious input, and age-inspect only encodes: it reads no JSON. Reviewed, so the
+# marker on the line tells ci/policy/grype-evidence.py not to fail on the call. Same review as
+# above.
+  - vulnerability: GO-2026-7038
+    package:
+      location: /usr/bin/age
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.5
+  - vulnerability: GO-2026-7038
+    package:
+      location: /usr/bin/age-keygen
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.5
+  - vulnerability: GO-2026-7038   # reviewed: the tool only encodes JSON
+    package:
+      location: /usr/bin/age-inspect
+      name: stdlib
+      version: go1.27.0   # fixed in go 1.27.5
+
 # The image's ostree object store, /sysroot/ostree/repo/objects. Fedora's base layers are an ostree
 # repository: every file is an object there, and its name under /usr is a hard link to it (the same
 # file, one inode). A program that is in the image is therefore found at two paths and reported

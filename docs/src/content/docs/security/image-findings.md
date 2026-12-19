@@ -13,7 +13,7 @@ The list of what is accepted is `ci/policy/grype.yaml`. A test (`tests/test_know
 - **Not accepted** findings stay in the Security tab. Most of them need no decision: they clear when the next release of a program, or the next rebuild of the image, brings the fix. They are listed in the last section with what they wait for.
 - A finding is a statement that a vulnerable *version* is present. It is not a statement that the machine can be attacked. For the Go programs, grype matches by module and does not look at what the program calls, so a finding can be about code that is not in the program at all.
 
-State of this page: the image built from commit `7fd0944` (2026-12-19, a build that was not released), with restic 0.20.0 from its developer and no yq. The scan found 104 findings that are not accepted.
+State of this page: the image built from commit `7fd0944` (2026-12-19, a build that was not released), with restic 0.20.0 from its developer and no yq. Scanned with the rules of this page, that image has 38 findings that are not accepted.
 
 ## Accepted
 
@@ -41,11 +41,16 @@ NetBird is the vendor's own package and 0.85.2 is its newest release (2026-12-17
 
 ### age 1.4.0
 
-| Findings | Where from | Why it is accepted | Ends when |
-|---|---|---|---|
-| `GO-2026-6612`, `GO-2026-6604` (Critical) | Go 1.27.0 standard library, in `age`, `age-keygen` and `age-inspect` | govulncheck on the binaries reports `age` and `age-keygen` as affected by neither, so the vulnerable code is not called | an age release built with Go 1.27.2 or later |
+age encrypts files and has no network code. grype matches the Go version of the compiler (Go 1.27.0) and the version of x/crypto against every advisory, so it reports problems of packages that the programs do not contain. This was checked in the three programs, `age`, `age-keygen` and `age-inspect`: a package that is linked in shows up in the function names of the binary, age's own packages do, and the packages below do not. govulncheck, run on the same binaries, finds no call of them.
 
-The other findings of age are not accepted, see below.
+| Findings | What they are about | Why they are accepted | Ends when |
+|---|---|---|---|
+| `GO-2026-6612`, `GO-2026-6604` (Critical) | Go 1.27.0 standard library | govulncheck on the binaries finds none of them used | an age release built with Go 1.27.2 or later |
+| `GO-2026-5932`, `GO-2026-6599`, `GO-2026-6600`, `GO-2026-6603`, `GO-2026-6605`, `GO-2026-6607`, `GO-2026-6608`, `GO-2026-6609`, `GO-2026-6610`, `GO-2026-6611`, `GO-2026-6613`, `GO-2026-6617`, `GO-2026-6859`, `GO-2026-7037`, `GO-2026-7039`, `GO-2026-7049`, `GO-2026-7051`, `GO-2026-7052` | `net/http`, `crypto/tls`, `html/template`, `net/textproto`, `x/crypto/openpgp` and the like | none of these packages is in the three programs | an age release built with Go 1.27.5 and x/crypto 0.56 or later |
+| `GO-2026-6354`, `GO-2026-6355`, `GO-2026-6809` | the channels of an SSH connection (`x/crypto/ssh`), the verification of a certificate chain (`crypto/x509`) | age links both packages to read SSH keys and certificates, but the functions the advisories are about are not in the programs | the same release |
+| `GO-2026-7038` | decoding in `encoding/json` | age and age-keygen do not link it. age-inspect does, to print `--json`, and govulncheck sees that call. The advisory is about decoding a malicious input and age-inspect only encodes. It is reviewed, and marked as such in `ci/policy/grype.yaml` | the same release |
+
+Every one of these lines is checked again on each scan: `ci/policy/grype-evidence.py` runs govulncheck on the programs that come from their developers and fails the scan when an accepted finding turns out to have a call in the binary, unless the line is marked `# reviewed:` with the reason, as the last one is. A new advisory about a package that age does use is not accepted by any of this line and stays in the Security tab.
 
 ### The ostree object store
 
@@ -67,7 +72,6 @@ These stay in the Security tab.
 | Program | Findings | Where from | What it waits for |
 |---|---|---|---|
 | restic 0.20.0 | 6 | Go 1.27.4 and x/net 0.62.0 | a restic release built with Go 1.27.5 or later and x/net 0.64.0 |
-| age 1.4.0 (3 programs) | 22 each | Go 1.27.0, x/crypto 0.55.0 | an age release built with Go 1.27.5 or later |
 | podman, skopeo (Fedora) | 10 and 9 | x/net 0.60.0 and 0.61.0, built in November | the next Fedora build |
 | kitten (Fedora) | 3 | built in September | the next Fedora build |
 | grype, betterleaks | 1 each | x/net 0.63.0 and 0.62.0 (fixed in 0.64.0, a few days old) | their next release; the image takes the newest at every build |
