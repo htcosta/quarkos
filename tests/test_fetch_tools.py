@@ -75,6 +75,67 @@ class Refusals(unittest.TestCase):
             ft.one({"a/LICENSE": (b"", 0), "b/LICENSE": (b"", 0)}, "*/LICENSE", "t")
 
 
+ARMOUR = b"-----BEGIN PGP SIGNATURE-----\n\niQEzBAABCAAdFiEE\n=abcd\n-----END PGP SIGNATURE-----\n"
+
+
+class DetachedSignature(unittest.TestCase):
+    """what may stand in for a signature: only detached ones (these run without gpg, which they must not need)"""
+
+    def test_an_armoured_detached_signature_is_accepted(self):
+        self.assertTrue(ft.detached_signature(ARMOUR))
+        self.assertTrue(ft.detached_signature(b"\n" + ARMOUR.replace(b"\n", b"\r\n")))
+
+    def test_several_detached_signatures_are_accepted(self):
+        self.assertTrue(ft.detached_signature(ARMOUR + ARMOUR))
+
+    def test_a_binary_detached_signature_is_accepted(self):
+        for first in (0x88, 0x89, 0x8A, 0xC2):
+            self.assertTrue(ft.detached_signature(bytes([first, 0x33, 0x04])))
+
+    def test_a_clear_signed_message_is_refused(self):
+        text = b"-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA256\n\nany text\n" + ARMOUR
+        self.assertFalse(ft.detached_signature(text))
+
+    def test_a_signed_or_encrypted_message_is_refused(self):
+        self.assertFalse(ft.detached_signature(b"-----BEGIN PGP MESSAGE-----\n\nowEB\n-----END PGP MESSAGE-----\n"))
+
+    def test_a_key_block_is_refused(self):
+        self.assertFalse(ft.detached_signature(b"-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmQ\n-----END PGP PUBLIC KEY BLOCK-----\n"))
+
+    def test_a_detached_signature_with_a_message_after_it_is_refused(self):
+        self.assertFalse(ft.detached_signature(ARMOUR + b"-----BEGIN PGP MESSAGE-----\n\nowEB\n-----END PGP MESSAGE-----\n"))
+
+    def test_text_before_the_armour_is_refused(self):
+        self.assertFalse(ft.detached_signature(b"see below\n" + ARMOUR))
+
+    def test_a_binary_signed_message_and_garbage_are_refused(self):
+        for blob in (bytes([0xA3, 0x01, 0x01]), bytes([0x90, 0x0D, 0x03]), b"not a signature", b"", b"\x88"):
+            self.assertFalse(ft.detached_signature(blob), blob)
+
+    def test_an_inline_signed_file_is_refused_before_gpg_is_started(self):
+        def no_gpg(*a, **k):
+            raise AssertionError("gpg was started")
+        old, ft.subprocess.run = ft.subprocess.run, no_gpg
+        try:
+            with self.assertRaises(SystemExit):
+                with tempfile.TemporaryDirectory() as work:
+                    ft.pgp_verify("t", b"anything", b"-----BEGIN PGP SIGNED MESSAGE-----\n\nx\n" + ARMOUR, "/nonexistent.asc", "A" * 40, work)
+        finally:
+            ft.subprocess.run = old
+
+    def test_a_key_name_with_a_path_is_refused_before_anything_is_fetched(self):
+        def no_fetch(*a, **k):
+            raise AssertionError("something was downloaded")
+        old, ft.fetch = ft.fetch, no_fetch
+        try:
+            for key in ("../evil.asc", "sub/evil.asc", "/etc/passwd", ".hidden.asc"):
+                with self.assertRaises(SystemExit):
+                    ft.verify({"name": "t", "check": "pgp", "checksums": "SUMS", "signature": "SUMS.asc", "key": key, "fingerprint": "A" * 40},
+                              "b/", "v1", "1", "t.tgz", b"x", "/tmp", {})
+        finally:
+            ft.fetch = old
+
+
 @unittest.skipUnless(shutil.which("gpg"), "gpg is not installed")
 class Pgp(unittest.TestCase):
     """the pgp check, with throw-away keys: a good signature, and every way it must be refused"""
@@ -167,9 +228,21 @@ class Pgp(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.run_check({"SUMS": sums, "SUMS.asc": b"not a signature"}, self.tool())
 
+    def test_a_message_that_the_project_key_signed_does_not_stand_in_for_the_signature(self):
+        # the project's key really signed this text (clear-signed, so not a detached signature):
+        # with gpg --verify SIG FILE alone it would pass, whatever FILE holds
+        text = os.path.join(self.tmp, "message")
+        with open(text, "wb") as fh:
+            fh.write(b"an old announcement\n")
+        message = subprocess.run(["gpg", "--homedir", self.home, "--batch", "--no-tty", "--clearsign", "--local-user", self.keys["project"][0], "--output", "-", text],
+                                 check=True, capture_output=True).stdout
+        sums = f"{sha(b'tampered')}  t.tgz\n".encode()
+        with self.assertRaises(SystemExit):
+            self.run_check({"SUMS": sums, "SUMS.asc": message}, self.tool(), data=b"tampered")
+
     def test_a_bad_fingerprint_in_the_manifest_is_refused(self):
         with self.assertRaises(SystemExit):
-            ft.pgp_verify("t", b"x", b"y", os.path.join(ft.KEYS, "project.asc"), "1234", self.tmp)
+            ft.pgp_verify("t", b"x", ARMOUR, os.path.join(ft.KEYS, "project.asc"), "1234", self.tmp)
 
 
 class Layout(unittest.TestCase):
