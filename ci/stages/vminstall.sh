@@ -5,6 +5,7 @@
 # measured, as in ci/stages/vmtest.sh. Phase 2 of docs build/testing.
 #   IMAGE_REF   the image to test, as a digest reference: ghcr.io/htcosta/quarkos@sha256:...
 #   UNLOCK      how the installed disk unlocks: passphrase (default), tpm, tpm-pin
+#   INTERACTIVE any value: install through the pages of the interface, typed on the keyboard
 #   SESSION     any value: after the boot, log in at the greeter and press the sway config's keys
 #   SECURE_BOOT on (default) or off: a machine without Secure Boot. A TPM way must then be refused
 #   VM_WORK     where the big files go (default /mnt/vmwork, the big volume of a runner)
@@ -20,6 +21,7 @@
 UNLOCK="${UNLOCK:-passphrase}"
 SECURE_BOOT="${SECURE_BOOT:-on}"
 SESSION="${SESSION:-}"
+INTERACTIVE="${INTERACTIVE:-}"
 BIG="${VM_WORK:-/mnt/vmwork}"
 OUT="${VM_OUT:-$PWD/vm-out-install}"
 CODE="${OVMF_CODE:-/usr/share/OVMF/OVMF_CODE_4M.secboot.fd}"
@@ -64,7 +66,7 @@ install() {
   rm -f "$BIG/disk.img"
   truncate -s 40G "$BIG/disk.img"
   python3 ci/vm/run_install.py --iso "$ISO" --disk "$BIG/disk.img" --out "$OUT" --code "$CODE" --vars "$VARS" \
-    --image "$IMAGE_REF" --unlock "$UNLOCK" --secure-boot "$SECURE_BOOT" ${SESSION:+--session} --workdir "$(mktemp -d /tmp/vs.XXXXXX)"
+    --image "$IMAGE_REF" --unlock "$UNLOCK" --secure-boot "$SECURE_BOOT" ${SESSION:+--session} ${INTERACTIVE:+--interactive} --workdir "$(mktemp -d /tmp/vs.XXXXXX)"
 }
 
 gate host host

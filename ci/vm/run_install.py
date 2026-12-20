@@ -23,6 +23,7 @@ import traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run_boot  # noqa: E402
 import vmlib  # noqa: E402
+import walk  # noqa: E402
 
 
 def write(path, text):
@@ -63,20 +64,33 @@ def install(args, out, secrets_):
         vm.qmp.screendump(raw)
         with open(raw, "rb") as fh, open(os.path.join(out, "installer-screen.png"), "wb") as png:
             png.write(vmlib.ppm_to_png(fh.read()))
-        guest.put("/root/answers.toml", answers_file(args.unlock, *secrets_).encode())
-        rc, check = guest.run("quarkos-install check /root/answers.toml", 60)
-        facts["check"] = check
-        if rc != 0:
-            raise RuntimeError("the installer does not accept the answers file: " + check)
-        t = time.monotonic()
-        rc, text = guest.run("quarkos-install --answers /root/answers.toml --yes --log /root/install.log", args.install_timeout)
-        facts["install_s"] = time.monotonic() - t
-        facts["install_rc"] = rc
-        write(os.path.join(out, "install-output.txt"), text + "\n")
-        rc2, log = guest.run("cat /root/install.log", 60)
-        write(os.path.join(out, "install.log"), log + "\n")
-        if rc != 0:
-            raise RuntimeError(f"quarkos-install ended with status {rc}")
+        if args.interactive:
+            # the installer as a person uses it: its pages on the console keyboard, no answers file
+            t = time.monotonic()
+            walked = walk.run(vm, guest, out, "tester", secrets_[2], secrets_[0], timeout=args.install_timeout)
+            facts.update(install_s=time.monotonic() - t, install_rc=0 if walked["ok"] else 1, walk=walked)
+            if not walked["ok"]:
+                raise RuntimeError(walked.get("error", "the walk through the installer failed"))
+            if not walked["recovery_key"]:
+                raise RuntimeError("the page at the end of the install shows no recovery key")
+            facts["recovery_key"] = walked["recovery_key"]
+            rc2, log = guest.run("cat /run/quarkos-install.log", 60)
+            write(os.path.join(out, "install.log"), log + "\n")
+        else:
+            guest.put("/root/answers.toml", answers_file(args.unlock, *secrets_).encode())
+            rc, check = guest.run("quarkos-install check /root/answers.toml", 60)
+            facts["check"] = check
+            if rc != 0:
+                raise RuntimeError("the installer does not accept the answers file: " + check)
+            t = time.monotonic()
+            rc, text = guest.run("quarkos-install --answers /root/answers.toml --yes --log /root/install.log", args.install_timeout)
+            facts["install_s"] = time.monotonic() - t
+            facts["install_rc"] = rc
+            write(os.path.join(out, "install-output.txt"), text + "\n")
+            rc2, log = guest.run("cat /root/install.log", 60)
+            write(os.path.join(out, "install.log"), log + "\n")
+            if rc != 0:
+                raise RuntimeError(f"quarkos-install ended with status {rc}")
         guest.run("sync", 60)
         guest.serial.write("systemctl poweroff\n")
         vm.proc.wait(180)
@@ -104,7 +118,13 @@ def install_section(facts, unlock):
     ok = "ok" if facts["ok"] else "FAILED"
     lines = ["### The install (the installer ISO and `quarkos-install`)", "", f"- unlock way: **{unlock}**; install **{ok}**",
              f"- ISO booted to the login on the serial console: {facts.get('live_up_s', float('nan')):.1f} s",
-             f"- `quarkos-install --answers`: {facts.get('install_s', float('nan')):.0f} s, status {facts.get('install_rc')}", ""]
+             f"- {'`quarkos-install` on the keyboard' if facts.get('walk') else '`quarkos-install --answers`'}: "
+             f"{facts.get('install_s', float('nan')):.0f} s, status {facts.get('install_rc')}", ""]
+    walked = facts.get("walk")
+    if walked:
+        lines += ["The pages, on the keyboard (a screenshot of each is in `installer-pages/`):", "", "| page | seconds from the first page | screen |", "|---|---|---|"]
+        lines += [f"| {p['name']} | {p['at_s']} | `installer-pages/{p['shot']}` |" for p in walked["pages"]]
+        lines += ["", "The disk is then unlocked with the **recovery key** that the last page showed, which proves that the key is real.", ""]
     if facts.get("error"):
         lines += ["```", facts["error"].strip()[-1500:], "```", ""]
     return "\n".join(lines)
@@ -220,6 +240,7 @@ def main(argv):
                     help="off: the machine has no Secure Boot at all (a TPM way is then expected to be refused by the installer)")
     ap.add_argument("--code-nosb", default="/usr/share/OVMF/OVMF_CODE_4M.fd", help="firmware without Secure Boot")
     ap.add_argument("--vars-nosb", default="/usr/share/OVMF/OVMF_VARS_4M.fd")
+    ap.add_argument("--interactive", action="store_true", help="install through the pages of the interface on the keyboard, not an answers file")
     ap.add_argument("--session", action="store_true", help="after the boot, log in at the greeter and press the keys of the sway config")
     ap.add_argument("--memory", type=int, default=6144)
     ap.add_argument("--cpus", type=int, default=4)
@@ -265,7 +286,7 @@ def main(argv):
                             "--image", args.image, "--memory", "6144" if args.session else "4096", "--cpus", "4" if args.session else "2",
                             "--idle", str(args.idle),
                             *(["--session-user", "tester", "--session-password", password] if args.session else []),
-                            "--unlock", args.unlock, "--secret", pin if args.unlock == "tpm-pin" else passphrase,
+                            "--unlock", args.unlock, "--secret", pin if args.unlock == "tpm-pin" else (facts.get("recovery_key") or passphrase),
                             *(["--tpm-socket", args.tpm_socket] if args.tpm_socket else []), "--how", how])
         page = os.path.join(out, "report.md")
         text = open(page, encoding="utf-8").read()

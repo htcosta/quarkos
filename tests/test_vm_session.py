@@ -7,6 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "ci", "vm"))
 import report  # noqa: E402
 import session  # noqa: E402
+import walk  # noqa: E402
 
 CONFIG = os.path.join(HERE, "..", "system_files", "usr", "share", "quarkos", "sway", "config")
 
@@ -106,6 +107,63 @@ class RealConfig(unittest.TestCase):
         for b in self.bindings:
             self.assertNotIn("$", b["command"], b["command"])
             self.assertNotIn("$", b["combo"], b["combo"])
+
+
+STEPS = ("{a} Keyboard\n{b} Disk\n{c} Account\n{d} Encryption\n{e} Computer name\n{f} Time zone\n{g} Network\n"
+         "{h} DNS\n{i} Time\n{j} Summary")
+
+
+def screen(body, done=0):
+    """a page as the console shows it: the list of steps on the left, which names every step, and the page"""
+    marks = {k: "[x]" if i < done else "[ ]" for i, k in enumerate("abcdefghij")}
+    return "quarkos installer   welcome\n" + STEPS.format(**marks).replace("\n", "  |  ") + "\n" + body
+
+
+class Pages(unittest.TestCase):
+    def setUp(self):
+        self.rules = walk.pages("tester", "pw", "pp", "vda")
+
+    def name(self, text):
+        return walk.match(self.rules, text)[0]
+
+    def test_a_page_is_told_by_its_body_and_not_by_the_list_of_steps(self):
+        self.assertEqual(self.name(screen("Welcome to quarkos. This installs quarkos on this computer")), "welcome")
+        self.assertEqual(self.name(screen("step 1 of 10\nKeyboard layout\ntype to filter", 0)), "keyboard")
+        self.assertEqual(self.name(screen("step 3 of 10\nYour account\nUser name", 2)), "account")
+        self.assertEqual(self.name(screen("step 6 of 10\nTime zone\ntype to filter", 5)), "time zone")
+        self.assertEqual(self.name(screen("step 10 of 10\nSummary\nEverything on /dev/vda is erased", 9)), "summary")
+
+    def test_the_welcome_page_is_not_taken_for_a_page_that_it_names(self):
+        # the real page lists what will be asked, and so names the pages
+        welcome = ("Welcome to quarkos. This installs quarkos on this computer.\n"
+                   "You will be asked for: Keyboard layout, Name of the computer, The disk, Time zone, "
+                   "Your account, Network, How the disk unlocks, DNS and time")
+        self.assertEqual(self.name(screen(welcome)), "welcome")
+        self.assertEqual(walk.match(self.rules, screen(welcome))[1], ["enter"])
+
+    def test_the_list_of_steps_alone_is_no_page(self):
+        self.assertIsNone(self.name(screen("")))
+        self.assertIsNone(self.name(screen("installing the system ...", 9)))
+
+    def test_the_encryption_pages_and_the_last_page(self):
+        self.assertEqual(self.name(screen("Unlock the disk with\nPassphrase\nTPM", 3)), "unlock")
+        self.assertEqual(self.name(screen("Disk passphrase\n", 3)), "disk passphrase")
+        self.assertEqual(self.name(screen("Make a recovery key? (y/n)", 3)), "recovery key")
+        self.assertEqual(self.name(screen("quarkos is installed\nrecovery key 6C5V-DKH7-AB2C-D3EF-GH4J-K5MN-P6QR-S7TV", 10)), "done")
+
+    def test_the_account_page_types_the_name_and_the_password_twice(self):
+        keys = walk.match(self.rules, screen("Your account"))[1]
+        self.assertEqual([k for k in keys if isinstance(k, tuple)], [("type", "tester"), ("type", "pw"), ("type", "pw")])
+        self.assertEqual(keys.count("enter"), 3)
+
+    def test_the_recovery_key_is_found_on_the_last_page(self):
+        text = "quarkos is installed\nWrite this down once:\n  6C5V-DKH7-AB2C-D3EF-GH4J-K5MN-P6QR-S7TV\n"
+        self.assertEqual(walk.RECOVERY_KEY.search(text).group(0), "6C5V-DKH7-AB2C-D3EF-GH4J-K5MN-P6QR-S7TV")
+        self.assertIsNone(walk.RECOVERY_KEY.search("quarkos is installed on the disk vda-1234"))
+
+    def test_the_summary_asks_for_the_name_of_the_disk(self):
+        keys = walk.match(self.rules, screen("Summary"))[1]
+        self.assertEqual(keys[0], ("type", "vda"))
 
 
 class SessionReport(unittest.TestCase):
