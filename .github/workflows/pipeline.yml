@@ -353,9 +353,10 @@ jobs:
   # the image installed the way a person installs it (ci/stages/vminstall.sh): an installer ISO is
   # built from the candidate and booted, quarkos-install installs from an answers file, and the
   # installed disk is booted and measured. One run for each way of unlocking the disk, and the ones
-  # without Secure Boot. Like vmtest it runs on the runner's own system. No secret is in it.
+  # without Secure Boot, and one that installs through the pages of the interface. Like vmtest it
+  # runs on the runner's own system. No secret is in it.
   vminstall:
-    name: vminstall (${{ matrix.unlock }}, Secure Boot ${{ matrix.secure_boot }})
+    name: vminstall (${{ matrix.unlock }}, Secure Boot ${{ matrix.secure_boot }}${{ matrix.interactive && ', interface' || '' }})
     needs: [build]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
@@ -371,6 +372,7 @@ jobs:
           - {unlock: tpm-pin, secure_boot: 'on'}
           - {unlock: passphrase, secure_boot: 'off'}
           - {unlock: tpm, secure_boot: 'off'}
+          - {unlock: passphrase, secure_boot: 'on', interactive: '1'}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -389,11 +391,12 @@ jobs:
           UNLOCK: ${{ matrix.unlock }}
           SECURE_BOOT: ${{ matrix.secure_boot }}
           SESSION: ${{ matrix.session }}
+          INTERACTIVE: ${{ matrix.interactive }}
         run: bash ci/stages/vminstall.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:
-          name: vminstall-out-${{ matrix.unlock }}-sb${{ matrix.secure_boot }}
+          name: vminstall-out-${{ matrix.unlock }}-sb${{ matrix.secure_boot }}${{ matrix.interactive && '-interface' || '' }}
           path: vm-out-install/
           if-no-files-found: ignore
           retention-days: 90
