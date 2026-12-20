@@ -29,7 +29,9 @@ The input chain includes every file of that folder. `quarkos-control` (Firewall)
 
 `systemd-resolved` sends every lookup over TLS (port 853) to **Cloudflare's family resolvers** (`1.1.1.3`, `1.0.0.3` and their IPv6 twins), which validate DNSSEC and refuse malware and adult content. If Cloudflare does not answer, it uses **Quad9** (`9.9.9.9`, `149.112.112.112` and their IPv6 twins), which validates DNSSEC and refuses known malware and phishing domains. There is no other fallback, and never plain DNS. The servers come from `/usr/lib/systemd/resolved.conf.d/20-quarkos-dot.conf`.
 
-The default mode is **strict**: if TLS does not work on a network, there is no DNS. NetworkManager passes the setting on to every connection (`connection.dns-over-tls=1`, which is *opportunistic*: 2 would be strict), so the DNS servers that a network hands out (DHCP, a phone hotspot) are used with TLS when they offer it. **Known gap:** that is not yet the whole story. NetworkManager marks the link that carries the default route as a DNS default route too, and the virtual machine test of the pipeline saw a lookup of `example.com` answered by the DHCP server, in plain DNS (resolved logged that the server has no TLS), and not by the servers above. So on a network that offers no TLS, the names you look up can be seen and changed by that network. Traffic to the sites is protected as before. The fix is a design decision that is not made yet, and the test reports the gap on every build.
+The default mode is **strict**: if TLS does not work on a network, there is no DNS. NetworkManager passes the setting on to every connection (`connection.dns-over-tls=1`, which is *opportunistic*: 2 would be strict), for the names that a network's own DNS servers are asked for (below).
+
+**Who answers which name.** The DNS servers that a network hands out (DHCP, a phone hotspot) are asked only for the names that network claims: its search domain and the reverse zones of its addresses. Every other name goes to the DoT servers above. `systemd-resolved` prefers the global route (`Domains=~.`) of the DoT servers over the default route that NetworkManager gives to the link of the default gateway, so a network that offers no TLS does not see the names that you look up. The virtual machine test of every build checks this with fake DNS servers that answer with their own address: a name that nobody claims is answered by the DoT servers even when a network's server is a default route, a name in the domain of a network reaches that network, and a name in the domain of a VPN reaches the VPN ([Testing](/build/testing/)). Do not read the `link:` of `resolvectl query` as the server that answered: it is the interface that the reply arrived on, and the DoT servers are reached through the same one.
 
 ```bash
 quarkos-dns                       # show the mode and the state of resolved
@@ -38,11 +40,21 @@ run0 quarkos-dns opportunistic    # TLS when possible, plain DNS to the same ser
 run0 quarkos-dns strict           # back to the default
 ```
 
-Names inside a private network (a company's internal zone, for instance) need a routing domain on that link, so they go to that network's own DNS and not to the public servers:
+Names inside a private network that the network does not announce as a search domain (a company's internal zone, or a zone of your own router, for instance) need a routing domain on that link, so they go to that network's own DNS and not to the public servers:
 
 ```bash
 nmcli connection modify <name> ipv4.dns-search '~example.internal'
 ```
+
+## VPN clients and DNS
+
+NetBird and Twingate set DNS on their own interface, and not through NetworkManager. `quarkos-dns` lists every link that has DNS servers of its own, the names that each claims, and flags the one that claims every name (the routing domain `~.`).
+
+- **A client that keeps to its own domains** (NetBird without a primary nameserver group) gets those names and nothing else; everything else goes to the DoT servers as before.
+- **A client that claims every name** (`~.` and the default route) takes over **all** lookups, and they do not go over TLS: the virtual machine test confirms that resolved gives it every name. This is the choice of whoever configures the VPN. NetBird does it only when its administrator marks a nameserver group as primary, and it sets `DNSOverTLS=no` on its link; its own source says that the names it does not handle are then forwarded to the DNS servers of the machine's other default-route links, which is the network's server, in plain DNS (`client/internal/dns/systemd_linux.go` in `netbirdio/netbird`).
+- **Twingate** is not open source. Its client talks to `systemd-resolved` over D-Bus (it sets the default route and the DNS servers of its link); which names it claims depends on the resources of its network, and has not been checked on a connected client: it is the open part of [issue 12](https://github.com/htcosta/quarkos/issues/12).
+
+To see it on a machine with a VPN connected: `quarkos-dns`, and `resolvectl query <name>` after `resolvectl flush-caches`.
 
 :::note
 Cloudflare's `1.1.1.3` blocks malware and adult content. The installer and `quarkos-control` also offer Cloudflare without filtering (`1.1.1.1`), Quad9 alone and servers of your own; they write the choice to `/etc/systemd/resolved.conf.d/91-quarkos-servers.conf`. To use Cloudflare's malware-only servers (`1.1.1.2`, `1.0.0.2`), write the same kind of drop-in yourself, with a file name that sorts after `20-quarkos-dot.conf`.
