@@ -13,7 +13,7 @@ There is no list of sections on the screen: the **dashboard is home**. A tile op
 
 **The top line.** Left: where you are. On the dashboard it is the host, the user and the uptime. On a page it is the way here (`Dashboard › Backup › Jobs › Home folder`), followed by what needs looking at in the other sections (`▲ Logs 2 fatal  SELinux 6  Security 1 bad`; the page you are on does not repeat its own count). Right: `● live` and the program name.
 
-**The page** is in square panels with the title in the border. Only the panel that has the focus has an iris border; the others are grey. Colours are the terminal's own palette, so the dark and light theme switch recolours it.
+**The page** is in square panels with the title in the border. Only the panel that has the focus has an accent-coloured border (iris in the iris theme); the others are grey. The text and status colours are the terminal's own palette and the accent comes from the theme in use, so the dark and light switch and `quarkos-theme set` recolour it.
 
 **The key line** has two zones. Left: the keys of this page, most used first; when the window is too narrow the last ones go and `? more` takes their place. Right, the same on every page: `esc dashboard  ? keys  : go to  q quit`.
 

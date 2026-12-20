@@ -42,6 +42,11 @@ theme_dir() {
     return 1
 }
 
+# the folder of the theme in use; iris if the setting names a theme that is gone
+theme_dir_in_use() {
+    theme_dir "$(theme_name)" || theme_dir iris
+}
+
 theme_login_mode() {
     m=$(conf_get login dark)
     case "$m" in dark | light) printf '%s\n' "$m" ;; *) printf 'dark\n' ;; esac
@@ -69,7 +74,7 @@ conf_set() {
 # theme in use (as root). The wallpaper is the one in theme.conf if the theme has it, else the
 # theme's own default (the wallpaper line of its theme.toml), else haze, else the first one.
 link_wallpaper() {
-    dir=$(theme_dir "$(theme_name)") || return 1
+    dir=$(theme_dir_in_use) || return 1
     w=$(theme_wallpaper)
     if [ -z "$w" ] || [ ! -e "$dir/wallpapers/$w-dark.png" ]; then
         w=$(sed -n 's/^wallpaper[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' "$dir/theme.toml" 2> /dev/null | head -n1)

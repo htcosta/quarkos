@@ -59,7 +59,7 @@ _quarkos_theme_dir="$HOME/.config/quarkos/theme"
 # equal to the eza file of any theme and mode is ours, not the user's
 if [ -n "${EZA_COLORS:-}" ]; then
     _quarkos_user_eza=true
-    for _quarkos_f in /usr/share/quarkos/themes/*/*/eza.colors /etc/quarkos/themes/*/*/eza.colors; do
+    for _quarkos_f in /usr/share/quarkos/themes/*/*/eza.colors(N) /etc/quarkos/themes/*/*/eza.colors(N); do
         [ -r "${_quarkos_f}" ] && [ "${EZA_COLORS}" = "$(< "${_quarkos_f}")" ] && _quarkos_user_eza=false
     done
     unset _quarkos_f

@@ -23,8 +23,9 @@ THEME_DIR = os.path.join(HERE, "themes")
 # the colours a theme must give, per mode
 REQUIRED = ("canvas", "window", "raised", "text", "text-muted", "line-strong", "accent-solid", "accent-text",
             "accent-surface", "accent-border")
-# the terminal colours: (lightness to start from, chroma, hue); fit() moves the lightness until the colour
-# clears the floor on every ground it can sit on. Dusty on purpose: the accent is the only loud colour.
+# the terminal colours: (lightness to start from, chroma, hue); fit() moves the lightness until the
+# colour clears the floor on every ground it can sit on. Dusty on purpose: the accent is the only
+# loud colour.
 ANSI = {
     "dark": {
         "norm": {"red": (.72, .07, 25), "orange": (.76, .06, 80), "yellow": (.82, .06, 100), "green": (.76, .06, 150),
@@ -37,8 +38,9 @@ ANSI = {
 }
 # the bright colours are lighter (dark) or darker (light) and a little stronger
 CHROMA = {"dark": 1.0, "light": 1.4}
-# the contrast floor of the terminal colours on every ground: the light ones are held to 5.5:1 on the
-# darkest ground (the selection), about 7:1 on the canvas, so a light terminal reads as well as a dark one
+# the contrast floor of the terminal colours on every ground: the light ones are held to 5.5:1 on
+# the darkest ground (the selection), about 7:1 on the canvas, so a light terminal reads as well as
+# a dark one
 FLOOR = {"dark": {"norm": 4.5, "bright": 4.5}, "light": {"norm": 5.5, "bright": 6.8}}
 SOFT_H = {"success": 150, "warning": 100, "error": 25, "info": 255}
 ACCENT2 = (265, 0.012)   # the second accent: a pale neutral
@@ -101,14 +103,14 @@ def build(spec, mode):
         "accent-solid-hover": mix(fg, solid, 0.14),
         "on-accent": on_accent,
         "accent-surface": s["accent-surface"], "accent-border": s["accent-border"],
-        # the ground of the wallpapers and the colour of the bar buttons: on a dark wallpaper the buttons
-        # are the window colour, on a light one a tan a step darker than the wallpaper
+        # the ground of the wallpapers and the colour of the bar buttons: on a dark wallpaper the
+        # buttons are the window colour, on a light one a tan a step darker than the wallpaper
         "ground": s.get("ground", bg),
     }
     t["button"] = window if dark else mix(fg, t["ground"], 0.12)
-    # the text of an inactive workspace on its button: the muted colour, taken towards the text colour
-    # until it reads at 4.6:1 (the tan of the light bar is darker than any ground the muted colour was
-    # chosen for)
+    # the text of an inactive workspace on its button: the muted colour, taken towards the text
+    # colour until it reads at 4.6:1 (the tan of the light bar is darker than any ground the muted
+    # colour was chosen for)
     t["button-text"] = muted
     for q in range(0, 101, 2):
         t["button-text"] = mix(fg, muted, q / 100)

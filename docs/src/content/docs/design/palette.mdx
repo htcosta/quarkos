@@ -1,11 +1,11 @@
 ---
 title: "Palette"
-description: "The iris palette for dark and light, read live from the design tokens."
+description: "The palette of the iris theme, dark and light, read live from the design tokens, and the accent of the signal theme."
 ---
 
 import Palette from '../../../components/Palette.astro';
 
-These swatches are drawn from the same CSS variables that colour this page: switch the theme (top right) and they change. The hex values come from `design/iris.py`.
+These swatches are drawn from the same CSS variables that colour this page: switch the theme (top right) and they change. This site wears the iris theme, the default theme of the image, and the hex values are the ones the palette engine derives from `design/themes/iris.toml` (`python3 design/palette.py iris` prints them all). A theme gives only the grounds, the text colours and the accent; every other colour below is derived from them and fitted to its contrast floor ([Identity](/design/identity/#the-contrast-rule)).
 
 ## Grounds and text
 
@@ -24,3 +24,16 @@ These swatches are drawn from the same CSS variables that colour this page: swit
 The terminal colours that carry meaning in the editor, the prompt and diffs (the terminal palette also has black, white and a bright variant of each). They differ in hue and chroma so that no two are closer than about 5 in OKLab distance (x100) in either theme, which keeps them apart in running text. The four status colours above are the same fits as green, yellow, red and blue. On the light ground the bright variants are darker and stronger, on the dark ground lighter.
 
 <Palette group="ansi" />
+
+## The signal theme
+
+The second theme of the image, `design/themes/signal.toml`, has the same neutrals as iris and an orange accent instead of iris. Everything derived from the neutrals (the terminal colours, the status colours, the selection) is therefore the same in both. The four accent colours of the theme file are the ones that differ:
+
+| Colour | Iris dark | Iris light | Signal dark | Signal light |
+|---|---|---|---|---|
+| `accent-solid` (fills: the active workspace, the focus border) | `#8E9AFF` | `#483ED5` | `#FB7A39` | `#C44405` |
+| `accent-text` (text on the canvas) | `#ADB8FF` | `#3F3BB6` | `#FE9B66` | `#9E2F00` |
+| `accent-surface` (the quiet ground behind an active item) | `#1A1D34` | `#ECEFFF` | `#331A0E` | `#FFEADF` |
+| `accent-border` | `#333778` | `#C5CEFF` | `#6A351B` | `#FABFA1` |
+
+A theme of your own is a file like these two: see [Your own theme](/use/your-own-theme/).

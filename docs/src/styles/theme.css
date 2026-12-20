@@ -1,5 +1,5 @@
-/* The quarkos design system on Starlight. Every colour is a --q-* token from quarkos-tokens.css (generated from design/earth.py);
-   this file only decides which token plays which Starlight role. Dark is the default, [data-theme='light'] is paper. */
+/* The quarkos design system on Starlight. Every colour is a --q-* token from quarkos-tokens.css (generated from the iris theme, design/themes/iris.toml, by design/gen-theme.py);
+   this file only decides which token plays which Starlight role. Dark is the default, [data-theme='light'] is the cream paper. */
 
 :root {
   --q-font: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;

@@ -38,7 +38,7 @@ The audit is read only. It checks, one line each, that the settings the image pr
 
 ## Choose the look
 
-`Super+Shift+t` flips between dark and light: the terminal, editor, file chooser, bar and notifications follow (the wallpaper is one dark ground behind both themes), and Brave after you type the administrator password. `quarkos-wallpaper list` shows the wallpapers and `quarkos-wallpaper set NAME` chooses one for the desktop, the lock screen and the login screen. See [Look](/use/look/).
+`Super+Shift+t` flips between dark and light: the terminal, editor, file chooser, bar, notifications and the wallpaper follow, and Brave after you type the administrator password. `quarkos-theme list` shows the themes and `quarkos-theme set NAME` chooses one (iris is the default, signal is the other, and you can [write your own](/use/your-own-theme/)). `quarkos-wallpaper list` shows the wallpapers and `quarkos-wallpaper set NAME` chooses one for the desktop, the lock screen and the login screen. See [Look](/use/look/).
 
 ## Read the status box
 

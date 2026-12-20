@@ -17,10 +17,10 @@
 #   quarkos-theme path [NAME]      the folder of a theme
 #
 # A theme is a small file of colours (design/themes/iris.toml is the model: dark and light grounds,
-# text and one accent). The image has two: iris and signal. Everything else (the terminal colours, the
-# selection, the lines, the second accent) is derived from the file and fitted to the contrast the
-# text needs, so a theme that passes `quarkos-theme check` is readable. The Plymouth splash is part of
-# the image (it is in the initramfs) and keeps the look the image was built with.
+# text and one accent). The image has two: iris and signal. Everything else (the terminal colours,
+# the selection, the lines, the second accent) is derived from the file and fitted to the contrast
+# the text needs, so a theme that passes `quarkos-theme check` is readable. The Plymouth splash is
+# part of the image (it is in the initramfs) and keeps the look the image was built with.
 set -euo pipefail
 
 # shellcheck source=/dev/null

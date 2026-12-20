@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "version": "0.0.0",
-  "description": "The quarkos documentation and marketing site (Astro + Starlight). Colours come from design/earth.py through design/gen-theme.py.",
+  "description": "The quarkos documentation and marketing site (Astro + Starlight). Colours come from design/themes/iris.toml through design/palette.py and design/gen-theme.py.",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",

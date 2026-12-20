@@ -263,6 +263,10 @@ if IS_DEFAULT:
     write_docs("public/wordmark-ink.svg", wm("light"))
     write_docs("public/favicon.svg", monogram(v("dark", "accent-solid"), v("dark", "on-accent")))
     write_docs("public/monogram.svg", monogram(v("dark", "accent-solid"), v("dark", "on-accent")))
+    # the picture behind the landing page: the default wallpaper of the theme, in both themes
+    import wallpapers  # noqa: E402
+    for t in ("dark", "light"):
+        write_docs(f"public/wallpaper-{t}.svg", wallpapers.wallpaper("haze", t))
 
     # text console (the fallback under Plymouth). The kernel's text console wears the dark theme,
     # for when Plymouth is not drawing (emergency shell, a failure). `vt.default_{red,grn,blu}` set

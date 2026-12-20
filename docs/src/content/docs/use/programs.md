@@ -12,7 +12,7 @@ The package list is short on purpose: anything not named here is not in the imag
 | Screenshots, clipboard | grim, slurp, wl-clipboard. There is **no clipboard history** on purpose: nothing records what you copy, passwords included |
 | Terminal and shell | [Alacritty](/use/terminal/) (borderless and a little see-through; sway does the tiling, stacking and tabs), zsh, starship, atuin, fzf, ripgrep, fd, jq, btop. A new account has **no bash dot files**: zsh is the shell, and a login bash still gets mise and the eza `ls` from `/etc/profile.d` |
 | Editor, files | Helix, eza (the `ls` of the shell, in the theme colours, no icons), lazygit |
-| Root shell | `run0 -i` (or `sudo -i`, the alias) opens zsh with the same prompt as your account; the user name `root` shows in red. Helix has the quarkos theme for root too (`/root/.config/helix`, copied from `/etc/skel` once) |
+| Root shell | `run0 -i` (or `sudo -i`, the alias) opens zsh with the same prompt as your account; the user name `root` shows in red. Helix gets the same config for root too (`/root/.config/helix`, copied from `/etc/skel` once) |
 | Browser | Brave Origin, confined by [SELinux](/security/selinux/) to `~/downloads` and its own profile. It is the default browser system-wide (`/etc/xdg/mimeapps.list`); its "make me the default browser" prompt is switched off by policy, because that action writes `~/.config/mimeapps.list`, which the confined browser may not do |
 | Network | NetworkManager (with iwd for Wi-Fi), nftables, systemd-resolved (DNS over TLS), chrony (NTS). VPN clients NetBird and Twingate, with a bar entry each (`netbird up`, `twingate setup` to log in) |
 | Hardware | PipeWire and WirePlumber, bluez, bolt, fwupd, brightnessctl; [`quarkos-control`](/use/control/) drives them |

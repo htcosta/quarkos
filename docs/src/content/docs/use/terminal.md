@@ -28,7 +28,7 @@ The keys are Alacritty's own defaults ([Key bindings](/use/keys/#alacritty)).
 
 ## Colours
 
-The colours are not in that file. It imports `~/.config/quarkos/alacritty-theme.toml`, a link that `quarkos-theme-switch` points at the dark or the light file in `/usr/share/quarkos/sway/` ([Look](/use/look/)). Alacritty watches the file, so **Super+Shift+t** changes the colours of every open window at once, with no restart. The files are generated from the palette, like the rest of the desktop ([Generators](/design/generators/)).
+The colours are not in that file. It imports `~/.config/quarkos/alacritty-theme.toml`, a link that `quarkos-theme-switch` points at the `alacritty.toml` of the dark or the light folder of the theme in use (`/usr/share/quarkos/themes/NAME/MODE/`, [Look](/use/look/)). Alacritty watches the file, so **Super+Shift+t** changes the colours of every open window at once, with no restart, and so does `quarkos-theme set`. The files are generated from the theme, like the rest of the desktop ([Generators](/design/generators/)).
 
 ## Clipboard
 

@@ -38,7 +38,7 @@ The settings are read from the files that define them: the kernel arguments from
 | Container image policy | the signature policy for the quarkos image |
 | Fresh install | what a first boot needs: tmpfiles entries, labels and folders that must exist |
 | Installer results | the keyboard layout the installer writes |
-| Initramfs, services, browser, themes, displays | the TPM unlock pieces, the unlock screen, the sandbox scores of the services, the Brave policy files, the theme files and the wallpaper links, and the DDC/CI brightness setup |
+| Initramfs, services, browser, themes, displays | the TPM unlock pieces, the unlock screen, the sandbox scores of the services, the Brave policy files, the theme folders (every theme has its files, its wallpapers and a dark and a light Brave theme) and the wallpaper links, and the DDC/CI brightness setup |
 
 The letters in the section titles (A, B, C, G, H, I, F, J) refer to the entries of the [hardening inventory](/security/hardening/).
 

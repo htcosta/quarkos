@@ -63,7 +63,7 @@ grype_high="$(get grype_high)" grype_critical="$(get grype_critical)" secrets="$
 # overall badge: the worst row
 badge_color="${GREEN}" badge_label=OK
 if [ "${os_update}" = available ] || [ "${os_update}" = staged ] || [ "${mise_outdated}" -gt 0 ] 2> /dev/null \
-    || [ "${grype_high}" -gt 0 ] 2> /dev/null || [ "$(get mise_unlocked)" -gt 0 ] 2> /dev/null || [ "${data[home_themes]:-ok}" = stale ]; then
+    || [ "${grype_high}" -gt 0 ] 2> /dev/null || [ "$(get mise_unlocked)" -gt 0 ] 2> /dev/null; then
     badge_color="${YELLOW}" badge_label=ATTENTION
 fi
 if [ "${grype_critical}" -gt 0 ] 2> /dev/null || [ "${secrets}" -gt 0 ] 2> /dev/null; then
@@ -137,10 +137,6 @@ mise_unlocked="$(get mise_unlocked)"
 if [ "${mise_unlocked}" -gt 0 ] 2> /dev/null; then
     printf " %-8s ${YELLOW}%s tool(s) are not in your mise lock file%s\n" lock "${mise_unlocked}" "${RESET}"
     hint fix: "quarkos-mise lock"
-fi
-if [ "${data[home_themes]:-ok}" = stale ]; then
-    printf " %-8s ${YELLOW}Atuin theme files differ from this image%s\n" home "${RESET}"
-    hint fix: "quarkos-theme-switch --update-themes"
 fi
 
 case "${data[grype_available]:-false}" in

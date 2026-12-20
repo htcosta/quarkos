@@ -90,12 +90,11 @@ The counter lives in `/run`, so a reboot clears it.
 
 Passwords need at least 14 characters, not a dictionary word and not containing the user name. There is no symbol requirement.
 
-## After an update, theme files or the mise lock are behind
+## After an update, the mise lock or the home layout is behind
 
-An image update replaces `/usr` as a whole, but **never rewrites your home folder**: the Helix and Atuin settings, the mise tool list and lock file and the other starting files were copied from `/etc/skel` when the account was made. A home that is several images old can therefore disagree with the new image. The status box of a new shell says so in two lines and names the fix:
+An image update replaces `/usr` as a whole, but **never rewrites your home folder**: the Helix and Atuin settings, the mise tool list and lock file and the other starting files were copied from `/etc/skel` when the account was made. A home that is several images old can therefore disagree with the new image. The colours are not part of this: the themes are links into the image and follow every update by themselves. The status box of a new shell says so in a line or two and names the fix:
 
 ```bash
-quarkos-theme-switch --update-themes   # the Atuin theme files of the image over your copies (--dry-run shows what would change)
 quarkos-mise lock                      # check your tool list against your provenance policy and write the lock file
 quarkos-home status                    # and, if it lists something, quarkos-home apply: the folder layout
 ```

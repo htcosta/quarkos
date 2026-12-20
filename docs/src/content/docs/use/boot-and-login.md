@@ -7,9 +7,9 @@ quarkos boots one way: signed shim and GRUB, the disk unlock, `greetd` with a lo
 
 ## From power on to the passphrase
 
-1. **Firmware and GRUB** show the boot menu, in the Plymouth colours with the wordmark above it and the selected entry as a solid iris bar (the theme is files on `/boot/grub2`: the installer writes them, and `quarkos-grub-theme.service` keeps them the same as the image's at every boot; the font is the one built into GRUB). They start the kernel with the arguments from `/usr/lib/bootc/kargs.d/`: the quiet-boot ones, the [hardening](/security/overview/) ones and the btrfs mount options. Fedora's shim and kernel are signed, so Secure Boot works.
+1. **Firmware and GRUB** show the boot menu: the wordmark above it and the selected entry marked by a 3 px bar of the accent colour at its left. It has the look of the login screen, dark unless you chose `quarkos-theme login light` ([Look](/use/look/#the-look-of-the-login-screen-and-the-boot-menu)). The theme is files on `/boot/grub2`: the installer writes them, and `quarkos-grub-theme.service` copies them again at every boot from the theme and the look in `/etc/quarkos/theme.conf`, so a change of theme reaches the menu. The font is the one built into GRUB. They start the kernel with the arguments from `/usr/lib/bootc/kargs.d/`: the quiet-boot ones, the [hardening](/security/overview/) ones and the btrfs mount options. Fedora's shim and kernel are signed, so Secure Boot works.
 2. **The initramfs** unlocks the disk. It is built with Plymouth and the TPM libraries and token plugin, and without `clevis`, `lvm`, `mdraid` and `dmraid`. The disk is unlocked by the passphrase, by the TPM with a PIN, or by the TPM alone (see [Disk unlock](/security/disk-unlock/)), and never over the network.
-3. **Plymouth** draws the boot splash and the unlock screen: a script theme (`quarkos.script`) with a box in the style of the login screen and a line under it that says "TPM PIN" or "Disk passphrase". It draws on the firmware framebuffer through simpledrm first, so something is on the screen at once, and moves to the real display once the graphics driver loads after the unlock. No graphics driver is in the initramfs, so before the unlock the screen has the mode the firmware picked. If Plymouth cannot draw, the text console takes over in the quarkos colours and a large font, and the passphrase prompt still works.
+3. **Plymouth** draws the boot splash and the unlock screen: a script theme (`quarkos.script`): the wordmark, a hairline with an accent segment sweeping, and, when the disk asks, a question ("TPM PIN" or "Disk passphrase") above a line field with square dots and a caret. Plymouth lives in the initramfs, so it keeps the theme and the look the image was built with (iris, dark) until the image is built again: a theme you choose later changes everything else but not this screen. It draws on the firmware framebuffer through simpledrm first, so something is on the screen at once, and moves to the real display once the graphics driver loads after the unlock. No graphics driver is in the initramfs, so before the unlock the screen has the mode the firmware picked. If Plymouth cannot draw, the text console takes over in the quarkos colours and a large font, and the passphrase prompt still works.
 4. **The root file system** is the bootc deployment: a read-only composefs, with `/etc` and `/var` writable and kept across updates.
 
 ## The keyboard layout
@@ -32,10 +32,10 @@ The command stages a new deployment and takes effect at the next boot. `--append
 
 ## The greeter
 
-greetd starts on the first virtual terminal as the unprivileged `greetd` user and runs `quarkos-greeter` inside **cage**, a Wayland compositor that shows one program and nothing else. The greeter is a small GTK program: a square card with the wordmark, a user name field, a password field, a line kept free for the message, and the time and the date. It is always dark, on the wallpaper chosen with [`quarkos-wallpaper`](/use/look/). It talks to greetd over its socket and, when the login succeeds, asks greetd to start `quarkos-sway-session`.
+greetd starts on the first virtual terminal as the unprivileged `greetd` user and runs `quarkos-greeter` inside **cage**, a Wayland compositor that shows one program and nothing else. The greeter is a small GTK program: one square box with the wordmark, a user name field and a password field (each an underlined line, not a box), a line kept free for the message, and the time and the date. It has the look of the boot menu, dark unless you chose `quarkos-theme login light`, and it shows the wallpaper chosen with [`quarkos-wallpaper`](/use/look/), the dark or the light picture to match. It talks to greetd over its socket and, when the login succeeds, asks greetd to start `quarkos-sway-session`.
 
 - It remembers no user name by default. `remember_user = true` in `/etc/greetd/greeter.conf` fills in the last name (kept in `/var/lib/greetd/last-user`) and puts the cursor in the password field.
-- It is styled by `/etc/greetd/greeter.css` and scales with the panel width, because cage does not scale its clients.
+- It is styled by the `greeter.css` of the theme in use and the login look (`/usr/share/quarkos/themes/NAME/MODE/greeter.css`, chosen by `quarkos-greeter-session` from `/etc/quarkos/theme.conf`), and scales with the panel width, because cage does not scale its clients.
 - Account lockout applies here too: after 10 wrong passwords within 15 minutes the account is locked for 15 minutes (`faillock --user <name>` shows the state).
 
 ## The session
@@ -44,7 +44,7 @@ greetd starts on the first virtual terminal as the unprivileged `greetd` user an
 
 1. exports the Wayland environment (`XDG_SESSION_TYPE=wayland`, `MOZ_ENABLE_WAYLAND`, `QT_QPA_PLATFORM`, `ELECTRON_OZONE_PLATFORM_HINT` and so on) and the keyboard layout;
 2. makes sure `~/.config/sway/config.d/` has a file, because sway counts an include glob with no match as a config error;
-3. runs `quarkos-theme-switch --init`, which points the per-user theme links at the dark or light variant that matches the current colour scheme;
+3. runs `quarkos-theme-switch --init`, which points the per-user theme links at the folder of the theme of the machine and the mode that matches the current colour scheme;
 4. starts sway with `/etc/sway/config`.
 
 sway then starts the `sway-session.target` user target, which brings up the desktop portals (file chooser, screen sharing), then waybar, mako, `quarkos-sway-scale` (the starting scale for the panel) and `quarkos-idle`. Eight seconds later `quarkos-control apply` puts back the power profile and sound devices you chose.

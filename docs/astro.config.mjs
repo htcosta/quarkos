@@ -1,4 +1,4 @@
-// quarkos documentation and marketing site. Colours are not written here: design/gen-theme.py turns design/earth.py into
+// quarkos documentation and marketing site. Colours are not written here: design/gen-theme.py turns design/themes/iris.toml into
 // src/styles/quarkos-tokens.css and tokens.json, and everything below reads those.
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 
 const tokens = JSON.parse(readFileSync(new URL('./src/styles/tokens.json', import.meta.url), 'utf8'));
 
-// Code blocks wear the same colours as the Helix theme (system_files/usr/lib64/helix/runtime/themes, generated from the same
+// Code blocks wear the same colours as the Helix theme (system_files/usr/share/quarkos/themes/iris/*/helix.toml, generated from the same
 // tokens): comments muted and italic, keywords fig, strings sage, numbers and constants ochre, functions slate, types yellow,
 // attributes, directives and escapes cyan, plain variables and operators in the text colour.
 function codeTheme(mode) {
@@ -80,7 +80,7 @@ export default defineConfig({
         ] },
         { label: 'Use', collapsed: true, items: [
           { slug: 'use/boot-and-login' }, { slug: 'use/keys' }, { slug: 'use/terminal' }, { slug: 'use/windows' }, { slug: 'use/programs' }, { slug: 'use/commands' }, { slug: 'use/control' },
-          { slug: 'use/notifications' }, { slug: 'use/look' }, { slug: 'use/files' }, { slug: 'use/updates' }, { slug: 'use/troubleshooting' },
+          { slug: 'use/notifications' }, { slug: 'use/look' }, { slug: 'use/your-own-theme' }, { slug: 'use/files' }, { slug: 'use/updates' }, { slug: 'use/troubleshooting' },
         ] },
         { label: 'Security', collapsed: true, items: [
           { slug: 'security/overview' }, { slug: 'security/disk-unlock' }, { slug: 'security/network' }, { slug: 'security/usbguard' },

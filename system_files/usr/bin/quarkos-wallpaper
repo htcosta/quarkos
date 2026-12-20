@@ -24,7 +24,7 @@ set -eu
 . "${QUARKOS_SHARE:-/usr/share/quarkos}/theme-lib.sh"
 
 names() {
-    dir=$(theme_dir "$(theme_name)") || return 0
+    dir=$(theme_dir_in_use) || return 0
     for f in "$dir"/wallpapers/*-dark.png; do
         [ -e "$f" ] || continue
         n=${f##*/}

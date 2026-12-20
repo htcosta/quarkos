@@ -1,7 +1,8 @@
 #!/bin/sh
 # theme-render DIR [THEMEFILE]: draws the pictures of a theme that are made from its colours: the
-# wallpapers (one PNG for each wallpaper and mode, in DIR/wallpapers) and the wordmark pictures of the
-# login screen and of the boot menu. DIR is the folder of the theme (it must hold the generated files:
+# wallpapers (one PNG for each wallpaper and mode, in DIR/wallpapers) and the wordmark pictures of
+# the login screen and of the boot menu. DIR is the folder of the theme (it must hold the generated
+# files:
 # tokens.json and the dark and light folders). The image build runs it for the themes of the image,
 # and quarkos-theme add for a theme you add (THEMEFILE is the file the theme was made from).
 set -eu
@@ -17,8 +18,8 @@ for svg in "$work"/*.svg; do
     rsvg-convert -w 2880 -h 1800 "$svg" -o "$dir/wallpapers/$(basename "$svg" .svg).png"
 done
 for m in dark light; do
-    # the wordmark of the login screen, and the one of the boot menu (GRUB draws a picture at its own
-    # size, so this one is made 168 px wide: the left = 50%-84 in the theme)
+    # the wordmark of the login screen, and the one of the boot menu (GRUB draws a picture at its
+    # own size, so this one is made 168 px wide: the left = 50%-84 in the theme)
     rsvg-convert -h 96 "$dir/$m/wordmark.svg" -o "$dir/$m/wordmark.png"
     rsvg-convert -w 168 "$dir/$m/wordmark.svg" -o "$dir/$m/grub/wordmark.png"
 done
