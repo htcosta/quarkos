@@ -26,6 +26,14 @@ def _kv(text, key):
     return m.group(1).strip() if m else None
 
 
+def dns_routing(text):
+    """what ci/vm/dns-routing-check.sh printed: who answered each kind of name (global, lan, vpn, notfound, failed)"""
+    got = {}
+    for key, value in re.findall(r"^(\w+)=(.*)$", text, re.M):
+        got[key.removeprefix("dnsrouting_")] = value.strip()
+    return got
+
+
 def build_metrics(image, sections, boot, idle_memory=None, session=None):
     """the machine as numbers. `boot` holds the times the harness measured itself; `sections` is what the guest printed"""
     s = sections
@@ -69,7 +77,7 @@ def build_metrics(image, sections, boot, idle_memory=None, session=None):
         "luks": {"devices": len(re.findall(r"^-- /dev/", s.get("storage", ""), re.M)),
                  "keyslots": len(re.findall(r"^\s+\d+: luks2", s.get("storage", ""), re.M)),
                  "tpm2_token": "systemd-tpm2" in s.get("storage", "")},
-        "dns": {"answered_by_a_link": bool(re.search(r"-- link: ", s.get("dns", "")))},
+        "dns": dns_routing(s.get("dnsrouting", "")),
         "journal": {"errors": _int(_kv(s.get("journal-errors", ""), "errors-this-boot")), "warnings": _int(_kv(s.get("journal-errors", ""), "warnings-this-boot")),
                     "unexpected_errors": [ln for ln in s.get("journal-errors", "").splitlines()
                                           if re.match(r"^\w{3} +\d+ [\d:]+ ", ln) and not any(re.search(p, ln) for p in EXPECTED_ERRORS)]},
@@ -88,6 +96,15 @@ def verdict(metrics):
         failures.append(f"greetd, the login screen, is {metrics['greetd']['state'] or 'not there'}")
     if boot.get("system_state") not in ("running", "degraded"):
         failures.append(f"systemd never settled: {boot.get('system_state')!r}")
+    dns = metrics.get("dns") or {}
+    if dns.get("error"):
+        failures.append("the DNS routing check could not run: " + dns["error"])
+    for key, want, what in (("ordinary_name", "global", "a name that no network claims must be answered by the DoT servers"),
+                            ("network_own_domain", "lan", "a name that a network claims must reach that network's server"),
+                            ("vpn_own_domain", "vpn", "a name in the domain of a VPN must reach the VPN")):
+        got = dns.get(key)
+        if got not in (None, want, "failed"):
+            failures.append(f"DNS routing: {what}, and it was answered by '{got}'")
     for text in (metrics.get("session") or {}).get("failures", []):
         failures.append("session: " + text)
     unlock = boot.get("unlock")
@@ -121,9 +138,11 @@ def anomalies(metrics):
         out.append("systemd says degraded")
     if metrics["boot"].get("greeter_visible_s") is None:
         out.append("no frame of the screen settled into the login screen")
-    if metrics["dns"]["answered_by_a_link"]:
-        out.append("a lookup of a name that no network claims was answered by a network's DNS server "
-                   "(its link is a DNS default route), not by the DoT servers")
+    dns = metrics["dns"]
+    if dns.get("ordinary_name") == "failed":
+        out.append("the DNS routing check could not resolve an ordinary name (are the DoT servers reachable from here?)")
+    if dns.get("vpn_claims_everything") not in (None, "vpn", "failed"):
+        out.append("a VPN link that claims every name did not get them: " + dns["vpn_claims_everything"])
     for unit in metrics["units"]["not_clean"]:
         if unit not in EXPECTED_UNITS:
             out.append(f"{unit} is not cleanly running or stopped")
