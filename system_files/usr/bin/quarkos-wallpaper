@@ -5,19 +5,20 @@
 #   quarkos-wallpaper              the current one and the list (same as: list)
 #   quarkos-wallpaper list         the wallpapers in the image, the current one marked with *
 #   quarkos-wallpaper current      only the name of the current one
-#   quarkos-wallpaper set NAME     use NAME everywhere (asks for the administrator password, run0:
-#     it is one setting for the whole machine)
+#   quarkos-wallpaper set NAME [dark|light]
+#     use NAME everywhere, with its dark picture (the default) or its light one (asks for the
+#     administrator password, run0: it is one setting for the whole machine)
 #
 # Every wallpaper is a pair of pictures in /usr/share/backgrounds/quarkos: NAME-dark.png and
 # NAME-light.png (made from the SVGs in
 # /usr/share/quarkos/wallpapers when the image is built). The choice is two links in
-# /etc/quarkos/background:
-#   dark.png  -> NAME-dark.png     used by sway in the dark theme, by the lock screen in the dark
-#     theme, and ALWAYS by the login screen
-#   light.png -> NAME-light.png    used by sway and the lock screen in the light theme
-# Nothing else names a wallpaper file: sway (sway-colors-*.conf), gtklock (gtklock-*.css) and the
-# greeter (greeter.css) all read those two links, so they cannot drift apart, and the theme switch
-# changes the picture by itself because each theme reads its own link. /etc is kept over image
+# /etc/quarkos/background, and both name the same picture, so the desktop, the lock screen and the
+# login screen show one picture in the dark and in the light theme:
+#   dark.png   used by sway and the lock screen in the dark theme, and ALWAYS by the login screen
+#   light.png  used by sway and the lock screen in the light theme
+# The dark picture is the default, a dark ground that works behind both themes. Nothing else names
+# a wallpaper file: sway (sway-colors-*.conf), gtklock (gtklock-*.css) and the greeter
+# (greeter.css) all read those two links, so they cannot drift apart. /etc is kept over image
 # updates, so the choice stays. The running desktop is told to show the new picture at once; the
 # lock and login screens read it the next time they appear.
 set -eu
@@ -36,10 +37,12 @@ names() {
     done
 }
 
+# the name of the wallpaper the links name (whichever of its two pictures they use)
 current() {
     t=$(readlink "$LINKS/dark.png" 2>/dev/null) || return 1
     t=${t##*/}
-    printf '%s\n' "${t%-dark.png}"
+    t=${t%.png}
+    printf '%s\n' "${t%-dark}" | sed 's/-light$//'
 }
 
 case "${1:-list}" in
@@ -53,12 +56,14 @@ case "${1:-list}" in
         done
         ;;
     set)
-        name=${2:?usage: quarkos-wallpaper set NAME (see: quarkos-wallpaper list)}
+        name=${2:?usage: quarkos-wallpaper set NAME [dark|light] (see: quarkos-wallpaper list)}
+        variant=${3:-dark}
         names | grep -qx -- "$name" || { echo "quarkos-wallpaper: no wallpaper named '$name' (see: quarkos-wallpaper list)" >&2; exit 1; }
+        case "$variant" in dark | light) ;; *) echo "quarkos-wallpaper: the picture is dark or light, not '$variant'" >&2; exit 2 ;; esac
         if [ "$(id -u)" -ne 0 ]; then
-            run0 --background= /usr/bin/quarkos-wallpaper _link "$name"
+            run0 --background= /usr/bin/quarkos-wallpaper _link "$name" "$variant"
         else
-            "$0" _link "$name"
+            "$0" _link "$name" "$variant"
         fi
         # The running desktop: sway only reads the link when it loads its configuration, so tell it
         # to show the new picture.
@@ -71,21 +76,23 @@ case "${1:-list}" in
             esac
             swaymsg output '*' bg "$LINKS/$mode.png" fill > /dev/null 2>&1 || true
         fi
-        echo "wallpaper: $name (desktop and lock screen follow the theme, the login screen is always dark)"
+        echo "wallpaper: $name, $variant picture (desktop, lock screen and login screen, in both themes)"
         ;;
     _link) # the part that needs root, only called by "set"
         [ "$(id -u)" -eq 0 ] || { echo "quarkos-wallpaper: _link is internal" >&2; exit 1; }
         name=${2:?}
+        variant=${3:-dark}
+        case "$variant" in dark | light) ;; *) exit 1 ;; esac
         names | grep -qx -- "$name" || exit 1
         mkdir -p "$LINKS"
-        ln -sfn "$DIR/$name-dark.png" "$LINKS/dark.png"
-        ln -sfn "$DIR/$name-light.png" "$LINKS/light.png"
+        ln -sfn "$DIR/$name-$variant.png" "$LINKS/dark.png"
+        ln -sfn "$DIR/$name-$variant.png" "$LINKS/light.png"
         ;;
     -h | --help | help)
-        sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
         ;;
     *)
-        echo "usage: quarkos-wallpaper [list|current|set NAME]" >&2
+        echo "usage: quarkos-wallpaper [list|current|set NAME [dark|light]]" >&2
         exit 2
         ;;
 esac

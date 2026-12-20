@@ -16,7 +16,7 @@ Documentation: <https://quarkos.org>
   the TPM and a PIN; Secure Boot; SELinux enforcing; an nftables firewall; DNS over TLS; time over
   NTS; USBGuard; setuid removed (one helper excepted); hardened kernel arguments and a module
   blacklist; `run0` instead of sudo.
-- **A small sway desktop.** Wayland only (no Xwayland), waybar, mako, kitty, zsh and Helix, a
+- **A small sway desktop.** Wayland only (no Xwayland), waybar, mako, Alacritty, zsh and Helix, a
   login screen and lock screen of its own, and Brave confined in its own SELinux domain. There is
   no program launcher.
 - **One look.** One palette in code, carried through the boot screen, the login, the desktop, the

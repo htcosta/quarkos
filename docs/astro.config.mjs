@@ -79,7 +79,7 @@ export default defineConfig({
           { slug: 'start/what-is-quarkos' }, { slug: 'start/install' }, { slug: 'start/first-steps' },
         ] },
         { label: 'Use', collapsed: true, items: [
-          { slug: 'use/boot-and-login' }, { slug: 'use/keys' }, { slug: 'use/programs' }, { slug: 'use/commands' }, { slug: 'use/control' },
+          { slug: 'use/boot-and-login' }, { slug: 'use/keys' }, { slug: 'use/terminal' }, { slug: 'use/windows' }, { slug: 'use/programs' }, { slug: 'use/commands' }, { slug: 'use/control' },
           { slug: 'use/notifications' }, { slug: 'use/look' }, { slug: 'use/files' }, { slug: 'use/updates' }, { slug: 'use/troubleshooting' },
         ] },
         { label: 'Security', collapsed: true, items: [

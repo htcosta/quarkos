@@ -41,7 +41,7 @@ The rule: Fedora's package when it is close enough to upstream, the developer's 
 
 - **sway, stock, Wayland only.** Xwayland is disabled and its package removed.
 - **No program launcher.** Super+Return starts Brave, and the keys and the bar cover the programs that are used.
-- **kitty, with no tmux.** kitty has panes and tabs on the Alt keys tmux had, and persistent sessions were not used.
+- **Alacritty, with no tmux and no terminal panes.** The terminal is Alacritty and sway does what tmux did for windows: tiles, stacking and tabs, with names for the workspaces ([Windows and workspaces](/use/windows/)). Persistent sessions were not used. kitty was the terminal for a while, for its own panes and tabs; sway does the same job for every program, not only for terminals.
 - **No clipboard history.** What is copied would be stored on disk, passwords included.
 - **Helix, with no vim or neovim.** The language servers are not in the image: Helix has only the client, and the servers belong to projects.
 - **One browser, confined.** Brave Origin runs in its own SELinux domain with a managed policy. It reads and writes `~/downloads` and cannot read `~/data`, `~/.ssh` or `~/.gnupg`, or write any startup file. Its theme is a managed extension that the theme switch swaps after asking for the administrator password. The `BrowserThemeColor` seed policy was tried and rejected: it gives a salmon frame that stays light in dark mode. See [Browser](/security/browser/).

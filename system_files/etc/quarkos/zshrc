@@ -33,7 +33,7 @@ precmd_functions=(_quarkos_mise_quiet $precmd_functions)
 # git commit, crontab -e, kubectl edit, ... use Helix.
 export EDITOR="hx" VISUAL="hx"
 
-# Ctrl+Left / Ctrl+Right jump a word (zsh binds them to nothing by default; kitty sends these
+# Ctrl+Left / Ctrl+Right jump a word (zsh binds them to nothing by default; Alacritty sends these
 # sequences).
 bindkey '^[[1;5C' forward-word
 bindkey '^[[1;5D' backward-word

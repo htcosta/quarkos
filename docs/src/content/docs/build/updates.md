@@ -9,7 +9,7 @@ An installed system is never reinstalled. It gets every change through `bootc up
 
 | Place | At an update | So |
 |---|---|---|
-| `/usr` | replaced as a whole | programs, units, sysctl, modprobe and udev files, the sway and kitty defaults, the policies of Brave: all arrive |
+| `/usr` | replaced as a whole | programs, units, sysctl, modprobe and udev files, the sway and Alacritty defaults, the policies of Brave: all arrive |
 | Kernel arguments in `usr/lib/bootc/kargs.d` | applied again by bootc: new ones are added, removed ones are dropped | the place for every argument that is the same on all machines |
 | `/etc` | three-way merge: files you did not change follow the image, new files appear, files you changed are kept | a changed file hides the image's newer version; [`quarkos-etc-drift`](/security/etc-drift/) shows which |
 | `/var` and home folders | never touched | state only; nothing that must change belongs here |

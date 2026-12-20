@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # quarkos-theme-switch: flips between dark and light: GNOME's color scheme and the GTK theme
 # (quarkos-dark/-light, what the file chooser and other GTK3 windows use; the wallpaper follows the
-# scheme), and the quarkos themes of kitty, Helix, btop and Atuin.
+# scheme), and the quarkos themes of Alacritty, Helix, btop and Atuin.
 # The OS never writes into a home on its own after the user was created (only on request,
-# --update-themes): the starting configs (kitty colors, Helix, btop, Atuin, mise) come from
+# --update-themes): the starting configs (Helix, btop, Atuin, mise) come from
 # /etc/skel when the account is made, and are the user's from then on. A tool whose config file is
 # not there is simply skipped below.
 #
@@ -15,18 +15,17 @@
 #   quarkos-theme-switch --brave make Brave's theme match the current scheme (asks for the
 #   administrator password; the toggle asks it too)
 #   quarkos-theme-switch --update-themes [--dry-run]
-#                                copy the theme files of the image (kitty, Atuin) from
+#                                copy the theme files of the image (Atuin) from
 #                                /etc/skel over the user's copies, on demand
 #                                (the only time this script writes theme files into a home; nothing
 #                                else is touched, see update_themes)
 #
 # Ported from the dotfiles' scripts/theme-switcher, now switching the quarkos themes that ship in
 # the image:
-# kitty (its dark/light-theme.auto.conf files, copied to ~/.config/kitty from /etc/skel when the
-# user was created, follow the color scheme by themselves, live, in every open window, so a toggle
-# has nothing to do for it), Helix (quarkos-dark / quarkos-light, the theme line of
-# ~/.config/helix/config.toml, reloaded live with SIGUSR1), btop (quarkos-dark / quarkos-light) and
-# Atuin (theme name in config.toml).
+# Alacritty (its colors are the link ~/.config/quarkos/alacritty-theme.toml, which the config of the
+# image imports, see apply_sway: Alacritty reads it again by itself in every open window), Helix
+# (quarkos-dark / quarkos-light, the theme line of ~/.config/helix/config.toml, reloaded live with
+# SIGUSR1), btop (quarkos-dark / quarkos-light) and Atuin (theme name in config.toml).
 # starship and fzf follow through /tmp/theme_switcher.mode.
 #
 # Requires gsettings (the dconf key org.gnome.desktop.interface color-scheme) for the dark/light
@@ -37,12 +36,13 @@
 set -euo pipefail
 
 # Sway variant of the image only: ~/.config/quarkos/<name> ->
-# /usr/share/quarkos/sway/<name>-<mode>.<ext>, then reload.
+# /usr/share/quarkos/sway/<name>-<mode>.<ext>, then reload. The Alacritty colors are one of these
+# links.
 apply_sway() {
   local mode="$1" dir="$HOME/.config/quarkos" pair
   [ -d /usr/share/quarkos/sway ] || return 0
   mkdir -p "$dir"
-  for pair in sway-colors.conf:sway-colors mako.conf:mako gtklock.css:gtklock waybar.css:waybar; do
+  for pair in sway-colors.conf:sway-colors mako.conf:mako gtklock.css:gtklock waybar.css:waybar alacritty-theme.toml:alacritty; do
     local link="${pair%%:*}" base="${pair##*:}"
     local ext="${link##*.}"
     ln -sfn "/usr/share/quarkos/sway/${base}-${mode}.${ext}" "$dir/$link"
@@ -64,7 +64,7 @@ apply_sway() {
 # the other theme into place, and Brave installs that theme within seconds, with no restart.
 # Skipping the password leaves Brave in its other theme; nothing else is affected.
 # From a terminal the password is asked right there; from the Super+Shift+t key there is no
-# terminal, so a small floating kitty window carries the prompt.
+# terminal, so a small floating Alacritty window carries the prompt.
 apply_brave() {
   local mode="$1" want="/usr/share/quarkos/brave/policy-$1.json" cur="/etc/brave/policies/managed/10-quarkos-theme.json"
   [ -r "$want" ] || return 0
@@ -73,8 +73,8 @@ apply_brave() {
   if [ -t 0 ] && [ -t 1 ]; then
     echo "Brave: its theme changes to $mode, which needs the administrator password (Ctrl+C skips it; quarkos-theme-switch --brave asks again)."
     run0 --background= /usr/libexec/quarkos/brave-theme "$mode" || echo "Brave keeps its other theme."
-  elif [ -n "${WAYLAND_DISPLAY:-}" ] && command -v kitty >/dev/null 2>&1; then
-    setsid -f kitty --class quarkos-auth --title "Brave theme" sh -c \
+  elif [ -n "${WAYLAND_DISPLAY:-}" ] && command -v alacritty >/dev/null 2>&1; then
+    setsid -f alacritty --class quarkos-auth --title "Brave theme" -e sh -c \
       "echo 'Brave: its theme changes to $mode, which needs the administrator password.'; echo '(close this window to skip it)'; echo; run0 --background= /usr/libexec/quarkos/brave-theme $mode && echo Done.; sleep 1" \
       >/dev/null 2>&1 || true
   fi
@@ -109,17 +109,17 @@ fix_btop_theme() {
 
 # --update-themes: /etc/skel is only read when an account is made, so a theme the image changed
 # later never reaches existing users. This brings them over on request. Only the theme files are
-# copied (kitty *-theme.auto.conf and tab_bar.py, Atuin themes), and only when they
-# differ: the user's config.toml / theme.toml / mise config are never touched, nor are themes the
-# user added under another name. A theme file the user edited under a quarkos name IS overwritten
-# (that is what was asked for); --dry-run lists what would change. QUARKOS_SKEL overrides /etc/skel.
+# copied (the Atuin themes), and only when they differ: the user's config.toml / theme.toml / mise
+# config are never touched, nor are themes the user added under another name. A theme file the
+# user edited under a quarkos name IS overwritten (that is what was asked for); --dry-run lists
+# what would change. QUARKOS_SKEL overrides /etc/skel.
 update_themes() {
   local dry="$1" skel="${QUARKOS_SKEL:-/etc/skel}" cfg="${XDG_CONFIG_HOME:-$HOME/.config}" src rel dst changed=0
   [ -d "$skel/.config" ] || { echo "no $skel/.config, nothing to update" >&2; return 1; }
   while IFS= read -r -d '' src; do
     rel="${src#"$skel"/.config/}"
     case "$rel" in
-      kitty/*-theme.auto.conf | kitty/tab_bar.py | atuin/themes/*) ;;
+      atuin/themes/*) ;;
       *) continue ;;
     esac
     dst="$cfg/$rel"
@@ -131,10 +131,8 @@ update_themes() {
   done < <(find "$skel/.config" -type f -print0 | sort -z)
   if [ "$changed" -eq 0 ]; then echo "themes already match $skel"; return 0; fi
   if [ "$dry" = 1 ]; then echo "$changed file(s) would change (dry run)"; return 0; fi
+  # Helix and btop themes are system-wide, Atuin reads its themes at start: nothing to reload.
   echo "$changed file(s) written"
-  # kitty re-reads its config (and the *-theme.auto.conf files) on SIGUSR1; Helix/btop themes are
-  # system-wide, Atuin reads at start.
-  pkill -USR1 -x kitty 2>/dev/null || true
 }
 
 if [ "${1:-}" = "--update-themes" ]; then

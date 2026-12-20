@@ -46,7 +46,7 @@ If you want to choose your own tools, quarkos is the wrong base. That is a fair 
 | Lock the screen | `gtklock`, started by `quarkos-lock` | a second locker |
 | Bar and notifications | `waybar` and `mako` | other bars and notification daemons |
 | Start a program | the terminal, and Super+Return for the browser | a program launcher |
-| Terminal | `kitty`, with its own panes and tabs | Alacritty, GNOME Terminal, tmux |
+| Terminal | `alacritty`; sway tiles, stacks and tabs the windows | GNOME Terminal, tmux |
 | Shell | `zsh` with `starship`, `atuin` and `fzf` | bash dot files in a new account |
 | Editor | `helix` | vim, Neovim, nano |
 | Delete a file | `trash-it` (`rm` is an alias for it in zsh) | a trash that only a desktop environment can see |

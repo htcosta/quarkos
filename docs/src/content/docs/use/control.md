@@ -3,7 +3,7 @@ title: "quarkos-control"
 description: "The terminal control center: a dashboard and sixteen sections for Wi-Fi, network, firewall, sound, displays, power, security, updates, backup and more."
 ---
 
-`quarkos-control` (**Super+n**, the gear in the bar, `qctl`, or `quarkos-control [section]`) is a terminal program for the things a computer needs to look at and change. It opens as a floating kitty window (`app_id quarkos-control`, 88 % of the screen). It is written in Go with Bubble Tea and lives in `control/` in the repository.
+`quarkos-control` (**Super+n**, the gear in the bar, `qctl`, or `quarkos-control [section]`) is a terminal program for the things a computer needs to look at and change. It opens as a floating Alacritty window (`app_id quarkos-control`, 88 % of the screen). It is written in Go with Bubble Tea and lives in `control/` in the repository.
 
 It **wraps the tools the system already has** and adds no daemon, so what it shows and what a script does cannot disagree. The sixteen sections are Dashboard, Wi-Fi, Bluetooth, Network, Firewall, Traffic, Sound, Displays, Power, Security, SELinux, Logs, Hardware, Updates, Backup and Trash.
 

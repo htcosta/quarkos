@@ -130,7 +130,7 @@ if [ "${mise_unlocked}" -gt 0 ] 2> /dev/null; then
     hint fix: "quarkos-mise lock"
 fi
 if [ "${data[home_themes]:-ok}" = stale ]; then
-    printf " %-8s ${YELLOW}kitty and other theme files differ from this image%s\n" home "${RESET}"
+    printf " %-8s ${YELLOW}Atuin theme files differ from this image%s\n" home "${RESET}"
     hint fix: "quarkos-theme-switch --update-themes"
 fi
 

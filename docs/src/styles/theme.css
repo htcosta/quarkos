@@ -122,3 +122,10 @@ kbd { font-family: var(--q-font-mono); font-size: 0.8em; background: var(--q-rai
 .pagination-links a[rel] { padding: 0.65rem 1rem; gap: 0.6rem; border-radius: var(--q-radius); box-shadow: none; border-color: var(--q-line); }
 .pagination-links a[rel] .link-title { font-size: var(--sl-text-base); font-weight: 600; }
 .pagination-links a[rel]:hover { border-color: var(--q-accent); }
+
+/* A screenshot in both themes: the page carries the dark and the light picture, and the one of the
+   other theme is hidden (the landing page does the same in landing.css). */
+.on-light { display: none; }
+:root[data-theme='light'] .on-dark { display: none; }
+:root[data-theme='light'] .on-light { display: block; }
+img.shot { display: block; width: 100%; height: auto; margin: 1.25rem 0; border: 1px solid var(--q-line-strong); border-radius: var(--q-radius); }

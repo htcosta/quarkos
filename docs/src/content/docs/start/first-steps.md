@@ -5,7 +5,7 @@ description: "What to do on a freshly installed quarkos: open a terminal, instal
 
 ## Log in and open a terminal
 
-Log in at the greeter. `Super+Space` opens kitty with zsh and the starship prompt. `Super+Return` opens the browser. There is no program launcher: you start programs from the terminal. The gear at the right end of the bar, or `Super+n`, opens [quarkos-control](/use/control/). The full list of keys is in [Key bindings](/use/keys/).
+Log in at the greeter. `Super+Space` opens Alacritty with zsh and the starship prompt. `Super+Return` opens the browser. There is no program launcher: you start programs from the terminal. The gear at the right end of the bar, or `Super+n`, opens [quarkos-control](/use/control/). The full list of keys is in [Key bindings](/use/keys/).
 
 ## Install your tools
 
@@ -38,7 +38,7 @@ The audit is read only. It checks, one line each, that the settings the image pr
 
 ## Choose the look
 
-`Super+Shift+t` flips between dark and light: the terminal, editor, file chooser, bar, notifications and wallpaper follow, and Brave after you type the administrator password. `quarkos-wallpaper list` shows the wallpapers and `quarkos-wallpaper set NAME` chooses one for the desktop, the lock screen and the login screen. See [Look](/use/look/).
+`Super+Shift+t` flips between dark and light: the terminal, editor, file chooser, bar and notifications follow (the wallpaper is one dark ground behind both themes), and Brave after you type the administrator password. `quarkos-wallpaper list` shows the wallpapers and `quarkos-wallpaper set NAME` chooses one for the desktop, the lock screen and the login screen. See [Look](/use/look/).
 
 ## Read the status box
 

@@ -19,7 +19,7 @@ STATIC=0
 [ "${1:-}" = "--static" ] && STATIC=1
 fails=0 oks=0 skips=0
 # Colour only on a terminal (and not with NO_COLOR set): the 16 terminal colours, which are the
-# quarkos palette (sage, brick, ochre) in kitty.
+# quarkos palette (sage, brick, ochre) in Alacritty.
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
   C_OK=$'\033[32m' C_FAIL=$'\033[1;31m' C_SKIP=$'\033[33m' C_HEAD=$'\033[1m' C_DIM=$'\033[2m' C_OFF=$'\033[0m'
 else
@@ -479,10 +479,16 @@ grep -q '^z /etc/nftables 0755' "$ROOT/usr/lib/tmpfiles.d/quarkos-perms.conf" 2>
 grep -q '^z /boot/efi' "$ROOT/usr/lib/tmpfiles.d/quarkos-perms.conf" 2>/dev/null && ok "/boot/efi gets its SELinux label from the policy" || fail "tmpfiles.d/quarkos-perms.conf does not label /boot/efi"
 [ -d "$ROOT/usr/local/sbin" ] && ok "/usr/local/sbin exists (tmpfiles.d would try to make it on a read-only /usr at every boot)" || fail "/usr/local/sbin is missing: an error in the journal at every boot"
 [ -f "$ROOT/etc/tmpfiles.d/root.conf" ] && ! grep -q '^z ' "$ROOT/etc/tmpfiles.d/root.conf" && ok "the 'z /' line of systemd's root.conf is replaced (it fails on a read-only root)" || fail "etc/tmpfiles.d/root.conf does not replace systemd's"
-grep -q '^tab_bar_edge bottom' "$ROOT/etc/xdg/kitty/kitty.conf" 2>/dev/null && ok "kitty keeps its tabs at the bottom" || fail "kitty.conf does not put the tab bar at the bottom"
-grep -q '^tab_bar_style custom' "$ROOT/etc/xdg/kitty/kitty.conf" 2>/dev/null && [ -r "$ROOT/etc/skel/.config/kitty/tab_bar.py" ] && ok "kitty tabs are square buttons with a margin (tab_bar.py)" || fail "kitty: no custom tab bar (tab_bar_style custom and /etc/skel/.config/kitty/tab_bar.py)"
+# the terminal is Alacritty: borderless, a little see-through, colors from the theme link that
+# quarkos-theme-switch keeps (both themes are in the image), and no second terminal next to it
+ALAC="$ROOT/etc/alacritty/alacritty.toml"
+rpm --root "${ROOT:-/}" -q alacritty > /dev/null 2>&1 && grep -q '^decorations = "None"' "$ALAC" 2>/dev/null && grep -q '^opacity = 0.96' "$ALAC" 2>/dev/null && ok "the terminal is Alacritty: no title bar or frame, opacity 0.96" || fail "Alacritty is missing or its config has decorations or opacity other than none and 0.96"
+grep -q 'alacritty-theme.toml' "$ALAC" 2>/dev/null && [ -s "$ROOT/usr/share/quarkos/sway/alacritty-dark.toml" ] && [ -s "$ROOT/usr/share/quarkos/sway/alacritty-light.toml" ] && ok "Alacritty imports the theme link that has a dark and a light file" || fail "Alacritty does not import alacritty-theme.toml, or a dark or light theme file is missing"
+rpm --root "${ROOT:-/}" -q kitty > /dev/null 2>&1 && fail "kitty is installed next to Alacritty (one terminal only)" || ok "kitty is not installed (one terminal only)"
+[ "$(cat "$ROOT/etc/xdg/xdg-terminals.list" 2>/dev/null)" = "Alacritty.desktop" ] && [ -r "$ROOT/usr/share/applications/Alacritty.desktop" ] && ok "xdg-terminal-exec starts Alacritty" || fail "xdg-terminals.list does not name Alacritty.desktop, or that file is missing"
 grep -q '"margin-top"' "$ROOT/usr/share/quarkos/sway/waybar-config.jsonc" 2>/dev/null && grep -q '"group/clockbox"' "$ROOT/usr/share/quarkos/sway/waybar-config.jsonc" 2>/dev/null && ok "the bar has space above it and the clock is one two-colour button" || fail "waybar: no top margin or the clock is not one button (group/clockbox)"
-grep -q '^default_border pixel 1' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && grep -q '^tab_bar_margin_height 8' "$ROOT/etc/xdg/kitty/kitty.conf" 2>/dev/null && ok "thin window border, and the kitty tab bar floats inside the window" || fail "sway border is not 1 px or the kitty tab bar has no margin"
+grep -q '^default_border pixel 1' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "thin window border (1 px)" || fail "the sway window border is not 1 px"
+grep -q 'bindsym \$mod+Shift+r exec quarkos-workspace-rename' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && [ -x "$ROOT/usr/bin/quarkos-workspace-rename" ] && ok "Super+Shift+R renames the workspace, and the number keys still go by number" || fail "Super+Shift+R is not bound to quarkos-workspace-rename (or the script is missing)"
 if grep -rq 'border-radius: *[1-9]' "$ROOT/usr/share/quarkos/sway/waybar-dark.css" 2>/dev/null || grep -q '^border-radius=[1-9]' "$ROOT/usr/share/quarkos/sway/mako-dark.conf" 2>/dev/null; then fail "the bar or the notifications have rounded corners (the desktop is square)"; else ok "bar and notifications are square"; fi
 if grep -qE '^[[:space:]]*(smart_gaps|smart_borders|hide_edge_borders)' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null; then fail "sway drops the gaps or border of a single window (smart_gaps, smart_borders or hide_edge_borders)"; else ok "a single window keeps the same gaps and border as the others"; fi
 bashdots=""; for f in .bashrc .bash_profile .bash_logout .bashrc.d; do [ -e "$ROOT/etc/skel/$f" ] && bashdots="$bashdots $f"; done
@@ -497,6 +503,8 @@ rpm --root "${ROOT:-/}" -q gtklock > /dev/null 2>&1 && [ -x "$ROOT/usr/bin/quark
 # one wallpaper for the desktop, the lock screen and the login screen: they all read the two links
 # that quarkos-wallpaper keeps
 if [ -x "$ROOT/usr/bin/quarkos-wallpaper" ] && [ -e "$ROOT/etc/quarkos/background/dark.png" ] && [ -e "$ROOT/etc/quarkos/background/light.png" ]; then ok "the wallpaper is one setting: quarkos-wallpaper and the two links in /etc/quarkos/background (they resolve)"; else fail "quarkos-wallpaper or the links in /etc/quarkos/background are missing or broken"; fi
+# both links name the same picture: one dark ground behind the dark and the light theme
+[ "$(readlink "$ROOT/etc/quarkos/background/dark.png" 2>/dev/null)" = "$(readlink "$ROOT/etc/quarkos/background/light.png" 2>/dev/null)" ] && ok "both wallpaper links name the same picture (one ground behind both themes)" || fail "dark.png and light.png in /etc/quarkos/background name different pictures"
 # Brave has a dark and a light theme; the policy in /etc names one and quarkos-theme-switch swaps it
 # through a root helper that asks for the password
 B="$ROOT/usr/share/quarkos/brave"
@@ -522,7 +530,7 @@ if command -v lsinitrd > /dev/null 2>&1; then
 fi
 # the session menu (lock, log out, suspend, restart, shut down) is on Super+Shift+L: a small
 # floating window of quarkos-control
-grep -q 'bindsym \$mod+Shift+l exec kitty --class quarkos-session .*quarkos-control session' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && grep -q 'app_id="quarkos-session"\] floating' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "Super+Shift+L opens the session menu in a floating window" || fail "the session menu is not bound to Super+Shift+L (or its window is not floating)"
+grep -q 'bindsym \$mod+Shift+l exec alacritty --class quarkos-session .*quarkos-control session' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && grep -q 'app_id="quarkos-session"\] floating' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "Super+Shift+L opens the session menu in a floating window" || fail "the session menu is not bound to Super+Shift+L (or its window is not floating)"
 # the services that can be sandboxed have a sandbox (drop-ins of 10-quarkos-sandbox.conf), and
 # systemd-analyze scores each below 7.0, udisks2 below 7.5 (the package versions scored 8.7 to 9.4);
 # greetd, getty and user@ start the user's sessions, which would inherit a sandbox, so they stay as

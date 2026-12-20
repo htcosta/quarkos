@@ -55,7 +55,7 @@ window#waybar {
     color: @text;
     box-shadow: none;
 }
-/* the focused workspace is the same iris button as the active tab of kitty (accent-solid with the
+/* the focused workspace is the same iris button as the active tab of sway (accent-solid with the
    text colour on it); every other button is the inactive tab: the selection colour, solid */
 #workspaces button.focused {
     background: @accent_solid;

@@ -9,7 +9,7 @@ The design system is code. One file, `design/iris.py`, defines the palette. One 
 
 Warm and quiet. The grounds are the brown-black of the dark theme and the paper of the light theme, taken from the Monnad Design System. The accent is **iris**, a blue-violet, and it is the only vivid colour: the second accent is a pale tint of iris, not another hue, and the terminal and status colours are dusty tones (low chroma) that stay out of the way, so a screen full of output stays calm.
 
-The wallpapers are the same idea drawn: the ground and shades of iris, nothing else. There are two (dusk and layers), each in a dark and a light version. See [Look](/use/look/).
+The wallpapers are the same idea drawn: the ground and shades of iris, nothing else. There are four (dusk, layers, dunes and contours), each in a dark and a light version, drawn at about half the strength of the accent so that the iris stays where it matters. The dark ones are the wallpapers of the image, behind both themes. See [Look](/use/look/).
 
 ## The wordmark
 
@@ -26,7 +26,7 @@ The name is always lower case, `quarkos`, set in Inter Bold with tight spacing a
 | Use | Face |
 |---|---|
 | Interface and prose | **Inter** (the greeter, the bar and the boot screen use it too) |
-| Code and the terminal | **JetBrains Mono** (JetBrainsMono Nerd Font Mono in kitty) |
+| Code and the terminal | **JetBrains Mono** (JetBrainsMono Nerd Font Mono in Alacritty) |
 
 Inter is a Fedora package. The Nerd Font build of JetBrains Mono is a pinned, checksum-verified download made by `build_files/build.sh`, because Fedora packages only the plain face.
 
@@ -40,7 +40,7 @@ Lines are not text. Boxes, rules and separators use their own token, `rule` (dar
 
 ## Where the tokens go
 
-The same tokens become the colours of the boot screen and the greeter, the wallpaper, sway and waybar, mako, the lock screen, kitty, Helix, btop, Atuin, the starship prompt, fzf, eza, the GTK file chooser, Brave's theme and this site. [Generators](/design/generators/) lists the file each one writes.
+The same tokens become the colours of the boot screen and the greeter, the wallpaper, sway and waybar, mako, the lock screen, Alacritty, Helix, btop, Atuin, the starship prompt, fzf, eza, the GTK file chooser, Brave's theme and this site. [Generators](/design/generators/) lists the file each one writes.
 
 <style>
 .q-brand { display: flex; gap: 2rem; align-items: center; flex-wrap: wrap; padding: 1.5rem; border: 1px solid var(--q-line); border-radius: var(--q-radius); background: var(--q-window); }

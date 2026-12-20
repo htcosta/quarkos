@@ -411,5 +411,62 @@ check "flash: the disk of the running system is refused" has "${out}" "holds the
 out="$(flash "x" --iso "${F}/q.iso")"
 check "flash: no device is an error, not a guess" has "${out}" "name the device"
 
+# quarkos-workspace-rename: the name goes after the number, and nothing odd reaches the sway command
+# (a fake swaymsg that lists one focused workspace and records the commands)
+RW="${T}/rename"
+mkdir -p "${RW}/bin"
+cat > "${RW}/bin/swaymsg" << 'X'
+#!/bin/sh
+case "$*" in
+    *get_workspaces*) cat "${QUARKOS_TEST_WS}" ;;
+    rename*) printf '%s\n' "$*" >> "${QUARKOS_TEST_CALLS}" ;;
+esac
+X
+chmod +x "${RW}/bin/swaymsg"
+rn() { # rn CURRENT-NAME NEW-NAME: prints the commands that were sent to sway
+    printf '[{"num":3,"name":"%s","focused":true},{"num":1,"name":"1","focused":false}]\n' "$1" > "${RW}/ws.json"
+    : > "${RW}/calls"
+    QUARKOS_TEST_WS="${RW}/ws.json" QUARKOS_TEST_CALLS="${RW}/calls" PATH="${RW}/bin:${PATH}" \
+        "${SF}/usr/bin/quarkos-workspace-rename" "$2" > /dev/null 2>&1
+    cat "${RW}/calls"
+}
+check "workspace-rename: the number stays in front" [ "$(rn 3 mail)" = 'rename workspace to "3: mail"' ]
+check "workspace-rename: a name replaces the old one" [ "$(rn "3: mail" chat)" = 'rename workspace to "3: chat"' ]
+check "workspace-rename: an empty name goes back to the number" [ "$(rn "3: mail" "")" = 'rename workspace to "3"' ]
+check "workspace-rename: the same name sends nothing" [ -z "$(rn "3: mail" mail)" ]
+check "workspace-rename: quotes, semicolons and commas are dropped" [ "$(rn 3 'a "b"; c, d\x')" = 'rename workspace to "3: a b c dx"' ]
+check "workspace-rename: spaces around the name are cut" [ "$(rn 3 '   x   ')" = 'rename workspace to "3: x"' ]
+check "workspace-rename: a name is cut to 24 characters" [ "$(rn 3 abcdefghijklmnopqrstuvwxyz0123)" = 'rename workspace to "3: abcdefghijklmnopqrstuvwx"' ]
+printf '' > "${RW}/ws.json"
+check "workspace-rename: no sway session is an error" bash -c '! QUARKOS_TEST_WS='"${RW}"'/ws.json PATH="'"${RW}"'/bin:${PATH}" "'"${SF}"'/usr/bin/quarkos-workspace-rename" x'
+check "sway config: Super+Shift+r renames the workspace" grep -q 'bindsym $mod+Shift+r exec quarkos-workspace-rename' "${SF}/usr/share/quarkos/sway/config"
+check "sway config: Super+3 goes by number, so a named workspace is still found" grep -q 'bindsym $mod+3 workspace number 3' "${SF}/usr/share/quarkos/sway/config"
+check "sway config: the rename window floats" grep -q 'app_id="quarkos-prompt"] floating enable' "${SF}/usr/share/quarkos/sway/config"
+
+# quarkos-wallpaper: both links name the same picture, the dark one unless the light one is asked
+# for (a scratch folder with empty pictures, and a fake id so that the step that needs root can run)
+WP="${T}/wallpaper"
+mkdir -p "${WP}/pics" "${WP}/bin"
+for n in dusk dunes; do : > "${WP}/pics/${n}-dark.png"; : > "${WP}/pics/${n}-light.png"; done
+printf '#!/bin/sh\necho 0\n' > "${WP}/bin/id"
+chmod +x "${WP}/bin/id"
+wp() { # wp ARGS...: quarkos-wallpaper on the scratch folders, as root
+    QUARKOS_WALLPAPER_DIR="${WP}/pics" QUARKOS_WALLPAPER_LINKS="${WP}/links" PATH="${WP}/bin:${PATH}" \
+        "${SF}/usr/bin/quarkos-wallpaper" "$@" 2>&1
+}
+wp set dusk > /dev/null
+check "wallpaper: set links the dark picture for the dark theme" [ "$(readlink "${WP}/links/dark.png")" = "${WP}/pics/dusk-dark.png" ]
+check "wallpaper: and the same dark picture for the light theme" [ "$(readlink "${WP}/links/light.png")" = "${WP}/pics/dusk-dark.png" ]
+check "wallpaper: current is the name" [ "$(wp current)" = "dusk" ]
+wp set dunes light > /dev/null
+check "wallpaper: the light picture can be asked for, for both links" [ "$(readlink "${WP}/links/dark.png")" = "${WP}/pics/dunes-light.png" ] && [ "$(readlink "${WP}/links/light.png")" = "${WP}/pics/dunes-light.png" ]
+check "wallpaper: current is still the name when the light picture is used" [ "$(wp current)" = "dunes" ]
+check "wallpaper: list marks the current one" has "$(wp list)" "* dunes"
+check "wallpaper: list names the other one without a mark" has "$(wp list)" "  dusk"
+check "wallpaper: an unknown name is refused" has "$(wp set nosuch)" "no wallpaper named"
+check "wallpaper: so is an unknown picture" has "$(wp set dusk blue)" "dark or light"
+check "wallpaper: the refused ones changed nothing" [ "$(wp current)" = "dunes" ]
+check "wallpaper: --help is the usage, not the whole header" hasnt "$(wp --help)" "Every wallpaper is a pair"
+
 echo "${passes} passed, ${fails} failed"
 [ "${fails}" = 0 ]

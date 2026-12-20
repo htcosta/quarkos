@@ -1,15 +1,15 @@
 ---
 title: "Key bindings"
-description: "The sway and kitty key bindings of quarkos, grouped by what they do."
+description: "The sway and Alacritty key bindings of quarkos, grouped by what they do."
 ---
 
-`Super` is the Windows key. The sway bindings are in `/etc/sway/config`. **Alt is left alone by sway on purpose**: kitty uses it for panes and tabs (see [kitty](#kitty)). A `~/.config/sway/config` of your own replaces the system file entirely, so copy it there to start from it. Extra settings that should keep the system file go in `~/.config/sway/config.d/*.conf`, which is read last.
+`Super` is the Windows key. The sway bindings are in `/etc/sway/config`. **Alt is left alone by sway on purpose**: the shell and Helix use it. A `~/.config/sway/config` of your own replaces the system file entirely, so copy it there to start from it. Extra settings that should keep the system file go in `~/.config/sway/config.d/*.conf`, which is read last.
 
 ## Apps
 
 | Keys | Action |
 |---|---|
-| <kbd>Super</kbd> <kbd>Space</kbd> | terminal (kitty) |
+| <kbd>Super</kbd> <kbd>Space</kbd> | terminal ([Alacritty](#alacritty)) |
 | <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Return</kbd> | the default terminal through `xdg-terminal-exec` |
 | <kbd>Super</kbd> <kbd>Return</kbd> | browser (Brave Origin); there is no program launcher |
 | <kbd>Super</kbd> <kbd>n</kbd> | [quarkos-control](/use/control/): the control center of the machine, 16 sections |
@@ -26,7 +26,7 @@ description: "The sway and kitty key bindings of quarkos, grouped by what they d
 | <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> or the arrows | move the window (to the right only with the arrow: <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>l</kbd> is the session menu) |
 | <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>q</kbd> | close the window |
 | <kbd>Super</kbd> <kbd>b</kbd> / <kbd>Super</kbd> <kbd>v</kbd> | split horizontally / vertically |
-| <kbd>Super</kbd> <kbd>s</kbd> / <kbd>w</kbd> / <kbd>e</kbd> | stacking / tabbed / toggle split layout |
+| <kbd>Super</kbd> <kbd>s</kbd> / <kbd>w</kbd> / <kbd>e</kbd> | stacking / tabbed / toggle split layout (see [Windows and workspaces](/use/windows/)) |
 | <kbd>Super</kbd> <kbd>f</kbd> | fullscreen |
 | <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> | toggle floating |
 | <kbd>Super</kbd> <kbd>a</kbd> | focus the parent container |
@@ -42,6 +42,7 @@ description: "The sway and kitty key bindings of quarkos, grouped by what they d
 | <kbd>Super</kbd> <kbd>[</kbd> / <kbd>]</kbd> | previous / next workspace |
 | <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>[</kbd> / <kbd>]</kbd> | move the window to the previous / next workspace |
 | <kbd>Super</kbd> <kbd>Tab</kbd> | back to the last workspace |
+| <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>r</kbd> | [name the workspace](/use/windows/#naming-a-workspace) you are on ("3: mail"); the number stays, so <kbd>Super</kbd> <kbd>3</kbd> still goes there |
 
 ## Screenshots and media keys
 
@@ -70,23 +71,19 @@ The screen locks after 5 minutes and before suspend, and the display switches of
 
 Everything except Lock asks once more: the line says "Enter again to confirm", and <kbd>Enter</kbd> or the same letter again does it. <kbd>Esc</kbd> or any other key cancels. It is the same window as `quarkos-control session`, so logging out is <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>l</kbd>, <kbd>o</kbd>, <kbd>o</kbd>.
 
-## kitty
+## Alacritty
 
-kitty has its own panes and tabs on the Alt keys, so there is no tmux. Inside kitty these take the place of the shell's own Alt keys with the same name (zsh's `Alt+.` and `Alt+,`, which insert the last argument of the previous command, and `Alt+1` to `Alt+9`, a numeric argument).
+Alacritty has no panes or tabs of its own: sway tiles, stacks and tabs the windows ([Windows and workspaces](/use/windows/)), so every key with <kbd>Alt</kbd> is the program's own. These are Alacritty's default keys, which quarkos keeps. The config is [described on its own page](/use/terminal/).
 
 | Keys | Action |
 |---|---|
-| <kbd>Alt</kbd> <kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd> | focus the pane to the left, below, above, right |
-| <kbd>Alt</kbd> <kbd>=</kbd> / <kbd>Alt</kbd> <kbd>-</kbd> | new pane side by side / stacked, in the current directory |
-| <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd> | resize the pane |
-| <kbd>Alt</kbd> <kbd>Space</kbd> | new tab in the current directory |
-| <kbd>Alt</kbd> <kbd>.</kbd> / <kbd>Alt</kbd> <kbd>,</kbd> | next / previous tab |
-| <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>.</kbd> / <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>,</kbd> | move the tab forward / backward |
-| <kbd>Alt</kbd> <kbd>1</kbd> to <kbd>9</kbd> | go to tab |
-| <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>r</kbd> or <kbd>Ctrl</kbd> <kbd>b</kbd> then <kbd>r</kbd> | rename the tab |
-| <kbd>Alt</kbd> <kbd>/</kbd> | the scrollback in a pager (search with <kbd>/</kbd>, quit with <kbd>q</kbd>) |
-| <kbd>Ctrl</kbd> <kbd>b</kbd> then <kbd>Shift</kbd> <kbd>s</kbd> | type into every pane of the tab at once |
-| <kbd>F12</kbd> | pass every key to the program inside (a remote kitty or tmux) until <kbd>F12</kbd> again |
+| <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>c</kbd> / <kbd>v</kbd> | copy / paste. Selecting text with the mouse copies it too, and the middle button (or <kbd>Shift</kbd> <kbd>Insert</kbd>) pastes the selection |
+| <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>f</kbd> / <kbd>b</kbd> | search the scrollback forward / backward (<kbd>Enter</kbd> for the next match, <kbd>Esc</kbd> leaves) |
+| <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> | vi mode: move with <kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd>, select with <kbd>v</kbd>, copy with <kbd>y</kbd>, search with <kbd>/</kbd> |
+| <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>o</kbd> | label every link on screen with a letter, then open one by typing it |
+| <kbd>Shift</kbd> <kbd>PageUp</kbd> / <kbd>PageDown</kbd> | scroll a page; <kbd>Shift</kbd> <kbd>Home</kbd> / <kbd>End</kbd> go to the top and the bottom |
+| <kbd>Ctrl</kbd> <kbd>=</kbd> / <kbd>-</kbd> / <kbd>0</kbd> | bigger, smaller, back to the normal font size |
+| <kbd>Ctrl</kbd> <kbd>l</kbd> | clear the screen |
 
 ## Touchpad
 

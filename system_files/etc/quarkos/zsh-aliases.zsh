@@ -10,7 +10,7 @@
 # the replacement. The alias is only a convenience for the common case (`sudo cmd`); run0 has its
 # own options (`run0 --user=name cmd`, not `sudo -u name cmd`).
 # run0 also sets the terminal title to an emoji (a red circle) that the font cannot draw, so it
-# shows as a box in the kitty tab
+# shows as a box in the title of the window
 export SYSTEMD_ADJUST_TERMINAL_TITLE=0
 alias sudo="run0"
 # run0 paints the terminal background red and puts an emoji in front of the prompt while a root

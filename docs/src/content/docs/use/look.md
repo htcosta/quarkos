@@ -1,6 +1,6 @@
 ---
 title: "Look"
-description: "The dark and light theme switch, the one wallpaper, and how the login and lock screens look."
+description: "The dark and light theme switch, the one dark wallpaper, and how the login and lock screens look."
 ---
 
 The look of quarkos is one palette in two variants, dark and light, carried through the boot screen, the login, the desktop, the terminal and the editor (see [Identity](/design/identity/)). Two commands change it: `quarkos-theme-switch` flips dark and light, and `quarkos-wallpaper` chooses the picture.
@@ -13,8 +13,8 @@ The look of quarkos is one palette in two variants, dark and light, carried thro
 |---|---|
 | GTK apps and the file chooser | the colour scheme and the `quarkos-dark` or `quarkos-light` GTK theme, set through `gsettings` |
 | sway, waybar, mako, the lock screen | links in `~/.config/quarkos/` are pointed at the dark or light variant in `/usr/share/quarkos/sway/`, and sway, waybar and mako are reloaded |
-| the wallpaper | each theme reads its own link in `/etc/quarkos/background` (`dark.png`, `light.png`), so the picture changes with the theme |
-| kitty | its `dark-theme.auto.conf` and `light-theme.auto.conf` follow the colour scheme by themselves, live |
+| the wallpaper | stays: both links in `/etc/quarkos/background` (`dark.png`, `light.png`) name the same dark picture, so one ground sits behind both themes |
+| Alacritty | `~/.config/quarkos/alacritty-theme.toml` is pointed at the dark or light file in `/usr/share/quarkos/sway/`, and every open Alacritty window reads it again by itself, live |
 | Helix | the `theme =` line in `~/.config/helix/config.toml` is rewritten and every running `hx` is told to reload |
 | btop | `color_theme` is rewritten and btop reloads live |
 | sofka (the Kubernetes interface) | `~/.config/sofka/conf.d/10-quarkos-skin.toml` is pointed at the dark or light skin in `/usr/share/quarkos/sofka/`; a running sofka reads it with `:reload`. Your own `config.toml` wins over the skin |
@@ -43,35 +43,43 @@ quarkos-theme-switch --update-themes --dry-run   # list what would change
 quarkos-theme-switch --update-themes             # copy the changed files
 ```
 
-Only theme files are copied: kitty's `*-theme.auto.conf` and `tab_bar.py` (the square tabs), and Atuin themes, and only the ones that differ. `config.toml`, `theme.toml`, the mise files and themes you added under your own names are never touched; a quarkos theme file you edited **is** overwritten. kitty is told to reload. The Helix and btop theme files are system-wide and update with the image by themselves. What is system-wide and what comes from `/etc/skel` is listed in [Generators](/design/generators/).
+Only theme files are copied: the Atuin themes, and only the ones that differ. `config.toml`, `theme.toml`, the mise files and themes you added under your own names are never touched; a quarkos theme file you edited **is** overwritten. The Helix, btop and Alacritty theme files are system-wide and update with the image by themselves. What is system-wide and what comes from `/etc/skel` is listed in [Generators](/design/generators/).
 
 ## Wallpaper
 
-The desktop, the lock screen and the login screen always show **the same wallpaper**. It is one setting for the machine, changed with one command:
+The desktop, the lock screen and the login screen always show **the same wallpaper**, in the dark and in the light theme: a quiet dark ground that works behind both. It is one setting for the machine, changed with one command:
 
 ```bash
-quarkos-wallpaper list          # the wallpapers in the image, the current one marked with *
-quarkos-wallpaper current       # only the name of the current one
-quarkos-wallpaper set layers    # use layers everywhere (asks for the administrator password)
+quarkos-wallpaper list              # the wallpapers in the image, the current one marked with *
+quarkos-wallpaper current           # only the name of the current one
+quarkos-wallpaper set dunes         # use dunes everywhere (asks for the administrator password)
+quarkos-wallpaper set dunes light   # the light picture of dunes instead, in both themes
 ```
 
-Each wallpaper is drawn from the design tokens by `design/wallpapers.py` and exists in a dark and a light version. The picture follows the theme: the dark version shows in the dark theme, the light one in the light theme, and **the login screen is always dark**.
+Each wallpaper is drawn from the design tokens by `design/wallpapers.py`, in one hue only and at about half the strength of the accent, because iris is already everywhere else on the desktop: the shapes come from light and dark more than from colour. Each exists in a dark and a light version. The dark one is what the image uses; the light one is there if you prefer it.
 
 | Name | What it is |
 |---|---|
-| `dusk` | **Dusk**: iris at two strengths on the ground, a deep field rising from the lower right and a faint one at the top left, with fine grain. The default |
-| `layers` | **Layers**: five flat waves in stepped shades of iris, darkest at the back in the dark theme and palest in the light one |
+| `dusk` | **Dusk**: a grey-violet field rising from the lower right and a fainter one at the top left, with fine grain. The default |
+| `layers` | **Layers**: five flat waves in stepped grey-violet, darkest at the back |
+| `dunes` | **Dunes**: five smooth ridges with a lit edge, hazy far away and deep near, under a low glow |
+| `contours` | **Contours**: the map lines of a soft landscape, in a quiet grey-violet |
 
-The image keeps every wallpaper as `NAME-dark.png` and `NAME-light.png` in `/usr/share/backgrounds/quarkos`. The choice is two links in `/etc/quarkos/background`:
+The image keeps every wallpaper as `NAME-dark.png` and `NAME-light.png` in `/usr/share/backgrounds/quarkos`. The choice is two links in `/etc/quarkos/background`, and both name the same picture:
 
-| Link | Points at | Read by |
-|---|---|---|
-| `dark.png` | `NAME-dark.png` | sway and the lock screen in the dark theme, and the login screen always |
-| `light.png` | `NAME-light.png` | sway and the lock screen in the light theme |
+| Link | Read by |
+|---|---|
+| `dark.png` | sway and the lock screen in the dark theme, and the login screen always |
+| `light.png` | sway and the lock screen in the light theme |
 
-Nothing else names a wallpaper file: sway, the lock screen and the login screen all read those two links, so they cannot drift apart, and the theme switch needs no wallpaper step of its own. `/etc` is kept when the image updates, so your choice stays. `quarkos-audit` fails if any file names a wallpaper directly. `set` changes the links as root (through `run0`) and then tells the running sway to show the new picture at once; the lock and login screens read the link the next time they appear.
+Nothing else names a wallpaper file: sway, the lock screen and the login screen all read those two links, so they cannot drift apart, and the theme switch needs no wallpaper step of its own. `/etc` is kept when the image updates, so your choice stays. `quarkos-audit` fails if any file names a wallpaper directly, or if the two links name different pictures. `set` changes the links as root (through `run0`) and then tells the running sway to show the new picture at once; the lock and login screens read the link the next time they appear.
 
 To add a wallpaper, add a function to `design/wallpapers.py` (it returns SVG, dark and light, from the design tokens), add its name to `NAMES` and `DESCRIPTIONS`, and run `python3 design/gen-theme.py`. The image build renders every SVG into the two PNGs. See [Generators](/design/generators/) for the rest of the generated files.
+
+The lock screen shows it too, in both themes: a dark ground behind a card in the colours of the theme.
+
+<img class="shot on-dark" src="/shots/lock-dark.png" width="1280" height="800" alt="The lock screen in the dark theme: a dark card with the user name, a password field, the time and the date, over the dusk wallpaper" loading="lazy" />
+<img class="shot on-light" src="/shots/lock-light.png" width="1280" height="800" alt="The lock screen in the light theme: a light card over the same dark dusk wallpaper" loading="lazy" />
 
 ## The login screen
 
