@@ -87,6 +87,10 @@ def main(argv):
             guest.put("/tmp/collect.sh", fh.read())
         rc, raw_collect = guest.run("bash /tmp/collect.sh", 600)
         sections = vmlib.parse_sections(raw_collect)
+        # who answers which kind of name: it makes two links for a moment and removes them again
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "dns-routing-check.sh"), "rb") as fh:
+            guest.put("/tmp/dns-check.sh", fh.read())
+        rc, sections["dnsrouting"] = guest.run("bash /tmp/dns-check.sh 2>&1", 120)
         if args.session_user:
             import session
             session_result = session.run(vm, guest, out, args.session_user, args.session_password)

@@ -529,5 +529,63 @@ check "switch: the light scheme moves the link to the light folder" [ "$(readlin
 check "switch: a user's own Helix theme is not touched" bash -c 'printf "theme = \"mine\"\n" > "'"${H}"'/helix/config.toml"; QUARKOS_ETC="'"${TH}"'/etc" QUARKOS_SHARE="'"${TH}"'/share" QUARKOS_RUN_DIR="'"${TH}"'/run" HOME="'"${TH}"'/home" PATH="'"${TH}"'/bin:$PATH" "'"${SF}"'/usr/bin/quarkos-theme-switch" --init; grep -qx "theme = \"mine\"" "'"${H}"'/helix/config.toml"'
 check "switch: the old name of the update command is kept and says why" has "$(sw --update-themes)" "nothing to copy"
 
+# quarkos-dns status: which links have DNS servers of their own, and which claims every name
+D="${T}/dns"
+mkdir -p "${D}/bin"
+cat > "${D}/bin/resolvectl" << 'X'
+#!/bin/sh
+cat "${QUARKOS_TEST_STATUS}"
+X
+chmod +x "${D}/bin/resolvectl"
+cat > "${D}/status-vpn" << 'X'
+Global
+         Protocols: -LLMNR -mDNS +DNSOverTLS DNSSEC=allow-downgrade/unsupported
+  resolv.conf mode: stub
+Current DNS Server: 1.1.1.3#family.cloudflare-dns.com
+       DNS Servers: 1.1.1.3#family.cloudflare-dns.com 1.0.0.3#family.cloudflare-dns.com
+                    9.9.9.9#dns.quad9.net
+        DNS Domain: ~.
+
+Link 2 (enp0s3)
+    Current Scopes: DNS
+         Protocols: +DefaultRoute -LLMNR -mDNS DNSOverTLS=opportunistic
+Current DNS Server: 10.0.2.3
+       DNS Servers: 10.0.2.3
+        DNS Domain: home.lan
+
+Link 3 (wt0)
+    Current Scopes: DNS
+         Protocols: +DefaultRoute -LLMNR -mDNS -DNSOverTLS
+       DNS Servers: 100.64.0.1
+                    100.64.0.2
+        DNS Domain: ~.
+                    corp.test
+
+Link 4 (docker0)
+    Current Scopes: none
+         Protocols: -DefaultRoute
+X
+cat > "${D}/status-quiet" << 'X'
+Global
+         Protocols: -LLMNR -mDNS +DNSOverTLS DNSSEC=allow-downgrade/unsupported
+        DNS Domain: ~.
+
+Link 2 (enp0s3)
+    Current Scopes: DNS
+         Protocols: +DefaultRoute -LLMNR -mDNS DNSOverTLS=opportunistic
+       DNS Servers: 192.168.1.1
+X
+dns_status() { QUARKOS_TEST_STATUS="$1" PATH="${D}/bin:${PATH}" bash "${SF}/usr/bin/quarkos-dns" status 2>&1; }
+out="$(dns_status "${D}/status-vpn")"
+check "dns status: the links with servers of their own are listed" has "${out}" "links with DNS servers of their own"
+check "dns status: a network with a search domain shows its names" has "${out}" "enp0s3     servers 10.0.2.3  names home.lan"
+check "dns status: a link that claims every name is said to" has "${out}" "wt0        servers 100.64.0.1 100.64.0.2  names ~. corp.test  CLAIMS EVERY NAME"
+check "dns status: a network that claims every name is the only one flagged" bash -c "[ \"\$(printf '%s\n' \"\$1\" | grep -c 'CLAIMS EVERY NAME')\" = 1 ]" _ "${out}"
+check "dns status: a link without servers is not listed" hasnt "${out}" "docker0"
+check "dns status: the global servers are still shown" has "${out}" "1.1.1.3#family.cloudflare-dns.com"
+out="$(dns_status "${D}/status-quiet")"
+check "dns status: a default route without a domain says that it is asked for no name" has "${out}" "default route, asked for no name unless it claims it"
+check "dns status: nothing is flagged when nothing claims every name" hasnt "${out}" "CLAIMS EVERY NAME"
+
 echo "${passes} passed, ${fails} failed"
 [ "${fails}" = 0 ]

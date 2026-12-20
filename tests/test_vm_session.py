@@ -179,7 +179,7 @@ class SessionReport(unittest.TestCase):
 
     def test_a_failure_of_the_session_fails_the_verdict(self):
         m = {"boot": {"shell_ready_s": 1, "system_state": "running"}, "greetd": {"state": "active"},
-             "dns": {"answered_by_a_link": False}, "luks": {"devices": 0, "tpm2_token": False},
+             "dns": {}, "luks": {"devices": 0, "tpm2_token": False},
              "audit": {"fail": 0}, "session": {"failures": ["Mod4+space (kitty) opened no window"]}}
         self.assertIn("session: Mod4+space (kitty) opened no window", report.verdict(m))
         m["session"] = {"failures": []}

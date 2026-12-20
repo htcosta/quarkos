@@ -231,13 +231,34 @@ class Metrics(unittest.TestCase):
         for word in ("foo.service", "1 SELinux denials this boot that were enforced", "1 SELinux denials of permissive", "Permissive", "Secure Boot is not on"):
             self.assertIn(word, text)
 
-    def test_a_name_answered_by_a_networks_dns_server_is_reported_not_failed(self):
-        sec = dict(SECTIONS, dns="example.com: 104.20.23.154   -- link: enp0s3\n")
-        m = report.build_metrics("x", sec, BOOT)
-        self.assertIn("answered by a network's DNS server", " ".join(report.anomalies(m)))
+    def test_the_routing_of_names_is_what_the_documentation_says(self):
+        good = "ordinary_name=global\nnetwork_own_domain=lan\nvpn_own_domain=vpn\nvpn_claims_everything=vpn\n"
+        m = report.build_metrics("x", dict(SECTIONS, dnsrouting=good), BOOT)
+        self.assertEqual(m["dns"]["ordinary_name"], "global")
         self.assertEqual(report.verdict(m), [])
-        sec = dict(SECTIONS, dns="example.com: 104.20.23.154\n\n-- Information acquired via protocol DNS in 31.3ms.\n")
-        self.assertNotIn("DNS server", " ".join(report.anomalies(report.build_metrics("x", sec, BOOT))))
+        self.assertEqual([n for n in report.anomalies(m) if "DNS" in n], [])
+
+    def test_a_name_that_nobody_claims_answered_by_a_network_fails_the_build(self):
+        bad = "ordinary_name=lan\nnetwork_own_domain=lan\nvpn_own_domain=vpn\nvpn_claims_everything=vpn\n"
+        text = " ".join(report.verdict(report.build_metrics("x", dict(SECTIONS, dnsrouting=bad), BOOT)))
+        self.assertIn("a name that no network claims must be answered by the DoT servers", text)
+        self.assertIn("answered by 'lan'", text)
+
+    def test_names_that_a_network_or_a_vpn_claims_must_reach_them(self):
+        broken = "ordinary_name=global\nnetwork_own_domain=global\nvpn_own_domain=global\nvpn_claims_everything=vpn\n"
+        text = " ".join(report.verdict(report.build_metrics("x", dict(SECTIONS, dnsrouting=broken), BOOT)))
+        self.assertIn("must reach that network's server", text)
+        self.assertIn("must reach the VPN", text)
+
+    def test_a_dns_server_that_cannot_be_reached_is_a_note_and_not_a_failure(self):
+        m = report.build_metrics("x", dict(SECTIONS, dnsrouting="ordinary_name=failed\nnetwork_own_domain=lan\nvpn_own_domain=vpn\n"), BOOT)
+        self.assertEqual(report.verdict(m), [])
+        self.assertIn("could not resolve an ordinary name", " ".join(report.anomalies(m)))
+
+    def test_a_check_that_could_not_run_fails_and_a_missing_one_does_not(self):
+        m = report.build_metrics("x", dict(SECTIONS, dnsrouting="dnsrouting_error=could not make the test links\n"), BOOT)
+        self.assertIn("could not run: could not make the test links", " ".join(report.verdict(m)))
+        self.assertEqual(report.verdict(report.build_metrics("x", SECTIONS, BOOT)), [])
 
     def test_the_ways_of_unlocking_must_leave_their_mark_on_the_disk(self):
         luks = "-- /dev/vda3\nVersion: 2\nKeyslots:\n  0: luks2\n  1: luks2\nTokens:\n  0: systemd-tpm2\n"
