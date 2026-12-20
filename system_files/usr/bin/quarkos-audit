@@ -462,11 +462,11 @@ fi
 # eight command-line tools are Fedora packages; five come from their developers' releases
 # (build_files/tools); the clients and op are checked in the section above
 tools_missing=""
-for t in grype betterleaks restic atuin age age-keygen fzf fd rg eza lazygit btop starship hx netbird op twingate; do [ -x "$ROOT/usr/bin/$t" ] || tools_missing="$tools_missing $t"; done
-[ -z "$tools_missing" ] && ok "the command-line tools (grype, betterleaks, restic, atuin, age, fzf, fd, ripgrep, eza, lazygit, btop, Helix, starship) and the clients (NetBird, Twingate, 1Password CLI) are in the image" || fail "command-line tools missing:$tools_missing"
+for t in grype betterleaks restic atuin age age-keygen fzf fd rg eza lazygit btop starship hx yazi ya netbird op twingate; do [ -x "$ROOT/usr/bin/$t" ] || tools_missing="$tools_missing $t"; done
+[ -z "$tools_missing" ] && ok "the command-line tools (grype, betterleaks, restic, atuin, age, fzf, fd, ripgrep, eza, lazygit, btop, Helix, Yazi, starship) and the clients (NetBird, Twingate, 1Password CLI) are in the image" || fail "command-line tools missing:$tools_missing"
 [ -d "$ROOT/usr/lib64/helix/runtime/grammars" ] && [ -s "$ROOT/usr/share/quarkos/themes/iris/dark/btop.theme" ] && [ -s "$ROOT/usr/share/quarkos/themes/iris/dark/helix.toml" ] && ok "Helix has its runtime folder (grammars, queries) and every theme has its Helix and btop colours" || fail "Helix has no runtime folder (no syntax highlighting), or a theme has no Helix or btop colours"
 tools_lock="$ROOT/usr/share/quarkos/tools.lock.json"
-[ -s "$tools_lock" ] && [ "$(grep -c '"sha256"' "$tools_lock")" -eq 5 ] && ok "tools.lock.json lists the 5 tools from their developers with their versions and SHA-256" || fail "tools.lock.json is missing or does not list 5 tools"
+[ -s "$tools_lock" ] && [ "$(grep -c '"sha256"' "$tools_lock")" -eq 6 ] && ok "tools.lock.json lists the 6 tools from their developers with their versions and SHA-256" || fail "tools.lock.json is missing or does not list 6 tools"
 tools_rpm=""
 for t in grype betterleaks age starship restic yq; do rpm --root "${ROOT:-/}" -q "$t" > /dev/null 2>&1 && tools_rpm="$tools_rpm $t"; done
 [ -z "$tools_rpm" ] && ok "none of the tools that come from their developers is also a Fedora package (two copies would hide which one runs)" || fail "Fedora packages of tools that come from their developers:$tools_rpm"
@@ -496,9 +496,9 @@ bashdots=""; for f in .bashrc .bash_profile .bash_logout .bashrc.d; do [ -e "$RO
 [ -r "$ROOT/etc/profile.d/quarkos-mise.sh" ] && ok "interactive bash activates mise from /etc/profile.d" || fail "/etc/profile.d/quarkos-mise.sh is missing"
 [ ! -e "$ROOT/etc/skel/.config/k9s" ] && ! grep -q -E '^(k9s|popeye) ' "$ROOT/etc/skel/.config/mise/config.toml" 2>/dev/null && ok "no k9s or popeye in the starting tools" || fail "k9s or popeye is still in /etc/skel"
 grep -q '"DefaultBrowserSettingEnabled": false' "$ROOT/etc/brave/policies/managed/20-quarkos-defaults.json" 2>/dev/null && [ -r "$ROOT/etc/xdg/mimeapps.list" ] && ok "Brave does not try to become the default browser (that write is refused by SELinux)" || fail "Brave's default-browser check is not switched off"
-# the 1Password extension: its id is the one that 1Password's own download page links, installed
-# from the Chrome Web Store by policy
-grep -q 'aeblfdkhhhdcdjpifhhbdiojplfjncoa;https://clients2.google.com/service/update2/crx' "$ROOT/etc/brave/policies/managed/40-quarkos-extensions.json" 2>/dev/null && ok "Brave installs the 1Password extension by policy" || fail "40-quarkos-extensions.json does not force-install the 1Password extension"
+# no extension is installed by the image: a password manager's extension is a choice of the user
+# (a recipe offers it), so no policy force-installs one
+if grep -rqs 'ExtensionInstallForcelist' "$ROOT/etc/brave/policies/managed" 2>/dev/null; then fail "a Brave policy of the image force-installs an extension"; else ok "the image force-installs no Brave extension (the theme is installed by its own policy)"; fi
 rpm --root "${ROOT:-/}" -q gtklock > /dev/null 2>&1 && [ -x "$ROOT/usr/bin/quarkos-lock" ] && [ -r "$ROOT/usr/share/quarkos/sway/gtklock.ui" ] && ok "the lock screen is gtklock with the quarkos layout" || fail "gtklock, quarkos-lock or gtklock.ui is missing"
 # one wallpaper for the desktop, the lock screen and the login screen: they all read the two links
 # that quarkos-wallpaper keeps

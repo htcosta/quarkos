@@ -10,7 +10,6 @@ Brave reads managed policies from `/etc/brave/policies/managed/*.json`. The fold
 | `10-quarkos-theme.json` | the force-installed theme extension of the theme in use, dark or light (swapped by `quarkos-theme-switch` and `quarkos-theme set`) |
 | `20-quarkos-defaults.json` | no "make Brave the default browser" prompt (it would run `xdg-settings`, which the confined browser may not do) |
 | `30-quarkos-privacy.json` | the privacy and safety policies below |
-| `40-quarkos-extensions.json` | the 1Password extension (`aeblfdkhhhdcdjpifhhbdiojplfjncoa`), force-installed from the Chrome Web Store |
 
 ## What the privacy file sets
 
@@ -49,7 +48,7 @@ Brave Origin, the build quarkos ships, leaves out Rewards, the wallet, the AI as
 
 A file of your own in the same folder, for example `90-local.json` (the folder belongs to root, so write it with `run0`), is read with the others (a syntax error drops that whole file, so check it with `jq . file.json`). Two common ones:
 
-- **Another extension:** `{"ExtensionInstallForcelist": ["<id>;https://clients2.google.com/service/update2/crx"]}`. A later file replaces the list of an earlier one, it does not add to it, so a file of yours must repeat 1Password's entry (`aeblfdkhhhdcdjpifhhbdiojplfjncoa;https://clients2.google.com/service/update2/crx`) to keep that extension. Brave's own password manager is off, because the image has no keyring ([the privacy file](#what-the-privacy-file-sets)).
+- **Another extension:** `{"ExtensionInstallForcelist": ["<id>;https://clients2.google.com/service/update2/crx"]}`. A later file replaces the list of an earlier one, it does not add to it, so one file must hold all of them. Brave's own password manager is off, because the image has no keyring ([the privacy file](#what-the-privacy-file-sets)).
 - **A certificate authority of your own** (for internal hosts): `CACertificatesWithConstraints` takes the certificate as base64 DER and the names it may sign, for example `{"CACertificatesWithConstraints": [{"certificate": "<base64>", "constraints": {"permitted_dns_names": ["example.internal"]}}]}`. Chromium supports it since version 132; check `brave://policy` to see that Brave accepted it.
 
 ## Check what is applied

@@ -455,7 +455,7 @@ for t in iris signal; do
     printf 'name = "%s"\nwallpaper = "haze"\n' "${t}" > "${d}/theme.toml"
     for n in haze silk; do : > "${d}/wallpapers/${n}-dark.png"; : > "${d}/wallpapers/${n}-light.png"; done
     for m in dark light; do
-        for f in sway-colors.conf waybar.css mako.conf gtklock.css alacritty.toml sofka-skin.toml btop.theme helix.toml atuin.toml starship.toml; do
+        for f in sway-colors.conf waybar.css mako.conf gtklock.css alacritty.toml sofka-skin.toml btop.theme helix.toml atuin.toml yazi.toml starship.toml; do
             printf '%s %s\n' "${t}" "${m}" > "${d}/${m}/${f}"
         done
     done
@@ -516,6 +516,7 @@ check "switch: Alacritty has a file link of its own" [ "$(readlink "${H}/quarkos
 check "switch: Helix finds the theme named quarkos" [ -e "${H}/helix/themes/quarkos.toml" ] && grep -q 'signal dark' "${H}/helix/themes/quarkos.toml"
 check "switch: so does btop" grep -q 'signal dark' "${H}/btop/themes/quarkos.theme"
 check "switch: so does Atuin" grep -q 'signal dark' "${H}/atuin/themes/quarkos.toml"
+check "switch: Yazi has its theme" grep -q 'signal dark' "${H}/yazi/theme.toml"
 check "switch: sofka has its skin" grep -q 'signal dark' "${H}/sofka/conf.d/10-quarkos-skin.toml"
 check "switch: GTK finds quarkos-dark" [ "$(readlink "${TH}/home/.local/share/themes/quarkos-dark")" = "${TH}/share/themes/signal/dark/gtk" ]
 check "switch: and quarkos-light" [ "$(readlink "${TH}/home/.local/share/themes/quarkos-light")" = "${TH}/share/themes/signal/light/gtk" ]
@@ -527,6 +528,7 @@ check "switch: with the theme in the stamp" [ "$(cat "${TH}/run/theme_switcher.s
 QUARKOS_TEST_SCHEME=default sw --init
 check "switch: the light scheme moves the link to the light folder" [ "$(readlink "${H}/quarkos/theme")" = "${TH}/share/themes/signal/light" ]
 check "switch: a user's own Helix theme is not touched" bash -c 'printf "theme = \"mine\"\n" > "'"${H}"'/helix/config.toml"; QUARKOS_ETC="'"${TH}"'/etc" QUARKOS_SHARE="'"${TH}"'/share" QUARKOS_RUN_DIR="'"${TH}"'/run" HOME="'"${TH}"'/home" PATH="'"${TH}"'/bin:$PATH" "'"${SF}"'/usr/bin/quarkos-theme-switch" --init; grep -qx "theme = \"mine\"" "'"${H}"'/helix/config.toml"'
+check "switch: a theme.toml of the user's own for Yazi is not touched" bash -c 'rm -f "'"${H}"'/yazi/theme.toml"; printf "mine\n" > "'"${H}"'/yazi/theme.toml"; QUARKOS_ETC="'"${TH}"'/etc" QUARKOS_SHARE="'"${TH}"'/share" QUARKOS_RUN_DIR="'"${TH}"'/run" HOME="'"${TH}"'/home" PATH="'"${TH}"'/bin:$PATH" "'"${SF}"'/usr/bin/quarkos-theme-switch" --init; [ "$(cat "'"${H}"'/yazi/theme.toml")" = mine ]'
 check "switch: the old name of the update command is kept and says why" has "$(sw --update-themes)" "nothing to copy"
 
 echo "${passes} passed, ${fails} failed"

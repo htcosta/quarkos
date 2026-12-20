@@ -11,14 +11,14 @@ The package list is short on purpose: anything not named here is not in the imag
 | Bar, notifications | waybar (transparent; workspace buttons on the left; on the right one entry per VPN client, the date and time, on a laptop the battery percentage, and a gear that opens the control center), mako. There is no program launcher: start programs from a terminal, Super+Return starts the browser |
 | Screenshots, clipboard | grim, slurp, wl-clipboard. There is **no clipboard history** on purpose: nothing records what you copy, passwords included |
 | Terminal and shell | [Alacritty](/use/terminal/) (borderless and a little see-through; sway does the tiling, stacking and tabs), zsh, starship, atuin, fzf, ripgrep, fd, jq, btop. A new account has **no bash dot files**: zsh is the shell, and a login bash still gets mise and the eza `ls` from `/etc/profile.d` |
-| Editor, files | Helix, eza (the `ls` of the shell, in the theme colours, no icons), lazygit |
+| Editor, files | Helix, [Yazi](/use/files/#browsing-files-yazi) (the file manager: `y`), eza (the `ls` of the shell, in the theme colours, no icons), lazygit |
 | Root shell | `run0 -i` (or `sudo -i`, the alias) opens zsh with the same prompt as your account; the user name `root` shows in red. Helix gets the same config for root too (`/root/.config/helix`, copied from `/etc/skel` once) |
 | Browser | Brave Origin, confined by [SELinux](/security/selinux/) to `~/downloads` and its own profile. It is the default browser system-wide (`/etc/xdg/mimeapps.list`); its "make me the default browser" prompt is switched off by policy, because that action writes `~/.config/mimeapps.list`, which the confined browser may not do |
 | Network | NetworkManager (with iwd for Wi-Fi), nftables, systemd-resolved (DNS over TLS), chrony (NTS). VPN clients NetBird and Twingate, with a bar entry each (`netbird up`, `twingate setup` to log in) |
 | Hardware | PipeWire and WirePlumber, bluez, bolt, fwupd, brightnessctl; [`quarkos-control`](/use/control/) drives them |
 | Security | USBGuard, SELinux (enforcing), YubiKey tools (`pcscd`, `ykman`), grype and betterleaks scans, restic and age |
 | Containers and VMs | podman; QEMU/KVM without libvirt (`qemu-system-x86_64 -enable-kvm`, `swtpm` for a guest TPM, `virtiofsd`, UEFI firmware for guests) |
-| Passwords | the 1Password CLI (`op`) and the 1Password extension in Brave, installed by policy |
+| Passwords | the 1Password CLI (`op`) |
 | Tools per user | mise: the tool list is yours, see [mise tools and provenance](/security/developer-tools/) |
 | Fonts | Inter, JetBrainsMono Nerd Font Mono, Liberation |
 

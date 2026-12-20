@@ -26,9 +26,9 @@ Documentation: <https://quarkos.org>
 - **Its own installer.** `quarkos-install` runs from a live ISO: UEFI, Secure Boot, encrypted
   btrfs, one account.
 - **Command-line tools included.** From Fedora: atuin, btop, eza, fd, fzf, Helix, lazygit, ripgrep.
-  From their developers, verified before the build: grype, betterleaks, age, starship, restic. yq is
+  From their developers, verified before the build: grype, betterleaks, age, starship, restic, Yazi. yq is
   a mise tool, installed on request at its newest release.
-- **VPN and passwords.** NetBird and Twingate with an entry each in the bar, the 1Password CLI, and the 1Password extension in Brave.
+- **VPN and passwords.** NetBird and Twingate with an entry each in the bar, and the 1Password CLI.
 - **Developer tools per user.** Languages and project tools come from mise, pinned in a lock file
   and checked against a provenance policy.
 - **Audit and status.** `quarkos-audit` checks every promised setting, and a status box at login

@@ -34,7 +34,7 @@ The settings are read from the files that define them: the kernel arguments from
 | SELinux and USBGuard | the quarkos modules and booleans, the USB rules and their service |
 | Wi-Fi, VPN clients, backups | iwd instead of wpa_supplicant, the VPN clients and `op`, the backup key handling of `quarkos-control` |
 | Boot files | the hashes and copies of the kernel and initramfs, the boot entries, Secure Boot, `bootupctl validate` ([Boot integrity](/build/boot-integrity/)) |
-| Tools | the five tools from their developers and `tools.lock.json`, the ten Fedora packages and the vendor packages ([Command-line tools](/build/tools/)) |
+| Tools | the six tools from their developers and `tools.lock.json`, the ten Fedora packages and the vendor packages ([Command-line tools](/build/tools/)) |
 | Container image policy | the signature policy for the quarkos image |
 | Fresh install | what a first boot needs: tmpfiles entries, labels and folders that must exist |
 | Installer results | the keyboard layout the installer writes |

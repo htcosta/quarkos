@@ -13,7 +13,7 @@ The Fedora release is chosen in the `FROM` line. It is not pinned by digest: the
 |---|---|
 | `system_files/` | every file the image carries, at the path it has on the system |
 | `control/` | the source of `quarkos-control` (Go), built during the image build |
-| `tools-out/` | the five command-line tools fetched and verified by the `tools` stage, and `tools.lock.json` ([Command-line tools](/build/tools/)) |
+| `tools-out/` | the six command-line tools fetched and verified by the `tools` stage, and `tools.lock.json` ([Command-line tools](/build/tools/)) |
 | `IMAGE_VERSION` | the build argument that becomes `IMAGE_VERSION` and `BUILD_ID` in `/usr/lib/os-release`: `YYYYMMDD.N` for a release, `dev-<commit>` otherwise |
 
 `tools-out/` is not in git. Without it the build stops at the first `COPY`, so run the `tools` stage before a local build.

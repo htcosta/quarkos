@@ -325,8 +325,20 @@ def install(t, files, out, extra):
         else:
             name = one(files_here, item["from"], t["name"])
             data, mode = files_here[name]
+            note = ""
+            for p in item.get("patch", []):
+                # a byte patch of a file that was already verified: the same number of bytes, found
+                # exactly as often as the manifest says, or the build stops (a new release changed
+                # the file)
+                find, repl = bytes.fromhex(p["find"]), bytes.fromhex(p["replace"])
+                if len(find) != len(repl):
+                    die(f"{t['name']}: a patch of {name} must keep the size of the file")
+                if data.count(find) != int(p.get("count", 1)):
+                    die(f"{t['name']}: {name} has {data.count(find)} of the bytes the patch looks for, not {p.get('count', 1)}: the release changed, look at the patch")
+                data = data.replace(find, repl)
+                note = f" (patched: {p['why']})"
             put(out, to, data, int(item["mode"], 8) if "mode" in item else (0o755 if mode & 0o100 else 0o644))
-            done.append(f"/{to}")
+            done.append(f"/{to}{note}")
     return done
 
 

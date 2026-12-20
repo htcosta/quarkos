@@ -19,12 +19,13 @@
 # How it works: one link, ~/.config/quarkos/theme, points at the folder of the mode of the theme in
 # use (/usr/share/quarkos/themes/NAME/MODE, or /etc/quarkos/themes/NAME/MODE for a theme you added).
 # That folder holds a file for each program (sway-colors.conf, waybar.css, mako.conf, gtklock.css,
-# alacritty.toml, sofka-skin.toml, btop.theme, helix.toml, atuin.toml, starship.toml, fzf.opts,
-# eza.colors, colors.env), and the programs read them through the link; Helix, btop, Atuin and sofka
-# find theirs through a link in their own config folder. So a change of mode or of theme is the same
-# step: move the link, tell what is running to read its colours again. Nothing in a home is ever
-# copied from the image: what the user owns is the program's own config, which only names the theme
-# (theme = "quarkos"), and a theme file the user puts there under another name is not touched.
+# alacritty.toml, sofka-skin.toml, btop.theme, helix.toml, atuin.toml, yazi.toml, starship.toml,
+# fzf.opts, eza.colors, colors.env), and the programs read them through the link; Helix, btop, Atuin
+# and sofka find theirs through a link in their own config folder. So a change of mode or of theme
+# is the same step: move the link, tell what is running to read its colours again. Nothing in a home
+# is ever copied from the image: what the user owns is the program's own config, which only names
+# the theme (theme = "quarkos"), and a theme file the user puts there under another name is not
+# touched.
 #
 # The mode is the one of GNOME's color scheme (the dconf key org.gnome.desktop.interface
 # color-scheme), which is also written to /tmp/theme_switcher.mode for the prompt and the programs
@@ -66,10 +67,14 @@ apply_links() {
   mkdir -p "$CFG/sofka/conf.d"
   ln -sfn "$CFG/quarkos/theme/sofka-skin.toml" "$CFG/sofka/conf.d/10-quarkos-skin.toml"
   # Helix, btop and Atuin read a theme by name from a folder of their own config
-  mkdir -p "$CFG/helix/themes" "$CFG/btop/themes" "$CFG/atuin/themes"
+  mkdir -p "$CFG/helix/themes" "$CFG/btop/themes" "$CFG/atuin/themes" "$CFG/yazi"
   ln -sfn "$CFG/quarkos/theme/helix.toml" "$CFG/helix/themes/quarkos.toml"
   ln -sfn "$CFG/quarkos/theme/btop.theme" "$CFG/btop/themes/quarkos.theme"
   ln -sfn "$CFG/quarkos/theme/atuin.toml" "$CFG/atuin/themes/quarkos.toml"
+  # Yazi reads one theme.toml: a link to ours, unless the user put a file of their own there
+  if [ ! -e "$CFG/yazi/theme.toml" ] || [ -L "$CFG/yazi/theme.toml" ]; then
+    ln -sfn "$CFG/quarkos/theme/yazi.toml" "$CFG/yazi/theme.toml"
+  fi
   fix_theme_names
   [ "$reload" = 1 ] || return 0
   if [ -n "${SWAYSOCK:-}" ]; then
