@@ -52,6 +52,10 @@ func TestRenderDemoDashboard(t *testing.T) {
 			rx:    uint64(i) * 180_000, tx: uint64(i) * 24_000, threads: 4, temp: 47,
 		})
 	}
+	d.vpn = []backend.VPNClient{
+		{Name: "netbird", Title: "NetBird", State: "connected", Bar: true},
+		{Name: "twingate", Title: "Twingate", State: "connected", Bar: true},
+	}
 	d.totalRx, d.totalTx = 3<<30+420<<20, 310<<20
 	d.slow, d.haveSlow = dashSlowMsg{
 		wifi: backend.WifiStatus{Present: true, Radio: true, Device: "wlan0", State: "connected"}, ssid: "Home", signal: 78,

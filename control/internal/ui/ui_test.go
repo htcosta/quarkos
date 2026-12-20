@@ -44,7 +44,7 @@ func TestClipAndPad(t *testing.T) {
 }
 
 func TestNewSelectsSection(t *testing.T) {
-	for name, want := range map[string]int{"": 0, "dashboard": 0, "wifi": 1, "bluetooth": 2, "bt": 2, "network": 3, "dns": 3, "firewall": 4, "fw": 4, "sound": 6, "audio": 6, "screens": 7, "displays": 7, "power": 8, "security": 9, "audit": 9, "selinux": 10, "avc": 10, "logs": 11, "journal": 11, "hardware": 12, "usb": 12, "updates": 13, "mise": 13, "backup": 14, "restic": 14, "nonsense": 0, "traffic": 5, "ss": 5} {
+	for name, want := range map[string]int{"": 0, "dashboard": 0, "wifi": 1, "bluetooth": 2, "bt": 2, "network": 3, "dns": 3, "vpn": 4, "netbird": 4, "firewall": 5, "fw": 5, "sound": 7, "audio": 7, "screens": 8, "displays": 8, "power": 9, "security": 10, "audit": 10, "selinux": 11, "avc": 11, "logs": 12, "journal": 12, "hardware": 13, "usb": 13, "updates": 14, "mise": 14, "backup": 15, "restic": 15, "nonsense": 0, "traffic": 6, "ss": 6} {
 		if got := New(name).active; got != want {
 			t.Errorf("New(%q).active = %d, want %d", name, got, want)
 		}
@@ -109,7 +109,7 @@ func TestTabMovesBetweenTilesOnTheDashboardAndNeverBetweenSections(t *testing.T)
 	b := New("sound")
 	b.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
 	b.Update(tea.KeyMsg{Type: tea.KeyTab})
-	if b.active != 6 {
+	if b.active != b.find("sound") {
 		t.Fatalf("elsewhere tab never changes the section: %d", b.active)
 	}
 }

@@ -1,11 +1,11 @@
 ---
 title: "quarkos-control"
-description: "The terminal control center: a dashboard and sixteen sections for Wi-Fi, network, firewall, sound, displays, power, security, updates, backup and more."
+description: "The terminal control center: a dashboard and seventeen sections for Wi-Fi, network, VPN, firewall, sound, displays, power, security, updates, backup and more."
 ---
 
 `quarkos-control` (**Super+n**, the gear in the bar, `qctl`, or `quarkos-control [section]`) is a terminal program for the things a computer needs to look at and change. It opens as a floating Alacritty window (`app_id quarkos-control`, 88 % of the screen). It is written in Go with Bubble Tea and lives in `control/` in the repository.
 
-It **wraps the tools the system already has** and adds no daemon, so what it shows and what a script does cannot disagree. The sixteen sections are Dashboard, Wi-Fi, Bluetooth, Network, Firewall, Traffic, Sound, Displays, Power, Security, SELinux, Logs, Hardware, Updates, Backup and Trash.
+It **wraps the tools the system already has** and adds no daemon, so what it shows and what a script does cannot disagree. The seventeen sections are Dashboard, Wi-Fi, Bluetooth, Network, VPN, Firewall, Traffic, Sound, Displays, Power, Security, SELinux, Logs, Hardware, Updates, Backup and Trash.
 
 ## The screen
 
@@ -26,7 +26,7 @@ The dashboard follows the window size: 1 to 4 columns of tiles by width, full ti
 | <kbd>←</kbd> <kbd>→</kbd> | the panel to the left or right. Pages that need the arrows themselves (Sound, Power, Firewall, Network) keep them, and only <kbd>Esc</kbd> leaves |
 | <kbd>↑</kbd> <kbd>↓</kbd> (or <kbd>j</kbd> <kbd>k</kbd>) | move in the list or form that has the focus |
 | <kbd>Enter</kbd> | the main thing for the selected row: connect, open, change a value. On the dashboard it opens the tile's section |
-| <kbd>m</kbd> | the **actions list** of the selected row (Wi-Fi, Firewall, Backup jobs and snapshots, Trash, Security, Traffic, Updates, Hardware): every action with its letter, deleting ones in red. The letters work without opening it. Displays uses <kbd>m</kbd> for the resolution, so its list opens with <kbd>Enter</kbd> |
+| <kbd>m</kbd> | the **actions list** of the selected row (Wi-Fi, VPN, Firewall, Backup jobs and snapshots, Trash, Security, Traffic, Updates, Hardware): every action with its letter, deleting ones in red. The letters work without opening it. Displays uses <kbd>m</kbd> for the resolution, so its list opens with <kbd>Enter</kbd> |
 | <kbd>:</kbd> | go to: type a few letters of a section (`pow`, `bt`, `wifi`), <kbd>Enter</kbd> goes there. The list shows every section in its group with its word of state (`2 fatal`, `6`, `90%`) |
 | <kbd>[</kbd> <kbd>]</kbd> | previous or next section, from anywhere |
 | <kbd>!</kbd> | the next section that has something to look at (Logs, SELinux, Security, Backup, Updates, Hardware, Firewall) |
@@ -39,10 +39,11 @@ A dialog, a text box or a form takes every key until it closes, so <kbd>q</kbd> 
 
 | Section | Wraps | What you can do |
 |---|---|---|
-| Dashboard | `/proc`, `/sys`, and the other sections' tools | processor with a history graph, memory, disks, battery and profile, Wi-Fi, network traffic, and a Devices line: Bluetooth, sound, displays, profile, what Hardware has found (firmware updates, USB devices waiting) and the Trash count. <kbd>Enter</kbd> on a tile opens its section |
+| Dashboard | `/proc`, `/sys`, and the other sections' tools | processor with a history graph, memory, disks, battery and profile, Wi-Fi, the **VPN** clients (a tile that is there only when a client is installed), network traffic, and a Devices line: Bluetooth, sound, displays, profile, what Hardware has found (firmware updates, USB devices waiting) and the Trash count. <kbd>Enter</kbd> on a tile opens its section |
 | Wi-Fi | `nmcli` (NetworkManager, with iwd underneath) | an **active connection** panel (address, gateway, band and channel, speed, signal history, DNS), the networks in range, and the **saved networks** with auto-connect and priority. <kbd>Enter</kbd> connect, <kbd>r</kbd> rescan, <kbd>d</kbd> disconnect, <kbd>f</kbd> forget, <kbd>h</kbd> hidden network, <kbd>p</kbd> radio; on a saved network <kbd>a</kbd> auto-connect, <kbd>+</kbd> <kbd>-</kbd> priority |
 | Bluetooth | `bluetoothctl` (BlueZ) | the adapter, **paired** devices and **nearby** ones. <kbd>Enter</kbd> connect, disconnect or pair, <kbd>s</kbd> scan, <kbd>f</kbd> forget, <kbd>p</kbd> power |
 | Network | `nmcli`, `quarkos-dns`, `chrony`, `hostnamectl` | see [Network](#network) |
+| VPN | `quarkos-recipes` | the VPN clients you installed (NetBird, Twingate, Tailscale), what each one is doing, and the keys to turn it on or off, log in and update. See [VPN](#vpn) |
 | Firewall | `nft` (through files) | see [Firewall](#firewall) |
 | Traffic | `ss`, `resolvectl monitor` (through the collector) | the connections with program, host name, speed and total; by program; what is listening; the DNS questions. See [Traffic](#traffic) |
 | Sound | `wpctl` (WirePlumber) | **Output** and **Input** panels. <kbd>Enter</kbd> use as default, <kbd>←</kbd> <kbd>→</kbd> or <kbd>-</kbd> <kbd>+</kbd> volume, <kbd>m</kbd> mute |
@@ -64,6 +65,16 @@ Four panels (<kbd>Tab</kbd> moves between them): the **connections** NetworkMana
 - **DNS:** the mode of `quarkos-dns` (strict, opportunistic, off) and the servers: the image's default (Cloudflare's family servers, then Quad9), Cloudflare, or Quad9, the same presets as the installer. Changes are staged and applied with <kbd>A</kbd> through `run0`.
 - **Time:** the NTS servers of `/etc/chrony.conf` (<kbd>d</kbd> restores the image's three), NTS or plain NTP, and the time zone. Whether the clock is synchronised comes from `timedatectl`.
 - **Host:** the name, checked as an RFC 1123 label, applied with `hostnamectl`.
+
+### VPN
+
+The VPN clients are not in the image: you install them with `quarkos-recipes` (see [Recipes](/use/recipes/)), and this section drives the ones that are installed. A client that is not installed does not show. With none installed, the section says so and names the command that installs one (`run0 quarkos-recipes install netbird`, `twingate` or `tailscale`).
+
+- **Clients** (left) lists each client with its state and version: `●` connected, `○` not connected, `▲` needs a login (or, for Tailscale, the admin has to approve the machine), `✕` the service is not running, `◐` connecting. The note says how many are installed. The panel on the right is the selected client: the service, the version (with **update available** in yellow when `quarkos-recipes` has seen a newer release), how the download was checked, whether the daily timer updates it by itself, and the command to log in. Below 90 columns only the list shows, and <kbd>Tab</kbd> shows the details.
+- <kbd>Enter</kbd> turns the selected client **off** when it is connected, and **on** when it is not connected or needs a login. <kbd>l</kbd> runs the client's login command in the terminal (it prints a link or asks a question) and comes back when you press <kbd>Enter</kbd>; Tailscale needs `run0 tailscale up` for that, as [the recipes page](/use/recipes/) says. <kbd>u</kbd> updates the client, <kbd>a</kbd> switches its automatic updates on or off, <kbd>r</kbd> refreshes, <kbd>m</kbd> lists these actions.
+- **Turning on or off, updating and the automatic-update switch change the system, so they ask for the administrator.** The popup names the command it will run (`quarkos-recipes connect netbird`), and only <kbd>Enter</kbd> there asks for your password (through `run0`). Esc cancels and nothing runs.
+- The list refreshes when the section opens, every 5 seconds while it is shown, and after every action. It is the same answer the VPN button in the bar shows.
+- The **dashboard tile** has one line per client (`● NetBird connected`, `○ Tailscale off`, `▲ Twingate needs a login`) and the number of connected clients of the installed ones (`2 of 3`) in its border. It appears only when at least one VPN client is installed, and <kbd>Enter</kbd> on it opens this section.
 
 ### Firewall
 

@@ -1,4 +1,4 @@
-// quarkos-control (qctl): one terminal interface for the dashboard, Wi-Fi, Bluetooth, network,
+// quarkos-control (qctl): one terminal interface for the dashboard, Wi-Fi, Bluetooth, network, VPN,
 // firewall, sound, displays, power, security, SELinux, logs, hardware, updates and backup.
 //
 //	quarkos-control [section]        open the interface on that section
@@ -114,13 +114,13 @@ func openUI(section string) {
 
 const usage = `quarkos-control (qctl): the control center of the machine in one terminal interface
 
-  quarkos-control [section]            open it, on that section (dashboard wifi bluetooth network firewall traffic sound displays
+  quarkos-control [section]            open it, on that section (dashboard wifi bluetooth network vpn firewall traffic sound displays
                                        power security selinux logs hardware updates backup trash)
   quarkos-control session              the session menu: lock, log out, suspend, restart, shut down
   quarkos-control apply                restore the remembered power profile and sound devices
   quarkos-control backup run JOB       run a backup job now (the timer runs the same command)
   quarkos-control backup restic JOB -- ARGS   restic for the job (the keys come from the service that systemd hands them to: use it through the Backup section)
-  quarkos-control dump wifi|bluetooth|screens|power|sound|state|logs
+  quarkos-control dump wifi|bluetooth|screens|vpn|power|sound|state|logs
 `
 
 func dump(area string) {
@@ -137,6 +137,8 @@ func dump(area string) {
 		v = map[string]any{"status": backend.BtStatusNow(), "devices": devs}
 	case "screens":
 		v, err = backend.ListOutputs()
+	case "vpn":
+		v, err = backend.VPNClients()
 	case "power":
 		var ps []backend.Profile
 		ps, err = backend.ListProfiles()

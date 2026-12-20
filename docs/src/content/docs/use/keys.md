@@ -12,7 +12,7 @@ description: "The sway and Alacritty key bindings of quarkos, grouped by what th
 | <kbd>Super</kbd> <kbd>Space</kbd> | terminal ([Alacritty](#alacritty)) |
 | <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Return</kbd> | the default terminal through `xdg-terminal-exec` |
 | <kbd>Super</kbd> <kbd>Return</kbd> | browser (Brave Origin); there is no program launcher |
-| <kbd>Super</kbd> <kbd>n</kbd> | [quarkos-control](/use/control/): the control center of the machine, 16 sections |
+| <kbd>Super</kbd> <kbd>n</kbd> | [quarkos-control](/use/control/): the control center of the machine, 17 sections |
 | <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>t</kbd> | [switch between dark and light](/use/look/) |
 | <kbd>Super</kbd> <kbd>Ctrl</kbd> <kbd>l</kbd> | lock the screen |
 | <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>l</kbd> | the [session menu](#the-session-menu): lock, log out, suspend, restart, shut down |
