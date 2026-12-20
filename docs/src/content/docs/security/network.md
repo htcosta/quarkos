@@ -5,7 +5,7 @@ description: "The firewall, DNS over TLS, authenticated time, Wi-Fi through iwd 
 
 ## Firewall
 
-The firewall is nftables only; firewalld is not installed. One table, `inet quarkos`, is loaded by `nftables.service` from `/etc/nftables/quarkos.nft`. The table is replaced atomically, and `reload` and `stop` touch only that table, never the tables that podman and NetBird create (NetBird is part of the image, see [Command-line tools](/build/tools/)).
+The firewall is nftables only; firewalld is not installed. One table, `inet quarkos`, is loaded by `nftables.service` from `/etc/nftables/quarkos.nft`. The table is replaced atomically, and `reload` and `stop` touch only that table, never the tables that podman and the VPN clients create (the VPN clients are not part of the image: you install them as [recipes](/use/recipes/)).
 
 Inbound traffic is dropped unless it is:
 

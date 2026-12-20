@@ -63,7 +63,7 @@ grype_high="$(get grype_high)" grype_critical="$(get grype_critical)" secrets="$
 # overall badge: the worst row
 badge_color="${GREEN}" badge_label=OK
 if [ "${os_update}" = available ] || [ "${os_update}" = staged ] || [ "${mise_outdated}" -gt 0 ] 2> /dev/null \
-    || [ "${grype_high}" -gt 0 ] 2> /dev/null || [ "$(get mise_unlocked)" -gt 0 ] 2> /dev/null; then
+    || [ "${grype_high}" -gt 0 ] 2> /dev/null || [ "$(get mise_unlocked)" -gt 0 ] 2> /dev/null || [ "$(get recipes_updates)" -gt 0 ] 2> /dev/null; then
     badge_color="${YELLOW}" badge_label=ATTENTION
 fi
 if [ "${grype_critical}" -gt 0 ] 2> /dev/null || [ "${secrets}" -gt 0 ] 2> /dev/null; then
@@ -132,6 +132,15 @@ mise_missing="$(get mise_missing)"
 if [ "${mise_missing}" -gt 0 ] 2> /dev/null; then printf " %s·%s %s%s not installed%s" "${GRAY}" "${RESET}" "${YELLOW}" "${mise_missing}" "${RESET}"; fi
 echo
 if [ "${mise_missing}" -gt 0 ] 2> /dev/null; then hint install: "mise install"; fi
+# software installed with quarkos-recipes (only when there is some): a newer release of one of them
+# is a reason to look, these are the tools that hold credentials
+recipes_installed="$(get recipes_installed)"
+if [ "${recipes_installed}" -gt 0 ] 2> /dev/null; then
+    recipes_updates="$(get recipes_updates)"
+    c="$(color_for "${recipes_updates}" "${YELLOW}")"
+    printf " %-8s %s installed %s· ${c}%s update(s)%s\n" recipes "${recipes_installed}" "${GRAY}" "${recipes_updates}" "${RESET}"
+    if [ "${recipes_updates}" -gt 0 ] 2> /dev/null; then hint update: "run0 quarkos-recipes update"; fi
+fi
 # an older home than the image: said once here, not by mise at every prompt
 mise_unlocked="$(get mise_unlocked)"
 if [ "${mise_unlocked}" -gt 0 ] 2> /dev/null; then

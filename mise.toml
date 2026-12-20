@@ -147,7 +147,7 @@ description = "Unit tests of quarkos-control and quarkos-install"
 run = "ci/run.sh test-go"
 
 [tasks."ci:test-scripts"]
-description = "tests/test_scripts.sh and the Python tests (quarkos-vpn, fetch-tools)"
+description = "tests/test_scripts.sh and the Python tests (quarkos-recipes, fetch-tools)"
 run = "ci/run.sh test-scripts"
 
 [tasks."ci:tools"]

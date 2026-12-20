@@ -1,9 +1,9 @@
 ---
 title: "Install"
-description: "Requirements, the installer medium, the ten questions the installer asks, what it does to the disk and what to check afterwards."
+description: "Requirements, the installer medium, the eleven questions the installer asks, what it does to the disk and what to check afterwards."
 ---
 
-quarkos has its own installer, `quarkos-install`: a full-screen terminal program that asks ten short questions, shows a summary, and only then erases the disk you chose. It runs from a small live environment on the installer medium (a USB stick or an ISO). The quarkos image travels on the same medium, so **the installation needs no network**.
+quarkos has its own installer, `quarkos-install`: a full-screen terminal program that asks eleven short questions, shows a summary, and only then erases the disk you chose. It runs from a small live environment on the installer medium (a USB stick or an ISO). The quarkos image travels on the same medium, so **the installation needs no network**. Only the optional software of question 10 is downloaded, and only if you choose it.
 
 :::caution
 The installer erases the whole disk you choose. Read the summary page before you confirm.
@@ -19,7 +19,7 @@ The installer erases the whole disk you choose. Read the summary page before you
 | TPM 2.0 | Optional. It enables [unlock of the disk by the TPM](/security/disk-unlock/) (alone or with a PIN), and the installer offers it only when a TPM 2.0 is present **and** Secure Boot is on. |
 | Memory | 2 GiB for the installer, which runs from memory. |
 | Disk | One disk of at least 30 GiB. It is erased completely. Dual boot, a second disk and other layouts are not offered. |
-| Network | Not needed to install. |
+| Network | Not needed to install. Needed only for the optional software (question 10), which is downloaded from its vendors at the end. |
 
 The image carries the drivers and firmware of common hardware:
 
@@ -54,7 +54,7 @@ bash flash.sh /dev/sdb
 - **Check the signature.** `cosign verify --key cosign.pub --insecure-ignore-tlog=true ghcr.io/htcosta/quarkos-installer:stable`. The public key is `etc/pki/containers/quarkos-cosign.pub` in the repository and in every installed system, and a quarkos machine checks it by itself when it pulls the image.
 - **Build it yourself.** From an image archive, see [The installer](/build/installer/).
 
-## The ten questions
+## The eleven questions
 
 The screen is a block of at most 104 by 36 characters in the middle of the console, drawn like [quarkos-control](/use/control/): a header with the image facts, the steps on the left (`[x]` done, `>` where you are, `[ ]` to come), the page in titled panels, and the keys on the last line. Under 100 columns the steps become a line at the top. The two password fields tell you at every key whether the two texts are the same. Every page checks its answers and says what is wrong in plain words. **Esc** goes back one page, **Ctrl+C** asks whether to quit. Nothing is written until the summary.
 
@@ -69,9 +69,18 @@ The screen is a block of at most 104 by 36 characters in the middle of the conso
 | 7 | Network | wired (automatic), Wi-Fi, or wired with a fixed address | Wi-Fi: scan, pick, password, and it connects to prove the password is right; open and enterprise networks are refused with the reason |
 | 8 | DNS servers | a preset: default (Cloudflare's family servers, then Quad9), Cloudflare, Quad9, or your own; then strict or opportunistic | server addresses, with `#name` for the certificate name |
 | 9 | Time servers | the default NTS servers (time.cloudflare.com, ptbtime1.ptb.de, nts.time.nl) or your own, with or without NTS | host names or addresses |
-| 10 | Summary | everything you chose, no secrets | you must **type the disk name** to go on |
+| 10 | Software | optional software that is not in the image: the 1Password, Bitwarden and Proton Pass command lines, and the NetBird, Twingate and Tailscale VPN clients. Tick what you want with the space bar; tick nothing and Enter skips the page. For each password manager you ticked, a second list asks whether to install its official extension in Brave too | the names are fixed; an extension is only offered for a password manager that was ticked. Nothing is downloaded now, see [Optional software](#optional-software) |
+| 11 | Summary | everything you chose, no secrets (the software included) | you must **type the disk name** to go on |
 
 There is **one account**. It is the administrator (a member of `wheel`, it asks for its own password to change the system), and root has no password and is locked. The language is `en_US.UTF-8`.
+
+## Optional software
+
+The image carries no password manager command line and no VPN client apart from what the system itself needs. The software of question 10 is installed on the new system by `quarkos-recipes`, the tool that installs and checks software that is not part of the image: it downloads each program from its vendor and checks it the way its recipe says (a signature, or the checksum the vendor publishes). The installer runs it for what you ticked, in the installed system, at the end of the setup of the machine and before the labels are written. It needs a network connection **while the installer runs**: the live system uses the connection it has: a wired network with DHCP, or the Wi-Fi you connected to on the network page. A fixed address is only set up on the installed system, so with that choice the downloads work only if the wired network also hands out addresses.
+
+- **No network, or a download that fails: the installation still succeeds.** Nothing is lost except the software. The last page lists what is missing, for example `Tailscale could not be installed (no network?). Install it later: run0 quarkos-recipes install tailscale`, and the same words are in the log.
+- **Install later.** On the installed system, `run0 quarkos-recipes install NAME` installs one (`1password-cli`, `bitwarden-cli`, `proton-pass-cli`, `netbird`, `twingate` or `tailscale`); `run0 quarkos-recipes install NAME --extension` also puts the official Brave extension of a password manager in place. Without a terminal and without the flag, no extension is installed.
+- **The extension is a choice of its own.** It is installed by a Brave policy from the Chrome Web Store, and only for the password managers you ticked in the second list.
 
 ## What it does to the disk
 
@@ -88,7 +97,7 @@ The root file system is btrfs, mounted with zstd compression (level 1) and no ac
 
 ## The steps of the installation
 
-The progress page shows nine steps: check the machine, verify the system image (every block of the image on the medium is hashed and compared with its name), partition, encrypt, create the file systems, unpack the image, install it with `bootc`, set up this machine (host name, keyboard, time zone, DNS, time servers, the network profile, the account, SELinux labels), and finish (sync, unmount, take the scratch partition away). It takes about ten minutes.
+The progress page shows nine steps: check the machine, verify the system image (every block of the image on the medium is hashed and compared with its name), partition, encrypt, create the file systems, unpack the image, install it with `bootc`, set up this machine (host name, keyboard, time zone, DNS, time servers, the network profile, the account, the optional software you chose, SELinux labels), and finish (sync, unmount, take the scratch partition away). It takes about ten minutes, plus the downloads if you chose software.
 
 If a step fails, the page says which one and why, and the installer has already unmounted and closed what it opened: **r** tries again, **l** shows the log, **q** leaves to a shell. The log is copied to the new system as `/var/log/quarkos-install.log`; it never contains a password or a key.
 
@@ -104,7 +113,15 @@ quarkos-install disks                            # the disks it would offer
 quarkos-install --demo                           # the screens with fake disks, touches nothing
 ```
 
-The answers file is TOML with the tables `[image]`, `[disk]`, `[encryption]` (`unlock = "passphrase"`, `"tpm-pin"` with `pin` or `pin_file`, or `"tpm"`), `[user]`, `[host]`, `[locale]`, `[network]`, `[dns]` and `[time]`. Unknown keys are an error. Passwords can be given inline or as `password_file` and `passphrase_file`.
+The answers file is TOML with the tables `[image]`, `[disk]`, `[encryption]` (`unlock = "passphrase"`, `"tpm-pin"` with `pin` or `pin_file`, or `"tpm"`), `[user]`, `[host]`, `[locale]`, `[network]`, `[dns]`, `[time]` and `[software]`. Unknown keys are an error. `[software]` has two lists, both empty by default: `recipes` (names from `1password-cli`, `bitwarden-cli`, `proton-pass-cli`, `netbird`, `twingate`, `tailscale`) and `brave_extensions` (the password managers among them whose Brave extension is also installed). An unknown name, an extension of something that is not in `recipes`, or an extension of a recipe that has none (a VPN client) is a problem that `quarkos-install check` reports.
+
+```toml
+[software]
+recipes = ["bitwarden-cli", "tailscale"]
+brave_extensions = ["bitwarden-cli"]
+```
+
+An unattended install prints a `warning:` line for every recipe that could not be installed. Passwords can be given inline or as `password_file` and `passphrase_file`.
 
 ## After the install
 

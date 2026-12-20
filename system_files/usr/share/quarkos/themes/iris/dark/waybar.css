@@ -37,7 +37,7 @@ window#waybar {
 }
 /* workspace numbers, the VPN slots, the battery and the control center button are the same kind of
    button: square, with the same space around each */
-#workspaces button, #custom-control, #battery, #custom-vpn1, #custom-vpn2 {
+#workspaces button, #custom-control, #battery, #custom-vpn1, #custom-vpn2, #custom-vpn3 {
     padding: 0 11px;
     margin: 3px 3px;
     color: @button_text;
@@ -51,7 +51,7 @@ window#waybar {
     padding: 0 12px;
     font-size: 16px;
 }
-#workspaces button:hover, #custom-control:hover, #battery:hover, #custom-vpn1:hover, #custom-vpn2:hover {
+#workspaces button:hover, #custom-control:hover, #battery:hover, #custom-vpn1:hover, #custom-vpn2:hover, #custom-vpn3:hover {
     background: @rule;
     color: @text;
     box-shadow: none;
@@ -80,7 +80,7 @@ window#waybar {
 }
 /* the battery and the VPN buttons: the text in the normal colour; the state only changes the colour
    of the text (the VPN states are below) */
-#battery, #custom-vpn1, #custom-vpn2 {
+#battery, #custom-vpn1, #custom-vpn2, #custom-vpn3 {
     color: @text;
 }
 /* the clock is one button (group/clockbox) holding two modules: the date and the time, both in the
@@ -99,23 +99,23 @@ window#waybar {
 #clock.time {
     color: @text;
 }
-/* the two VPN slots (quarkos-vpn status --waybar N): NetBird and Twingate, each in its own state.
+/* the three VPN slots (quarkos-recipes status --waybar N): the clients that are installed, each in its own state.
    connected: the accent colour; connecting: the normal text; needs attention (login, expired): the
    warning tone; not connected: muted; service not running: the error tone. Only the last two leave
    the accent and neutral colours, because they ask for something. */
-#custom-vpn1.connected, #custom-vpn2.connected {
+#custom-vpn1.connected, #custom-vpn2.connected, #custom-vpn3.connected {
     color: @accent;
 }
-#custom-vpn1.connecting, #custom-vpn2.connecting {
+#custom-vpn1.connecting, #custom-vpn2.connecting, #custom-vpn3.connecting {
     color: @text;
 }
-#custom-vpn1.attention, #custom-vpn2.attention {
+#custom-vpn1.attention, #custom-vpn2.attention, #custom-vpn3.attention {
     color: @warning;
 }
-#custom-vpn1.disconnected, #custom-vpn2.disconnected {
+#custom-vpn1.disconnected, #custom-vpn2.disconnected, #custom-vpn3.disconnected {
     color: @text_muted;
 }
-#custom-vpn1.stopped, #custom-vpn2.stopped {
+#custom-vpn1.stopped, #custom-vpn2.stopped, #custom-vpn3.stopped {
     color: @error;
 }
 #battery.warning {

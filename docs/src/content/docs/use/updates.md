@@ -30,6 +30,8 @@ Every new interactive shell prints a status box (`quarkos-motd`) with a **bootc*
 
 The **mise** row counts the tools of your global list: how many are installed, how many are **outdated** and, only when there are some, how many are **not installed** yet (`mise install`). "Outdated" follows the 7 day rule: a release younger than `minimum_release_age` (7 days) is not newer for mise, so it is not counted. A tool that is not installed yet is counted on its own.
 
+The **recipes** row appears only when something was installed with [`quarkos-recipes`](/use/recipes/): how many are installed and how many have a newer release, with the command that updates them. It is separate from the image: those updates do not need a reboot of the image.
+
 ## Updating
 
 ```bash
@@ -60,6 +62,10 @@ The pull is checked like every other: the policy comes with the image the machin
 ## Firmware
 
 `fwupd` handles UEFI and device firmware from LVFS: `fwupdmgr refresh`, `fwupdmgr get-updates`, `fwupdmgr update`. If `bootloader-update.service` fails because the firmware lacks the Microsoft UEFI CA 2023 key, update the firmware with `fwupdmgr`, see [Troubleshooting](/use/troubleshooting/).
+
+## The recipes
+
+The VPN clients and the password manager command lines that you chose are installed and updated by `quarkos-recipes`, not by the image: `run0 quarkos-recipes update`, see [Recipes](/use/recipes/). They survive an image update and a rollback.
 
 ## The mise tools
 

@@ -25,7 +25,7 @@ These are the commands quarkos adds to Fedora's own. Each is the one tool for it
 | `quarkos-audit [--static]` | read-only check that the hardening is in effect. It runs in the image build too (`--static`) and on the running system |
 | [`quarkos-etc-drift`](/security/etc-drift/) `[status\|accept]` | the files of `/etc` that changed since the install, and the ones in places that matter; `run0 quarkos-etc-drift accept` takes the present state as the new baseline |
 | `quarkos-motd` | the status box of a new shell (see [Updates](/use/updates/)), fed by `quarkos-motd-gather` (a user timer) and `quarkos-os-status` (a root timer that asks bootc whether a newer image exists) |
-| `quarkos-vpn status [--json]` | says in words what the bar's two VPN entries (NB for NetBird, TG for Twingate) show: connected, connecting, needs login, not connected, or service not running |
+| [`quarkos-recipes`](/use/recipes/) `list\|install\|verify\|status\|update\|auto\|rollback\|extension\|remove` | installs, checks, updates and removes the software that is not in the image: the VPN clients NetBird, Twingate and Tailscale, and the 1Password, Bitwarden and Proton Pass command lines (`install` and the others that change things need `run0`). `status` says in words what the bar's VPN entries (NB, TG, TS) show; `extension NAME on\|off` installs or removes the official Brave extension of a password manager |
 
 ## Shell aliases
 

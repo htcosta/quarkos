@@ -56,6 +56,24 @@ if command -v mise > /dev/null; then
     mise_missing="$(num "$(jq '[to_entries[] | select(.value.current == null)] | length' <<< "${mise_json}" 2> /dev/null)")"
 fi
 
+# Software that quarkos-recipes installed (VPN clients, password manager CLIs): how many, and which
+# have a newer release (found by the daily check, recorded in updates.json)
+recipes_installed=0 recipes_updates=0 recipes_update_list=""
+RR="${QUARKOS_RECIPES_ROOT:-/var/lib/quarkos/recipes}"
+if [ -d "${RR}" ] && command -v jq > /dev/null; then
+    for sj in "${RR}"/*/state.json; do
+        [ -f "${sj}" ] || continue
+        rn="$(basename "$(dirname "${sj}")")"
+        recipes_installed=$((recipes_installed + 1))
+        cur="$(jq -r '.version // empty' "${sj}" 2> /dev/null)"
+        lat="$(jq -r --arg n "${rn}" '.[$n].latest // empty' "${RR}/updates.json" 2> /dev/null)"
+        if [ -n "${cur}" ] && [ -n "${lat}" ] && [ "${lat}" != "${cur}" ] && [ "$(printf '%s\n%s\n' "${cur}" "${lat}" | sort -V | tail -n1)" = "${lat}" ]; then
+            recipes_updates=$((recipes_updates + 1))
+            recipes_update_list="${recipes_update_list}${recipes_update_list:+, }${rn} ${lat}"
+        fi
+    done
+fi
+
 # What an older home is missing compared with this image: tools the mise lock file does not have
 # (mise warns once per tool at every prompt, so the hook is quiet and this is the one place it is
 # said).
@@ -103,6 +121,9 @@ write_state() {
         echo "mise_outdated=${mise_outdated}"
         echo "mise_missing=${mise_missing}"
         echo "mise_unlocked=${mise_unlocked}"
+        echo "recipes_installed=${recipes_installed}"
+        echo "recipes_updates=${recipes_updates}"
+        echo "recipes_update_list=${recipes_update_list}"
         echo "grype_available=${grype_available}"
         echo "grype_high=${grype_high}"
         echo "grype_critical=${grype_critical}"

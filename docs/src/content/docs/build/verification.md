@@ -32,9 +32,10 @@ The settings are read from the files that define them: the kernel arguments from
 | Packages | those that must be in the image, and those that must not (ModemManager, firewalld, Xwayland, LVM, mdadm, sudo, a fingerprint stack) |
 | Privilege | no setuid or setgid files, `run0` instead of `sudo` |
 | SELinux and USBGuard | the quarkos modules and booleans, the USB rules and their service |
-| Wi-Fi, VPN clients, backups | iwd instead of wpa_supplicant, the VPN clients and `op`, the backup key handling of `quarkos-control` |
+| Wi-Fi, backups | iwd instead of wpa_supplicant, the backup key handling of `quarkos-control` |
+| Recipes (`quarkos-recipes`) | the tool, its recipes, the update timer and the unit generator are in place; every recipe parses and a recipe with a key names its fingerprint; the Brave extension ids have the shape Brave takes; the VPN clients and password manager command lines are **not** packages of the image; `/var/lib/quarkos/recipes` is labelled executable and, on a running system, belongs to root, and `quarkos-recipes verify` finds every installed file as installed ([Recipes](/use/recipes/)) |
 | Boot files | the hashes and copies of the kernel and initramfs, the boot entries, Secure Boot, `bootupctl validate` ([Boot integrity](/build/boot-integrity/)) |
-| Tools | the six tools from their developers and `tools.lock.json`, the ten Fedora packages and the vendor packages ([Command-line tools](/build/tools/)) |
+| Tools | the six tools from their developers and `tools.lock.json`, the ten Fedora packages and the two vendor packages (Brave and mise) ([Command-line tools](/build/tools/)) |
 | Container image policy | the signature policy for the quarkos image |
 | Fresh install | what a first boot needs: tmpfiles entries, labels and folders that must exist |
 | Installer results | the keyboard layout the installer writes |

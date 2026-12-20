@@ -17,16 +17,17 @@ mise install
 
 Nothing installs by surprise: auto-install is off. Language runtimes, linters and language servers go in the `mise.toml` of the project that needs them. How the lock works and how to add or update a tool is on [mise tools and provenance](/security/developer-tools/).
 
-## Log in to the VPN
+## Install your VPN and password manager
 
-NetBird and Twingate are installed and their services run, idle until you log in:
+The VPN clients (NetBird, Twingate, Tailscale) and the password manager command lines (1Password, Bitwarden, Proton Pass) are not in the image. If you did not choose them in the installer, install the ones you use:
 
 ```bash
+quarkos-recipes list
+run0 quarkos-recipes install netbird
 netbird up
-twingate setup
 ```
 
-The bar shows `NB` and `TG` while a client is installed, and `quarkos-vpn status` says in words what each shows. The 1Password CLI is `op`.
+The tool prints the vendor's own next step for each (`netbird up`, `run0 tailscale up`, `twingate setup`, `op account add`, `bw login`, `pass-cli login`). The bar shows `NB`, `TG` or `TS` while a VPN client is installed, and `quarkos-recipes status` says in words what each shows. A password manager can also install its official Brave extension: the tool asks. See [Recipes](/use/recipes/).
 
 ## Check the hardening
 

@@ -227,28 +227,55 @@ if [ "$STATIC" = 1 ]; then
 else
   [ "$(update-crypto-policies --show 2>/dev/null)" = "FUTURE:RSA2048" ] && ok "crypto policy FUTURE:RSA2048" || fail "crypto policy is not FUTURE:RSA2048"
 fi
-section "VPN clients and the 1Password CLI"
-for f in usr/bin/netbird usr/bin/op usr/sbin/twingated usr/bin/twingate usr/bin/quarkos-vpn \
-  usr/lib/systemd/system/netbird.service usr/lib/systemd/system/twingate.service \
-  usr/lib/systemd/system/twingate.service.d/10-quarkos.conf etc/twingate/config.json \
-  usr/share/quarkos/rpm-keys/netbird.asc usr/share/quarkos/rpm-keys/1password.asc \
-  usr/share/quarkos/rpm-keys/brave.asc usr/share/quarkos/rpm-keys/mise.asc \
-  usr/share/quarkos/vendor-packages.txt; do
-  [ -e "$ROOT/$f" ] && ok "/$f" || fail "missing /$f"
+section "Software outside the image (quarkos-recipes)"
+for f in usr/bin/quarkos-recipes usr/share/quarkos/recipes/netbird.toml usr/share/quarkos/recipes/twingate.toml usr/share/quarkos/recipes/tailscale.toml usr/share/quarkos/recipes/1password-cli.toml usr/share/quarkos/recipes/bitwarden-cli.toml usr/share/quarkos/recipes/proton-pass-cli.toml \
+  usr/lib/systemd/system-generators/quarkos-recipes-generator usr/lib/systemd/system/quarkos-recipes-update.service usr/lib/systemd/system/quarkos-recipes-update.timer etc/profile.d/quarkos-recipes.sh; do
+  [ -f "$ROOT/$f" ] && ok "/$f" || fail "missing /$f"
 done
-# the three come from their vendors' repositories, without their install scripts: 1Password's makes
-# op setgid for the desktop app unlock, and the image has no setgid file
-missing_pkgs=""
-for p in netbird 1password-cli twingate-latest; do rpm --root "${ROOT:-/}" -q "$p" > /dev/null 2>&1 || missing_pkgs="$missing_pkgs $p"; done
-[ -z "$missing_pkgs" ] && ok "netbird, 1password-cli and twingate-latest are installed packages" || fail "not installed:$missing_pkgs"
-[ ! -g "$ROOT/usr/bin/op" ] && ok "op is not setgid" || fail "op is setgid"
-[ ! -e "$ROOT/usr/bin/twingate-notifier" ] && [ ! -e "$ROOT/etc/xdg/autostart/twingate-autostart.desktop" ] && ok "Twingate's desktop notifier and autostart entry are removed" || fail "Twingate's desktop notifier or autostart entry is in the image"
-for u in netbird twingate; do
-  if [ "$STATIC" = 1 ]; then
-    [ -n "$(find "$ROOT/etc/systemd/system" -name "$u.service" -path '*.wants/*' 2>/dev/null)" ] && ok "$u.service is enabled" || fail "$u.service is not enabled"
+for r in "$ROOT"/usr/share/quarkos/recipes/*.toml; do
+  python3 -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); assert r["name"] and r["source"]["type"] in ("github","rpm-repo","github-digest","manifest") and r["files"] and ("unit" not in r or r["unit"]["name"])' "$r" 2>/dev/null && ok "recipe $(basename "$r") parses" || fail "recipe $(basename "$r") is broken"
+done
+# the password manager CLIs are checked as strongly as their vendors allow: 1Password's key is
+# pinned by fingerprint, and a recipe that names a key must name its fingerprint
+python3 -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); s=r["source"]; assert s["type"]=="rpm-repo" and s["gpg_key"].startswith("https://") and len(s["gpg_fingerprint"].replace(" ",""))==40' "$ROOT/usr/share/quarkos/recipes/1password-cli.toml" 2>/dev/null && ok "the 1Password CLI recipe checks the vendor's GPG signatures against a pinned fingerprint" || fail "the 1Password CLI recipe does not pin the vendor's key"
+for r in "$ROOT"/usr/share/quarkos/recipes/*.toml; do
+  python3 -c 'import sys,tomllib; s=tomllib.load(open(sys.argv[1],"rb"))["source"]; assert not s.get("gpg_key") or s.get("gpg_fingerprint")' "$r" 2>/dev/null || fail "recipe $(basename "$r") names a GPG key without a fingerprint"
+done
+grep -q 'var/lib/quarkos/recipes' "$ROOT/usr/share/quarkos/selinux/quarkos.fc" 2>/dev/null && ok "SELinux: the recipes folder is executable (bin_t)" || fail "quarkos.fc has no rule for /var/lib/quarkos/recipes"
+for p in netbird twingate-latest twingate tailscale 1password-cli bitwarden-cli; do
+  if rpm --root "${ROOT:-/}" -q "$p" > /dev/null 2>&1; then fail "package $p is in the image (it belongs to quarkos-recipes)"; else ok "package $p is not in the image"; fi
+done
+if [ "$STATIC" = 1 ]; then
+  [ -x "$ROOT/usr/lib/systemd/system-generators/quarkos-recipes-generator" ] && ok "the unit generator of the recipes is executable" || fail "quarkos-recipes-generator is not executable"
+  [ -n "$(find "$ROOT/etc/systemd/system" -name quarkos-recipes-update.timer -path '*.wants/*' 2>/dev/null)" ] && ok "quarkos-recipes-update.timer enabled (it only looks; updates need 'quarkos-recipes auto NAME on')" || fail "quarkos-recipes-update.timer is not enabled"
+else
+  [ "$(systemctl is-enabled quarkos-recipes-update.timer 2>/dev/null)" = enabled ] && ok "quarkos-recipes-update.timer enabled" || fail "quarkos-recipes-update.timer is not enabled"
+fi
+grep -q 'var/lib/quarkos/recipes' "$ROOT/usr/lib/tmpfiles.d/ublue-workstation.conf" 2>/dev/null && ok "tmpfiles creates /var/lib/quarkos/recipes" || fail "tmpfiles.d has no line for /var/lib/quarkos/recipes"
+if [ "$STATIC" != 1 ]; then
+  RR=/var/lib/quarkos/recipes
+  if [ -d "$RR" ]; then
+    # what the recipes installed runs with the user's privileges and sits in PATH: nobody but root
+    # may be able to change it
+    if [ -z "$(find "$RR" -not -type l \( -not -user root -o -perm /022 \) 2>/dev/null | head -1)" ]; then ok "everything under $RR belongs to root and cannot be written by others"; else fail "something under $RR is owned by someone else or writable by others: $(find "$RR" -not -type l \( -not -user root -o -perm /022 \) 2>/dev/null | head -1)"; fi
+    if [ -n "$(ls -A "$RR" 2>/dev/null | grep -v -e '^updates.json$' -e '^bin$')" ]; then
+      if out=$(quarkos-recipes verify 2>&1); then ok "installed recipes match the hashes taken when they were installed ($(printf '%s\n' "$out" | grep -c 'are as installed') checked)"; else fail "quarkos-recipes verify: $(printf '%s\n' "$out" | grep -m1 -e CHANGED -e NOT)"; fi
+    else
+      skip "no recipe is installed"
+    fi
   else
-    [ "$(systemctl is-enabled "$u.service" 2>/dev/null)" = enabled ] && ok "$u.service is enabled" || fail "$u.service is not enabled"
+    skip "$RR does not exist yet (nothing was ever installed)"
   fi
+fi
+# the official Brave extensions a password manager recipe can install: the ids are the ones of the
+# Chrome Web Store, in the shape Brave takes, and no recipe of a VPN client has one
+python3 -c 'import re,sys,tomllib,glob
+for f in glob.glob(sys.argv[1] + "/*.toml"):
+    r = tomllib.load(open(f, "rb"))
+    e = r.get("extension")
+    assert e is None or re.fullmatch(r"[a-p]{32}", e["id"]), f' "$ROOT/usr/share/quarkos/recipes" 2>/dev/null && ok "the Brave extension ids of the recipes have the shape Brave takes" || fail "a recipe has a Brave extension id that is not 32 letters a to p"
+for f in usr/share/quarkos/rpm-keys/brave.asc usr/share/quarkos/rpm-keys/mise.asc usr/share/quarkos/vendor-packages.txt; do
+  [ -e "$ROOT/$f" ] && ok "/$f" || fail "missing /$f"
 done
 
 section "Backup keys (quarkos-control, Backup)"
@@ -460,10 +487,11 @@ else
 fi
 [ -x "$ROOT/usr/bin/restic" ] && ok "restic is in the image (the Backup section)" || fail "restic is not in the image: the Backup section has nothing to run"
 # eight command-line tools are Fedora packages; five come from their developers' releases
-# (build_files/tools); the clients and op are checked in the section above
+# (build_files/tools); the VPN clients and the password manager CLIs are recipes, checked in the
+# section above
 tools_missing=""
-for t in grype betterleaks restic atuin age age-keygen fzf fd rg eza lazygit btop starship hx yazi ya netbird op twingate; do [ -x "$ROOT/usr/bin/$t" ] || tools_missing="$tools_missing $t"; done
-[ -z "$tools_missing" ] && ok "the command-line tools (grype, betterleaks, restic, atuin, age, fzf, fd, ripgrep, eza, lazygit, btop, Helix, Yazi, starship) and the clients (NetBird, Twingate, 1Password CLI) are in the image" || fail "command-line tools missing:$tools_missing"
+for t in grype betterleaks restic atuin age age-keygen fzf fd rg eza lazygit btop starship hx yazi ya; do [ -x "$ROOT/usr/bin/$t" ] || tools_missing="$tools_missing $t"; done
+[ -z "$tools_missing" ] && ok "the command-line tools (grype, betterleaks, restic, atuin, age, fzf, fd, ripgrep, eza, lazygit, btop, Helix, Yazi, starship) are in the image" || fail "command-line tools missing:$tools_missing"
 [ -d "$ROOT/usr/lib64/helix/runtime/grammars" ] && [ -s "$ROOT/usr/share/quarkos/themes/iris/dark/btop.theme" ] && [ -s "$ROOT/usr/share/quarkos/themes/iris/dark/helix.toml" ] && ok "Helix has its runtime folder (grammars, queries) and every theme has its Helix and btop colours" || fail "Helix has no runtime folder (no syntax highlighting), or a theme has no Helix or btop colours"
 tools_lock="$ROOT/usr/share/quarkos/tools.lock.json"
 [ -s "$tools_lock" ] && [ "$(grep -c '"sha256"' "$tools_lock")" -eq 6 ] && ok "tools.lock.json lists the 6 tools from their developers with their versions and SHA-256" || fail "tools.lock.json is missing or does not list 6 tools"

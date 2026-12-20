@@ -3,10 +3,10 @@
 # The musl build is static.
 # Patched: Yazi draws the border of every dialog (the file picker, the question, the input line, the
 # help, the task list) with rounded corners in its source and has no setting for it, and quarkos is
-# square everywhere. The four corner characters of the rounded set, which sit next to the square ones in
-# the binary's text, are replaced by the square ones. The patch is applied after the download has been
-# checked and fails the build if the bytes are not found exactly once, so a new release that changes
-# them stops here and is looked at.
+# square everywhere. The four corner characters of the rounded set, which sit next to the square
+# ones in the binary's text, are replaced by the square ones. The patch is applied after the
+# download has been checked and fails the build if the bytes are not found exactly once, so a new
+# release that changes them stops here and is looked at.
 name = "yazi"
 repo = "sxyazi/yazi"
 asset = "yazi-x86_64-unknown-linux-musl.zip"

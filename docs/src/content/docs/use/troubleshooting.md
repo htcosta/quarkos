@@ -131,11 +131,11 @@ Keep a second terminal open (`Ctrl+Alt+F3`) when changing anything about passwor
 
 ## The bar shows a VPN entry in red or grey
 
-The bar has two entries, NB for NetBird and TG for Twingate, and `quarkos-vpn status` says the same in words. Red means the service is not running: `run0 systemctl status netbird.service` (or `twingate.service`) shows why. Grey means the service runs but is not connected: log in with `netbird up` or `twingate setup` (Twingate stays grey until the account is set up). Yellow means the login failed or expired.
+The bar has one entry for each VPN client you installed with [`quarkos-recipes`](/use/recipes/): NB for NetBird, TG for Twingate and TS for Tailscale, and `quarkos-recipes status` says the same in words. Red means the service is not running: `run0 systemctl status netbird.service` (or `twingate.service`, `tailscaled.service`) shows why, and `run0 systemctl daemon-reload` makes systemd read the units again. Grey means the service runs but is not connected: log in with `netbird up`, `twingate setup` or `run0 tailscale up` (Twingate stays grey until the account is set up). Yellow means the login failed or expired.
 
 ## A VPN service says the client is too old
 
-The clients are updated with the image: every image build takes the vendors' newest release. `run0 bootc upgrade` stages the newest image, and the next reboot runs it.
+The clients are not part of the image: they are updated by `quarkos-recipes`, which looks daily for a newer release. `run0 quarkos-recipes update` installs it now (`quarkos-recipes list` shows what is newer), and `run0 quarkos-recipes auto NAME on` lets the daily timer do it by itself.
 
 ## `run0 chronyc tracking` prints nothing, or `chronyc` fails
 

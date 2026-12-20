@@ -270,27 +270,12 @@ rm -f /etc/cron.daily/brave-*
 # GSETTINGS_BACKEND=memory, see the file)
 ln -sfn /usr/libexec/quarkos/brave-origin /usr/bin/brave-origin-stable
 
-# The VPN clients (NetBird, Twingate) and the 1Password CLI, from their vendors' own repositories
-# (system_files/etc/yum.repos.d). The install scripts of the packages are not run
-# (tsflags=noscripts): NetBird's runs `netbird service install`, which fails without a running init
-# system (the unit is a file of the image instead,
-# system_files/usr/lib/systemd/system/netbird.service); 1Password's makes op setgid, and the image
-# has no setgid file; Twingate's makes the device id, which every machine has to make for itself.
-for attempt in 1 2 3 4 5 6; do
-    if dnf5 install -y --setopt=install_weak_deps=False --setopt=retries=5 --setopt=tsflags=noscripts \
-        netbird 1password-cli twingate-latest; then
-        break
-    fi
-    [ "${attempt}" -lt 6 ] || { echo "the VPN clients and op failed six times" >&2; exit 1; }
-    echo "attempt ${attempt} failed, retrying in 120 s" >&2
-    sleep 120
-done
-# Twingate's desktop notifier and its autostart entry are not used (the bar shows the state)
-rm -f /usr/bin/twingate-notifier /usr/lib/systemd/user/twingate-desktop-notifier.service \
-    /etc/xdg/autostart/twingate-autostart.desktop
-# the package ships the command as twingate-classic; `twingate` is the name the documentation and
-# the bar use
-ln -sfn twingate-classic /usr/bin/twingate
+# The VPN clients (NetBird, Twingate, Tailscale) and the password manager CLIs (1Password,
+# Bitwarden, Proton Pass) are NOT in the image: quarkos-recipes installs, checks and updates them on
+# the machine (docs/src/content/docs/use/recipes.md), so changing provider or updating a client
+# never needs an image build. Twingate's daemon is linked against these libraries, which the image
+# keeps for it (the recipe refuses to install if one is missing):
+dnf5 install -y --setopt=install_weak_deps=False libnl3 json-c cryptsetup-libs dbus-libs libstdc++
 # USBGuard (docs/src/content/docs/security/hardening.md I4): the daemon that blocks every USB
 # device that no rule allows. usbguard-selinux confines the daemon. Not installed: usbguard-notifier
 # and usbguard-dbus, they pull in cairo, gdk-pixbuf, glycin and fonts (about 40 MB) that the image
@@ -342,7 +327,7 @@ cp -a --no-preserve=ownership /ctx/tools_rootfs/usr/. /usr/
 install -Dm 0644 /ctx/tools_rootfs/tools.lock.json /usr/share/quarkos/tools.lock.json
 # every program must run here (static builds, or the libraries of this Fedora; the loop also covers
 # the packages installed above), and Helix must find its runtime folder
-for tool in grype betterleaks atuin age age-keygen fzf fd rg eza lazygit btop starship restic yazi ya netbird op; do
+for tool in grype betterleaks atuin age age-keygen fzf fd rg eza lazygit btop starship restic yazi ya; do
     "${tool}" --version > /dev/null 2>&1 || "${tool}" version > /dev/null 2>&1 || { echo "${tool} does not run" >&2; exit 1; }
 done
 case "$(hx --health 2>&1)" in *'/usr/lib64/helix/runtime'*) ;; *) echo "Helix does not find its runtime folder" >&2; exit 1 ;; esac
@@ -499,11 +484,11 @@ grep -q "^IMAGE_VERSION=${IMAGE_VERSION}\$" /usr/lib/os-release
 grep -q "^VERSION_ID=${base_release}\$" /usr/lib/os-release
 
 # What came from the vendors' own repositories, for whoever has to check it later: the exact
-# version, the hash of the package header, and the signature that rpm recorded ("(none)" for
-# Twingate, whose vendor signs nothing). It is recorded and not compared with anything: the vendors
-# release when they like. The file is part of the image, so a release shows what it was built from.
+# version, the hash of the package header, and the signature that rpm recorded. It is recorded and
+# not compared with anything: the vendors release when they like. The file is part of the image, so
+# a release shows what it was built from.
 install -d /usr/share/quarkos
-for pkg in brave-origin netbird 1password-cli twingate-latest mise; do
+for pkg in brave-origin mise; do
     rpm -q --qf 'package %{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\nheader-sha256 %{SHA256HEADER}\n' "${pkg}"
     rpm -qi "${pkg}" | sed -n 's/^Signature *: */signature /p'
     echo
@@ -622,8 +607,10 @@ systemctl enable nftables.service
 systemctl enable usbguard.service
 # a user service, started in every user's session: notifies when USBGuard blocked a device
 systemctl --global enable quarkos-usbguard-notify.service
-# the VPN clients: NetBird idles until `netbird up`, Twingate until `twingate setup`
-systemctl enable netbird.service twingate.service
+# Software installed on the machine with quarkos-recipes (VPN clients, password manager CLIs): their
+# units come from a systemd generator (nothing to enable here); the timer looks for new releases
+# daily (updates only for those switched on with `auto`)
+systemctl enable quarkos-recipes-update.timer
 systemctl enable quarkos-setup.service quarkos-grub-theme.service
 systemctl enable quarkos-os-status.timer quarkos-etc-drift.timer
 # a user timer, started in every user's session (the quarkos-motd data)

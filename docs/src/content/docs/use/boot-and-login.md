@@ -60,7 +60,7 @@ A `~/.config/sway/config` of your own replaces the system configuration entirely
 | `nftables.service` | loads the firewall table `inet quarkos` |
 | `quarkos-os-status.timer` | 3 minutes after boot and then daily: asks bootc whether a newer image exists, see [Updates](/use/updates/) |
 | `quarkos-etc-drift.timer` | 4 minutes after boot and then daily: compares `/etc` with the baseline, see [Changes in /etc](/security/etc-drift/) |
-| `netbird.service`, `twingate.service` | the VPN clients, idle until you log in |
+| `quarkos-recipes-update.timer` | 5 minutes after boot and then daily: looks for new releases of the software installed with `quarkos-recipes` and updates only what you switched on, see [Recipes](/use/recipes/). The services of the VPN clients you installed (`netbird.service`, `twingate.service`, `tailscaled.service`) are made at boot by a generator from `/var/lib/quarkos/recipes`, and idle until you log in |
 | `chronyd`, `systemd-resolved`, `NetworkManager` | time over NTS, DNS over TLS and the network, see [Network, DNS and time](/security/network/) |
 
 User units: `quarkos-motd.timer` collects the status box data 90 seconds after login and then four times a day (the slow scans inside it, grype and the secrets scan, run at most once in 23 hours). `quarkos-update-notify.timer`, `quarkos-battery-notify.timer` and `quarkos-wifi-notify.service` send [notifications](/use/notifications/), and `quarkos-usbguard-notify.service` (members of `wheel` only) tells you when USBGuard blocks a device.

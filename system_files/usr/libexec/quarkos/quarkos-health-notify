@@ -57,6 +57,15 @@ if [ "$(kv grype_available)" = true ]; then
     fi
 fi
 
+# Software installed with quarkos-recipes: a newer release; told again only when the list of
+# what is newer changes
+list="$(kv recipes_update_list)"
+if [ -n "${list}" ] && [ "${list}" != "$(mem recipes)" ]; then
+    tell normal "Software update available" "${list}. Update: run0 quarkos-recipes update" && remember recipes "${list}"
+elif [ -z "${list}" ] && [ -n "$(mem recipes)" ]; then
+    remember recipes ""
+fi
+
 free() { "${DF}" -h --output=avail /var 2> /dev/null | tail -n1 | tr -d ' '; }
 # disk: 90 % (normal) and 95 % (urgent), once each; the memory is cleared below 85 % so that it
 # can happen again

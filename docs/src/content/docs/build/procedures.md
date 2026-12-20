@@ -51,7 +51,7 @@ The script `installer/build-iso.sh` builds the installer program with Go, the li
 | `mise run installer-test` | gofmt, vet and unit tests of the installer |
 | `mise run installer-demo` | the installer interface with fake disks and a simulated install; it touches nothing |
 | `mise run script-test` | `tests/test_scripts.sh`, the shell scripts of the image against fake programs |
-| `python3 tests/test_vpn.py`, `python3 tests/test_fetch_tools.py` | the Python tests |
+| `python3 tests/test_recipes.py`, `python3 tests/test_fetch_tools.py` | the Python tests |
 | `python3 design/palette.py NAME` | the contrast report of a theme (`iris` or `signal`) |
 
 A change is checked in three steps:

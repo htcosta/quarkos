@@ -34,7 +34,7 @@ The file system options `rootflags=compress=zstd:1,noatime` are in `30-quarkos-s
 
 | ID | Item | Cost or effect |
 |---|---|---|
-| B1 | Not applied: the network stack set (`rp_filter=1`, no ICMP redirects, no source routing, `log_martians`, `arp_ignore`, `arp_filter`, `drop_gratuitous_arp`, `bpf_jit_harden=2`, `net.mptcp.enabled=0`). `rp_filter` can break the return path of VPN clients (NetBird, Twingate, Tailscale) | none |
+| B1 | Not applied: the network stack set (`rp_filter=1`, no ICMP redirects, no source routing, `log_martians`, `arp_ignore`, `arp_filter`, `drop_gratuitous_arp`, `bpf_jit_harden=2`, `net.mptcp.enabled=0`). `rp_filter` can break the return path of VPN clients (NetBird, Twingate, Tailscale; recipes, not part of the image) | none |
 | B2 | `net.ipv4.tcp_timestamps=0`: less fingerprinting, hides uptime | slightly worse TCP under high loss |
 | B3 | Not applied: `icmp_echo_ignore_all`, because the firewall already drops ping | none |
 | B4 | Kernel information leaks closed: `kptr_restrict=2`, `dmesg_restrict=1`, `kernel.printk=3 3 3 3`, `perf_event_paranoid=3`, `unprivileged_bpf_disabled=1`, `kexec_load_disabled=1`, `sysrq=0`, `dev.tty.ldisc_autoload=0`, `vm.unprivileged_userfaultfd=0`, `oops_limit=100`, `warn_limit=100`, `kernel.panic=-1` | unprivileged `perf` stops working. The stock kernel may cap `perf_event_paranoid` at 2, which restricts the same way |

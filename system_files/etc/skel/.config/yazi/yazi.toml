@@ -1,7 +1,8 @@
 # quarkos Yazi config (copied from /etc/skel to ~/.config/yazi/yazi.toml). Two columns: the current
-# folder on the left and what is under the cursor on the right (the preview of a file, the content of
-# a folder). Yazi's own default is three, with the parent folder as well; "ratio = [1, 4, 3]" brings
-# it back. The colours are not here: ~/.config/yazi/theme.toml is a link that quarkos-theme-switch
-# points at the theme in use and the mode, and a theme.toml of your own in its place is left alone.
+# folder on the left and what is under the cursor on the right (the preview of a file, the content
+# of a folder). Yazi's own default is three, with the parent folder as well; "ratio = [1, 4, 3]"
+# brings it back. The colours are not here: ~/.config/yazi/theme.toml is a link that
+# quarkos-theme-switch points at the theme in use and the mode, and a theme.toml of your own in its
+# place is left alone.
 [mgr]
 ratio = [0, 1, 1]

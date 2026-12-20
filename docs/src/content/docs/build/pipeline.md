@@ -38,7 +38,7 @@ The quick stages run at once, and `build` waits for all of them and for `tools`,
 | `sast` | xgrep's built-in rules, no account and no upload | a finding of level error. A false positive gets an inline `# nosemgrep: <rule>` on its line, with the reason in a comment above it: xgrep ignores the marker when text follows the rule name |
 | `deps` | osv-scanner on `control/go.mod`, `installer/go.mod` and `docs/pnpm-lock.yaml`, govulncheck (only vulnerabilities whose function is called), and the SBOM and licences of the source (reported) | CVSS 7 or more; a reachable Go vulnerability |
 | `test-go` | `go vet` and `go test` in `control/` and `installer/` | a failure |
-| `test-scripts` | `tests/test_scripts.sh`, `tests/test_vpn.py`, `tests/test_fetch_tools.py`, `tests/test_vendor_repos.py`, `tests/test_grype_evidence.py` | a failure |
+| `test-scripts` | `tests/test_scripts.sh`, `tests/test_recipes.py`, `tests/test_fetch_tools.py`, `tests/test_vendor_repos.py`, `tests/test_grype_evidence.py` | a failure |
 | `docs` | every internal link and anchor of the documentation resolves (`tests/test_docs_links.py`; the site build does not check links), the page of accepted scan findings names the findings of `ci/policy/grype.yaml` (`tests/test_known_findings.py`), then `design/gen-theme.py` and the site build | a broken link; a difference between the page and `grype.yaml`; a failure |
 | `tools` | fetches and verifies the newest release of each command-line tool ([Command-line tools](/build/tools/)) and writes `tools-out/` | a failed check |
 | `build` | buildah builds the image with `--no-cache` and the version as a build argument. The build runs `quarkos-audit --static` and `bootc container lint`. The base image's digest and the commit go into the image labels. On a push the candidate is pushed as `sha-<commit>` | the build or its audit |
@@ -51,7 +51,7 @@ The quick stages run at once, and `build` waits for all of them and for `tools`,
 
 Output goes to the job summary, to annotations on the file and line a tool names, to the Security tab (xgrep's SAST and secret findings and grype's image findings, one category each), and to the artifacts of the run (`ci-out-<stage>`: logs, SBOMs, SARIF and JSON reports; kept 30 days).
 
-The Security tab receives every finding of the image scan, and the gate stops only on the ones that can be acted on. The scan reads the SBOM that syft writes, which sees inside Go binaries, so the Go libraries of tools such as restic and NetBird show up there.
+The Security tab receives every finding of the image scan, and the gate stops only on the ones that can be acted on. The scan reads the SBOM that syft writes, which sees inside Go binaries, so the Go libraries of tools such as restic and age show up there.
 
 ## Findings the gate accepts
 
@@ -59,7 +59,7 @@ The Security tab receives every finding of the image scan, and the gate stops on
 
 The scan leaves out `/sysroot`, the ostree object store of the image. Fedora's base layers are an ostree repository: each file is an object there and its name under `/usr` is a hard link to it, so a program that is installed is found at two paths. A package that the build removes loses its name under `/usr` but not its object, so the scan also finds the programs of packages that are not installed (nano, vim, sudo, toolbox, libpcap and others). Everything that is installed is scanned under `/usr`; the status box leaves `/sysroot` out of its own scan for the same reason.
 
-An accepted Go finding says that the vulnerable code is not called. For the programs that come from their developers (age, restic, grype and betterleaks) the scan checks that every time: `ci/policy/grype-evidence.py` runs govulncheck in binary mode on the very files of the tree that the `tools` stage made, which is what the image contains, and fails when a rule is accepted although govulncheck names a function of the advisory that is in the binary. govulncheck sometimes names a function that the program does not contain, so a call counts only when its name occurs in the binary as well. A call that was looked at and judged harmless stays accepted when the rule says so, with `# reviewed: why` after the advisory; the report lists those. The rules for NetBird, podman and skopeo are not files of the `tools` stage and are not checked, and the report names them.
+An accepted Go finding says that the vulnerable code is not called. For the programs that come from their developers (age, restic, grype and betterleaks) the scan checks that every time: `ci/policy/grype-evidence.py` runs govulncheck in binary mode on the very files of the tree that the `tools` stage made, which is what the image contains, and fails when a rule is accepted although govulncheck names a function of the advisory that is in the binary. govulncheck sometimes names a function that the program does not contain, so a call counts only when its name occurs in the binary as well. A call that was looked at and judged harmless stays accepted when the rule says so, with `# reviewed: why` after the advisory; the report lists those. The rule for podman is not a file of the `tools` stage and is not checked, and the report names it.
 
 ## Names and versions
 
