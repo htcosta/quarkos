@@ -207,7 +207,7 @@ grep -q 'NO_AT_BRIDGE=1' "$ROOT/usr/bin/quarkos-sway-session" 2>/dev/null && gre
 if rpm --root "${ROOT:-/}" -q passim > /dev/null 2>&1; then fail "package passim is in the image (it shares firmware metadata on the network)"; else ok "package passim is not in the image"; fi
 if rpm --root "${ROOT:-/}" -q fuzzel > /dev/null 2>&1; then fail "package fuzzel is in the image (there is no program launcher)"; else ok "package fuzzel is not in the image"; fi
 [ -x "$ROOT/usr/bin/eza" ] && ok "eza (the ls of the shell) is in the image" || fail "eza is missing"
-grep -q '^alias ls="eza ' "$ROOT/etc/quarkos/zsh-aliases.zsh" 2>/dev/null && [ -r "$ROOT/usr/share/quarkos/eza/quarkos-dark.colors" ] && [ -r "$ROOT/usr/share/quarkos/eza/quarkos-light.colors" ] && ok "ls is eza, with a colour file for dark and for light" || fail "ls is not eza, or the eza colour files are missing"
+grep -q '^alias ls="eza ' "$ROOT/etc/quarkos/zsh-aliases.zsh" 2>/dev/null && [ -r "$ROOT/usr/share/quarkos/themes/iris/dark/eza.colors" ] && [ -r "$ROOT/usr/share/quarkos/themes/iris/light/eza.colors" ] && ok "ls is eza, with a colour file for dark and for light in each theme" || fail "ls is not eza, or the eza colour files are missing"
 grep -q '^bindsym \$mod+Return exec brave-origin' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "Super+Return starts the browser" || fail "Super+Return does not start the browser"
 grep -q '"custom/control"' "$ROOT/usr/share/quarkos/sway/waybar-config.jsonc" 2>/dev/null && ok "the bar has the control center button" || fail "waybar has no control center button"
 for p in fprintd fprintd-pam libfprint; do
@@ -464,7 +464,7 @@ fi
 tools_missing=""
 for t in grype betterleaks restic atuin age age-keygen fzf fd rg eza lazygit btop starship hx netbird op twingate; do [ -x "$ROOT/usr/bin/$t" ] || tools_missing="$tools_missing $t"; done
 [ -z "$tools_missing" ] && ok "the command-line tools (grype, betterleaks, restic, atuin, age, fzf, fd, ripgrep, eza, lazygit, btop, Helix, starship) and the clients (NetBird, Twingate, 1Password CLI) are in the image" || fail "command-line tools missing:$tools_missing"
-[ -d "$ROOT/usr/lib64/helix/runtime/grammars" ] && [ -d "$ROOT/usr/share/btop/themes" ] && ok "Helix has its runtime folder (grammars, queries, themes) and btop its themes" || fail "Helix has no runtime folder (no syntax highlighting), or btop has no themes"
+[ -d "$ROOT/usr/lib64/helix/runtime/grammars" ] && [ -s "$ROOT/usr/share/quarkos/themes/iris/dark/btop.theme" ] && [ -s "$ROOT/usr/share/quarkos/themes/iris/dark/helix.toml" ] && ok "Helix has its runtime folder (grammars, queries) and every theme has its Helix and btop colours" || fail "Helix has no runtime folder (no syntax highlighting), or a theme has no Helix or btop colours"
 tools_lock="$ROOT/usr/share/quarkos/tools.lock.json"
 [ -s "$tools_lock" ] && [ "$(grep -c '"sha256"' "$tools_lock")" -eq 5 ] && ok "tools.lock.json lists the 5 tools from their developers with their versions and SHA-256" || fail "tools.lock.json is missing or does not list 5 tools"
 tools_rpm=""
@@ -483,13 +483,13 @@ grep -q '^z /boot/efi' "$ROOT/usr/lib/tmpfiles.d/quarkos-perms.conf" 2>/dev/null
 # quarkos-theme-switch keeps (both themes are in the image), and no second terminal next to it
 ALAC="$ROOT/etc/alacritty/alacritty.toml"
 rpm --root "${ROOT:-/}" -q alacritty > /dev/null 2>&1 && grep -q '^decorations = "None"' "$ALAC" 2>/dev/null && grep -q '^opacity = 0.96' "$ALAC" 2>/dev/null && ok "the terminal is Alacritty: no title bar or frame, opacity 0.96" || fail "Alacritty is missing or its config has decorations or opacity other than none and 0.96"
-grep -q 'alacritty-theme.toml' "$ALAC" 2>/dev/null && [ -s "$ROOT/usr/share/quarkos/sway/alacritty-dark.toml" ] && [ -s "$ROOT/usr/share/quarkos/sway/alacritty-light.toml" ] && ok "Alacritty imports the theme link that has a dark and a light file" || fail "Alacritty does not import alacritty-theme.toml, or a dark or light theme file is missing"
+grep -q 'alacritty-theme.toml' "$ALAC" 2>/dev/null && [ -s "$ROOT/usr/share/quarkos/themes/iris/dark/alacritty.toml" ] && [ -s "$ROOT/usr/share/quarkos/themes/iris/light/alacritty.toml" ] && ok "Alacritty imports the theme link that has a dark and a light file" || fail "Alacritty does not import alacritty-theme.toml, or a dark or light theme file is missing"
 rpm --root "${ROOT:-/}" -q kitty > /dev/null 2>&1 && fail "kitty is installed next to Alacritty (one terminal only)" || ok "kitty is not installed (one terminal only)"
 [ "$(cat "$ROOT/etc/xdg/xdg-terminals.list" 2>/dev/null)" = "Alacritty.desktop" ] && [ -r "$ROOT/usr/share/applications/Alacritty.desktop" ] && ok "xdg-terminal-exec starts Alacritty" || fail "xdg-terminals.list does not name Alacritty.desktop, or that file is missing"
 grep -q '"margin-top"' "$ROOT/usr/share/quarkos/sway/waybar-config.jsonc" 2>/dev/null && grep -q '"group/clockbox"' "$ROOT/usr/share/quarkos/sway/waybar-config.jsonc" 2>/dev/null && ok "the bar has space above it and the clock is one two-colour button" || fail "waybar: no top margin or the clock is not one button (group/clockbox)"
 grep -q '^default_border pixel 1' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "thin window border (1 px)" || fail "the sway window border is not 1 px"
 grep -q 'bindsym \$mod+Shift+r exec quarkos-workspace-rename' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && [ -x "$ROOT/usr/bin/quarkos-workspace-rename" ] && ok "Super+Shift+R renames the workspace, and the number keys still go by number" || fail "Super+Shift+R is not bound to quarkos-workspace-rename (or the script is missing)"
-if grep -rq 'border-radius: *[1-9]' "$ROOT/usr/share/quarkos/sway/waybar-dark.css" 2>/dev/null || grep -q '^border-radius=[1-9]' "$ROOT/usr/share/quarkos/sway/mako-dark.conf" 2>/dev/null; then fail "the bar or the notifications have rounded corners (the desktop is square)"; else ok "bar and notifications are square"; fi
+if grep -rq 'border-radius: *[1-9]' "$ROOT"/usr/share/quarkos/themes/*/*/waybar.css 2>/dev/null || grep -q '^border-radius=[1-9]' "$ROOT"/usr/share/quarkos/themes/*/*/mako.conf 2>/dev/null; then fail "the bar or the notifications have rounded corners (the desktop is square)"; else ok "bar and notifications are square"; fi
 if grep -qE '^[[:space:]]*(smart_gaps|smart_borders|hide_edge_borders)' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null; then fail "sway drops the gaps or border of a single window (smart_gaps, smart_borders or hide_edge_borders)"; else ok "a single window keeps the same gaps and border as the others"; fi
 bashdots=""; for f in .bashrc .bash_profile .bash_logout .bashrc.d; do [ -e "$ROOT/etc/skel/$f" ] && bashdots="$bashdots $f"; done
 [ -z "$bashdots" ] && ok "a new account gets no bash dot files" || fail "/etc/skel still has:$bashdots"
@@ -503,13 +503,18 @@ rpm --root "${ROOT:-/}" -q gtklock > /dev/null 2>&1 && [ -x "$ROOT/usr/bin/quark
 # one wallpaper for the desktop, the lock screen and the login screen: they all read the two links
 # that quarkos-wallpaper keeps
 if [ -x "$ROOT/usr/bin/quarkos-wallpaper" ] && [ -e "$ROOT/etc/quarkos/background/dark.png" ] && [ -e "$ROOT/etc/quarkos/background/light.png" ]; then ok "the wallpaper is one setting: quarkos-wallpaper and the two links in /etc/quarkos/background (they resolve)"; else fail "quarkos-wallpaper or the links in /etc/quarkos/background are missing or broken"; fi
-# both links name the same picture: one dark ground behind the dark and the light theme
-[ "$(readlink "$ROOT/etc/quarkos/background/dark.png" 2>/dev/null)" = "$(readlink "$ROOT/etc/quarkos/background/light.png" 2>/dev/null)" ] && ok "both wallpaper links name the same picture (one ground behind both themes)" || fail "dark.png and light.png in /etc/quarkos/background name different pictures"
+# the two links name the dark and the light picture of the same wallpaper
+d=$(readlink "$ROOT/etc/quarkos/background/dark.png" 2>/dev/null); l=$(readlink "$ROOT/etc/quarkos/background/light.png" 2>/dev/null)
+[ -n "$d" ] && [ "${d%-dark.png}" = "${l%-light.png}" ] && ok "the wallpaper links name the dark and the light picture of one wallpaper" || fail "dark.png and light.png in /etc/quarkos/background do not name the two pictures of one wallpaper"
 # Brave has a dark and a light theme; the policy in /etc names one and quarkos-theme-switch swaps it
 # through a root helper that asks for the password
-B="$ROOT/usr/share/quarkos/brave"
-if [ -s "$B/quarkos-theme-dark.crx" ] && [ -s "$B/quarkos-theme-light.crx" ] && [ -r "$B/policy-dark.json" ] && [ -r "$B/policy-light.json" ] && [ -x "$ROOT/usr/libexec/quarkos/brave-theme" ]; then ok "Brave has a dark and a light theme and the helper that swaps the policy"; else fail "the Brave dark/light themes, policies or /usr/libexec/quarkos/brave-theme are missing"; fi
-cmp -s "$B/policy-dark.json" "$ROOT/etc/brave/policies/managed/10-quarkos-theme.json" 2>/dev/null || cmp -s "$B/policy-light.json" "$ROOT/etc/brave/policies/managed/10-quarkos-theme.json" 2>/dev/null && ok "the Brave policy in /etc is one of the two theme policies" || fail "/etc/brave/policies/managed/10-quarkos-theme.json is neither theme policy"
+B="$ROOT/usr/share/quarkos/themes"
+brave_ok=1
+for t in "$B"/*/; do
+  for m in dark light; do [ -s "$t$m/brave.crx" ] && [ -r "$t$m/brave-policy.json" ] || brave_ok=0; done
+done
+if [ "$brave_ok" = 1 ] && [ -x "$ROOT/usr/libexec/quarkos/brave-theme" ]; then ok "every theme has a dark and a light Brave theme, and the helper that swaps the policy is there"; else fail "a Brave dark/light theme or policy of a theme, or /usr/libexec/quarkos/brave-theme, is missing"; fi
+cmp -s "$B/iris/dark/brave-policy.json" "$ROOT/etc/brave/policies/managed/10-quarkos-theme.json" 2>/dev/null || cmp -s "$B/iris/light/brave-policy.json" "$ROOT/etc/brave/policies/managed/10-quarkos-theme.json" 2>/dev/null && ok "the Brave policy in /etc is the theme policy of the image's theme" || fail "/etc/brave/policies/managed/10-quarkos-theme.json is not a theme policy of the image"
 if grep -rqs 'brave-theme' "$ROOT/etc/polkit-1" "$ROOT/usr/share/polkit-1" 2>/dev/null; then fail "a polkit rule mentions brave-theme: changing Brave's policy must ask for the administrator password"; else ok "no polkit rule lets the Brave theme swap skip the password"; fi
 if [ -z "$ROOT" ] && [ -e /etc/brave/policies/managed ]; then
   [ "$(find /etc/brave/policies/managed -name '*.json' ! -perm -o=r | wc -l)" -eq 0 ] && ok "every Brave policy file is world readable (Brave runs as the user and ignores one it cannot read)" || fail "a Brave policy file is not world readable"
@@ -573,7 +578,7 @@ grep -q '^[[:space:]]*bluetooth.autoswitch-to-headset-profile[[:space:]]*=[[:spa
 # the file picker theme: the main button has its hover and pressed states in the header bar too
 # (Adwaita's blue comes back through the more specific selectors), and the corners are square
 for m in dark light; do
-  g="$ROOT/usr/share/themes/quarkos-$m/gtk-3.0/gtk.css"
+  g="$ROOT/usr/share/quarkos/themes/iris/$m/gtk/gtk-3.0/gtk.css"
   if [ -f "$g" ] && grep -q 'headerbar button.suggested-action:hover:active' "$g" && ! grep -q 'border-radius: 6px' "$g"; then ok "the $m GTK theme covers every state of the main button and has square corners"; else fail "the $m GTK theme is missing states of the main button or still has rounded corners (design/gen-gtk.py)"; fi
 done
 # the btrfs root options (compress and noatime) come from kargs.d (checked above); a running system
@@ -594,16 +599,16 @@ fi
 # rm is the trash: the alias in zsh (user and root), and trash-it itself
 if grep -q '^alias rm="trash-it"' "$ROOT/etc/quarkos/zsh-aliases.zsh" 2>/dev/null && [ -x "$ROOT/usr/bin/trash-it" ]; then ok "rm is an alias for trash-it (the trash is ~/.trash, /root/.trash for root)"; else fail "rm is not the trash: alias rm=trash-it or /usr/bin/trash-it is missing"; fi
 grep -q 'alias rm=' "$ROOT"/etc/profile.d/*.sh 2>/dev/null && fail "a bash profile aliases rm: the emergency shell must keep the real rm (a full disk)" || ok "bash keeps the real rm (only zsh has the trash alias)"
-if [ -f "$ROOT/usr/share/quarkos/grub/theme/theme.txt" ] && [ -f "$ROOT/usr/share/quarkos/grub/theme/select_c.png" ] && [ -x "$ROOT/usr/libexec/quarkos/quarkos-grub-theme" ]; then ok "the GRUB theme and the script that puts it on /boot are in the image"; else fail "the GRUB theme is incomplete (usr/share/quarkos/grub/theme or quarkos-grub-theme is missing)"; fi
+if [ -f "$ROOT/usr/share/quarkos/themes/iris/dark/grub/theme.txt" ] && [ -f "$ROOT/usr/share/quarkos/themes/iris/dark/grub/wordmark.png" ] && [ -f "$ROOT/usr/share/quarkos/themes/iris/light/grub/theme.txt" ] && [ -x "$ROOT/usr/libexec/quarkos/quarkos-grub-theme" ]; then ok "the GRUB themes (dark and light) and the script that puts one on /boot are in the image"; else fail "the GRUB theme is incomplete (usr/share/quarkos/themes/iris/*/grub or quarkos-grub-theme is missing)"; fi
 [ -L "$ROOT/etc/systemd/system/multi-user.target.wants/quarkos-grub-theme.service" ] && ok "quarkos-grub-theme.service is enabled" || fail "quarkos-grub-theme.service is not enabled"
-nwall=$(ls "$ROOT"/usr/share/quarkos/wallpapers/*-dark.svg 2>/dev/null | wc -l)
-[ "$nwall" -ge 2 ] && [ "$(ls "$ROOT"/usr/share/quarkos/wallpapers/*-light.svg 2>/dev/null | wc -l)" -ge "$nwall" ] && ok "$nwall wallpapers to choose from, each in a dark and a light version" || fail "fewer than 2 wallpapers in /usr/share/quarkos/wallpapers"
-stray=$(grep -l 'usr/share/backgrounds' "$ROOT"/usr/share/quarkos/sway/sway-colors-*.conf "$ROOT"/usr/share/quarkos/sway/gtklock-*.css "$ROOT/etc/greetd/greeter.css" 2>/dev/null || true)
-[ -z "$stray" ] && grep -q 'etc/quarkos/background/dark.png' "$ROOT/etc/greetd/greeter.css" 2>/dev/null && ok "sway, the lock screen and the login screen name no wallpaper file, only the links" || fail "a wallpaper file is named directly in: ${stray:-greeter.css}"
+nwall=$(ls "$ROOT"/usr/share/quarkos/themes/iris/wallpapers/*-dark.png 2>/dev/null | wc -l)
+[ "$nwall" -ge 2 ] && [ "$(ls "$ROOT"/usr/share/quarkos/themes/iris/wallpapers/*-light.png 2>/dev/null | wc -l)" -ge "$nwall" ] && ok "$nwall wallpapers to choose from, each in a dark and a light version" || fail "fewer than 2 wallpapers in /usr/share/quarkos/themes/iris/wallpapers"
+stray=$(grep -l 'usr/share/\(backgrounds\|quarkos/themes\)' "$ROOT"/usr/share/quarkos/themes/*/*/sway-colors.conf "$ROOT"/usr/share/quarkos/themes/*/*/gtklock.css "$ROOT"/usr/share/quarkos/themes/*/*/greeter.css 2>/dev/null || true)
+[ -z "$stray" ] && grep -q 'etc/quarkos/background/dark.png' "$ROOT/usr/share/quarkos/themes/iris/dark/greeter.css" 2>/dev/null && ok "sway, the lock screen and the login screen name no wallpaper file, only the links" || fail "a wallpaper file is named directly in: ${stray:-the dark greeter.css}"
 # GTK3 CSS has no 8-digit hex colours: one in the greeter or lock CSS makes the whole stylesheet
 # fail to load (the greeter then dies and the screen stays black)
-if grep -q -E '#[0-9A-Fa-f]{8}([^0-9A-Fa-f]|$)' "$ROOT/etc/greetd/greeter.css" "$ROOT"/usr/share/quarkos/sway/gtklock-*.css 2>/dev/null; then fail "an 8-digit hex colour in the greeter or lock screen CSS (GTK3 cannot parse it)"; else ok "the greeter and lock screen CSS use only colours GTK3 can parse"; fi
-if grep -q 'border-radius: *[1-9]' "$ROOT/etc/greetd/greeter.css" "$ROOT"/usr/share/quarkos/sway/gtklock-*.css 2>/dev/null; then fail "the login or lock screen has rounded corners (the desktop is square)"; else ok "the login and lock screens are square"; fi
+if grep -q -E '#[0-9A-Fa-f]{8}([^0-9A-Fa-f]|$)' "$ROOT"/usr/share/quarkos/themes/*/*/greeter.css "$ROOT"/usr/share/quarkos/themes/*/*/gtklock.css 2>/dev/null; then fail "an 8-digit hex colour in the greeter or lock screen CSS (GTK3 cannot parse it)"; else ok "the greeter and lock screen CSS use only colours GTK3 can parse"; fi
+if grep -q 'border-radius: *[1-9]' "$ROOT"/usr/share/quarkos/themes/*/*/greeter.css "$ROOT"/usr/share/quarkos/themes/*/*/gtklock.css 2>/dev/null; then fail "the login or lock screen has rounded corners (the desktop is square)"; else ok "the login and lock screens are square"; fi
 grep -q 'id="clock-label"' "$ROOT/usr/share/quarkos/sway/gtklock.ui" 2>/dev/null && grep -q 'self.clock' "$ROOT/usr/libexec/quarkos/quarkos-greeter" 2>/dev/null && ok "the login and lock screens show the time and the date" || fail "the time and the date are missing from the login or lock screen"
 if rpm --root "${ROOT:-/}" -q cliphist > /dev/null 2>&1 || [ -e "$ROOT/usr/bin/quarkos-clipboard" ] || grep -q 'cliphist' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null; then fail "a clipboard history is still in the image (cliphist, quarkos-clipboard or its sway line)"; else ok "no clipboard history: nothing records what is copied"; fi
 [ -x "$ROOT/usr/libexec/quarkos/console-font" ] && grep -q 'console-font' "$ROOT/usr/lib/systemd/system/systemd-vconsole-setup.service.d/quarkos-font.conf" 2>/dev/null && ok "the console font follows the screen width (a step after every vconsole setup)" || fail "quarkos-console-font or its vconsole-setup drop-in is missing"
@@ -625,7 +630,7 @@ if rpm --root "${ROOT:-/}" -q swaylock > /dev/null 2>&1; then fail "package sway
 grep -q 'run0 --background=' "$ROOT/etc/quarkos/zsh-aliases.zsh" 2>/dev/null && grep -q 'run0 --background=' "$ROOT/etc/profile.d/quarkos-sudo.sh" 2>/dev/null && ok "run0 does not tint the terminal red (zsh and bash)" || fail "run0 is not set to leave the background alone"
 [ -f "$ROOT/etc/profile.d/quarkos-root-shell.sh" ] && grep -q 'exec /usr/bin/zsh -l' "$ROOT/etc/profile.d/quarkos-root-shell.sh" && ok "run0 -i hands root's login to zsh" || fail "etc/profile.d/quarkos-root-shell.sh is missing"
 grep -q 'C /var/roothome/.config/helix' "$ROOT/usr/lib/tmpfiles.d/quarkos-root-home.conf" 2>/dev/null && ok "root gets the Helix config of /etc/skel" || fail "tmpfiles.d/quarkos-root-home.conf does not give root a Helix config"
-grep -q '^\[username\]' "$ROOT/etc/quarkos/starship-dark.toml" 2>/dev/null && grep -q '^\[username\]' "$ROOT/etc/quarkos/starship-light.toml" 2>/dev/null && ok "the prompt shows a red root user in a root shell" || fail "starship config has no [username] section"
+grep -q '^\[username\]' "$ROOT/usr/share/quarkos/themes/iris/dark/starship.toml" 2>/dev/null && grep -q '^\[username\]' "$ROOT/usr/share/quarkos/themes/iris/light/starship.toml" 2>/dev/null && ok "the prompt shows a red root user in a root shell" || fail "starship config has no [username] section"
 grep -q 'quarkos_mise_quiet' "$ROOT/etc/quarkos/zshrc" 2>/dev/null && ok "zsh keeps mise's lock-file warnings out of the prompt" || fail "etc/quarkos/zshrc does not quiet mise's hook"
 
 section "Keyboard layout chosen at installation (quarkos-install)"

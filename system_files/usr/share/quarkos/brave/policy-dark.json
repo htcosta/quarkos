@@ -1,8 +1,0 @@
-{
-  "ExtensionSettings": {
-    "hfpodnapamhhpobnoekcloinhfjkgpof": {
-      "installation_mode": "force_installed",
-      "update_url": "file:///usr/share/quarkos/brave/update-dark.xml"
-    }
-  }
-}

@@ -1,0 +1,187 @@
+#!/usr/bin/env bash
+# quarkos-theme: chooses and adds the theme of the whole machine: the colours of the desktop, the
+# terminal and its programs, the lock screen, the login screen, the boot menu and Brave, and the
+# wallpapers drawn in them.
+#
+#   quarkos-theme                  the theme in use and the list (same as: list)
+#   quarkos-theme list             the themes, the one in use marked with *
+#   quarkos-theme current          only the name of the one in use
+#   quarkos-theme set NAME         use NAME (asks for the administrator password: it is one setting
+#                                  for the whole machine, like the wallpaper)
+#   quarkos-theme login dark|light the look of the login screen and the boot menu (dark by default)
+#   quarkos-theme check FILE       tells whether a theme file is valid and readable (no password)
+#   quarkos-theme add FILE         builds the theme of a file (see the documentation, "Your own
+#                                  theme") into /etc/quarkos/themes (asks for the password); use it
+#                                  with: quarkos-theme set NAME
+#   quarkos-theme remove NAME      removes a theme you added
+#   quarkos-theme path [NAME]      the folder of a theme
+#
+# A theme is a small file of colours (design/themes/iris.toml is the model: dark and light grounds,
+# text and one accent). The image has two: iris and signal. Everything else (the terminal colours, the
+# selection, the lines, the second accent) is derived from the file and fitted to the contrast the
+# text needs, so a theme that passes `quarkos-theme check` is readable. The Plymouth splash is part of
+# the image (it is in the initramfs) and keeps the look the image was built with.
+set -euo pipefail
+
+# shellcheck source=/dev/null
+. "${QUARKOS_SHARE:-/usr/share/quarkos}/theme-lib.sh"
+DESIGN="${QUARKOS_DESIGN:-$QUARKOS_SHARE/design}"
+
+die() { echo "quarkos-theme: $*" >&2; exit 1; }
+
+as_root() {
+  # run the internal step of this script as root (run0 asks for the password)
+  if [ "$(id -u)" -eq 0 ]; then "$0" "$@"; else run0 --background= "$0" "$@"; fi
+}
+
+# the names of the themes: the image's, then the ones added here
+all_themes() {
+  local d
+  for d in "$QUARKOS_SHARE/themes"/*/ "$QUARKOS_ETC/themes"/*/; do
+    [ -f "${d}tokens.json" ] && basename "$d"
+  done | sort -u
+}
+
+shipped() { [ -f "$QUARKOS_SHARE/themes/$1/tokens.json" ]; }
+
+list() {
+  local cur n
+  cur=$(theme_name)
+  while read -r n; do
+    if [ "$n" = "$cur" ]; then printf '* %s\n' "$n"; else printf '  %s\n' "$n"; fi
+  done < <(all_themes)
+}
+
+# the name a theme file declares; the checks of the palette engine run too (a theme with a missing
+# colour or a bad one stops here, with the reason)
+theme_file_name() {
+  python3 -I -c "
+import sys
+sys.path.insert(0, '$DESIGN')
+import palette
+spec, T = palette.load(sys.argv[1])
+print(spec['name'])" "$1"
+}
+
+check_file() {
+  [ -f "$1" ] || die "no such file: $1"
+  # the report prints what is below the contrast floors; the exit status is 1 then
+  QUARKOS_THEME="$1" python3 -I "$DESIGN/palette.py" "$1" | sed -n '/^==.*\(clears\|below\)/,$p'
+}
+
+case "${1:-list}" in
+  list)
+    list
+    ;;
+  current)
+    theme_name
+    ;;
+  path)
+    theme_dir "${2:-$(theme_name)}" || die "no theme named '${2:-$(theme_name)}'"
+    ;;
+  check)
+    [ -n "${2:-}" ] || die "usage: quarkos-theme check FILE"
+    check_file "$2"
+    ;;
+  set)
+    name=${2:-}
+    [ -n "$name" ] || die "usage: quarkos-theme set NAME (see: quarkos-theme list)"
+    theme_dir "$name" > /dev/null || die "no theme named '$name' (see: quarkos-theme list)"
+    # the mode of this user's desktop, for Brave's policy (the root step has no desktop)
+    mode=dark
+    [[ "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null || true)" == "'prefer-dark'" ]] || mode=light
+    as_root _set "$name" "$mode"
+    # this user's links and the running programs now; other users get it at their next login
+    quarkos-theme-switch --apply || true
+    if [ -n "${SWAYSOCK:-}" ] && command -v swaymsg > /dev/null 2>&1; then
+      swaymsg output '*' bg "$QUARKOS_ETC/background/$mode.png" fill > /dev/null 2>&1 || true
+    fi
+    echo "theme: $name (the login screen and the boot menu change with: quarkos-theme login dark|light)"
+    ;;
+  login)
+    case "${2:-}" in dark | light) ;; *) die "usage: quarkos-theme login dark|light" ;; esac
+    as_root _login "$2"
+    echo "login screen and boot menu: $2"
+    ;;
+  add)
+    file=${2:-}
+    [ -n "$file" ] || die "usage: quarkos-theme add FILE"
+    [ -f "$file" ] || die "no such file: $file"
+    file=$(realpath "$file")
+    # unprivileged first: a file that does not pass the check should not cost a password
+    name=$(theme_file_name "$file")
+    shipped "$name" && die "'$name' is the name of a theme of the image; give your theme another name"
+    report=$(check_file "$file" || true)
+    case "$report" in *"clears its contrast floor"*) ;; *)
+      echo "$report" >&2
+      die "the colours of this theme are below the contrast the text needs (the lines above); change them and try again"
+      ;;
+    esac
+    as_root _add "$file"
+    echo "theme '$name' added; use it with: quarkos-theme set $name"
+    ;;
+  remove)
+    name=${2:-}
+    [ -n "$name" ] || die "usage: quarkos-theme remove NAME"
+    shipped "$name" && die "'$name' is a theme of the image and cannot be removed"
+    [ -d "$QUARKOS_ETC/themes/$name" ] || die "no theme named '$name' that you added"
+    [ "$(theme_name)" = "$name" ] && die "'$name' is in use; choose another theme first"
+    as_root _remove "$name"
+    ;;
+  _set) # the part that needs root: the setting, the wallpaper links, the boot menu, Brave
+    [ "$(id -u)" -eq 0 ] || die "_set is internal"
+    name=${2:?}
+    valid_name "$name" && theme_dir "$name" > /dev/null || exit 1
+    conf_set theme "$name"
+    link_wallpaper > /dev/null || true
+    [ -x /usr/libexec/quarkos/quarkos-grub-theme ] && /usr/libexec/quarkos/quarkos-grub-theme || true
+    case "${3:-}" in dark | light) [ -x /usr/libexec/quarkos/brave-theme ] && /usr/libexec/quarkos/brave-theme "$3" || true ;; esac
+    ;;
+  _login)
+    [ "$(id -u)" -eq 0 ] || die "_login is internal"
+    case "${2:-}" in dark | light) ;; *) exit 1 ;; esac
+    conf_set login "$2"
+    [ -x /usr/libexec/quarkos/quarkos-grub-theme ] && /usr/libexec/quarkos/quarkos-grub-theme || true
+    ;;
+  _add)
+    [ "$(id -u)" -eq 0 ] || die "_add is internal"
+    file=${2:?}
+    name=$(theme_file_name "$file")
+    valid_name "$name" || exit 1
+    shipped "$name" && exit 1
+    root="$QUARKOS_ETC/themes"
+    tmp="$root/.$name.new"
+    mkdir -p "$root"
+    rm -rf "$tmp"
+    mkdir -p "$tmp"
+    # a key that signed the Brave theme of an earlier version of this theme keeps its extension id
+    for m in dark light; do
+      if [ -f "$root/$name/$m/brave.pem" ]; then mkdir -p "$tmp/$m"; cp -p "$root/$name/$m/brave.pem" "$tmp/$m/brave.pem"; fi
+    done
+    export QUARKOS_THEME="$file" QUARKOS_OUT="$tmp"
+    for g in gen-theme gen-sway gen-gtk gen-brave; do
+      python3 -I "$DESIGN/$g.py" > /dev/null || { rm -rf "$tmp"; die "$g failed"; }
+    done
+    cp "$file" "$tmp/theme.toml"
+    # the wallpapers and the wordmark pictures, drawn from the colours of the theme
+    /usr/libexec/quarkos/theme-render "$tmp" "$file" || { rm -rf "$tmp"; die "drawing the wallpapers failed"; }
+    chmod -R go+rX "$tmp"
+    find "$tmp" -name 'brave.pem' -exec chmod 0600 {} +
+    rm -rf "${root:?}/$name"
+    mv "$tmp" "$root/$name"
+    command -v restorecon > /dev/null 2>&1 && restorecon -R "$root/$name" > /dev/null 2>&1 || true
+    ;;
+  _remove)
+    [ "$(id -u)" -eq 0 ] || die "_remove is internal"
+    name=${2:?}
+    valid_name "$name" && ! shipped "$name" && [ -d "$QUARKOS_ETC/themes/$name" ] || exit 1
+    rm -rf "${QUARKOS_ETC:?}/themes/$name"
+    ;;
+  -h | --help | help)
+    sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
+    ;;
+  *)
+    echo "usage: quarkos-theme [list|current|set NAME|login dark|light|check FILE|add FILE|remove NAME|path [NAME]]" >&2
+    exit 2
+    ;;
+esac

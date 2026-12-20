@@ -1,7 +1,7 @@
 # quarkos sway config, installed as /etc/sway/config (a ~/.config/sway/config of your own replaces
 # it entirely; copy this file there to start from it). Colors, the wallpaper and the
-# bar/notification/lock styles are NOT in this file: they come from ~/.config/quarkos/*, symlinks
-# that quarkos-theme-switch points at the dark or light variant in /usr/share/quarkos/sway.
+# bar/notification/lock styles are NOT in this file: they come from ~/.config/quarkos/theme, a link
+# that quarkos-theme-switch points at the dark or light folder of the theme in use (quarkos-theme).
 #
 # Keys: Super+Space terminal, Ctrl+Alt+Return xdg-terminal-exec,
 # Super+Return browser, Shift+Super+q close, Super+1..9 workspaces, Super+[ and ] previous/next
@@ -28,7 +28,7 @@ font pango:Inter 10
 xwayland disable
 
 ### Look (colors and wallpaper: see the header)
-include $HOME/.config/quarkos/sway-colors.conf
+include $HOME/.config/quarkos/theme/sway-colors.conf
 default_border pixel 1
 default_floating_border pixel 1
 titlebar_padding 6 3
@@ -176,8 +176,8 @@ for_window [app_id="quarkos-control"] floating enable, resize set width 88 ppt h
 # all.
 exec sh -c 'dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; exec systemctl --user start sway-session.target'
 exec quarkos-sway-scale
-exec waybar --config /usr/share/quarkos/sway/waybar-config.jsonc --style $HOME/.config/quarkos/waybar.css
-exec mako --config $HOME/.config/quarkos/mako.conf
+exec waybar --config /usr/share/quarkos/sway/waybar-config.jsonc --style $HOME/.config/quarkos/theme/waybar.css
+exec mako --config $HOME/.config/quarkos/theme/mako.conf
 exec quarkos-idle
 # Puts back the power profile and sound devices quarkos-control remembers, once the audio and power
 # daemons are up. (Screens are applied by sway itself from

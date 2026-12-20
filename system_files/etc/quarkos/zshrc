@@ -41,45 +41,51 @@ bindkey '^[[1;5D' backward-word
 [ -f /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ] && \
     source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
 
-# Dark or light, for the things that cannot follow the terminal's 16 colors by themselves: the
-# prompt (iris is not an ANSI color, so there is one starship config per mode,
-# /etc/quarkos/starship-dark.toml) and fzf (its --color options are fixed when it starts).
-# The mode is what quarkos-theme-switch last wrote to /tmp/theme_switcher.mode, read before every
-# prompt without starting a process;
-# until then dark. A starship.toml or an FZF_DEFAULT_OPTS of the user's own is left alone.
-_quarkos_mode0="dark"
+# The colours of the theme, for the things that cannot follow the terminal's 16 colors by
+# themselves:
+# the prompt (the accent is not an ANSI color, so starship has a config per theme and mode), fzf
+# (its
+# --color options are fixed when it starts) and eza. They are files in ~/.config/quarkos/theme, a
+# link
+# that quarkos-theme-switch points at the dark or light folder of the theme in use (quarkos-theme).
+# What changed is what quarkos-theme-switch last wrote to /tmp/theme_switcher.stamp, read before
+# every prompt without starting a process; until then the files as they are. A starship.toml, an
+# FZF_DEFAULT_OPTS or an EZA_COLORS of the user's own is left alone.
 _quarkos_user_fzf=false
 _quarkos_user_eza=false
-# /etc/profile.d/quarkos-ls.sh exports the dark colours at login and the session passes them on, so
-# a value equal to one of the two quarkos files is ours, not the user's
+_quarkos_theme_dir="$HOME/.config/quarkos/theme"
+# /etc/profile.d/quarkos-ls.sh exports the colours at login and the session passes them on, so a
+# value
+# equal to the eza file of any theme and mode is ours, not the user's
 if [ -n "${EZA_COLORS:-}" ]; then
     _quarkos_user_eza=true
-    for _quarkos_f in /usr/share/quarkos/eza/quarkos-dark.colors /usr/share/quarkos/eza/quarkos-light.colors; do
+    for _quarkos_f in /usr/share/quarkos/themes/*/*/eza.colors /etc/quarkos/themes/*/*/eza.colors; do
         [ -r "${_quarkos_f}" ] && [ "${EZA_COLORS}" = "$(< "${_quarkos_f}")" ] && _quarkos_user_eza=false
     done
     unset _quarkos_f
 fi
 [ -n "${FZF_DEFAULT_OPTS:-}" ] && _quarkos_user_fzf=true
-_quarkos_apply_mode() {
-    local m="$1"
-    [ -f "$HOME/.config/starship.toml" ] || export STARSHIP_CONFIG="/etc/quarkos/starship-${m}.toml"
-    # eza (the ls of this system): colours of the theme, in the same way; an EZA_COLORS of the
-    # user's own is left alone
-    if [ "${_quarkos_user_eza}" = false ] && [ -r "/usr/share/quarkos/eza/quarkos-${m}.colors" ]; then
-        export EZA_COLORS="$(< "/usr/share/quarkos/eza/quarkos-${m}.colors")"
+_quarkos_apply_theme() {
+    [ -f "$HOME/.config/starship.toml" ] || [ ! -r "${_quarkos_theme_dir}/starship.toml" ] || export STARSHIP_CONFIG="${_quarkos_theme_dir}/starship.toml"
+    # eza (the ls of this system): colours of the theme, in the same way
+    if [ "${_quarkos_user_eza}" = false ] && [ -r "${_quarkos_theme_dir}/eza.colors" ]; then
+        export EZA_COLORS="$(< "${_quarkos_theme_dir}/eza.colors")"
     fi
-    if [ "${_quarkos_user_fzf}" = false ] && [ "${_quarkos_fzf_mode:-}" != "${m}" ] && [ -r "/usr/share/quarkos/fzf/quarkos-${m}.opts" ]; then
-        _quarkos_fzf_mode="${m}"
-        export FZF_DEFAULT_OPTS="$(< "/usr/share/quarkos/fzf/quarkos-${m}.opts")"
+    if [ "${_quarkos_user_fzf}" = false ] && [ -r "${_quarkos_theme_dir}/fzf.opts" ]; then
+        export FZF_DEFAULT_OPTS="$(< "${_quarkos_theme_dir}/fzf.opts")"
     fi
 }
-_quarkos_mode_hook() {
-    local m
-    [ -r /tmp/theme_switcher.mode ] && read -r m < /tmp/theme_switcher.mode
-    case "${m}" in dark | light) _quarkos_apply_mode "${m}" ;; esac
+_quarkos_stamp=""
+_quarkos_theme_hook() {
+    local s
+    [ -r /tmp/theme_switcher.stamp ] && read -r s < /tmp/theme_switcher.stamp
+    if [ "${s}" != "${_quarkos_stamp}" ]; then
+        _quarkos_stamp="${s}"
+        _quarkos_apply_theme
+    fi
 }
-_quarkos_apply_mode "${_quarkos_mode0}"
-precmd_functions+=(_quarkos_mode_hook)
+_quarkos_apply_theme
+precmd_functions+=(_quarkos_theme_hook)
 command -v starship >/dev/null && eval "$(starship init zsh)"
 command -v atuin >/dev/null && eval "$(atuin init zsh)"
 

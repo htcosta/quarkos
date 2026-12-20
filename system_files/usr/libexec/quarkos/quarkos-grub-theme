@@ -7,17 +7,24 @@
 # holds the theme (default /). The installer runs it on the new disk before the first boot, and
 # quarkos-grub-theme.service runs it at every boot, so an updated image brings its theme along.
 #
-# What it writes, all under BOOT/grub2: themes/quarkos/ (theme.txt, the iris selection bar, the
-# wordmark) and custom.cfg, the file GRUB's own grub.cfg reads last (bootupd rewrites grub.cfg on
-# every update and never touches custom.cfg). custom.cfg is changed only between the two marker
-# lines; anything else in it stays as it is.
+# What it writes, all under BOOT/grub2: themes/quarkos/ (theme.txt, the selection bar, the wordmark:
+# the files of the theme in use, in the look of the login screen, see quarkos-theme) and custom.cfg,
+# the file GRUB's own grub.cfg reads last (bootupd rewrites grub.cfg on every update and never
+# touches custom.cfg). custom.cfg is changed only between the two marker lines; anything else in it
+# stays as it is.
 set -u
 BOOT=${1:-/boot}
 ROOT=${2:-}
 ROOT=${ROOT%/}
 G=$BOOT/grub2
-SRC=$ROOT/usr/share/quarkos/grub/theme
 MARK=quarkos-grub-theme
+# the theme in use and the look of the login screen and the menu (dark or light), from
+# /etc/quarkos/theme.conf; the theme's folder is in the machine's own or in the image's
+export QUARKOS_ETC=$ROOT/etc/quarkos
+export QUARKOS_SHARE=$ROOT/usr/share/quarkos
+. "$QUARKOS_SHARE/theme-lib.sh" 2> /dev/null || exit 0
+tdir=$(theme_dir "$(theme_name)") || tdir=$(theme_dir iris) || exit 0
+SRC=$tdir/$(theme_login_mode)/grub
 
 # nothing to do on a system GRUB was not installed on in the usual way, or an image without a theme
 [ -d "$G" ] && [ -f "$SRC/theme.txt" ] || exit 0
@@ -35,6 +42,10 @@ put() { # put FILE DEST: copy when different
     cmp -s "$1" "$2" 2>/dev/null || install -D -m 0644 "$1" "$2" || { echo "quarkos-grub-theme: cannot write $2" >&2; done_; exit 1; }
 }
 
+# the folder is replaced, not added to: a piece of an earlier theme must not stay
+for f in "$G"/themes/quarkos/*; do
+    [ -e "$f" ] && [ ! -e "$SRC/$(basename "$f")" ] && rm -f "$f"
+done
 for f in "$SRC"/*; do put "$f" "$G/themes/quarkos/$(basename "$f")"; done
 
 # the lines GRUB runs: the graphical terminal, the font, the theme. gfxterm, png and the font are

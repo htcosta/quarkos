@@ -13,7 +13,7 @@ auto_sync = false
 # every shell startup with nothing useful to report.
 update_check = false
 
-# The quarkos colors (themes/quarkos-dark.toml and quarkos-light.toml next to this file,
-# image-owned). quarkos-theme-switch changes the name when you flip dark/light.
+# The quarkos colors: themes/quarkos.toml next to this file is a link that quarkos-theme-switch
+# points at the theme in use and the mode, so the name never has to change.
 [theme]
-name = "quarkos-dark"
+name = "quarkos"

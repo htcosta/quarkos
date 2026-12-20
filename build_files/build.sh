@@ -394,8 +394,8 @@ unset GOCACHE GOMODCACHE GOPATH GOTOOLCHAIN GOFLAGS CGO_ENABLED
 /usr/bin/quarkos-control --version
 ln -s quarkos-control /usr/bin/qctl
 
-# quarkos look: the wallpapers are rendered from SVG here (sway's swaybg and the gtklock CSS read
-# PNG).
+# quarkos look: the wallpapers are drawn and rendered from SVG here (sway's swaybg and the gtklock
+# CSS read PNG).
 # Boot splash and disk unlock screen: Plymouth's script plugin (themes/quarkos/quarkos.script lays
 # out the quarkos graphics: wordmark, unlock box, dots, labels), drawn on the firmware framebuffer
 # through simpledrm (UseSimpledrm=1) first and moves to the real display when the driver loads after
@@ -416,31 +416,46 @@ else
     printf 'UseSimpledrm=1\n' >> /usr/share/plymouth/plymouthd.defaults
 fi
 
-mkdir -p /usr/share/backgrounds/quarkos
-# Every wallpaper (design/wallpapers.py: dusk, layers, dunes and contours) as
-# NAME-dark.png and NAME-light.png; quarkos-wallpaper picks one.
-for svg in /usr/share/quarkos/wallpapers/*.svg; do
-    rsvg-convert -w 2880 -h 1800 "${svg}" -o "/usr/share/backgrounds/quarkos/$(basename "${svg}" .svg).png"
+# The design scripts that draw a theme: the image carries them so that quarkos-theme add can build
+# a theme of the user's own with the same code that built the themes of the image.
+install -d /usr/share/quarkos/design/themes /usr/share/quarkos/scripts
+install -m0644 /ctx/design/palette.py /ctx/design/earth.py /ctx/design/wallpapers.py /ctx/design/gen-theme.py \
+    /ctx/design/gen-sway.py /ctx/design/gen-gtk.py /ctx/design/gen-brave.py /ctx/design/wordmark.json \
+    /ctx/design/starship.base.toml /usr/share/quarkos/design/
+install -m0644 /ctx/design/themes/*.toml /usr/share/quarkos/design/themes/
+install -m0644 /ctx/scripts/wrapcomments.py /usr/share/quarkos/scripts/
+# Every theme of the image: its wallpapers as NAME-dark.png and NAME-light.png (drawn from the
+# colours of the theme, design/wallpapers.py), and the wordmark pictures of the login screen and the
+# boot menu.
+# quarkos-wallpaper picks one wallpaper; quarkos-theme picks the theme.
+for theme in /usr/share/quarkos/themes/*/; do
+    /usr/libexec/quarkos/theme-render "${theme%/}"
 done
-# The wallpaper in use: two links in /etc (kept over updates; quarkos-wallpaper changes them). sway,
-# gtklock and the greeter read only these. Both name the dark picture: one dark ground serves the
-# dark and the light theme.
-mkdir -p /etc/quarkos/background
-ln -sfn /usr/share/backgrounds/quarkos/dusk-dark.png /etc/quarkos/background/dark.png
-ln -sfn /usr/share/backgrounds/quarkos/dusk-dark.png /etc/quarkos/background/light.png
-# The greeter (gtkgreet) draws the wordmark as the background image of its login box (see
-# /etc/greetd/gtkgreet.css).
+# The wallpaper in use: two links in /etc (kept over updates; quarkos-wallpaper and quarkos-theme
+# change them). sway, gtklock and the greeter read only these. The theme and the wallpaper the
+# machine starts with are in /etc/quarkos/theme.conf.
+(
+    export QUARKOS_ETC=/etc/quarkos QUARKOS_SHARE=/usr/share/quarkos
+    . /usr/share/quarkos/theme-lib.sh
+    link_wallpaper > /dev/null
+)
+# The wordmark of the image in the default theme, for the places that do not read the theme folder
+# (the greeter falls back to it).
 rsvg-convert -h 96 /usr/share/quarkos/quarkos-wordmark-sand.svg -o /usr/share/quarkos/quarkos-wordmark-sand.png
-# the GRUB menu's wordmark: GRUB draws an image at its own size, so this one is made 168 px wide
-# (the left = 50%-84 in the theme)
-rsvg-convert -w 168 /usr/share/quarkos/quarkos-wordmark-sand.svg -o /usr/share/quarkos/grub/theme/wordmark.png
 
 # The monogram as the icon os-release's LOGO= names (what other tools that look it up show).
 install -Dm0644 /usr/share/quarkos/quarkos-monogram.svg /usr/share/icons/hicolor/scalable/apps/quarkos-logo-icon.svg
 gtk-update-icon-cache -f /usr/share/icons/hicolor > /dev/null 2>&1 || true
 
+# The boot splash and the disk unlock screen are drawn in the theme of the image and the look of the
+# login screen (/etc/quarkos/theme.conf: iris and dark by default). Plymouth lives in the initramfs,
+# so a machine keeps this look until its image is built again.
 THEME=/usr/share/plymouth/themes/quarkos
-python3 /ctx/render-plymouth.py "${THEME}"
+(
+    export QUARKOS_ETC=/etc/quarkos QUARKOS_SHARE=/usr/share/quarkos
+    . /usr/share/quarkos/theme-lib.sh
+    python3 /ctx/render-plymouth.py "${THEME}" "$(theme_name)" "$(theme_login_mode)"
+)
 
 # quarkos is its own distribution: its identity files are written here, and Fedora's release
 # packages go. ID_LIKE=fedora keeps tools that look for a Fedora-like system working. (Secure Boot
