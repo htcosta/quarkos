@@ -1,0 +1,8 @@
+{
+  "ExtensionSettings": {
+    "hepjkmgejjahalabjmmhkonjbniodfco": {
+      "installation_mode": "force_installed",
+      "update_url": "file:///usr/share/quarkos/themes/iris/light/brave-update.xml"
+    }
+  }
+}

@@ -1,0 +1,30 @@
+# The signal theme: the same graphite and cream as iris, with one orange signal as the accent.
+name = "signal"
+title = "Signal"
+wallpaper = "haze"
+
+[dark]
+canvas = "#0D0E11"
+window = "#16171A"
+raised = "#1F2023"
+text = "#E6E8EB"
+text-muted = "#9FA1A7"
+line-strong = "#515256"
+accent-solid = "#FB7A39"
+accent-text = "#FE9B66"
+accent-surface = "#331A0E"
+accent-border = "#6A351B"
+ground = "#0D0E11"
+
+[light]
+canvas = "#FAEFD8"
+window = "#EFE1C8"
+raised = "#FEFAEF"
+text = "#20160F"
+text-muted = "#645547"
+line-strong = "#93836E"
+accent-solid = "#C44405"
+accent-text = "#9E2F00"
+accent-surface = "#FFEADF"
+accent-border = "#FABFA1"
+ground = "#E1D1B4"

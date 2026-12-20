@@ -1,26 +1,38 @@
 #!/usr/bin/env python3
-"""Writes the quarkos Brave themes (dark and light) from the design tokens (design/iris.py). Run from the repo root: python3 design/gen-brave.py
+"""Writes the Brave themes (dark and light) of one theme from the design tokens (design/palette.py). Run from the repo root:
+python3 design/gen-brave.py   (QUARKOS_THEME=NAME for another theme than iris; QUARKOS_OUT=DIR to write only the files of the theme
+into DIR, as quarkos-theme add does)
 
-Brave (Chromium) takes its colours from a theme extension, and a theme has ONE set of colours. So there are two themes, and the managed policy names the one
-that matches the desktop. This builds both, packs each as a CRX3 file and writes the pieces that make Brave install one by itself, with no click and no network:
-  system_files/usr/share/quarkos/brave/quarkos-theme-{dark,light}.crx   the packed themes
-  system_files/usr/share/quarkos/brave/update-{dark,light}.xml          the update manifests the policies point at (file:// URLs)
-  system_files/usr/share/quarkos/brave/policy-{dark,light}.json         the two managed policies: force-install that theme
-  system_files/etc/brave/policies/managed/10-quarkos-theme.json         the policy in use (the dark one in the image); quarkos-theme-switch swaps it
-                                                                        through /usr/libexec/quarkos/brave-theme, which needs the administrator password
-Brave reads a changed policy file live (a new theme is installed within seconds, no restart), so the swap is all it takes. Each extension id comes from its
-signing key (design/brave/quarkos-theme.pem for dark, quarkos-theme-light.pem for light). Those keys sign nothing but these themes. They are NOT in the git repository
-(design/brave/*.pem is ignored, the repository is public): keep them in a safe place and copy them to design/brave/ before running this script, so that the ids
-(and so the policies) stay the same whenever the colours are regenerated; without them the script makes new keys and new ids. Bump VERSION when the colours change, Brave only updates to a higher
-version.
+Brave (Chromium) takes its colours from a theme extension, and a theme has ONE set of colours. So a quarkos theme has two Brave
+themes, and the managed policy names the one that matches the desktop. This builds both, packs each as a CRX3 file and writes the
+pieces that make Brave install one by itself, with no click and no network, in system_files/usr/share/quarkos/themes/NAME/MODE/:
+  brave.crx           the packed theme
+  brave-update.xml    the update manifest the policy points at (a file:// URL)
+  brave-policy.json   the managed policy: force-install that theme
+For the default theme (iris) it also writes the policy in use, system_files/etc/brave/policies/managed/10-quarkos-theme.json (the
+dark one in the image); quarkos-theme-switch swaps it through /usr/libexec/quarkos/brave-theme, which needs the administrator
+password. Brave reads a changed policy file live (a new theme is installed within seconds, no restart), so the swap is all it
+takes. Each extension id comes from its signing key. Those keys sign nothing but these themes. In the repository they are
+design/brave/quarkos-theme.pem (iris dark), quarkos-theme-light.pem (iris light) and quarkos-theme-NAME[-light].pem for the other
+themes; they are NOT in the git repository (design/brave/*.pem is ignored, the repository is public): keep them in a safe place
+and copy them to design/brave/ before running this script, so that the ids (and so the policies) stay the same whenever the colours
+are regenerated; without them the script makes new keys and new ids. A theme built on a machine (quarkos-theme add) keeps its keys
+in its own folder. Bump VERSION when the colours change, Brave only updates to a higher version (a theme built on a machine gets
+the date and time as its version).
 
 Needs only python3 and the openssl command."""
 import base64, hashlib, io, json, os, struct, subprocess, sys, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import iris as g
+import palette as g
+import time
 SF = os.path.join(os.path.dirname(HERE), "system_files")
-VERSION = "1.1.0"
+SYSTEM = "QUARKOS_OUT" not in os.environ
+OUT = os.environ.get("QUARKOS_OUT") or os.path.join(SF, "usr/share/quarkos/themes", g.NAME)
+# where the files are when Brave reads them: the image's folder, or the folder a machine builds a
+# theme in
+FINAL = os.environ.get("QUARKOS_OUT") or f"/usr/share/quarkos/themes/{g.NAME}"
+VERSION = "1.2.0" if SYSTEM else time.strftime("%Y.%m%d.%H%M")
 
 
 def openssl(*args, data=None):
@@ -47,8 +59,8 @@ def field(num, data):  # length-delimited protobuf field
     return varint((num << 3) | 2) + varint(len(data)) + data
 
 
-def write(rel, data):
-    p = os.path.join(SF, rel)
+def write(rel, data, root=None):
+    p = os.path.join(root or OUT, rel)
     os.makedirs(os.path.dirname(p), exist_ok=True)
     open(p, "wb" if isinstance(data, bytes) else "w").write(data)
 
@@ -57,7 +69,11 @@ def write(rel, data):
 
 def build(scheme):
     """Builds the theme of one scheme; returns its extension id."""
-    key = os.path.join(HERE, "brave", "quarkos-theme.pem" if scheme == "dark" else "quarkos-theme-light.pem")
+    if not SYSTEM:
+        key = os.path.join(OUT, scheme, "brave.pem")
+    else:
+        stem = "quarkos-theme" if g.NAME == "iris" else f"quarkos-theme-{g.NAME}"
+        key = os.path.join(HERE, "brave", stem + ("" if scheme == "dark" else "-light") + ".pem")
     if not os.path.exists(key):
         os.makedirs(os.path.dirname(key), exist_ok=True)
         open(key, "wb").write(openssl("genrsa", "2048"))
@@ -83,7 +99,8 @@ def build(scheme):
     # a private window is darker still; the light theme leaves private windows to Brave's own dark
     # one
     if scheme == "dark":
-        colors.update({"frame_incognito": rgb("#0D0C0A"), "frame_incognito_inactive": rgb("#0D0C0A")})
+        night = g.mix("#000000", v("canvas"), 0.5)
+        colors.update({"frame_incognito": rgb(night), "frame_incognito_inactive": rgb(night)})
     manifest = {
         "manifest_version": 3, "name": f"quarkos {scheme}", "version": VERSION,
         "description": f"quarkos {scheme} theme, generated from the design system tokens (design/gen-brave.py)",
@@ -106,22 +123,22 @@ def build(scheme):
     # sha256_with_rsa, signed_header_data
     header = field(2, proof) + field(10000, signed_header)
     crx = b"Cr24" + struct.pack("<II", 3, len(header)) + header + zip_bytes
-    crx_path = f"/usr/share/quarkos/brave/quarkos-theme-{scheme}.crx"
-    write(f"usr/share/quarkos/brave/quarkos-theme-{scheme}.crx", crx)
-    write(f"usr/share/quarkos/brave/update-{scheme}.xml",
+    crx_path = f"{FINAL}/{scheme}/brave.crx"
+    write(f"{scheme}/brave.crx", crx)
+    write(f"{scheme}/brave-update.xml",
           "<?xml version='1.0' encoding='UTF-8'?>\n<gupdate xmlns='http://www.google.com/update2/response' protocol='2.0'>\n"
           f"  <app appid='{ext_id}'>\n    <updatecheck codebase='file://{crx_path}' version='{VERSION}' />\n  </app>\n</gupdate>\n")
     policy = json.dumps({"ExtensionSettings": {ext_id: {"installation_mode": "force_installed",
-                                                       "update_url": f"file:///usr/share/quarkos/brave/update-{scheme}.xml"}}}, indent=2) + "\n"
-    write(f"usr/share/quarkos/brave/policy-{scheme}.json", policy)
+                                                       "update_url": f"file://{FINAL}/{scheme}/brave-update.xml"}}}, indent=2) + "\n"
+    write(f"{scheme}/brave-policy.json", policy)
     print("extension id", ext_id, scheme, "version", VERSION, "crx", len(crx), "bytes")
     return policy
 
 
 policies = {s: build(s) for s in ("dark", "light")}
-# the image starts dark; quarkos-theme-switch swaps this file
-write("etc/brave/policies/managed/10-quarkos-theme.json", policies["dark"])
-# the single theme of earlier builds
-for old in ("usr/share/quarkos/brave/quarkos-theme.crx", "usr/share/quarkos/brave/update.xml"):
-    if os.path.exists(os.path.join(SF, old)):
-        os.remove(os.path.join(SF, old))
+if SYSTEM and g.NAME == "iris":
+    # the image starts dark; quarkos-theme-switch swaps this file
+    write("etc/brave/policies/managed/10-quarkos-theme.json", policies["dark"], root=SF)
+    # the files of the single theme of earlier builds
+    import shutil
+    shutil.rmtree(os.path.join(SF, "usr/share/quarkos/brave"), ignore_errors=True)

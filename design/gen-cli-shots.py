@@ -24,7 +24,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import iris  # noqa: E402
+import palette as iris  # noqa: E402
 
 MOTD = os.path.join(ROOT, "system_files/usr/bin/quarkos-motd")
 OUT_DIR = os.path.join(ROOT, "docs/public/shots")

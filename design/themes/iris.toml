@@ -1,0 +1,41 @@
+# The iris theme: graphite and cream, with iris as the one accent. A theme is this file: the
+# palette engine (design/palette.py) derives every other colour from it (the terminal colours, the
+# selection, the lines, the second accent) and fits each text colour to its contrast floor.
+# Every colour is #RRGGBB. Copy this file, change the colours, and run
+# `quarkos-theme add FILE` (see the page "Your own theme" of the documentation).
+name = "iris"
+title = "Iris"
+# the wallpaper the machine starts with
+wallpaper = "haze"
+
+[dark]
+# the terminal and editor ground, the window ground, the ground of fields and cards
+canvas = "#0D0E11"
+window = "#16171A"
+raised = "#1F2023"
+text = "#E6E8EB"
+text-muted = "#9FA1A7"
+# borders and the lines of boxes
+line-strong = "#515256"
+# the one accent: fills (active workspace, focus border), text on the canvas, the quiet surface
+# behind an active item, and its border
+accent-solid = "#8E9AFF"
+accent-text = "#ADB8FF"
+accent-surface = "#1A1D34"
+accent-border = "#333778"
+# the ground of the wallpapers (the canvas when left out)
+ground = "#0D0E11"
+
+[light]
+canvas = "#FAEFD8"
+window = "#EFE1C8"
+raised = "#FEFAEF"
+text = "#20160F"
+text-muted = "#645547"
+line-strong = "#93836E"
+accent-solid = "#483ED5"
+accent-text = "#3F3BB6"
+accent-surface = "#ECEFFF"
+accent-border = "#C5CEFF"
+# the light wallpapers are a step darker than the windows, so a window never merges with them
+ground = "#E1D1B4"
