@@ -10,6 +10,7 @@ cosign.password
 tools-in/
 vm-work/
 vm-out/
+vm-out-install/
 *.token
 design/brave/*.pem
 control/quarkos-control

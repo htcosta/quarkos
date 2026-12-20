@@ -122,7 +122,7 @@ def audit_totals(text):
     return {"ok": int(m.group(1)), "fail": int(m.group(2)), "skip": int(m.group(3))} if m else None
 
 
-def qemu_command(disk, workdir, code, varsfile, memory=4096, cpus=2, tpm_socket=None):
+def qemu_command(disk, workdir, code, varsfile, memory=4096, cpus=2, tpm_socket=None, cdrom=None, no_reboot=True):
     """the argument list that starts the machine: Secure Boot firmware, the disk, a screen, a serial port and the monitor.
     The firmware and GRUB read keys from every console device that QEMU has (serial ports and virtio consoles alike), so
     the harness types nothing on the serial port before the guest has said it is up (Guest.wait_up)."""
@@ -138,7 +138,13 @@ def qemu_command(disk, workdir, code, varsfile, memory=4096, cpus=2, tpm_socket=
            "-qmp", f"unix:{workdir}/qmp.sock,server=on,wait=off",
            "-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0",
            "-device", "virtio-rng-pci", "-usb", "-device", "usb-kbd", "-device", "usb-tablet",
-           "-no-reboot"]
+           ]
+    # a machine that resets is over, unless a test lets it (shim's fallback resets once)
+    if no_reboot:
+        cmd.append("-no-reboot")
+    if cdrom:
+        cmd += ["-drive", f"file={cdrom},media=cdrom,format=raw,readonly=on,if=none,id=cd0",
+                "-device", "ide-cd,drive=cd0,bootindex=1"]
     if tpm_socket:
         cmd += ["-chardev", f"socket,id=chrtpm,path={tpm_socket}", "-tpmdev", "emulator,id=tpm0,chardev=chrtpm", "-device", "tpm-crb,tpmdev=tpm0"]
     return cmd
@@ -276,7 +282,7 @@ class Guest:
 
     def setup(self):
         """no echo, no prompt, wide lines: the output of a command is then only its own"""
-        self.serial.write("stty -echo cols 250; export PS1= PROMPT= RPROMPT= TERM=dumb LANG=C\n")
+        self.serial.write("stty -echo cols 250; unset PROMPT_COMMAND; export PS1= PROMPT= RPROMPT= TERM=dumb LANG=C\n")
         time.sleep(1)
         self.run("true", 20)
 
@@ -335,10 +341,54 @@ class FramePoller(threading.Thread):
         self.join(10)
 
 
+# what the initrd asks on the console for each way of unlocking the disk (systemd-ask-password)
+UNLOCK_PROMPTS = {"passphrase": r"(?i)passphrase for", "tpm-pin": r"(?i)(token pin|tpm2? pin|pin for)"}
+# any of the prompts, for a check that does not know which one the disk will ask first
+PROMPT_WORDS = "passphrase for|token pin|tpm2? pin|pin for"
+ANY_PROMPT = f"(?i)({PROMPT_WORDS})"
+
+
+def prompt_or_up():
+    """a pattern for the first of: a prompt for a secret, or the login on the console (the machine started)"""
+    return f"(?i)({PROMPT_WORDS}|{re.escape(Guest.UP)})"
+
+
+def unlock(serial, kind, secret, timeout):
+    """type the secret at the prompt that the way of unlocking asks, once, and return when it was typed.
+    The prompt comes from the initrd of the installed system, long after the firmware and GRUB, so typing
+    here is not the early typing that Guest.wait_up guards against. The TPM alone asks nothing: None"""
+    if kind not in UNLOCK_PROMPTS:
+        return None
+    serial.wait(UNLOCK_PROMPTS[kind], timeout)
+    time.sleep(1)
+    serial.write(secret + "\n")
+    return time.monotonic()
+
+
+def start_swtpm(statedir):
+    """a software TPM 2.0 whose state is a folder, so that a second machine on the same folder is the same TPM:
+    what the installer sealed to it is still there when the installed system starts. swtpm ends when the machine
+    that used it is gone, so each machine gets a new swtpm on the same folder. Returns (process, socket)"""
+    os.makedirs(statedir, exist_ok=True)
+    sock = os.path.join(statedir, "swtpm.sock")
+    # a swtpm that was killed leaves its socket behind
+    if os.path.exists(sock):
+        os.remove(sock)
+    proc = subprocess.Popen(["swtpm", "socket", "--tpm2", "--tpmstate", f"dir={statedir}",
+                             "--ctrl", f"type=unixio,path={sock}", "--flags", "not-need-init,startup-clear"],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    deadline = time.monotonic() + 10
+    while not os.path.exists(sock):
+        if time.monotonic() > deadline or proc.poll() is not None:
+            raise RuntimeError("swtpm did not start")
+        time.sleep(0.1)
+    return proc, sock
+
+
 class Vm:
-    def __init__(self, disk, workdir, code, varsfile, memory=4096, cpus=2, tpm_socket=None):
+    def __init__(self, disk, workdir, code, varsfile, memory=4096, cpus=2, tpm_socket=None, cdrom=None, no_reboot=True):
         self.workdir = workdir
-        self.cmd = qemu_command(disk, workdir, code, varsfile, memory, cpus, tpm_socket)
+        self.cmd = qemu_command(disk, workdir, code, varsfile, memory, cpus, tpm_socket, cdrom, no_reboot)
         self.proc, self.t0, self.qmp, self.serial = None, None, None, None
 
     def start(self):

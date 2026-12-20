@@ -7,7 +7,11 @@ import vmlib
 SCHEMA = 1
 
 # What is known and meant. Narrow on purpose: a unit or an error that is not here is reported.
-EXPECTED_UNITS = {"twingate.service": "idles until `twingate setup`: it exits, and systemd restarts it every 30 s (twingate.service.d)"}
+EXPECTED_UNITS = {
+    "twingate.service": "idles until `twingate setup`: it exits, and systemd restarts it every 30 s (twingate.service.d)",
+    "dev-disk-by\\x2ddesignator-esp.device": "a tentative device unit that nothing waits for: the installer does not mount the ESP "
+                                            "on the installed system, and bootupd mounts it when it needs it (`bootupctl status` works)",
+}
 EXPECTED_ERRORS = [r"virt/tdx: TDX not supported by the host platform",
                    r"twingate\.service - Twingate Remote Access Client"]
 
@@ -61,6 +65,9 @@ def build_metrics(image, sections, boot, idle_memory=None):
                     "enforced_denials": len(re.findall(r"permissive=0", s.get("selinux-denials", ""))),
                     "permissive_denials": len(re.findall(r"permissive=1", s.get("selinux-denials", "")))},
         "secureboot": {"enabled": bool(sb) and sb[-1] == 1, "lockdown": lockdown.group(1) if lockdown else ""},
+        "luks": {"devices": len(re.findall(r"^-- /dev/", s.get("storage", ""), re.M)),
+                 "keyslots": len(re.findall(r"^\s+\d+: luks2", s.get("storage", ""), re.M)),
+                 "tpm2_token": "systemd-tpm2" in s.get("storage", "")},
         "dns": {"answered_by_a_link": bool(re.search(r"-- link: ", s.get("dns", "")))},
         "journal": {"errors": _int(_kv(s.get("journal-errors", ""), "errors-this-boot")), "warnings": _int(_kv(s.get("journal-errors", ""), "warnings-this-boot")),
                     "unexpected_errors": [ln for ln in s.get("journal-errors", "").splitlines()
@@ -80,6 +87,11 @@ def verdict(metrics):
         failures.append(f"greetd, the login screen, is {metrics['greetd']['state'] or 'not there'}")
     if boot.get("system_state") not in ("running", "degraded"):
         failures.append(f"systemd never settled: {boot.get('system_state')!r}")
+    unlock = boot.get("unlock")
+    if unlock in ("passphrase", "tpm", "tpm-pin") and not metrics["luks"]["devices"]:
+        failures.append("the installed system has no encrypted (LUKS) volume")
+    if unlock in ("tpm", "tpm-pin") and not metrics["luks"]["tpm2_token"]:
+        failures.append(f"disk unlock '{unlock}' was installed, but the LUKS volume has no TPM2 token")
     audit = metrics.get("audit")
     if audit is None:
         failures.append("quarkos-audit did not report a result")
@@ -125,8 +137,10 @@ def render_report(metrics, failures, notes, files, details=None):
     boot, an, mem = metrics["boot"], metrics["analyze"], metrics["memory"]
     verdict_line = "**PASS**" if not failures else "**FAIL**: " + "; ".join(failures)
     lines = [f"## Virtual machine test of {metrics['image']}", "", verdict_line, "",
-             "Phase 1: the image installed to an unencrypted disk by `bootc install`, booted with Secure Boot on, a test overlay for the serial console (see build/testing).", "",
+             boot.get("how") or "Phase 1: the image installed to an unencrypted disk by `bootc install`, booted with Secure Boot on, a test overlay for the serial console (see build/testing).", "",
              "### Boot", "", "| step | time |", "|---|---|",
+             *([f"| start of the machine to the disk being unlocked ({boot.get('unlock')}) | {_f(boot.get('unlock_typed_s'))} |"]
+               if boot.get("unlock") not in (None, "none") and boot.get("unlock_typed_s") is not None else []),
              f"| start of the machine to the login on the serial console (the operating system is up) | {_f(boot.get('getty_up_s'))} |",
              f"| start of the machine to a shell on the serial console | {_f(boot.get('shell_ready_s'))} |",
              f"| start of the machine to the login screen on screen (frames) | {_f(boot.get('greeter_visible_s'))} |",
@@ -147,6 +161,8 @@ def render_report(metrics, failures, notes, files, details=None):
              f"| SELinux | {metrics['selinux']['mode']}, {metrics['selinux']['enforced_denials']} enforced and {metrics['selinux']['permissive_denials']} permissive denials |",
              f"| Secure Boot / kernel lockdown | {'on' if metrics['secureboot']['enabled'] else 'OFF'} / {metrics['secureboot']['lockdown'] or '?'} |",
              f"| journal errors / warnings this boot | {metrics['journal']['errors']} / {metrics['journal']['warnings']} |",
+             *([f"| encrypted volume | {metrics['luks']['keyslots']} key slots, TPM2 token {'yes' if metrics['luks']['tpm2_token'] else 'no'} |"]
+               if metrics["luks"]["devices"] else []),
              f"| quarkos-audit | {('%(ok)d OK, %(fail)d FAIL, %(skip)d SKIP' % metrics['audit']) if metrics['audit'] else 'no result'} |", ""]
     if notes:
         lines += ["### To look at", ""] + [f"- {n}" for n in notes] + [""]
