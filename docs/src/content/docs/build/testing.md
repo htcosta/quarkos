@@ -69,7 +69,7 @@ To run it on a machine with KVM, podman, QEMU and OVMF: `IMAGE_REF=ghcr.io/htcos
 
 ### The installer in the pipeline
 
-The `vminstall` stage (`ci/stages/vminstall.sh`) installs the candidate the way a person does, and runs five times in parallel, one for each case of the table below. It builds an installer ISO from the candidate with `installer/build-iso.sh`, boots it in QEMU with Secure Boot on, runs the real `quarkos-install --answers` from an answers file, powers off, and boots the installed disk without the ISO. The installed machine is then measured exactly as in the `vmtest` stage above, with the report on top of it. Like `vmtest` it runs on the runner's own system and holds no secret.
+The `vminstall` stage (`ci/stages/vminstall.sh`) installs the candidate the way a person does, and runs six times in parallel, one for each case of the table below. It builds an installer ISO from the candidate with `installer/build-iso.sh`, boots it in QEMU with Secure Boot on, runs the real `quarkos-install --answers` from an answers file, powers off, and boots the installed disk without the ISO. The installed machine is then measured exactly as in the `vmtest` stage above, with the report on top of it. Like `vmtest` it runs on the runner's own system and holds no secret.
 
 | case | what it shows |
 |---|---|
@@ -78,6 +78,7 @@ The `vminstall` stage (`ci/stages/vminstall.sh`) installs the candidate the way 
 | TPM and PIN, Secure Boot on | the TPM asks for the PIN, which is typed at the prompt |
 | passphrase, Secure Boot off | the machine without Secure Boot still installs and boots |
 | TPM only, Secure Boot off | **a negative test**: the installer has to refuse, and say why, before it writes anything: the key would be sealed to nothing |
+| passphrase, through the interface | the installer **without an answers file**: its pages typed on the console keyboard, and the disk unlocked with the recovery key that the last page shows |
 
 The two TPM cases with Secure Boot on have a second boot: the same disk and the same virtual TPM, started on firmware **without** Secure Boot. The key that was sealed to the TPM must not come out. The disk has to ask for a passphrase (a PIN first, in the PIN way), and the passphrase has to unlock it, because it is the key that is always there. If the TPM releases the key, or the passphrase does not work, the stage fails. These are the properties that the TPM way is chosen for.
 
@@ -88,6 +89,12 @@ The secrets are made for each run (`secrets.token_urlsafe`) and protect the disk
 The artifacts `vminstall-out-<unlock>-sb<on|off>` hold the report, the log of the installer, the serial logs of every machine, the screen of the installer's first page and every screen that changed. They are kept for 90 days.
 
 To run it where there is KVM, podman, skopeo, Go, `swtpm`, QEMU and OVMF: `IMAGE_REF=ghcr.io/htcosta/quarkos@sha256:... UNLOCK=tpm SECURE_BOOT=on bash ci/stages/vminstall.sh`. The results are in `vm-out-install/`; the ISO and the disk are in `/mnt/vmwork` (`VM_WORK`), about 8 GB.
+
+### The interface in the pipeline
+
+The sixth installer case does not use an answers file. `ci/vm/walk.py` types on the keyboard of the machine, at the console of the live system, the way a person uses `quarkos-install`: the welcome page, the keyboard, the disk, the account, the passphrase, the recovery key, the name, the time zone, the network, DNS, time, and the summary, which asks for the name of the disk to be typed. What is on the screen is read from the text of the first console (`/dev/vcs1`, from the root shell on the serial console), and a page is told by its body, which the installer's own tests (`installer/internal/ui/ui_test.go`) also look for. The list of steps on the left names every step on every page, so it is taken out first, and a page whose name is in the welcome page's list of topics is not mistaken for it (`tests/test_vm_session.py`). A page that comes twice in a row has refused an answer, and the walk stops there with the screen.
+
+A screenshot of every page is kept in `installer-pages/`, which is also how a change of the theme of the installer is looked at. The last page shows the recovery key once: the walk reads it and unlocks the installed disk **with it**, so a recovery key that does not work fails the build. This is also the path that tests the typed confirmation of the disk's name.
 
 ### The session in the pipeline
 
