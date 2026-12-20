@@ -249,6 +249,82 @@ class LibraryCheckTests(unittest.TestCase):
         self.assertEqual(self.m.missing_libraries(prog), [])
 
 
+class BarEntryTests(unittest.TestCase):
+    """the one VPN button of the bar"""
+    def row(self, title, state, update=None):
+        return {"title": title, "state": state, "detail": state, "bar": True, "update": update}
+
+    def entry(self, *rows):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        return load(os.path.join(tmp, "state"), os.path.join(tmp, "r")).bar_entry(list(rows))
+
+    def test_nothing_installed_is_an_empty_button(self):
+        self.assertEqual(self.entry()["text"], "")
+
+    def test_a_client_without_a_status_is_not_counted(self):
+        self.assertEqual(self.entry({"title": "Bitwarden", "state": "installed", "detail": "", "bar": False, "update": None})["text"], "")
+
+    def test_all_connected_shows_the_checked_shield_and_the_count(self):
+        e = self.entry(self.row("NetBird", "connected"), self.row("Twingate", "connected"))
+        self.assertEqual(e["class"], ["all"])
+        self.assertTrue(e["text"].endswith(" 2"))
+        self.assertIn("NetBird   connected", e["tooltip"])
+
+    def test_some_connected_shows_the_fraction(self):
+        e = self.entry(self.row("NetBird", "connected"), self.row("Twingate", "disconnected"))
+        self.assertEqual(e["class"], ["some"])
+        self.assertTrue(e["text"].endswith(" 1/2"))
+
+    def test_none_connected(self):
+        self.assertEqual(self.entry(self.row("NetBird", "disconnected"))["class"], ["none"])
+
+    def test_a_login_wins_over_the_count(self):
+        e = self.entry(self.row("NetBird", "connected"), self.row("Twingate", "attention"))
+        self.assertEqual(e["class"], ["attention"])
+        self.assertIn("needs a login", e["tooltip"])
+
+    def test_a_service_that_is_not_running_is_its_own_class(self):
+        self.assertEqual(self.entry(self.row("NetBird", "stopped"))["class"], ["stopped"])
+
+    def test_an_update_is_in_the_tooltip_and_the_class(self):
+        e = self.entry(self.row("NetBird", "connected", "0.86.0"))
+        self.assertIn("update", e["class"])
+        self.assertIn("(update 0.86.0)", e["tooltip"])
+
+
+class ConnectTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        recipes = os.path.join(self.tmp, "recipes")
+        os.makedirs(recipes)
+        with open(os.path.join(recipes, "vpn.toml"), "w") as fh:
+            fh.write('name = "vpn"\ntitle = "Vpn"\n[source]\ntype = "fake"\n[files]\n"demo" = "bin/vpn"\n[links]\nvpn = "bin/vpn"\n'
+                     '[commands]\nup = ["vpn", "on"]\ndown = ["vpn", "off"]\n[status]\ndriver = "systemd"\n')
+        self.m = load(os.path.join(self.tmp, "state"), recipes)
+        self.m.SOURCES["fake"] = (lambda src: "1.0.0", lambda src, v: (zip_of({"demo": b"#!/bin/sh\necho \"$@\" > " + os.path.join(self.tmp, "ran").encode() + b"\n"}), "zip", "a test source", "checksum"))
+
+    def test_connect_and_disconnect_run_the_command_of_the_recipe(self):
+        self.m.cmd_install(Args(name="vpn"))
+        self.assertEqual(self.m.cmd_connect(Args(name="vpn", direction="up")), 0)
+        self.assertEqual(open(os.path.join(self.tmp, "ran")).read().strip(), "on")
+        self.m.cmd_connect(Args(name="vpn", direction="down"))
+        self.assertEqual(open(os.path.join(self.tmp, "ran")).read().strip(), "off")
+
+    def test_a_client_that_is_not_installed_is_refused(self):
+        with self.assertRaises(SystemExit):
+            self.m.cmd_connect(Args(name="vpn", direction="up"))
+
+    def test_the_shipped_vpn_recipes_name_both_commands(self):
+        import tomllib
+        d = os.path.join(os.path.dirname(HERE), "system_files", "usr", "share", "quarkos", "recipes")
+        for n in ("netbird", "tailscale", "twingate"):
+            with open(os.path.join(d, n + ".toml"), "rb") as fh:
+                c = tomllib.load(fh)["commands"]
+            self.assertTrue(c["up"] and c["down"] and c["login"], n)
+
+
 class ManifestSourceTests(unittest.TestCase):
     """Proton Pass CLI: the vendor's manifest names the version, the download and its SHA-256"""
     SRC = {"url": "https://example/versions.json", "version": "v.version", "asset_url": "v.urls.linux.url", "asset_hash": "v.urls.linux.hash"}

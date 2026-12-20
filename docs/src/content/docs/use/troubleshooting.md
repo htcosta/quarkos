@@ -131,7 +131,7 @@ Keep a second terminal open (`Ctrl+Alt+F3`) when changing anything about passwor
 
 ## The bar shows a VPN entry in red or grey
 
-The bar has one entry for each VPN client you installed with [`quarkos-recipes`](/use/recipes/): NB for NetBird, TG for Twingate and TS for Tailscale, and `quarkos-recipes status` says the same in words. Red means the service is not running: `run0 systemctl status netbird.service` (or `twingate.service`, `tailscaled.service`) shows why, and `run0 systemctl daemon-reload` makes systemd read the units again. Grey means the service runs but is not connected: log in with `netbird up`, `twingate setup` or `run0 tailscale up` (Twingate stays grey until the account is set up). Yellow means the login failed or expired.
+The bar has one VPN button when you installed a VPN client with [`quarkos-recipes`](/use/recipes/): a shield and how many of them are connected. Hover to see each one by name, and the VPN section of `quarkos-control` or `quarkos-recipes status` says the same in words. Red means a service is not running: `run0 systemctl status netbird.service` (or `twingate.service`, `tailscaled.service`) shows why, and `run0 systemctl daemon-reload` makes systemd read the units again. Grey means the service runs but is not connected: log in with `netbird up`, `twingate setup` or `run0 tailscale up` (Twingate stays grey until the account is set up). Yellow means the login failed or expired.
 
 ## A VPN service says the client is too old
 

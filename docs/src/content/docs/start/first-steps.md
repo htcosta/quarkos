@@ -27,7 +27,7 @@ run0 quarkos-recipes install netbird
 netbird up
 ```
 
-The tool prints the vendor's own next step for each (`netbird up`, `run0 tailscale up`, `twingate setup`, `op account add`, `bw login`, `pass-cli login`). The bar shows `NB`, `TG` or `TS` while a VPN client is installed, and `quarkos-recipes status` says in words what each shows. A password manager can also install its official Brave extension: the tool asks. See [Recipes](/use/recipes/).
+The tool prints the vendor's own next step for each (`netbird up`, `run0 tailscale up`, `twingate setup`, `op account add`, `bw login`, `pass-cli login`). The bar shows one VPN button while a VPN client is installed (a shield and how many of them are connected), and the VPN section of `quarkos-control` says in words what each shows. A password manager can also install its official Brave extension: the tool asks. See [Recipes](/use/recipes/).
 
 ## Check the hardening
 

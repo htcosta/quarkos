@@ -21,6 +21,13 @@ checksums = "netbird_{version}_checksums.txt"     # verified against the release
 [links]
 netbird = "bin/netbird"
 
+# what the VPN tab of quarkos-control runs to turn the client on and off, and how to log in
+# (the program is the one of this recipe; an argument list, so nothing goes through a shell)
+[commands]
+up = ["netbird", "up"]
+down = ["netbird", "down"]
+login = "netbird up"
+
 [status]
 driver = "netbird"                                # how the bar asks whether it is connected
 

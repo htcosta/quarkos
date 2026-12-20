@@ -90,18 +90,17 @@ The 7-day waiting rule that mise applies to developer tools does **not** apply h
 
 ## The bar (VPN clients)
 
-A recipe with a `[status]` (the three VPN clients) gets one short entry in the bar (`NB`, `TG`, `TS`), a button like the battery, the letters in the colour of its state, so two VPNs at once are two entries. With none installed, nothing shows. Hover for the version and details. `quarkos-recipes status` says the same in words.
+The VPN clients (the recipes with a `[status]`) share one button in the bar: a shield and the number of clients that are connected, in the colour of the state. With none installed, nothing shows. Hover for each client by name and its state; a click opens the VPN section of [`quarkos-control`](/use/control/), where you connect, disconnect and update each client. `quarkos-recipes status` says the same in words.
 
-| Colour | Meaning |
-|---|---|
-| green | connected |
-| blue | connecting |
-| yellow | needs attention: log in again, session expired, or (Tailscale) waiting for the admin to approve the machine |
-| muted | installed, not connected |
-| red | the service is not running: `run0 systemctl status <name>.service` shows why |
-| underlined | a newer release is available |
+| State of the button | Shield | Count | Colour |
+|---|---|---|---|
+| every installed client is connected | checked | the number of clients | the accent colour |
+| some are connected | half | connected of installed, such as `1/2` | the normal text colour |
+| none is connected | crossed, outline | `0/2` | muted |
+| one needs attention: log in again, session expired, or (Tailscale) waiting for the admin to approve the machine | warning sign | connected of installed | yellow |
+| a service is not running: `run0 systemctl status <name>.service` shows why | crossed | connected of installed | red |
 
-There are three slots. Commands without a service (`op`, `bw`, `pass-cli`) have no bar entry.
+When a newer release of a client is available the tooltip says so. Commands without a service (`op`, `bw`, `pass-cli`) are not counted.
 
 ## Where things live
 
@@ -131,7 +130,7 @@ At the top:
 |---|---|
 | `name` | lower case letters, digits and `-`, at most 31 characters; the file name without `.toml` when left out |
 | `title` | the name shown in lists and the bar's tooltip |
-| `short` | two letters for the bar entry, for a recipe with a `[status]` |
+| `short` | two letters that name the client where a short name is needed (`quarkos-recipes status --waybar N`), for a recipe with a `[status]` |
 | `after_install` | the line printed after the install: the next step |
 | `purge` | absolute paths that `remove --purge` deletes |
 

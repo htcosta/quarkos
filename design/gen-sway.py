@@ -57,7 +57,7 @@ window#waybar {
     color: @text;
 }
 /* workspace numbers, the VPN slots, the battery and the control center button are the same kind of button: square, with the same space around each */
-#workspaces button, #custom-control, #battery, #custom-vpn1, #custom-vpn2, #custom-vpn3 {
+#workspaces button, #custom-control, #battery, #custom-vpn {
     padding: 0 11px;
     margin: 3px 3px;
     color: @button_text;
@@ -71,7 +71,7 @@ window#waybar {
     padding: 0 12px;
     font-size: 16px;
 }
-#workspaces button:hover, #custom-control:hover, #battery:hover, #custom-vpn1:hover, #custom-vpn2:hover, #custom-vpn3:hover {
+#workspaces button:hover, #custom-control:hover, #battery:hover, #custom-vpn:hover {
     background: @rule;
     color: @text;
     box-shadow: none;
@@ -99,7 +99,7 @@ window#waybar {
     color: @text;
 }
 /* the battery and the VPN buttons: the text in the normal colour; the state only changes the colour of the text (the VPN states are below) */
-#battery, #custom-vpn1, #custom-vpn2, #custom-vpn3 {
+#battery, #custom-vpn {
     color: @text;
 }
 /* the clock is one button (group/clockbox) holding two modules: the date and the time, both in the text colour */
@@ -117,23 +117,23 @@ window#waybar {
 #clock.time {
     color: @text;
 }
-/* the three VPN slots (quarkos-recipes status --waybar N): the clients that are installed, each in its own state.
-   connected: the accent colour; connecting: the normal text; needs attention (login, expired): the
-   warning tone; not connected: muted; service not running: the error tone. Only the last two leave
-   the accent and neutral colours, because they ask for something. */
-#custom-vpn1.connected, #custom-vpn2.connected, #custom-vpn3.connected {
+/* the one VPN button (quarkos-recipes status --bar): a shield and how many of the VPN clients that are
+   installed are connected. All connected: the accent colour; some: the normal text; none: muted; one
+   needs a login: the warning tone; a service that is not running: the error tone. Only the last two
+   leave the accent and neutral colours, because they ask for something. */
+#custom-vpn.all {
     color: @accent;
 }
-#custom-vpn1.connecting, #custom-vpn2.connecting, #custom-vpn3.connecting {
+#custom-vpn.some {
     color: @text;
 }
-#custom-vpn1.attention, #custom-vpn2.attention, #custom-vpn3.attention {
-    color: @warning;
-}
-#custom-vpn1.disconnected, #custom-vpn2.disconnected, #custom-vpn3.disconnected {
+#custom-vpn.none {
     color: @text_muted;
 }
-#custom-vpn1.stopped, #custom-vpn2.stopped, #custom-vpn3.stopped {
+#custom-vpn.attention {
+    color: @warning;
+}
+#custom-vpn.stopped {
     color: @error;
 }
 #battery.warning {

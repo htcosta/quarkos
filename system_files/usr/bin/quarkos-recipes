@@ -19,7 +19,10 @@ the systemd generator /usr/lib/systemd/system-generators/quarkos-recipes-generat
   quarkos-recipes extension NAME on|off      install or remove the official Brave extension of an installed password manager
   quarkos-recipes remove NAME [--purge]      stop and remove; --purge also removes its settings and state
   quarkos-recipes status [--json]            what is installed and what the services are doing
-  quarkos-recipes status --waybar N          the bar's Nth slot (JSON for waybar): the services that have a [status], such as the VPN clients
+  quarkos-recipes status --bar               the bar's one VPN button (JSON for waybar): a shield and how many of the VPN clients are connected
+  quarkos-recipes status --waybar N          the Nth VPN client alone (JSON for waybar)
+  quarkos-recipes connect NAME | disconnect NAME
+                                             turn a VPN client on or off (the commands of its recipe: `up` and `down`); needs root
   quarkos-recipes sync                       seed missing default settings into /etc and put the commands on PATH (every service runs it before it starts)
 
 How a download is checked (shown by `list`, recorded at install, and re-checked by `verify`):
@@ -742,6 +745,19 @@ def cmd_extension(a):
     print(f"{a.name}: the Brave extension ({ext[0]}) is {'installed by policy' if a.mode == 'on' else 'removed'}")
 
 
+def cmd_connect(a):
+    """turn a VPN client on (`up`) or off (`down`) with the command its recipe names: the program of the recipe, run as root"""
+    need_root()
+    r = recipe_for(a.name)
+    argv = r.get("commands", {}).get(a.direction)
+    if not argv or not read_state(a.name):
+        die(f"{a.name} is not installed or has no `{a.direction}` command")
+    exe = os.path.join(ROOT, "bin", argv[0])
+    if not os.path.exists(exe):
+        die(f"{argv[0]} is not there: run `quarkos-recipes sync`")
+    return subprocess.run([exe] + list(argv[1:])).returncode
+
+
 def cmd_update(a):
     if not a.check:
         need_root()
@@ -952,12 +968,49 @@ def gather():
         newer = up.get("latest") if up.get("latest") and vkey(up["latest"]) > vkey(st["version"]) else None
         rows.append({"name": n, "title": r.get("title", n), "short": r.get("short", n[:2].upper()), "state": cls, "detail": text,
                      "version": st["version"], "auto": bool(st.get("auto")), "update": newer, "update_error": up.get("error"),
-                     "bar": "status" in r, "checked": st.get("verified", ""), "level": st.get("level", "")})
+                     "bar": "status" in r, "checked": st.get("verified", ""), "level": st.get("level", ""),
+                     "extension": bool(st.get("extension")), "up": bool(r.get("commands", {}).get("up")), "login": r.get("commands", {}).get("login", "")})
     return rows
+
+
+BAR_GLYPH = {"all": "\U000F0565", "some": "\U000F0780", "attention": "\U000F0ECC", "none": "\U000F099C", "stopped": "\U000F099E"}
+STATE_WORDS = {"connected": "connected", "connecting": "connecting", "attention": "needs a login", "disconnected": "not connected",
+               "stopped": "service not running"}
+
+
+def bar_entry(rows):
+    """the one VPN button of the bar: a shield, and how many of the clients that are installed are connected"""
+    vpn = [x for x in rows if x["bar"]]
+    if not vpn:
+        return {"text": "", "class": "", "tooltip": ""}
+    up = sum(1 for x in vpn if x["state"] == "connected")
+    states = {x["state"] for x in vpn}
+    if "attention" in states:
+        cls = "attention"
+    elif "stopped" in states:
+        cls = "stopped"
+    elif up == len(vpn):
+        cls = "all"
+    elif up:
+        cls = "some"
+    else:
+        cls = "none"
+    width = max(len(x["title"]) for x in vpn)
+    tip = []
+    for x in vpn:
+        line = f"{x['title']:<{width}}  {STATE_WORDS.get(x['state'], x['detail'])}"
+        if x["update"]:
+            line += f"  (update {x['update']})"
+        tip.append(line)
+    count = f"{up}" if up == len(vpn) else f"{up}/{len(vpn)}"
+    return {"text": f"{BAR_GLYPH[cls]} {count}", "class": [cls] + (["update"] if any(x["update"] for x in vpn) else []), "tooltip": "\n".join(tip)}
 
 
 def cmd_status(a):
     rows = gather()
+    if a.bar:
+        print(json.dumps(bar_entry(rows), ensure_ascii=False))
+        return 0
     if a.waybar is not None:
         bar = [x for x in rows if x["bar"]]
         i = a.waybar - 1
@@ -1059,7 +1112,9 @@ def main():
     p = sub.add_parser("rollback"); p.add_argument("name"); p.set_defaults(fn=cmd_rollback)
     p = sub.add_parser("auto"); p.add_argument("name"); p.add_argument("mode", choices=["on", "off"]); p.set_defaults(fn=cmd_auto)
     p = sub.add_parser("remove"); p.add_argument("name"); p.add_argument("--purge", action="store_true"); p.set_defaults(fn=cmd_remove)
-    p = sub.add_parser("status"); p.add_argument("--json", action="store_true"); p.add_argument("--waybar", type=int); p.set_defaults(fn=cmd_status)
+    p = sub.add_parser("status"); p.add_argument("--json", action="store_true"); p.add_argument("--waybar", type=int); p.add_argument("--bar", action="store_true"); p.set_defaults(fn=cmd_status)
+    p = sub.add_parser("connect"); p.add_argument("name"); p.set_defaults(fn=cmd_connect, direction="up")
+    p = sub.add_parser("disconnect"); p.add_argument("name"); p.set_defaults(fn=cmd_connect, direction="down")
     sub.add_parser("sync").set_defaults(fn=cmd_sync)
     a = ap.parse_args()
     try:

@@ -33,6 +33,12 @@ gpg_fingerprint = "2596A99EAAB33821893C0A79458CA832957F5868"
 [links]
 tailscale = "bin/tailscale"
 
+# what the VPN tab of quarkos-control runs to turn the client on and off, and how to log in
+[commands]
+up = ["tailscale", "up"]
+down = ["tailscale", "down"]
+login = "tailscale up"
+
 [status]
 driver = "tailscale"
 
