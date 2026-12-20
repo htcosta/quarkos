@@ -89,6 +89,20 @@ The artifacts `vminstall-out-<unlock>-sb<on|off>` hold the report, the log of th
 
 To run it where there is KVM, podman, skopeo, Go, `swtpm`, QEMU and OVMF: `IMAGE_REF=ghcr.io/htcosta/quarkos@sha256:... UNLOCK=tpm SECURE_BOOT=on bash ci/stages/vminstall.sh`. The results are in `vm-out-install/`; the ISO and the disk are in `/mnt/vmwork` (`VM_WORK`), about 8 GB.
 
+### The session in the pipeline
+
+One of the five installer cases (TPM only, Secure Boot on) goes on after the boot: `ci/vm/session.py` logs in at the greeter by typing the user name and the password on the virtual keyboard, and then does what a person would do. **What it tests is read from the image**: it takes `/usr/share/quarkos/sway/config` of the machine, resolves its `set` variables, and takes every `bindsym ... exec ...` outside the modes. A change of terminal, a new key or a change of colour needs no change in the test, and `tests/test_vm_session.py` parses the config that is in the repository on every build, so a config that the test no longer understands fails there, not on a runner.
+
+| binding of the config | what is expected |
+|---|---|
+| a terminal (kitty, alacritty, foot, wezterm or `xdg-terminal-exec`), the browser, `quarkos-control` | a window opens within 45 s (120 s for the browser, which starts slowly without a graphics card); it is photographed and closed |
+| the lock (`quarkos-lock`) | the screen locks, and unlocks with the account's password typed on the keyboard |
+| `quarkos-screenshot screen` | a file appears in `~/downloads/screenshots` |
+| `quarkos-theme-switch`, `quarkos-osd`, the screenshot modes that need a selection | not pressed, and the report says why |
+| anything else | pressed and photographed, not judged |
+
+The keys are real: they go through QEMU's keyboard, are interpreted by sway, and sway's own IPC (`swaymsg`, asked by the root shell on the serial console, as the user) says what happened. waybar and mako must be running after the login. The verdict fails when the session does not start after the password, when a launcher opens no window, when the lock does not lock or does not unlock, when the screenshot key makes no file, or when sway ends. The report has a table of the steps with the time of each, and the folder `session/` of the artifact holds a screenshot of every step. Memory with the session open and the errors of the user's journal are in the report.
+
 ### What a virtual machine shows
 
 Boot, the greeter, sway, SELinux denials, services, the audit, the installer flow, a USB device being blocked and allowed, Secure Boot on and off, and the disk unlock by the TPM. A changed Secure Boot state is made by booting with firmware variables that hold no keys. The software TPM keeps its state between boots, so a key sealed in the live installer is opened by the installed system on the same virtual machine.
