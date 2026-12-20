@@ -44,7 +44,7 @@ The quick stages run at once, and `build` waits for all of them and for `tools`,
 | `build` | buildah builds the image with `--no-cache` and the version as a build argument. The build runs `quarkos-audit --static` and `bootc container lint`. The base image's digest and the commit go into the image labels. On a push the candidate is pushed as `sha-<commit>` | the build or its audit |
 | `scan` | syft makes the SBOM of the pushed candidate, grype reads it with `ci/policy/grype.yaml`, grant reports the licences | a Critical vulnerability with a fix; a High one with a fix in a Fedora package; the guards of the kernel exceptions (the kernel is not older than 6.7.12, and `smc`, `rose` and `jfs` stay blocked); an accepted Go finding in a program from its developer whose vulnerable function govulncheck finds in that binary (see below). A vulnerability with no fix does not fail it |
 | `audit` | `quarkos-audit --static` run on the pushed image, not on the one that was built | any FAIL |
-| `vmtest` | on `main` and on tags: the pushed candidate installed to a disk with `bootc`, booted in QEMU with KVM and Secure Boot on, measured and photographed ([Testing](/build/testing/#the-same-test-in-the-pipeline)) | no shell on the serial console, greetd not active, systemd not settling, a FAIL of `quarkos-audit`. It is not yet a condition of the release |
+| `vmtest` | on `main` and on tags: the pushed candidate installed to a disk with `bootc`, booted in QEMU with KVM and Secure Boot on, measured and photographed ([Testing](/build/testing/#the-same-test-in-the-pipeline)) | no shell on the serial console, greetd not active, systemd not settling, a FAIL of `quarkos-audit`. The release waits for it |
 | `posture` | cnspec on the repository's own settings (branch protection, secret scanning, workflow permissions) | nothing: it is a report |
 | `release` | see below | no signing key; a signature that does not verify; a tag that is not on `main`; a version that already exists |
 | `pages` | on `main` only: publishes the documentation site that the docs job built to GitHub Pages, at <https://quarkos.org>. It waits for the docs job alone, so a failing image build does not hold the documentation back | a failed deployment |
@@ -87,7 +87,7 @@ mise run release -- --push    # cuts the tag YYYYMMDD.N on main and pushes it
 
 The script refuses unless you are on `main`, with nothing uncommitted and at the same commit as `origin/main`. Pushing the tag starts the pipeline on it. Check first that the pipeline of that commit on `main` is green: the tag builds the commit again, on the packages of that moment.
 
-The image is built with that version, tested, scanned and audited. Then the `release` stage:
+The image is built with that version, tested, scanned, audited and booted in a virtual machine. Then the `release` stage:
 
 1. signs the candidate with cosign and verifies the signature the way a machine does;
 2. attaches the SBOM as a signed CycloneDX attestation;
