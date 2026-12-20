@@ -367,7 +367,7 @@ jobs:
       matrix:
         include:
           - {unlock: passphrase, secure_boot: 'on'}
-          - {unlock: tpm, secure_boot: 'on'}
+          - {unlock: tpm, secure_boot: 'on', session: '1'}
           - {unlock: tpm-pin, secure_boot: 'on'}
           - {unlock: passphrase, secure_boot: 'off'}
           - {unlock: tpm, secure_boot: 'off'}
@@ -388,6 +388,7 @@ jobs:
           IMAGE_REF: ${{ env.IMAGE }}@${{ needs.build.outputs.digest }}
           UNLOCK: ${{ matrix.unlock }}
           SECURE_BOOT: ${{ matrix.secure_boot }}
+          SESSION: ${{ matrix.session }}
         run: bash ci/stages/vminstall.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
