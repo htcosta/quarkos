@@ -220,6 +220,7 @@ def main(argv):
                     help="off: the machine has no Secure Boot at all (a TPM way is then expected to be refused by the installer)")
     ap.add_argument("--code-nosb", default="/usr/share/OVMF/OVMF_CODE_4M.fd", help="firmware without Secure Boot")
     ap.add_argument("--vars-nosb", default="/usr/share/OVMF/OVMF_VARS_4M.fd")
+    ap.add_argument("--session", action="store_true", help="after the boot, log in at the greeter and press the keys of the sway config")
     ap.add_argument("--memory", type=int, default=6144)
     ap.add_argument("--cpus", type=int, default=4)
     ap.add_argument("--boot-timeout", type=int, default=420)
@@ -261,7 +262,9 @@ def main(argv):
         how = ("Phase 2: the installer ISO booted with Secure Boot on, installed with `quarkos-install --answers` (disk unlock: "
                f"**{args.unlock}**, {'a virtual TPM' if args.tpm_socket else 'no TPM'}), then the installed disk booted without the ISO.")
         rc = run_boot.main(["--disk", args.disk, "--out", out, "--code", args.code, "--vars", args.vars, "--keep-vars",
-                            "--image", args.image, "--memory", "4096", "--cpus", "2", "--idle", str(args.idle),
+                            "--image", args.image, "--memory", "6144" if args.session else "4096", "--cpus", "4" if args.session else "2",
+                            "--idle", str(args.idle),
+                            *(["--session-user", "tester", "--session-password", password] if args.session else []),
                             "--unlock", args.unlock, "--secret", pin if args.unlock == "tpm-pin" else passphrase,
                             *(["--tpm-socket", args.tpm_socket] if args.tpm_socket else []), "--how", how])
         page = os.path.join(out, "report.md")

@@ -12,4 +12,5 @@ gate fetch-tools bash -c 'python3 tests/test_fetch_tools.py > /dev/null'
 gate vendor-repos bash -c 'python3 tests/test_vendor_repos.py > /dev/null'
 gate grype-evidence bash -c 'python3 tests/test_grype_evidence.py > /dev/null'
 gate vm-lib bash -c 'python3 tests/test_vm_lib.py > /dev/null'
+gate vm-session bash -c 'python3 tests/test_vm_session.py > /dev/null'
 finish

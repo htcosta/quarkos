@@ -26,7 +26,7 @@ def _kv(text, key):
     return m.group(1).strip() if m else None
 
 
-def build_metrics(image, sections, boot, idle_memory=None):
+def build_metrics(image, sections, boot, idle_memory=None, session=None):
     """the machine as numbers. `boot` holds the times the harness measured itself; `sections` is what the guest printed"""
     s = sections
     free = re.search(r"^Mem:\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)", s.get("memory", ""), re.M)
@@ -65,6 +65,7 @@ def build_metrics(image, sections, boot, idle_memory=None):
                     "enforced_denials": len(re.findall(r"permissive=0", s.get("selinux-denials", ""))),
                     "permissive_denials": len(re.findall(r"permissive=1", s.get("selinux-denials", "")))},
         "secureboot": {"enabled": bool(sb) and sb[-1] == 1, "lockdown": lockdown.group(1) if lockdown else ""},
+        "session": session,
         "luks": {"devices": len(re.findall(r"^-- /dev/", s.get("storage", ""), re.M)),
                  "keyslots": len(re.findall(r"^\s+\d+: luks2", s.get("storage", ""), re.M)),
                  "tpm2_token": "systemd-tpm2" in s.get("storage", "")},
@@ -87,6 +88,8 @@ def verdict(metrics):
         failures.append(f"greetd, the login screen, is {metrics['greetd']['state'] or 'not there'}")
     if boot.get("system_state") not in ("running", "degraded"):
         failures.append(f"systemd never settled: {boot.get('system_state')!r}")
+    for text in (metrics.get("session") or {}).get("failures", []):
+        failures.append("session: " + text)
     unlock = boot.get("unlock")
     if unlock in ("passphrase", "tpm", "tpm-pin") and not metrics["luks"]["devices"]:
         failures.append("the installed system has no encrypted (LUKS) volume")
@@ -133,6 +136,30 @@ def _f(value, unit="s"):
     return "n/a" if value is None else f"{value:.1f} {unit}"
 
 
+def session_section(session):
+    """the user's session: the login at the greeter and each key of the sway config that was pressed"""
+    if not session:
+        return []
+    lines = ["### The session", "",
+             f"Logged in as `{session['user']}` at the greeter, then every key of the image's sway config that starts a "
+             "program was pressed on the virtual keyboard (read from the config, so it follows the image). "
+             "Only what must work is judged: a window from a launcher, the lock and the screenshot.", "",
+             "| step | result | seconds | screen |", "|---|---|---|---|"]
+    for st in session["steps"]:
+        mark = "" if st.get("judged") is False else ("ok" if st.get("ok") else "FAILED")
+        result = st.get("result") or ("ok" if st.get("ok") else "FAILED")
+        shots = ", ".join(f"`session/{st[k]}`" for k in ("shot", "shot2") if st.get(k))
+        sec = st.get("seconds", "")
+        lines.append(f"| {st['name'].replace('|', '/')} | {(mark + ' ' if mark and mark not in result else '')}{result} | {sec} | {shots} |")
+    lines.append("")
+    if session.get("memory"):
+        lines += ["<details><summary>memory with the session</summary>", "", "```", session["memory"].strip(), "```", "", "</details>", ""]
+    if session.get("session_errors", "").strip():
+        lines += ["<details><summary>errors of the session in the journal</summary>", "", "```",
+                  session["session_errors"].strip()[:3000], "```", "", "</details>", ""]
+    return lines
+
+
 def render_report(metrics, failures, notes, files, details=None):
     boot, an, mem = metrics["boot"], metrics["analyze"], metrics["memory"]
     verdict_line = "**PASS**" if not failures else "**FAIL**: " + "; ".join(failures)
@@ -169,6 +196,7 @@ def render_report(metrics, failures, notes, files, details=None):
     known = [f"`{u}`: {why}" for u, why in EXPECTED_UNITS.items() if u in metrics["units"]["not_clean"]]
     if known:
         lines += ["### Known and meant", ""] + [f"- {k}" for k in known] + [""]
+    lines += session_section(metrics.get("session"))
     for title, body in (details or {}).items():
         if body.strip():
             lines += [f"<details><summary>{title}</summary>", "", "```", body.strip()[:4000], "```", "", "</details>", ""]

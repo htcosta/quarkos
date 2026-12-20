@@ -1,0 +1,341 @@
+"""The user's session in the virtual machine: log in at the greeter, and press the keys that the image's own sway
+config binds. What is tested is read from the image (/usr/share/quarkos/sway/config), so a new terminal, a new key,
+or a new colour needs no change here: a key that is bound to a program that is meant to show a window must show one,
+the lock key must lock and unlock, the screenshot key must make a file. Every other key is pressed and photographed
+and not judged. Everything is done the way a person does it: the keys go through QEMU's keyboard, and the answers
+come from sway's own IPC, asked by a root shell on the serial console as the user."""
+import json
+import os
+import re
+import time
+
+import vmlib
+
+# sway's names for keys, and QEMU's (qcodes) for the same keys
+QCODE = {"mod4": "meta_l", "super": "meta_l", "mod1": "alt", "alt": "alt", "ctrl": "ctrl", "control": "ctrl",
+         "shift": "shift", "space": "spc", "return": "ret", "escape": "esc", "tab": "tab", "minus": "minus",
+         "equal": "equal", "bracketleft": "bracket_left", "bracketright": "bracket_right", "print": "print",
+         "left": "left", "right": "right", "up": "up", "down": "down", "comma": "comma", "period": "dot",
+         "slash": "slash", "backslash": "backslash", "semicolon": "semicolon", "apostrophe": "apostrophe",
+         "grave": "grave_accent", "backspace": "backspace", "delete": "delete", "home": "home", "end": "end"}
+# the launchers of the image that are meant to open a window: a key bound to one of these must open
+# one. A terminal is any of these, so a change of terminal needs no change here
+WINDOW_PROGRAMS = {"kitty", "alacritty", "foot", "wezterm", "xterm", "xdg-terminal-exec", "brave-origin", "brave",
+                   "quarkos-control"}
+LOCK_PROGRAMS = {"quarkos-lock", "gtklock", "swaylock"}
+SKIPPED = {"quarkos-theme-switch": "it changes the theme, which is being reworked",
+           "quarkos-osd": "it needs the sound or the screen's light, which the machine does not have"}
+
+
+def qcodes(combo):
+    """'Mod4+Shift+l' -> ['meta_l', 'shift', 'l']; None for a key that this does not know"""
+    out = []
+    for part in combo.split("+"):
+        p = part.lower()
+        if p in QCODE:
+            out.append(QCODE[p])
+        elif re.fullmatch(r"[a-z0-9]", p):
+            out.append(p)
+        elif re.fullmatch(r"f([1-9]|1[0-2])", p):
+            out.append(p)
+        else:
+            return None
+    return out
+
+
+def parse_config(text):
+    """the variables ('set $x y') and the key bindings with an 'exec' of a sway config, outside the modes. Returns the
+    list of {combo, command, flags, keys}; commands have their variables replaced"""
+    variables, bindings, depth = {}, [], 0
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        opens, closes = line.count("{"), line.count("}")
+        in_block = depth > 0
+        depth += opens - closes
+        if in_block or opens:
+            continue
+        m = re.match(r"set\s+(\$\w+)\s+(.*)$", line)
+        if m:
+            variables[m.group(1)] = m.group(2).strip()
+            continue
+        m = re.match(r"bindsym\s+((?:--\S+\s+)*)(\S+)\s+exec\s+(.*)$", line)
+        if not m:
+            continue
+        flags = m.group(1).split()
+        combo, command = m.group(2), re.sub(r"^--no-startup-id\s+", "", m.group(3).strip())
+        for name in sorted(variables, key=len, reverse=True):  # $left before $le...
+            combo, command = combo.replace(name, variables[name]), command.replace(name, variables[name])
+        bindings.append({"combo": combo, "command": command, "flags": flags, "keys": qcodes(combo)})
+    return bindings
+
+
+def program_of(command):
+    """the programme a bound command starts: the first word, without a path, after 'sh -c' and the like"""
+    words = command.replace("'", " ").replace('"', " ").split()
+    while words and words[0] in ("exec", "env", "sh", "bash", "-c", "systemd-run", "--user"):
+        words = words[1:]
+    return os.path.basename(words[0]) if words else ""
+
+
+def classify(binding):
+    """what to expect of a binding: ('window', why) a window must open; ('lock', ..) ; ('screenshot', ..) a file must be
+    made; ('skip', why) not pressed; ('press', ..) pressed and photographed, not judged"""
+    if "--locked" in binding["flags"] or any(f.startswith("--release") for f in binding["flags"]):
+        return "skip", "it is bound for a locked screen or to a release, and needs hardware"
+    if binding["keys"] is None:
+        return "skip", "a key that the test does not know"
+    prog = program_of(binding["command"])
+    if prog in SKIPPED:
+        return "skip", SKIPPED[prog]
+    if prog in LOCK_PROGRAMS:
+        return "lock", "the screen must lock, and unlock with the password"
+    if prog == "quarkos-screenshot":
+        mode = binding["command"].split()[-1]
+        if mode == "screen":
+            return "screenshot", "a file must appear in the screenshots folder"
+        return "skip", f"'{mode}' needs a selection by hand or a focused window"
+    if prog in WINDOW_PROGRAMS or "quarkos-control" in binding["command"]:
+        return "window", "a window must open"
+    return "press", "pressed, not judged"
+
+
+def type_text(qmp, text, delay=0.12):
+    """text on the keyboard of the machine, one key at a time (letters, digits, - and _ are what the test uses)"""
+    for ch in text:
+        if ch.isupper():
+            keys = ["shift", ch.lower()]
+        elif ch == "_":
+            keys = ["shift", "minus"]
+        elif ch == "-":
+            keys = ["minus"]
+        elif ch == " ":
+            keys = ["spc"]
+        elif ch == "\n":
+            keys = ["ret"]
+        elif ch.isalnum() and ch.isascii():
+            keys = [ch]
+        else:
+            raise ValueError(f"the test cannot type {ch!r}")
+        qmp.send_keys(*keys)
+        time.sleep(delay)
+
+
+class Session:
+    def __init__(self, vm, guest, out, user, password, uid=1000):
+        self.vm, self.guest, self.out, self.user, self.password, self.uid = vm, guest, out, user, password, uid
+        self.shots = os.path.join(out, "session")
+        os.makedirs(self.shots, exist_ok=True)
+        self.n = 0
+        self.steps = []
+        self.failures = []
+
+    def shot(self, name):
+        self.n += 1
+        raw = os.path.join(self.shots, ".shot.ppm")
+        self.vm.qmp.screendump(raw)
+        with open(raw, "rb") as fh:
+            png = vmlib.ppm_to_png(fh.read())
+        os.remove(raw)
+        fname = f"{self.n:02d}-{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')}.png"
+        with open(os.path.join(self.shots, fname), "wb") as fh:
+            fh.write(png)
+        return fname
+
+    def sway(self, args, timeout=30):
+        """swaymsg as the user, from the root shell"""
+        return self.guest.run(f'runuser -u {self.user} -- env XDG_RUNTIME_DIR=/run/user/{self.uid} '
+                              f'SWAYSOCK="$S" swaymsg {args}', timeout)
+
+    def windows(self):
+        rc, text = self.sway('-r -t get_tree | jq -c \'[.. | objects | select(.type? == "con" or .type? == "floating_con") '
+                             '| select(.pid? != null and .app_id? != null) | {id, app_id, name, pid}]\'')
+        try:
+            return json.loads(text.strip().splitlines()[-1]) if rc == 0 else None
+        except (ValueError, IndexError):
+            return None
+
+    def step(self, name, **fields):
+        fields["name"] = name
+        self.steps.append(fields)
+        return fields
+
+    def fail(self, text):
+        self.failures.append(text)
+
+    def log_in(self, timeout=120):
+        g = self.guest
+        t = time.monotonic()
+        type_text(self.vm.qmp, self.user + "\n")
+        time.sleep(1.5)
+        type_text(self.vm.qmp, self.password + "\n")
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            # a glob, not ls: the image's ls is eza, which prints a long listing
+            rc, out = g.run(f"pgrep -u {self.user} -x sway > /dev/null && for f in /run/user/{self.uid}/sway-ipc.*.sock; do "
+                            '[ -S "$f" ] && echo "$f"; done', 30)
+            sock = out.strip().splitlines()[-1] if out.strip() else ""
+            if rc == 0 and re.fullmatch(rf"/run/user/{self.uid}/sway-ipc\.[0-9.]+\.sock", sock):
+                g.run(f"S={sock}", 10)
+                logged = time.monotonic() - t
+                # waybar, mako and the output settings (quarkos-control apply waits 8 s) are up
+                time.sleep(12)
+                self.step("login at the greeter", ok=True, seconds=round(logged, 1), shot=self.shot("desktop after login"))
+                return True
+            time.sleep(2)
+        self.step("login at the greeter", ok=False, shot=self.shot("login failed"))
+        self.fail("the session did not start after the name and the password were typed at the greeter")
+        return False
+
+    def basics(self):
+        g = self.guest
+        rc, out = self.sway("-r -t get_outputs | jq -c '[.[] | {name, scale, w: .current_mode.width, h: .current_mode.height}]'")
+        outputs = out.strip().splitlines()[-1] if rc == 0 and out.strip() else "unknown"
+        for prog in ("waybar", "mako"):
+            rc, _ = g.run(f"pgrep -u {self.user} -x {prog} > /dev/null", 15)
+            self.step(f"{prog} is running", ok=rc == 0, detail=outputs if prog == "waybar" else "")
+            if rc != 0:
+                self.fail(f"{prog} is not running in the session")
+
+    def press(self, keys):
+        self.vm.qmp.send_keys(*keys)
+
+    def new_window(self, before, timeout):
+        known = {w["id"] for w in before or []}
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            now = self.windows()
+            fresh = [w for w in now or [] if w["id"] not in known]
+            if fresh:
+                return fresh[0], round(timeout - (deadline - time.monotonic()), 1)
+            time.sleep(0.4)
+        return None, timeout
+
+    def close(self, win):
+        self.sway(f'"[con_id={win["id"]}] kill"')
+        for _ in range(10):
+            time.sleep(1)
+            now = self.windows()
+            if now is not None and win["id"] not in {w["id"] for w in now}:
+                return True
+        return False
+
+    def press_binding(self, b, kind, why):
+        name = f"{b['combo']} -> {b['command']}"
+        if kind == "skip":
+            self.step(name, judged=False, result=f"not pressed: {why}")
+            return
+        before = self.windows()
+        self.press(b["keys"])
+        if kind == "window":
+            # a browser starts slowly on a machine without a graphics card
+            win, seconds = self.new_window(before, 120 if "brave" in b["command"] else 45)
+            shot = self.shot(name)
+            if win is None:
+                self.step(name, judged=True, ok=False, result="no window opened", seconds=seconds, shot=shot)
+                self.fail(f"{b['combo']} ({b['command']}) opened no window")
+                return
+            closed = self.close(win)
+            self.step(name, judged=True, ok=True, result=f"a window opened: {win['app_id']}", seconds=seconds,
+                      shot=shot, closed=closed)
+        elif kind == "screenshot":
+            self.screenshot_key(b, name, before)
+        elif kind == "lock":
+            self.lock_key(b, name)
+        else:
+            time.sleep(4)
+            shot = self.shot(name)
+            now = self.windows()
+            extra = [w["app_id"] for w in now or [] if w["id"] not in {x["id"] for x in before or []}]
+            for w in [w for w in now or [] if w["app_id"] in extra][:3]:
+                self.close(w)
+            self.step(name, judged=False, result="pressed" + (f"; a window opened: {', '.join(extra)}" if extra else ""), shot=shot)
+
+    def screenshot_key(self, b, name, before):
+        g = self.guest
+        folder = f"/home/{self.user}/downloads/screenshots"
+        count = f"find {folder} -type f 2> /dev/null | wc -l"
+        rc, n0 = g.run(count, 15)
+        ok, seconds = False, 0
+        t = time.monotonic()
+        while time.monotonic() - t < 25:
+            rc, n1 = g.run(count, 15)
+            if n1.strip().isdigit() and n0.strip().isdigit() and int(n1) > int(n0):
+                ok = True
+                break
+            time.sleep(1.5)
+        seconds = round(time.monotonic() - t, 1)
+        self.step(name, judged=True, ok=ok, result="a file was made" if ok else "no file was made", seconds=seconds)
+        if not ok:
+            self.fail(f"{b['combo']} ({b['command']}) made no screenshot file in {folder}")
+
+    def lock_key(self, b, name):
+        g = self.guest
+        t = time.monotonic()
+        locked = False
+        while time.monotonic() - t < 25:
+            rc, _ = g.run(f"pgrep -u {self.user} -f 'gtklock|swaylock' > /dev/null", 15)
+            if rc == 0:
+                locked = True
+                break
+            time.sleep(1.5)
+        time.sleep(2)
+        shot = self.shot(name + " (locked)")
+        if not locked:
+            self.step(name, judged=True, ok=False, result="the screen did not lock", shot=shot)
+            self.fail(f"{b['combo']} ({b['command']}) did not lock the screen")
+            return
+        type_text(self.vm.qmp, self.password + "\n")
+        t = time.monotonic()
+        unlocked = False
+        while time.monotonic() - t < 40:
+            rc, _ = g.run(f"pgrep -u {self.user} -f 'gtklock|swaylock' > /dev/null", 15)
+            if rc != 0:
+                unlocked = True
+                break
+            time.sleep(1.5)
+        shot2 = self.shot(name + " (after the password)")
+        self.step(name, judged=True, ok=unlocked, result="locked, and unlocked with the password" if unlocked
+                  else "locked, but the password did not unlock it", shot=shot, shot2=shot2)
+        if not unlocked:
+            self.fail("the lock screen did not unlock with the account's password")
+
+    def alive(self):
+        rc, _ = self.guest.run(f"pgrep -u {self.user} -x sway > /dev/null", 15)
+        return rc == 0
+
+
+def run(vm, guest, out, user, password, config_path="/usr/share/quarkos/sway/config"):
+    """the whole session test; returns what the report needs. It never raises: what went wrong is in the result"""
+    s = Session(vm, guest, out, user, password)
+    result = {"user": user, "steps": s.steps, "failures": s.failures, "bindings": []}
+    try:
+        rc, config = guest.run(f"cat {config_path}", 60)
+        bindings = parse_config(config) if rc == 0 else []
+        result["bindings"] = [{"combo": b["combo"], "command": b["command"], "kind": classify(b)[0]} for b in bindings]
+        if not bindings:
+            s.fail(f"no key bindings with an exec were found in {config_path}")
+        if not s.log_in():
+            return result
+        s.basics()
+        # the lock comes last: it takes the keyboard
+        order = {"window": 0, "press": 1, "screenshot": 2, "skip": 3, "lock": 4}
+        for b in sorted(bindings, key=lambda b: order[classify(b)[0]]):
+            kind, why = classify(b)
+            try:
+                s.press_binding(b, kind, why)
+            except Exception as exc:  # one key that goes wrong does not end the others
+                s.step(f"{b['combo']} -> {b['command']}", judged=True, ok=False, result=f"the test stopped: {exc}")
+                s.fail(f"{b['combo']}: the test itself stopped: {exc}")
+            if not s.alive():
+                s.fail(f"sway ended after {b['combo']} ({b['command']})")
+                break
+        rc, mem = guest.run("free -m", 15)
+        result["memory"] = mem
+        rc, errs = guest.run(f"journalctl _UID={s.uid} -b -p err --no-pager --quiet | cut -c1-200 | tail -15", 30)
+        result["session_errors"] = errs
+        s.shot("the end of the session")
+    except Exception as exc:
+        s.fail(f"the session test stopped: {type(exc).__name__}: {exc}")
+    return result
