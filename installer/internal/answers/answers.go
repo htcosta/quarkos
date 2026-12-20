@@ -21,6 +21,7 @@ type Answers struct {
 	Network    Network    `toml:"network"`
 	DNS        DNS        `toml:"dns"`
 	Time       Time       `toml:"time"`
+	Software   Software   `toml:"software"`
 }
 
 // DefaultImageTarget is what an installed system follows for updates unless the answers file says
@@ -108,6 +109,16 @@ type Time struct {
 	NTS     bool     `toml:"nts"`     // custom servers: use NTS (default true)
 }
 
+// Software is the optional software that is not part of the image. quarkos-recipes installs it
+// into the new system at the end of the installation, over the network.
+type Software struct {
+	// Recipes are names from the Recipes table.
+	Recipes []string `toml:"recipes"`
+	// BraveExtensions are the recipes (a subset of Recipes, only those with an extension) whose
+	// official Brave extension is installed too.
+	BraveExtensions []string `toml:"brave_extensions"`
+}
+
 // Defaults returns the answers every question starts from.
 func Defaults() Answers {
 	return Answers{
@@ -191,7 +202,7 @@ func (a Answers) Summary() []string {
 	case UnlockTPMPIN:
 		unlock = "unlocked by the TPM and a PIN"
 	}
-	return []string{
+	lines := []string{
 		"disk            " + a.Disk.Device + " (everything on it is erased)",
 		"encryption      LUKS2, " + unlock + ", " + rk,
 		"user            " + a.User.Name + " (administrator, no root account)",
@@ -202,4 +213,8 @@ func (a Answers) Summary() []string {
 		"dns             " + dns + ", " + a.DNS.Mode,
 		"time servers    " + ts,
 	}
+	if sw := a.Software.Summary(); sw != "" {
+		lines = append(lines, "software        "+sw)
+	}
+	return lines
 }

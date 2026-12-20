@@ -150,6 +150,9 @@ type Recorder struct {
 	// Hook runs after a command is recorded and can make its side effects (create the directories a
 	// real bootc would)
 	Hook func(Cmd)
+	// FailFn makes a command fail by what it is (its arguments, for example) and not only by its
+	// name; a nil error lets it through
+	FailFn func(Cmd) error
 }
 
 func (r *Recorder) Run(ctx context.Context, c Cmd) (string, error) {
@@ -158,6 +161,11 @@ func (r *Recorder) Run(ctx context.Context, c Cmd) (string, error) {
 	r.Cmds = append(r.Cmds, c)
 	if r.Hook != nil {
 		r.Hook(c)
+	}
+	if r.FailFn != nil {
+		if err := r.FailFn(c); err != nil {
+			return "", err
+		}
 	}
 	key := c.Name
 	if len(c.Args) > 0 {

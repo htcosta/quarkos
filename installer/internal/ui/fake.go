@@ -26,6 +26,7 @@ type Fake struct {
 	Installed  *answers.Answers
 	ProblemsFn func(answers.Answers) []string
 	NoTPM      bool // a computer without a TPM 2.0
+	NoNetwork  bool // the optional software cannot be installed
 }
 
 func (f *Fake) Disks(ctx context.Context) ([]disks.Disk, error) {
@@ -105,6 +106,13 @@ func (f *Fake) Install(ctx context.Context, a answers.Answers, progress func(Pro
 	res := engine.Result{Image: "localhost/quarkos:dev"}
 	if a.Encryption.RecoveryKey {
 		res.RecoveryKey = "6C5V-DKH7-CN3R-7SWU-NB9G-4XG6-4S29-5N2R"
+	}
+	if f.NoNetwork {
+		for _, r := range answers.Recipes {
+			if a.Software.Has(r.Name) {
+				res.SoftwareFailed = append(res.SoftwareFailed, r.Name)
+			}
+		}
 	}
 	return res, nil
 }

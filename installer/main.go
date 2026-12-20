@@ -103,6 +103,9 @@ func main() {
 		res, err := engine.New(a, nil, opts).Install(ctx)
 		die(err)
 		fmt.Println("installed", res.Image)
+		for _, l := range res.SoftwareMessages() {
+			fmt.Println("warning:", l)
+		}
 		if res.RecoveryKey != "" {
 			fmt.Println("RECOVERY KEY (write it down, it is shown once):", res.RecoveryKey)
 		}

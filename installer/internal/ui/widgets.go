@@ -167,6 +167,96 @@ func (p *picker) view(width int) string {
 	return strings.TrimRight(sb.String(), "\n")
 }
 
+// checklist is a list of entries that are ticked with the space bar. It shows at most Rows entries
+// and scrolls, like picker.
+type checklist struct {
+	items  []Choice
+	on     map[string]bool
+	cursor int
+	top    int
+	Rows   int
+}
+
+func newChecklist(items []Choice, rows int, ticked []string) *checklist {
+	c := &checklist{items: items, on: map[string]bool{}, Rows: rows}
+	for _, v := range ticked {
+		c.on[v] = true
+	}
+	return c
+}
+
+// values returns the values of the ticked entries, in the order of the list.
+func (c *checklist) values() []string {
+	var out []string
+	for _, it := range c.items {
+		if c.on[it.Value] {
+			out = append(out, it.Value)
+		}
+	}
+	return out
+}
+
+// key handles the movement keys and the space bar; it reports whether the key was used.
+func (c *checklist) key(k tea.KeyMsg) bool {
+	switch k.String() {
+	case "up", "ctrl+p":
+		if c.cursor > 0 {
+			c.cursor--
+		}
+	case "down", "ctrl+n":
+		if c.cursor < len(c.items)-1 {
+			c.cursor++
+		}
+	case "home":
+		c.cursor = 0
+	case "end":
+		c.cursor = len(c.items) - 1
+	case " ":
+		if c.cursor >= 0 && c.cursor < len(c.items) {
+			v := c.items[c.cursor].Value
+			c.on[v] = !c.on[v]
+		}
+	default:
+		return false
+	}
+	if c.cursor < c.top {
+		c.top = c.cursor
+	}
+	if c.cursor >= c.top+c.Rows {
+		c.top = c.cursor - c.Rows + 1
+	}
+	return true
+}
+
+func (c *checklist) view(width int) string {
+	var sb strings.Builder
+	end := min(c.top+c.Rows, len(c.items))
+	// the descriptions start in one column
+	lw := 0
+	for _, it := range c.items {
+		lw = max(lw, len([]rune(it.Label)))
+	}
+	for i := c.top; i < end; i++ {
+		it := c.items[i]
+		cur, box, lab := "  ", styMuted.Render("[ ]"), it.Label
+		if c.on[it.Value] {
+			box = styGood.Render("[x]")
+		}
+		if i == c.cursor {
+			cur, lab = styAccent.Render("> "), styBold.Render(it.Label)
+		}
+		line := cur + box + " " + lab
+		if room := width - 8 - lw; it.Desc != "" && room > 6 {
+			line += strings.Repeat(" ", lw-len([]rune(it.Label))) + "  " + styMuted.Render(clip(it.Desc, room-2))
+		}
+		sb.WriteString(line + "\n")
+	}
+	if len(c.items) > c.Rows {
+		sb.WriteString(styMuted.Render("  " + itoa(c.top+1) + "-" + itoa(end) + " of " + itoa(len(c.items))))
+	}
+	return strings.TrimRight(sb.String(), "\n")
+}
+
 func itoa(n int) string {
 	if n == 0 {
 		return "0"
