@@ -167,7 +167,6 @@ class Shell(unittest.TestCase):
 
 SECTIONS = {
     "units-not-clean": "twingate.service loaded activating auto-restart Twingate Remote Access Client",
-    "units-not-clean": "twingate.service loaded activating auto-restart Twingate Remote Access Client",
     "kernel": "6.19.2-300.fc45.x86_64\nBOOT_IMAGE=x rhgb quiet",
     "secureboot": " 6 0 0 0 1\nnone [integrity] confidentiality",
     "selinux": "Enforcing\n0",
@@ -240,6 +239,18 @@ class Metrics(unittest.TestCase):
         sec = dict(SECTIONS, dns="example.com: 104.20.23.154\n\n-- Information acquired via protocol DNS in 31.3ms.\n")
         self.assertNotIn("DNS server", " ".join(report.anomalies(report.build_metrics("x", sec, BOOT))))
 
+    def test_the_ways_of_unlocking_must_leave_their_mark_on_the_disk(self):
+        luks = "-- /dev/vda3\nVersion: 2\nKeyslots:\n  0: luks2\n  1: luks2\nTokens:\n  0: systemd-tpm2\n"
+        m = report.build_metrics("x", dict(SECTIONS, storage=luks), dict(BOOT, unlock="tpm"))
+        self.assertEqual(m["luks"], {"devices": 1, "keyslots": 2, "tpm2_token": True})
+        self.assertEqual(report.verdict(m), [])
+        plain = report.build_metrics("x", dict(SECTIONS, storage=luks.replace("systemd-tpm2", "other")), dict(BOOT, unlock="tpm-pin"))
+        self.assertIn("no TPM2 token", " ".join(report.verdict(plain)))
+        none = report.build_metrics("x", dict(SECTIONS, storage=""), dict(BOOT, unlock="passphrase"))
+        self.assertIn("no encrypted (LUKS) volume", " ".join(report.verdict(none)))
+        # phase 1 has no unlock and no LUKS: nothing is asked of it
+        self.assertEqual(report.verdict(report.build_metrics("x", dict(SECTIONS, storage=""), BOOT)), [])
+
     def test_an_error_or_a_unit_that_is_not_expected_is_reported(self):
         sec = dict(SECTIONS, **{"units-not-clean": "twingate.service loaded activating auto-restart X\nfoo.service loaded failed failed Foo",
                                "journal-errors": "errors-this-boot: 3\nwarnings-this-boot: 0\nDec 19 22:03:25 quarkos kernel: virt/tdx: TDX not supported by the host platform\n"
@@ -275,6 +286,113 @@ class Command(unittest.TestCase):
             self.assertIn(part, text)
         self.assertNotIn("tpm", text)
         self.assertIn("tpm-crb", " ".join(vmlib.qemu_command("d", "/w", "c", "v", tpm_socket="/w/tpm.sock")))
+
+    def test_an_iso_is_a_read_only_cd_that_comes_after_the_disk(self):
+        text = " ".join(vmlib.qemu_command("d", "/w", "c", "v", cdrom="/i/live.iso"))
+        self.assertIn("file=/i/live.iso,media=cdrom", text)
+        self.assertIn("readonly=on", text)
+        self.assertRegex(text, r"virtio-blk-pci,drive=d0,bootindex=0")
+        self.assertRegex(text, r"ide-cd,drive=cd0,bootindex=1")
+        self.assertNotIn("cdrom", " ".join(vmlib.qemu_command("d", "/w", "c", "v")))
+
+    def test_a_reset_ends_the_machine_unless_the_test_lets_it_happen(self):
+        self.assertIn("-no-reboot", vmlib.qemu_command("d", "/w", "c", "v"))
+        self.assertNotIn("-no-reboot", vmlib.qemu_command("d", "/w", "c", "v", no_reboot=False))
+
+
+class FakePrompt:
+    """a console that prints what the initrd prints and keeps what it is sent"""
+
+    def __init__(self, shown):
+        self.shown, self.sent = shown, []
+
+    def wait(self, pattern, timeout, start=0):
+        if not re.search(pattern, self.shown):
+            raise TimeoutError(pattern)
+
+    def write(self, text):
+        self.sent.append(text)
+
+
+class Unlock(unittest.TestCase):
+    def test_the_passphrase_is_typed_once_at_its_prompt(self):
+        s = FakePrompt("Please enter passphrase for disk root (luks-1234):")
+        self.assertIsNotNone(vmlib.unlock(s, "passphrase", "s3cret", 5))
+        self.assertEqual(s.sent, ["s3cret\n"])
+
+    def test_the_pin_is_typed_at_the_pin_prompt(self):
+        s = FakePrompt("Please enter TPM2 PIN for disk root:")
+        self.assertIsNotNone(vmlib.unlock(s, "tpm-pin", "12345", 5))
+        self.assertEqual(s.sent, ["12345\n"])
+
+    def test_the_pin_prompt_of_the_luks2_token_is_recognised(self):
+        s = FakePrompt("Please enter LUKS2 token PIN:")
+        self.assertIsNotNone(vmlib.unlock(s, "tpm-pin", "12345", 5))
+        for text in ("Please enter LUKS2 token PIN:", "Please enter TPM2 PIN for disk root:", "Please enter passphrase for disk x:"):
+            self.assertRegex(text, vmlib.ANY_PROMPT)
+        self.assertNotRegex("Welcome to quarkos, kernel 7.3 on x86_64", vmlib.ANY_PROMPT)
+        # words that contain "pin" are not the prompt
+        for text in ("mapping the memory", "spinning up", "Started systemd-pcrphase"):
+            self.assertNotRegex(text, vmlib.UNLOCK_PROMPTS["tpm-pin"])
+            self.assertNotRegex(text, vmlib.ANY_PROMPT)
+
+    def test_the_prompt_or_the_login_pattern_compiles_and_tells_them_apart(self):
+        rx = re.compile(vmlib.prompt_or_up())
+        self.assertEqual(rx.search("x Please enter LUKS2 token PIN: y").group(1).lower(), "token pin")
+        self.assertEqual(rx.search("Please enter passphrase for disk root").group(1).lower(), "passphrase for")
+        self.assertEqual(rx.search("agetty ... @@VMTEST-UP@@ quarkos login").group(1), vmlib.Guest.UP)
+        self.assertIsNone(rx.search("mapping the memory, spinning up"))
+
+    def test_the_tpm_alone_and_no_unlock_type_nothing(self):
+        for kind in ("tpm", "none"):
+            s = FakePrompt("Please enter passphrase for disk root:")
+            self.assertIsNone(vmlib.unlock(s, kind, "x", 5))
+            self.assertEqual(s.sent, [])
+
+    def test_a_prompt_that_never_comes_is_an_error_and_nothing_is_typed(self):
+        s = FakePrompt("Welcome to quarkos")
+        with self.assertRaises(TimeoutError):
+            vmlib.unlock(s, "passphrase", "x", 1)
+        self.assertEqual(s.sent, [])
+
+
+class Answers(unittest.TestCase):
+    def setUp(self):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(vmlib.__file__)))
+        import run_install
+        self.ri = run_install
+
+    def test_the_answers_name_the_virtual_disk_the_way_of_unlocking_and_the_account(self):
+        text = self.ri.answers_file("passphrase", "pp", "1234", "pw")
+        for part in ('device = "/dev/vda"', 'passphrase = "pp"', 'unlock = "passphrase"', 'name = "tester"', 'password = "pw"'):
+            self.assertIn(part, text)
+        self.assertNotIn("pin =", text)
+
+    def test_a_tpm_that_releases_the_key_without_secure_boot_is_a_failure(self):
+        check = {"refused": False, "fallback_works": False, "prompts": []}
+        self.assertIn("not tied to the Secure Boot state", self.ri.sb_off_verdict(check))
+        self.assertIn("released the key", self.ri.sb_off_section(check))
+
+    def test_no_answer_is_not_reported_as_a_refusal(self):
+        check = {"refused": None, "fallback_works": False, "prompts": [], "error": "TimeoutError: no prompt"}
+        self.assertIn("no answer", self.ri.sb_off_verdict(check))
+        self.assertIn("no answer", self.ri.sb_off_section(check))
+        self.assertNotIn("TPM refused", self.ri.sb_off_section(check))
+
+    def test_a_refusal_with_a_passphrase_that_works_is_what_is_wanted(self):
+        check = {"refused": True, "fallback_works": True, "prompts": ["pin for", "passphrase for"]}
+        self.assertEqual(self.ri.sb_off_verdict(check), "")
+        self.assertIn("pin for, passphrase for", self.ri.sb_off_section(check))
+
+    def test_a_refusal_whose_passphrase_does_not_unlock_is_a_failure(self):
+        check = {"refused": True, "fallback_works": False, "prompts": ["passphrase for"], "error": "TimeoutError: x"}
+        self.assertIn("passphrase did not unlock", self.ri.sb_off_verdict(check))
+        self.assertIn("TimeoutError", self.ri.sb_off_verdict(check))
+
+    def test_only_the_pin_way_has_a_pin(self):
+        self.assertIn('pin = "1234"', self.ri.answers_file("tpm-pin", "pp", "1234", "pw"))
+        self.assertNotIn("pin =", self.ri.answers_file("tpm", "pp", "1234", "pw"))
+        self.assertIn('unlock = "tpm"', self.ri.answers_file("tpm", "pp", "1234", "pw"))
 
 
 if __name__ == "__main__":

@@ -16,7 +16,19 @@ od -An -t u1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098
 cat /sys/kernel/security/lockdown 2> /dev/null
 section selinux
 getenforce
-journalctl -b --no-pager -g 'avc:  denied' 2> /dev/null | wc -l
+journalctl -b --no-pager -g 'avc:  denied' 2> /dev/null | grep -c 'avc:  denied'
+section storage
+lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS 2>&1 | head -20
+for d in $(blkid -t TYPE=crypto_LUKS -o device 2> /dev/null); do
+  echo "-- $d"
+  cryptsetup luksDump "$d" 2>&1 | grep -E '^(Version|Cipher|PBKDF|Keyslots|Tokens|\s+[0-9]+: )' | head -30
+done
+section bootloader
+findmnt --noheadings /boot/efi /efi 2>&1 | head -3
+echo "-- bootupctl status"
+bootupctl status 2>&1 | head -12
+echo "-- the ESP device unit"
+systemctl status 'dev-disk-by\x2ddesignator-esp.device' --no-pager 2>&1 | head -8
 section selinux-denials
 journalctl -b --no-pager -g 'avc:  denied' 2> /dev/null | sed -E 's/^.*(avc:  denied)/\1/' | cut -c1-300 | head -30
 section units-not-clean
@@ -24,6 +36,7 @@ systemctl list-units --all --no-pager --plain --no-legend --state=failed,activat
 section units-not-clean-journal
 for u in $(systemctl list-units --all --no-pager --plain --no-legend --state=failed,activating,auto-restart 2> /dev/null | awk '{print $1}' | head -5); do
   echo "-- $u"
+  echo "wanted by:"; systemctl list-dependencies --reverse --plain --no-pager "$u" 2> /dev/null | sed 1d | head -8
   journalctl -b -u "$u" --no-pager --quiet 2> /dev/null | cut -c1-200 | head -12
 done
 section dns

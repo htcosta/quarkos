@@ -32,6 +32,12 @@ def main(argv):
     ap.add_argument("--code", required=True, help="OVMF firmware code with Secure Boot")
     ap.add_argument("--vars", required=True, help="OVMF variables template with the Microsoft keys enrolled")
     ap.add_argument("--image", default="(unknown)")
+    ap.add_argument("--unlock", default="none", choices=["none", "passphrase", "tpm", "tpm-pin"],
+                    help="how the installed disk unlocks: the secret is typed at the prompt (none and tpm type nothing)")
+    ap.add_argument("--secret", default="", help="the passphrase or the PIN to type")
+    ap.add_argument("--tpm-socket", default=None, help="the control socket of a running swtpm")
+    ap.add_argument("--keep-vars", action="store_true", help="use --vars as it is (the firmware state of an earlier run), not a copy")
+    ap.add_argument("--how", default="", help="the sentence that says how this machine was made, for the report")
     ap.add_argument("--memory", type=int, default=4096)
     ap.add_argument("--cpus", type=int, default=2)
     ap.add_argument("--boot-timeout", type=int, default=420)
@@ -42,16 +48,22 @@ def main(argv):
     os.makedirs(out, exist_ok=True)
     # a short path: unix sockets have a limit of about 100 characters
     work = tempfile.mkdtemp(prefix="vm")
-    varsfile = os.path.join(work, "vars.fd")
-    shutil.copy(args.vars, varsfile)
-    vm = vmlib.Vm(args.disk, work, args.code, varsfile, args.memory, args.cpus)
-    boot, sections, idle_memory, raw_collect, error = {"idle_s": args.idle}, {}, None, "", None
+    if args.keep_vars:
+        varsfile = args.vars
+    else:
+        varsfile = os.path.join(work, "vars.fd")
+        shutil.copy(args.vars, varsfile)
+    vm = vmlib.Vm(args.disk, work, args.code, varsfile, args.memory, args.cpus, args.tpm_socket)
+    boot, sections, idle_memory, raw_collect, error = {"idle_s": args.idle, "how": args.how, "unlock": args.unlock}, {}, None, "", None
     poller = None
     try:
         vm.start()
         poller = vmlib.FramePoller(vm.qmp, os.path.join(out, "frames"), vm.t0)
         poller.start()
         guest = vmlib.Guest(vm.serial)
+        typed = vmlib.unlock(vm.serial, args.unlock, args.secret, args.boot_timeout)
+        if typed is not None:
+            boot["unlock_typed_s"] = typed - vm.t0
         boot["getty_up_s"] = guest.wait_up(args.boot_timeout) - vm.t0
         boot["shell_ready_s"] = guest.wait_ready(60) - vm.t0
         guest.setup()
@@ -112,7 +124,7 @@ def main(argv):
     notes = report.anomalies(metrics)
     files = sorted(f for f in os.listdir(out) if not f.startswith("."))
     write(os.path.join(out, "metrics.json"), json.dumps(dict(metrics, verdict=failures, notes=notes), indent=1, sort_keys=True) + "\n")
-    details = {"SELinux denials": sections.get("selinux-denials", ""), "setuid files": sections.get("suid", ""),
+    details = {"disks and encryption": sections.get("storage", ""), "bootloader and the ESP": sections.get("bootloader", ""), "SELinux denials": sections.get("selinux-denials", ""), "setuid files": sections.get("suid", ""),
                "units that are not cleanly running or stopped": sections.get("units-not-clean", ""),
                "why those units are not clean": sections.get("units-not-clean-journal", ""), "DNS": sections.get("dns", ""),
                "journal errors this boot": sections.get("journal-errors", ""), "journal warnings this boot": sections.get("journal-warnings", ""),
