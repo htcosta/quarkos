@@ -2,18 +2,19 @@
 # pictures are drawn by build_files/render-plymouth.py;
 # what is on the screen, where, and in which colours is decided here.
 #
-#   boot splash   the wordmark and an iris line sweeping across a hairline track (36 frames, each
-#     with the wordmark in it)
-#   unlock        the box of the login screen (square, field fill, iris border), one dot per typed
-#     character, and a line under it that
-#                 says what is asked: "TPM PIN" or "Disk passphrase" (the rest of what systemd asks
-#                 is not shown), and a line for a refused attempt
+#   boot splash   the wordmark and a line of the accent colour sweeping across a hairline track (36
+#     frames, each with the wordmark in it)
+#   unlock        the wordmark where it was, a line above a field that says what is asked: "TPM PIN"
+#     or "Disk passphrase" (the rest of what systemd asks is not shown), the field (a line, like the
+#     one of the login screen), one square per typed character and a caret, and a line for a
+#     refused attempt
 #
-# Colours are the dark-theme tokens of design/iris.py (the boot screen is always dark): canvas
-# #13110E, muted text #9F9B93, error #D2918E.
+# Colours: the @NAME@ words below are replaced by build_files/render-plymouth.py with the colours of
+# the theme of the image (design/palette.py), so the screen is always the same dark or light ground
+# as the boot menu. Every stage puts the wordmark 38.2% from the top.
 
-Window.SetBackgroundTopColor(0.075, 0.067, 0.055);
-Window.SetBackgroundBottomColor(0.075, 0.067, 0.055);
+Window.SetBackgroundTopColor(@CANVAS@);
+Window.SetBackgroundBottomColor(@CANVAS@);
 
 screen_w = Window.GetWidth();
 screen_h = Window.GetHeight();
@@ -42,11 +43,20 @@ for (i = 0; i < FRAMES; i++) {
     name = name + n + ".png";
     frame[i] = load(name);
 }
+# the wordmark alone, the picture of the unlock screen (the frames also have the track)
+wordmark_img = load("wordmark.png");
+# the picture is placed so that the wordmark is centred 38.2% from the top (WM_CY is where the
+# middle of the wordmark is in the picture, at 1x)
+frame_y = screen_h * 0.382 - @WM_CY@ * scale;
 throbber = Sprite(frame[0]);
-throbber.SetPosition(screen_w / 2 - frame[0].GetWidth() / 2, screen_h / 2 - frame[0].GetHeight() / 2, 1);
+throbber.SetPosition(screen_w / 2 - frame[0].GetWidth() / 2, frame_y, 1);
+unlocking = 0;
 tick = 0;
 
 fun refresh() {
+    if (global.unlocking) {
+        return;
+    }
     global.tick = global.tick + 1;
     # 25 pictures a second (the callback runs 50 times a second)
     local.i = Math.Int(global.tick / 2) % FRAMES;
@@ -54,21 +64,25 @@ fun refresh() {
 }
 Plymouth.SetRefreshFunction(refresh);
 
-# unlock box
+# unlock field: a line under the place where the typed squares go, 116 px under the middle of the
+# wordmark, the question 30 px above it
 box_img = load("entry.png");
 dot_img = load("bullet.png");
+caret_img = load("caret.png");
 box_w = box_img.GetWidth();
 box_h = box_img.GetHeight();
 box_x = screen_w / 2 - box_w / 2;
-box_y = screen_h * 0.4 - box_h / 2;
+box_y = screen_h * 0.382 + 86 * scale;
 
 box = Sprite(box_img);
 box.SetPosition(box_x, box_y, 10);
 box.SetOpacity(0);
+caret = Sprite(caret_img);
+caret.SetOpacity(0);
 
 # one dot per typed character, as many as fit in the box
-DOT_STEP = 16 * scale;
-DOT_FIRST = box_x + 16 * scale;
+DOT_STEP = 18 * scale;
+DOT_FIRST = box_x + 2 * scale;
 MAX_DOTS = Math.Int((box_w - 42 * scale) / DOT_STEP) + 1;
 for (i = 0; i < MAX_DOTS; i++) {
     dots[i] = Sprite(dot_img);
@@ -108,25 +122,27 @@ fun short_prompt(prompt) {
     return prompt;
 }
 
-fun place_under_box(sprite, image, gap) {
+fun place_above_box(sprite, image, gap) {
     sprite.SetImage(image);
-    sprite.SetPosition(screen_w / 2 - image.GetWidth() / 2, box_y + box_h + gap * scale, 12);
+    sprite.SetPosition(screen_w / 2 - image.GetWidth() / 2, box_y - image.GetHeight() - gap * scale, 12);
     sprite.SetOpacity(1);
 }
 
 fun show_box() {
-    throbber.SetOpacity(0);
+    global.unlocking = 1;
+    throbber.SetImage(wordmark_img);
     box.SetOpacity(1);
 }
 
 fun hide_box() {
+    global.unlocking = 0;
     box.SetOpacity(0);
+    caret.SetOpacity(0);
     label.SetOpacity(0);
     typed.SetOpacity(0);
     for (local.k = 0; local.k < MAX_DOTS; local.k++) {
         dots[local.k].SetOpacity(0);
     }
-    throbber.SetOpacity(1);
 }
 
 # a line from systemd or plymouth ("Sorry, try again"): under the box while it is there, at the
@@ -136,9 +152,9 @@ fun display_message(text) {
         notice.SetOpacity(0);
         return;
     }
-    local.img = Image.Text(text, 0.824, 0.569, 0.557, 1, "Inter 13");
+    local.img = Image.Text(text, @ERROR@, 1, "Inter 13");
     notice.SetImage(local.img);
-    notice.SetPosition(screen_w / 2 - local.img.GetWidth() / 2, box_y + box_h + 44 * scale, 12);
+    notice.SetPosition(screen_w / 2 - local.img.GetWidth() / 2, box_y + box_h + 20 * scale, 12);
     notice.SetOpacity(1);
 }
 fun show_label(prompt) {
@@ -150,8 +166,8 @@ fun show_label(prompt) {
             display_message("The PIN was not accepted. Type the disk passphrase.");
         }
         global.label_text = local.text;
-        local.img = Image.Text(local.text, 0.624, 0.608, 0.576, 1, "Inter 13");
-        place_under_box(label, local.img, 14);
+        local.img = Image.Text(local.text, @MUTED@, 1, "Inter 13");
+        place_above_box(label, local.img, 12);
     }
     label.SetOpacity(1);
 }
@@ -167,6 +183,13 @@ fun display_password(prompt, bullets) {
             dots[local.k].SetOpacity(0);
         }
     }
+    # the caret follows the last square
+    local.n = bullets;
+    if (local.n > MAX_DOTS) {
+        local.n = MAX_DOTS;
+    }
+    caret.SetPosition(DOT_FIRST + local.n * DOT_STEP, box_y + box_h / 2 - caret_img.GetHeight() / 2, 12);
+    caret.SetOpacity(1);
 }
 Plymouth.SetDisplayPasswordFunction(display_password);
 
@@ -177,7 +200,7 @@ fun display_question(prompt, entry) {
         dots[local.k].SetOpacity(0);
     }
     if (entry != "") {
-        local.img = Image.Text(entry, 0.929, 0.906, 0.867, 1, "Inter 13");
+        local.img = Image.Text(entry, @TEXT@, 1, "Inter 13");
         typed.SetImage(local.img);
         typed.SetPosition(DOT_FIRST, box_y + box_h / 2 - local.img.GetHeight() / 2, 12);
         typed.SetOpacity(1);

@@ -2,6 +2,8 @@
 // (its own button with the percentage only; waybar hides it on a computer without a battery and the others close up) and the control center button. The bar sits 6 px below the top edge and has no background (the wallpaper shows
 // through) and the workspace numbers and the control center button are square buttons. Text labels, except the one gear glyph of the control center button (the
 // Nerd Font in the font stack draws it).
+// A workspace is its number, or "3: mail" once quarkos-workspace-rename named it: {value} is the whole
+// name ({name} would drop the number).
 // Right side: one entry per VPN client of the image (quarkos-vpn: NB for NetBird, TG for Twingate),
 // a button like the battery, the text in the colour of its state. Volume, network and Bluetooth
 // widgets are left out on purpose: the control center has them, and the volume and brightness keys
@@ -18,7 +20,7 @@
     "modules-right": ["custom/vpn1", "custom/vpn2", "group/clockbox", "battery", "custom/control"],
     "sway/workspaces": {
         "disable-scroll": true,
-        "format": "{name}"
+        "format": "{value}"
     },
     "sway/mode": {
         "format": "{}"
@@ -43,7 +45,7 @@
     "custom/control": {
         "format": "\uf013",
         "tooltip": false,
-        "on-click": "kitty --class quarkos-control quarkos-control"
+        "on-click": "alacritty --class quarkos-control -e quarkos-control"
     },
     "custom/vpn1": {
         "exec": "/usr/bin/quarkos-vpn status --waybar 1",

@@ -4,10 +4,11 @@
 # policy folder is root-owned on purpose, because a policy overrides the user and anything running
 # as the user would otherwise be able to force-install extensions into Brave.
 #
-# It does one thing: copies one of the two policy files of the image over
-# /etc/brave/policies/managed/10-quarkos-theme.json. It takes no path and no other value, so there
-# is nothing to inject. Brave reads the changed file live and installs the matching theme within
-# seconds, no restart.
+# It does one thing: copies the policy file of the theme in use (the name is in
+# /etc/quarkos/theme.conf, which only root can write) and the mode over
+# /etc/brave/policies/managed/10-quarkos-theme.json. It takes no path and no other value than the
+# mode, so there is nothing to inject. Brave reads the changed file live and installs the matching
+# theme within seconds, no restart.
 set -eu
 umask 022
 mode=${1:-}
@@ -16,13 +17,17 @@ case "$mode" in
     *) echo "usage: brave-theme dark|light" >&2; exit 2 ;;
 esac
 # fixed paths on purpose: a root helper must not take its source or destination from the environment
-src="/usr/share/quarkos/brave/policy-$mode.json"
-dir="/etc/brave/policies/managed"
+export QUARKOS_ETC=/etc/quarkos
+export QUARKOS_SHARE=/usr/share/quarkos
+. /usr/share/quarkos/theme-lib.sh
+dir=$(theme_dir "$(theme_name)") || dir=$(theme_dir iris) || { echo "brave-theme: no theme folder" >&2; exit 1; }
+src="$dir/$mode/brave-policy.json"
+dest="/etc/brave/policies/managed"
 [ -r "$src" ] || { echo "brave-theme: $src is missing" >&2; exit 1; }
-mkdir -p "$dir"
-tmp="$dir/.10-quarkos-theme.tmp"
+mkdir -p "$dest"
+tmp="$dest/.10-quarkos-theme.tmp"
 cp "$src" "$tmp"
 # Brave runs as the user and cannot read a root-only policy file: it is ignored without a word
 chmod 0644 "$tmp"
-mv -f "$tmp" "$dir/10-quarkos-theme.json"   # one atomic rename: Brave never sees half a file
-command -v restorecon > /dev/null 2>&1 && restorecon -F "$dir/10-quarkos-theme.json" 2> /dev/null || true
+mv -f "$tmp" "$dest/10-quarkos-theme.json"   # one atomic rename: Brave never sees half a file
+command -v restorecon > /dev/null 2>&1 && restorecon -F "$dest/10-quarkos-theme.json" 2> /dev/null || true

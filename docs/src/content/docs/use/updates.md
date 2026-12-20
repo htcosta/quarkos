@@ -41,7 +41,7 @@ run0 bootc rollback           # make the previous image the next boot
 
 The same actions are in the Updates section of [quarkos-control](/use/control/). The Restart entry of the [session menu](/use/keys/#the-session-menu) also boots into a staged image.
 
-Your home folder and `/etc` are carried over; the image's own files under `/usr` are replaced as a whole. The files you got from `/etc/skel` when your account was made are yours and are never rewritten by an update. After a large jump between images the status box tells you when the theme files or the mise lock file are behind and names the commands, see [Troubleshooting](/use/troubleshooting/#after-an-update-theme-files-or-the-mise-lock-are-behind) and [Look](/use/look/#updating-the-theme-files-you-copied).
+Your home folder and `/etc` are carried over; the image's own files under `/usr` are replaced as a whole. The files you got from `/etc/skel` when your account was made are yours and are never rewritten by an update. The colours of the themes are not among them: they are links into the image and change with it. After a large jump between images the status box tells you when the mise lock file is behind and names the command, see [Troubleshooting](/use/troubleshooting/#after-an-update-the-mise-lock-or-the-home-layout-is-behind).
 
 ## Where the images come from
 

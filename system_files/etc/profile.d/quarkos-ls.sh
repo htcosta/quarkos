@@ -1,13 +1,21 @@
 # quarkos: eza is the ls of interactive bash too (zsh gets it from /etc/quarkos/zsh-aliases.zsh),
-# with the theme colours of dark or light. No icons.
+# with the colours of the theme in use. No icons.
 case "$-" in
 *i*)
     if command -v eza >/dev/null 2>&1; then
         alias ls='eza --group-directories-first -l'
         alias ll='ls'
-        if [ -z "${EZA_COLORS-}" ] && [ -r /usr/share/quarkos/eza/quarkos-dark.colors ]; then
-            EZA_COLORS="$(cat /usr/share/quarkos/eza/quarkos-dark.colors)"
-            export EZA_COLORS
+        # the colours of the theme in use (~/.config/quarkos/theme, see quarkos-theme-switch), the
+        # iris dark ones before the first login has made the link
+        if [ -z "${EZA_COLORS-}" ]; then
+            for _quarkos_f in "$HOME/.config/quarkos/theme/eza.colors" /usr/share/quarkos/themes/iris/dark/eza.colors; do
+                if [ -r "$_quarkos_f" ]; then
+                    EZA_COLORS="$(cat "$_quarkos_f")"
+                    export EZA_COLORS
+                    break
+                fi
+            done
+            unset _quarkos_f
         fi
     fi
     ;;

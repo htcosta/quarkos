@@ -5,7 +5,7 @@ and the dashboard of quarkos-control, each in the dark and the light theme.
 Both are the programs' own output, not drawings. The status box is the real script run against a
 made-up state file; the dashboard is the real screen drawn by TestRenderDemoDashboard in
 control/internal/ui/demo_test.go with made-up numbers. The colour codes become HTML with the terminal
-colours of design/iris.py, in the font of the terminal (JetBrainsMono Nerd Font Mono), and a headless
+colours of the iris theme (design/palette.py), in the font of the terminal (JetBrainsMono Nerd Font Mono), and a headless
 Chrome takes the screenshot (2x).
 
     CHROME=/path/to/chrome-headless-shell FONT_DIR=/dir/with/the/two/ttf python3 design/gen-cli-shots.py
@@ -24,7 +24,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import iris  # noqa: E402
+import palette as iris  # noqa: E402
 
 MOTD = os.path.join(ROOT, "system_files/usr/bin/quarkos-motd")
 OUT_DIR = os.path.join(ROOT, "docs/public/shots")

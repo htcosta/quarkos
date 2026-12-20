@@ -1,0 +1,58 @@
+# quarkos default Alacritty config (system-wide, /etc/alacritty/alacritty.toml). A
+# ~/.config/alacritty/alacritty.toml of your own replaces this file entirely: copy this file there
+# to start from it, and keep the import below to keep the dark and light colors.
+# The colors are not in this file. The import is a link that quarkos-theme-switch points at the dark
+# or the light colors of the theme in use (alacritty.toml in the folder of the theme, see
+# quarkos-theme), and Alacritty reads it again by itself, in every open window, when the link
+# changes. Imports that do not exist are skipped, and the settings of this file win over the import.
+# Panes and tabs are not Alacritty's job here: sway tiles, stacks and tabs the windows.
+
+[general]
+import = ["~/.config/quarkos/alacritty-theme.toml"]
+live_config_reload = true
+
+[env]
+# The package has no terminfo of its own, and the name that Alacritty would use is missing on most
+# hosts that you ssh into.
+TERM = "xterm-256color"
+
+[terminal]
+shell = { program = "/usr/bin/zsh", args = ["-l"] }
+# A program may put text on the clipboard (Helix over ssh does), but may not read it: reading the
+# clipboard from the terminal is what Alacritty's own manual warns about.
+osc52 = "OnlyCopy"
+
+[window]
+# Borderless: sway draws the 1 px border, so there is no title bar or frame of the program's own.
+decorations = "None"
+padding = { x = 10, y = 10 }
+opacity = 0.96
+dimensions = { columns = 110, lines = 30 }
+dynamic_title = true
+
+[scrolling]
+history = 100000
+multiplier = 3
+
+[font]
+size = 10
+normal = { family = "JetBrainsMono Nerd Font Mono", style = "Regular" }
+bold = { family = "JetBrainsMono Nerd Font Mono", style = "SemiBold" }
+italic = { family = "JetBrainsMono Nerd Font Mono", style = "Italic" }
+bold_italic = { family = "JetBrainsMono Nerd Font Mono", style = "Bold Italic" }
+
+[cursor]
+style = { shape = "Block", blinking = "Never" }
+# A hollow block when the window has no focus, which is the clearest sign of focus between tiles.
+unfocused_hollow = true
+
+[selection]
+# Selecting text copies it to the clipboard (Ctrl+Shift+C, Ctrl+Shift+V and Shift+Insert work too;
+# the middle button pastes the selection).
+save_to_clipboard = true
+
+[mouse]
+hide_when_typing = true
+
+[bell]
+duration = 0

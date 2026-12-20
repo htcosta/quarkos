@@ -16,7 +16,7 @@ If you want to choose your own tools, quarkos is the wrong base. That is a fair 
 ## What you get
 
 - **A tiling desktop without a desktop environment.** [sway](https://swaywm.org) with waybar, mako and a lock screen, started through a login screen of its own. Wayland only, no Xwayland. See [Key bindings](/use/keys/).
-- **One look.** One palette, carried through the boot screen, the login, the desktop, the terminal, the editor and this site, in a dark and a light theme with one switch. See [Look](/use/look/).
+- **One look.** One palette, carried through the boot menu, the login, the desktop, the terminal, the editor and this site, in a dark and a light variant with one switch, and a theme is a small file you can write yourself. See [Look](/use/look/) and [Your own theme](/use/your-own-theme/).
 - **A hardened base.** An encrypted btrfs disk (LUKS2) that unlocks with a passphrase, the TPM, or the TPM and a PIN; Secure Boot; kernel arguments and sysctls; a module blacklist; no setuid helpers; an nftables firewall; DNS over TLS; authenticated time (NTS); USBGuard; SELinux enforcing with policy modules of its own; and Brave confined in its own SELinux domain. See [Security](/security/overview/).
 - **A control center in the terminal.** `quarkos-control` (Super+n) drives Wi-Fi, Bluetooth, network, firewall, traffic, sound, displays, power, SELinux, logs, updates and backups. See [quarkos-control](/use/control/).
 - **Command-line tools included.** From Fedora: atuin, btop, eza, fd, fzf, helix, lazygit, ripgrep. From their developers, verified at build time: grype, betterleaks, age, starship, restic. See [Programs](/use/programs/).
@@ -29,7 +29,7 @@ If you want to choose your own tools, quarkos is the wrong base. That is a fair 
 
 1. **One tool for each job.** If two programs do the same thing, one of them is not in the image. The table below is the list.
 2. **Everything is in the image.** The system is built into one image, installed as a unit and updated as a unit.
-3. **A setting has one place.** The wallpaper is one setting for the desktop, the lock screen and the login screen. The theme is one switch. The disk unlock is one command.
+3. **A setting has one place.** The wallpaper is one setting for the desktop, the lock screen and the login screen. The theme is one command, and dark or light is one key. The disk unlock is one command.
 4. **Secure by default, and the default is the only mode.** Disk encryption, SELinux enforcing, DNS over TLS and a firewall that drops what is not allowed are not options you turn on.
 5. **Every measure names its threat.** Each security page lists the threat, the measure and what stays open. A measure with no stated threat is not kept.
 6. **You can read it.** Every command in `/usr/bin` starts with a comment that says what it does. The generators for the themes, the build and the audit are in the repository.
@@ -46,13 +46,13 @@ If you want to choose your own tools, quarkos is the wrong base. That is a fair 
 | Lock the screen | `gtklock`, started by `quarkos-lock` | a second locker |
 | Bar and notifications | `waybar` and `mako` | other bars and notification daemons |
 | Start a program | the terminal, and Super+Return for the browser | a program launcher |
-| Terminal | `kitty`, with its own panes and tabs | Alacritty, GNOME Terminal, tmux |
+| Terminal | `alacritty`; sway tiles, stacks and tabs the windows | GNOME Terminal, tmux |
 | Shell | `zsh` with `starship`, `atuin` and `fzf` | bash dot files in a new account |
 | Editor | `helix` | vim, Neovim, nano |
 | Delete a file | `trash-it` (`rm` is an alias for it in zsh) | a trash that only a desktop environment can see |
 | Browser | Brave Origin, confined by [SELinux](/security/selinux/) | a second browser |
-| Look | [`quarkos-theme-switch`](/use/look/): one switch for everything | per-program themes |
-| Wallpaper | [`quarkos-wallpaper`](/use/look/): one wallpaper for desktop, lock and login | a different picture on each screen |
+| Look | [`quarkos-theme`](/use/look/) and `quarkos-theme-switch`: one theme and one switch for everything | per-program themes |
+| Wallpaper | [`quarkos-wallpaper`](/use/look/): one wallpaper for desktop, lock and login, drawn in the colours of the theme | a different picture on each screen |
 | Network | NetworkManager, with iwd for Wi-Fi | other network managers |
 | Firewall | `nftables` | firewalld, iptables |
 | Names | `systemd-resolved` with DNS over TLS (`quarkos-dns` changes the mode) | plain unencrypted DNS |

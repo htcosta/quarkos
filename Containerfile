@@ -3,6 +3,9 @@ FROM scratch AS ctx
 COPY build_files /
 COPY system_files /system_files
 COPY control /control
+# the scripts that draw a theme, which the image carries (quarkos-theme add runs them)
+COPY design /design
+COPY scripts/wrapcomments.py /scripts/wrapcomments.py
 # The command-line tools, fetched and verified before the build (ci/run.sh tools).
 COPY tools-out /tools_rootfs
 

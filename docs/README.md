@@ -26,7 +26,7 @@ systemctl status quarkos-docs.service      # journalctl -u quarkos-docs.service
 |---|---|
 | `src/content/docs/` | **the documentation** (Markdown and MDX), in two parts: `guide/` (the User guide: what quarkos is, install, using it, security, hardware) and `admin/` (the Admin guide: procedures, verification, building and testing, hardening records, the design system, project history) |
 | `src/pages/index.astro` | the marketing page (standalone, not Starlight) |
-| `src/styles/quarkos-tokens.css`, `tokens.json` | **generated** from `design/earth.py` by `python3 design/gen-theme.py`: never edit |
+| `src/styles/quarkos-tokens.css`, `tokens.json` | **generated** from `design/themes/iris.toml` by `python3 design/gen-theme.py`: never edit |
 | `src/styles/theme.css` | which token plays which Starlight role |
 | `src/styles/landing.css` | the marketing page's styles |
 | `src/assets/`, `public/` | wordmark, monogram, favicon, wallpapers (also generated) |

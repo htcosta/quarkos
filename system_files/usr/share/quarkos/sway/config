@@ -1,15 +1,15 @@
 # quarkos sway config, installed as /etc/sway/config (a ~/.config/sway/config of your own replaces
 # it entirely; copy this file there to start from it). Colors, the wallpaper and the
-# bar/notification/lock styles are NOT in this file: they come from ~/.config/quarkos/*, symlinks
-# that quarkos-theme-switch points at the dark or light variant in /usr/share/quarkos/sway.
+# bar/notification/lock styles are NOT in this file: they come from ~/.config/quarkos/theme, a link
+# that quarkos-theme-switch points at the dark or light folder of the theme in use (quarkos-theme).
 #
 # Keys: Super+Space terminal, Ctrl+Alt+Return xdg-terminal-exec,
 # Super+Return browser, Shift+Super+q close, Super+1..9 workspaces, Super+[ and ] previous/next
-# workspace, Print screenshots, Shift+Super+l the session menu (lock, log out, suspend, restart,
-# shut down).
-# Alt is left alone on purpose: kitty uses Alt+h/j/k/l/=/-/Space/digits (tmux's keys). Windows move
-# with Super+Shift+h/j/k or the arrow keys (Super+Shift+l is the session menu key, as in the GNOME
-# setup); Super+Shift+[ and ] send a window to the previous/next workspace.
+# workspace, Shift+Super+r names the workspace, Print screenshots, Shift+Super+l the session menu
+# (lock, log out, suspend, restart, shut down).
+# Alt is left alone on purpose: the shell and Helix use it. Windows move with Super+Shift+h/j/k or
+# the arrow keys (Super+Shift+l is the session menu key, as in the GNOME setup); Super+Shift+[ and
+# ] send a window to the previous/next workspace.
 
 ### Variables
 set $mod Mod4
@@ -17,17 +17,18 @@ set $left h
 set $down j
 set $up k
 set $right l
-set $term kitty
+set $term alacritty
 set $lock quarkos-lock
 
 font pango:Inter 10
-# No X server: every app here (kitty, Brave, the greeter) speaks Wayland, and the Xwayland package
-# is not installed (tested: Brave runs as a native Wayland window). An X11-only app would not start;
-# to run one, add xorg-x11-server-Xwayland to build.sh and change this line to `xwayland enable`.
+# No X server: every app here (Alacritty, Brave, the greeter) speaks Wayland, and the Xwayland
+# package is not installed (tested: Brave runs as a native Wayland window). An X11-only app would
+# not start; to run one, add xorg-x11-server-Xwayland to build.sh and change this line to
+# `xwayland enable`.
 xwayland disable
 
 ### Look (colors and wallpaper: see the header)
-include $HOME/.config/quarkos/sway-colors.conf
+include $HOME/.config/quarkos/theme/sway-colors.conf
 default_border pixel 1
 default_floating_border pixel 1
 titlebar_padding 6 3
@@ -55,7 +56,7 @@ bindsym Ctrl+Mod1+Return exec xdg-terminal-exec
 bindsym $mod+Return exec brave-origin
 bindsym $mod+Ctrl+l exec $lock
 bindsym $mod+Shift+t exec quarkos-theme-switch
-bindsym $mod+n exec kitty --class quarkos-control quarkos-control
+bindsym $mod+n exec alacritty --class quarkos-control -e quarkos-control
 
 ### Windows
 bindsym $mod+Shift+q kill
@@ -122,6 +123,9 @@ bindsym $mod+bracketright workspace next
 bindsym $mod+Shift+bracketleft move container to workspace prev
 bindsym $mod+Shift+bracketright move container to workspace next
 bindsym $mod+Tab workspace back_and_forth
+# Super+Shift+r names the workspace you are on ("3: mail"). The number stays in front, so
+# Super+3 above (workspace number 3) still finds it, and waybar shows the whole name.
+bindsym $mod+Shift+r exec quarkos-workspace-rename
 
 # With an external screen, it is the main one: workspaces 1 to 5 live on it and 6 to 9 on the laptop
 # panel. With no external screen the panel has 1 to 9.
@@ -141,7 +145,7 @@ workspace 9 output eDP-1 LVDS-1 DP-1 DP-2 DP-3 HDMI-A-1 HDMI-A-2 HDMI-A-3 VGA-1
 
 ### Session
 bindsym $mod+Shift+c reload
-bindsym $mod+Shift+l exec kitty --class quarkos-session -o background_opacity=1 -o tab_bar_style=hidden quarkos-control session
+bindsym $mod+Shift+l exec alacritty --class quarkos-session -o window.opacity=1 -e quarkos-control session
 
 ### Screenshots (saved to ~/downloads/screenshots and copied to the clipboard)
 bindsym Print exec quarkos-screenshot area
@@ -161,6 +165,7 @@ for_window [window_role="pop-up"] floating enable
 for_window [window_role="dialog"] floating enable
 for_window [app_id="quarkos-filechooser"] floating enable, resize set width 900 px height 600 px, move position center
 for_window [app_id="quarkos-auth"] floating enable, resize set width 720 px height 260 px, move position center
+for_window [app_id="quarkos-prompt"] floating enable, resize set width 640 px height 190 px, move position center
 for_window [app_id="quarkos-session"] floating enable, resize set width 640 px height 330 px, move position center
 for_window [app_id="quarkos-control"] floating enable, resize set width 88 ppt height 88 ppt, move position center
 
@@ -171,8 +176,8 @@ for_window [app_id="quarkos-control"] floating enable, resize set width 88 ppt h
 # all.
 exec sh -c 'dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; exec systemctl --user start sway-session.target'
 exec quarkos-sway-scale
-exec waybar --config /usr/share/quarkos/sway/waybar-config.jsonc --style $HOME/.config/quarkos/waybar.css
-exec mako --config $HOME/.config/quarkos/mako.conf
+exec waybar --config /usr/share/quarkos/sway/waybar-config.jsonc --style $HOME/.config/quarkos/theme/waybar.css
+exec mako --config $HOME/.config/quarkos/theme/mako.conf
 exec quarkos-idle
 # Puts back the power profile and sound devices quarkos-control remembers, once the audio and power
 # daemons are up. (Screens are applied by sway itself from

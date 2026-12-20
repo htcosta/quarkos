@@ -52,7 +52,7 @@ The script `installer/build-iso.sh` builds the installer program with Go, the li
 | `mise run installer-demo` | the installer interface with fake disks and a simulated install; it touches nothing |
 | `mise run script-test` | `tests/test_scripts.sh`, the shell scripts of the image against fake programs |
 | `python3 tests/test_vpn.py`, `python3 tests/test_fetch_tools.py` | the Python tests |
-| `python3 design/earth.py` | the contrast report of the palette |
+| `python3 design/palette.py NAME` | the contrast report of a theme (`iris` or `signal`) |
 
 A change is checked in three steps:
 
@@ -69,7 +69,7 @@ A change is checked in three steps:
 | Add or remove a package | edit the package lists in `build_files/build.sh`. Removals run first. Add an audit check when the removal is a promise |
 | Add a file to the image | put it in `system_files/` at the path it has on the system |
 | Change a hardening setting | change the file that defines it: kernel arguments in `usr/lib/bootc/kargs.d`, sysctl in `usr/lib/sysctl.d`, masked units in `usr/share/quarkos/hardening`. The audit reads the same file |
-| Change a colour | edit `design/earth.py`, then regenerate ([Generators](/design/generators/)) |
+| Change a colour | edit the theme file in `design/themes/` (the theme format is on [Your own theme](/use/your-own-theme/)), then regenerate ([Generators](/design/generators/)) |
 | Add or change a command-line tool | [Command-line tools](/build/tools/) |
 | Change the installer | `installer/`; `mise run installer-test` and `mise run installer-demo` |
 | Change `quarkos-control` | `control/`; `mise run control-test` and `mise run control-walk` |
@@ -80,10 +80,8 @@ A change is checked in three steps:
 
 | Files | Command |
 |---|---|
-| theme files of the terminal tools, the boot screen, the console colours and this site | `python3 design/gen-theme.py` |
-| the GTK themes | `python3 design/gen-gtk.py` |
-| the sway, waybar, mako, lock screen and greeter colours | `python3 design/gen-sway.py` |
-| the Brave themes and policies | `python3 design/gen-brave.py` (needs the signing keys, see [Generators](/design/generators/)) |
+| every theme file of every theme: the terminal tools, the boot menu, the desktop, the lock and login screens, GTK, Brave, and the console colours and this site (of iris) | `python3 design/gen-all.py` (`gen-all.py signal` for one theme; the Brave step needs the signing keys, see [Generators](/design/generators/)) |
+| one kind of file of one theme | `QUARKOS_THEME=NAME python3 design/gen-theme.py` (or `gen-sway.py`, `gen-gtk.py`, `gen-brave.py`) |
 | the kernel module blacklist | `python3 scripts/gen-modprobe-blacklist.py <secureblue.conf>`, from secureblue's `modprobe.d/secureblue.conf` |
 | the lock file of the pipeline tools | `mise lock` |
 | the tool tree of the image and `tools.lock.json` | `mise run ci:tools` |

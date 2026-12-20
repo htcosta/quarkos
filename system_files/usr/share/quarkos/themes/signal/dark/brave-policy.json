@@ -1,0 +1,8 @@
+{
+  "ExtensionSettings": {
+    "bljidjnkjfgnhihkmldjpdgbhiedgcan": {
+      "installation_mode": "force_installed",
+      "update_url": "file:///usr/share/quarkos/themes/signal/dark/brave-update.xml"
+    }
+  }
+}

@@ -25,7 +25,7 @@ The rule: Fedora's package when it is close enough to upstream, the developer's 
 - **Building our own RPMs was dropped.** A trial of twelve packages showed that vendored dependencies and Rust builds are more upkeep than one person should carry.
 - **Tailscale and the Bitwarden CLI are not included.** Neither is used, and a program nobody uses is attack surface with no reason to exist.
 - **Languages and project tools are not in the image.** They come from mise, per user, pinned in a lock file, checked against a provenance policy, and installed only seven days after a release. The shipped list is six tools (kubectl, sofka, fnox, talosctl, openbao and yq), and the audit fails if a runtime or linter is added. See [Developer tools](/security/developer-tools/).
-- **The OS does not set up your home.** Starting files come from `/etc/skel` when the account is created and are yours afterwards. Only `quarkos-theme-switch --update-themes` refreshes theme files, when asked. A login-time setup script was removed because it rewrote files the user owns.
+- **The OS does not set up your home.** Starting files come from `/etc/skel` when the account is created and are yours afterwards. The colours are not copied at all: the themes are links into the image, so they cannot go stale. A login-time setup script was removed because it rewrote files the user owns.
 
 ## Boot and disk
 
@@ -41,7 +41,7 @@ The rule: Fedora's package when it is close enough to upstream, the developer's 
 
 - **sway, stock, Wayland only.** Xwayland is disabled and its package removed.
 - **No program launcher.** Super+Return starts Brave, and the keys and the bar cover the programs that are used.
-- **kitty, with no tmux.** kitty has panes and tabs on the Alt keys tmux had, and persistent sessions were not used.
+- **Alacritty, with no tmux and no terminal panes.** The terminal is Alacritty and sway does what tmux did for windows: tiles, stacking and tabs, with names for the workspaces ([Windows and workspaces](/use/windows/)). Persistent sessions were not used. kitty was the terminal for a while, for its own panes and tabs; sway does the same job for every program, not only for terminals.
 - **No clipboard history.** What is copied would be stored on disk, passwords included.
 - **Helix, with no vim or neovim.** The language servers are not in the image: Helix has only the client, and the servers belong to projects.
 - **One browser, confined.** Brave Origin runs in its own SELinux domain with a managed policy. It reads and writes `~/downloads` and cannot read `~/data`, `~/.ssh` or `~/.gnupg`, or write any startup file. Its theme is a managed extension that the theme switch swaps after asking for the administrator password. The `BrowserThemeColor` seed policy was tried and rejected: it gives a salmon frame that stays light in dark mode. See [Browser](/security/browser/).
@@ -88,7 +88,7 @@ The full list is in [Hardening](/security/hardening/) and the [overview](/securi
 
 - **Comments are plain sentences, at most 100 characters wide, and say why.** No banners, no decoration, no em-dashes anywhere. The lint stage checks width and banners.
 - **Tests are named `test_*`** and live in `tests/`, and Go tests sit next to their code. A change of behavior changes every page that covers it in the same commit.
-- **Generated files come from their generators.** The palette in `design/earth.py` makes every theme file, the wallpapers and the docs theme, and the module blacklist has its own script. A generated file is never edited by hand. See [Identity](/design/identity/).
+- **Generated files come from their generators.** A theme file in `design/themes` is turned by the palette engine and the generators into every theme file, the wallpapers and the docs theme, and the module blacklist has its own script. A generated file is never edited by hand. See [Identity](/design/identity/).
 - **Nothing untested goes into the image.** An uncertain item waits with the test that decides it.
 
 ## Open items

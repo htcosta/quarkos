@@ -411,5 +411,123 @@ check "flash: the disk of the running system is refused" has "${out}" "holds the
 out="$(flash "x" --iso "${F}/q.iso")"
 check "flash: no device is an error, not a guess" has "${out}" "name the device"
 
+# quarkos-workspace-rename: the name goes after the number, and nothing odd reaches the sway command
+# (a fake swaymsg that lists one focused workspace and records the commands)
+RW="${T}/rename"
+mkdir -p "${RW}/bin"
+cat > "${RW}/bin/swaymsg" << 'X'
+#!/bin/sh
+case "$*" in
+    *get_workspaces*) cat "${QUARKOS_TEST_WS}" ;;
+    rename*) printf '%s\n' "$*" >> "${QUARKOS_TEST_CALLS}" ;;
+esac
+X
+chmod +x "${RW}/bin/swaymsg"
+rn() { # rn CURRENT-NAME NEW-NAME: prints the commands that were sent to sway
+    printf '[{"num":3,"name":"%s","focused":true},{"num":1,"name":"1","focused":false}]\n' "$1" > "${RW}/ws.json"
+    : > "${RW}/calls"
+    QUARKOS_TEST_WS="${RW}/ws.json" QUARKOS_TEST_CALLS="${RW}/calls" PATH="${RW}/bin:${PATH}" \
+        "${SF}/usr/bin/quarkos-workspace-rename" "$2" > /dev/null 2>&1
+    cat "${RW}/calls"
+}
+check "workspace-rename: the number stays in front" [ "$(rn 3 mail)" = 'rename workspace to "3: mail"' ]
+check "workspace-rename: a name replaces the old one" [ "$(rn "3: mail" chat)" = 'rename workspace to "3: chat"' ]
+check "workspace-rename: an empty name goes back to the number" [ "$(rn "3: mail" "")" = 'rename workspace to "3"' ]
+check "workspace-rename: the same name sends nothing" [ -z "$(rn "3: mail" mail)" ]
+check "workspace-rename: quotes, semicolons and commas are dropped" [ "$(rn 3 'a "b"; c, d\x')" = 'rename workspace to "3: a b c dx"' ]
+check "workspace-rename: spaces around the name are cut" [ "$(rn 3 '   x   ')" = 'rename workspace to "3: x"' ]
+check "workspace-rename: a name is cut to 24 characters" [ "$(rn 3 abcdefghijklmnopqrstuvwxyz0123)" = 'rename workspace to "3: abcdefghijklmnopqrstuvwx"' ]
+printf '' > "${RW}/ws.json"
+check "workspace-rename: no sway session is an error" bash -c '! QUARKOS_TEST_WS='"${RW}"'/ws.json PATH="'"${RW}"'/bin:${PATH}" "'"${SF}"'/usr/bin/quarkos-workspace-rename" x'
+check "sway config: Super+Shift+r renames the workspace" grep -q 'bindsym $mod+Shift+r exec quarkos-workspace-rename' "${SF}/usr/share/quarkos/sway/config"
+check "sway config: Super+3 goes by number, so a named workspace is still found" grep -q 'bindsym $mod+3 workspace number 3' "${SF}/usr/share/quarkos/sway/config"
+check "sway config: the rename window floats" grep -q 'app_id="quarkos-prompt"] floating enable' "${SF}/usr/share/quarkos/sway/config"
+
+# A scratch machine for the theme scripts: /etc/quarkos and /usr/share/quarkos in a folder, with two
+# themes (empty pictures), a fake id so that the steps that need root can run, and a fake gsettings
+TH="${T}/theme"
+mkdir -p "${TH}/etc" "${TH}/share/themes" "${TH}/bin" "${TH}/home"
+cp "${SF}/usr/share/quarkos/theme-lib.sh" "${TH}/share/theme-lib.sh"
+for t in iris signal; do
+    d="${TH}/share/themes/${t}"
+    mkdir -p "${d}/wallpapers" "${d}/dark/gtk" "${d}/light/gtk"
+    printf '{"name": "%s"}\n' "${t}" > "${d}/tokens.json"
+    printf 'name = "%s"\nwallpaper = "haze"\n' "${t}" > "${d}/theme.toml"
+    for n in haze silk; do : > "${d}/wallpapers/${n}-dark.png"; : > "${d}/wallpapers/${n}-light.png"; done
+    for m in dark light; do
+        for f in sway-colors.conf waybar.css mako.conf gtklock.css alacritty.toml sofka-skin.toml btop.theme helix.toml atuin.toml starship.toml; do
+            printf '%s %s\n' "${t}" "${m}" > "${d}/${m}/${f}"
+        done
+    done
+done
+printf '#!/bin/sh\necho 0\n' > "${TH}/bin/id"
+printf '#!/bin/sh\ncase "$1" in get) echo "${QUARKOS_TEST_SCHEME:-'"'"'prefer-dark'"'"'}" ;; esac\n' > "${TH}/bin/gsettings"
+chmod +x "${TH}/bin/id" "${TH}/bin/gsettings"
+th() { # th SCRIPT ARGS...: a script of system_files/usr/bin on the scratch machine, as root
+    local s="$1"
+    shift
+    QUARKOS_ETC="${TH}/etc" QUARKOS_SHARE="${TH}/share" QUARKOS_RUN_DIR="${TH}/run" HOME="${TH}/home" PATH="${TH}/bin:${PATH}" \
+        "${SF}/usr/bin/${s}" "$@" 2>&1
+}
+
+# quarkos-wallpaper: the two links name the dark and the light picture of one wallpaper of the theme
+# in use
+check "wallpaper: with no setting the wallpaper is the theme's own" bash -c '. "'"${TH}"'/share/theme-lib.sh"; QUARKOS_ETC="'"${TH}"'/etc" QUARKOS_SHARE="'"${TH}"'/share"; link_wallpaper | grep -qx haze'
+check "wallpaper: the dark link names the dark picture" [ "$(readlink "${TH}/etc/background/dark.png")" = "${TH}/share/themes/iris/wallpapers/haze-dark.png" ]
+check "wallpaper: the light link names the light picture" [ "$(readlink "${TH}/etc/background/light.png")" = "${TH}/share/themes/iris/wallpapers/haze-light.png" ]
+th quarkos-wallpaper set silk > /dev/null
+check "wallpaper: set links the dark picture for the dark theme" [ "$(readlink "${TH}/etc/background/dark.png")" = "${TH}/share/themes/iris/wallpapers/silk-dark.png" ]
+check "wallpaper: and the light picture for the light theme" [ "$(readlink "${TH}/etc/background/light.png")" = "${TH}/share/themes/iris/wallpapers/silk-light.png" ]
+check "wallpaper: the choice is in theme.conf" grep -qx 'wallpaper=silk' "${TH}/etc/theme.conf"
+check "wallpaper: current is the name" [ "$(th quarkos-wallpaper current)" = "silk" ]
+check "wallpaper: list marks the current one" has "$(th quarkos-wallpaper list)" "* silk"
+check "wallpaper: list names the other one without a mark" has "$(th quarkos-wallpaper list)" "  haze"
+check "wallpaper: an unknown name is refused" has "$(th quarkos-wallpaper set nosuch)" "no wallpaper named"
+check "wallpaper: the refused one changed nothing" [ "$(th quarkos-wallpaper current)" = "silk" ]
+check "wallpaper: --help is the usage, not the whole header" hasnt "$(th quarkos-wallpaper --help)" "Every wallpaper is a pair"
+
+# quarkos-theme: the list, the setting, the wallpaper that follows it and what it refuses
+check "theme: list names the themes and marks the one in use" bash -c '[ "$(cat)" = "* iris
+  signal" ]' <<< "$(th quarkos-theme list)"
+check "theme: current is the name" [ "$(th quarkos-theme current)" = "iris" ]
+check "theme: path is the folder" [ "$(th quarkos-theme path signal)" = "${TH}/share/themes/signal" ]
+check "theme: an unknown theme is refused" has "$(th quarkos-theme set nosuch)" "no theme named"
+th quarkos-theme set signal > /dev/null
+check "theme: set writes the setting" grep -qx 'theme=signal' "${TH}/etc/theme.conf"
+check "theme: and the wallpaper stays the one chosen, in the colours of the new theme" [ "$(readlink "${TH}/etc/background/dark.png")" = "${TH}/share/themes/signal/wallpapers/silk-dark.png" ]
+check "theme: current follows" [ "$(th quarkos-theme current)" = "signal" ]
+check "theme: set also asked for the other setting to be kept" grep -qx 'wallpaper=silk' "${TH}/etc/theme.conf"
+check "theme: the theme in use cannot be removed" has "$(th quarkos-theme remove signal)" "cannot be removed"
+th quarkos-theme login light > /dev/null
+check "theme: login sets the look of the login screen" grep -qx 'login=light' "${TH}/etc/theme.conf"
+check "theme: login takes dark or light only" has "$(th quarkos-theme login blue)" "usage"
+
+# quarkos-theme-switch: one link at the folder of the theme and the mode, and a link for each
+# program
+sw() { th quarkos-theme-switch "$@"; }
+mkdir -p "${TH}/home/.config/helix" "${TH}/home/.config/btop" "${TH}/home/.config/atuin"
+printf 'theme = "quarkos-dark"\n' > "${TH}/home/.config/helix/config.toml"
+printf 'color_theme = "quarkos-dark"\n' > "${TH}/home/.config/btop/btop.conf"
+printf '[theme]\nname = "quarkos-light"\n' > "${TH}/home/.config/atuin/config.toml"
+sw --init
+H="${TH}/home/.config"
+check "switch: the theme link names the dark folder of the theme in use" [ "$(readlink "${H}/quarkos/theme")" = "${TH}/share/themes/signal/dark" ]
+check "switch: Alacritty has a file link of its own" [ "$(readlink "${H}/quarkos/alacritty-theme.toml")" = "${TH}/share/themes/signal/dark/alacritty.toml" ]
+check "switch: Helix finds the theme named quarkos" [ -e "${H}/helix/themes/quarkos.toml" ] && grep -q 'signal dark' "${H}/helix/themes/quarkos.toml"
+check "switch: so does btop" grep -q 'signal dark' "${H}/btop/themes/quarkos.theme"
+check "switch: so does Atuin" grep -q 'signal dark' "${H}/atuin/themes/quarkos.toml"
+check "switch: sofka has its skin" grep -q 'signal dark' "${H}/sofka/conf.d/10-quarkos-skin.toml"
+check "switch: GTK finds quarkos-dark" [ "$(readlink "${TH}/home/.local/share/themes/quarkos-dark")" = "${TH}/share/themes/signal/dark/gtk" ]
+check "switch: and quarkos-light" [ "$(readlink "${TH}/home/.local/share/themes/quarkos-light")" = "${TH}/share/themes/signal/light/gtk" ]
+check "switch: the old Helix theme line is now just quarkos" grep -qx 'theme = "quarkos"' "${H}/helix/config.toml"
+check "switch: so is the btop one" grep -qx 'color_theme = "quarkos"' "${H}/btop/btop.conf"
+check "switch: and the Atuin one" grep -qx 'name = "quarkos"' "${H}/atuin/config.toml"
+check "switch: the mode is written for the prompt" [ "$(cat "${TH}/run/theme_switcher.mode")" = "dark" ]
+check "switch: with the theme in the stamp" [ "$(cat "${TH}/run/theme_switcher.stamp")" = "signal-dark" ]
+QUARKOS_TEST_SCHEME=default sw --init
+check "switch: the light scheme moves the link to the light folder" [ "$(readlink "${H}/quarkos/theme")" = "${TH}/share/themes/signal/light" ]
+check "switch: a user's own Helix theme is not touched" bash -c 'printf "theme = \"mine\"\n" > "'"${H}"'/helix/config.toml"; QUARKOS_ETC="'"${TH}"'/etc" QUARKOS_SHARE="'"${TH}"'/share" QUARKOS_RUN_DIR="'"${TH}"'/run" HOME="'"${TH}"'/home" PATH="'"${TH}"'/bin:$PATH" "'"${SF}"'/usr/bin/quarkos-theme-switch" --init; grep -qx "theme = \"mine\"" "'"${H}"'/helix/config.toml"'
+check "switch: the old name of the update command is kept and says why" has "$(sw --update-themes)" "nothing to copy"
+
 echo "${passes} passed, ${fails} failed"
 [ "${fails}" = 0 ]

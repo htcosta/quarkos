@@ -4,20 +4,22 @@ package ui
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
 )
 
 // The look follows the terminal: text and the semantic colours are the terminal's own palette (so
-// the dark/light theme switch recolours quarkos-control with everything else), and only the accent
-// is fixed, iris of the quarkos design in its dark or light variant.
+// the dark/light theme switch recolours quarkos-control with everything else), and only the accent,
+// the selected row and the lines are the theme's own: they are read from colors.env of the theme in
+// use (see ThemeColorsFile), and are iris of the quarkos design until that file is there.
 var (
 	accent = lipgloss.Color("#ADB8FF")
-	selBg  = lipgloss.Color("#36332F") // the selected row, the same as the terminal's selection colour
+	selBg  = lipgloss.Color("#303134") // the selected row, the same as the terminal's selection colour
 	muted  = lipgloss.Color("8")
-	// lines and borders only: far quieter than the muted text colour (design/iris.py, token "rule")
-	rule = lipgloss.Color("#3F3C37")
+	// lines and borders only: far quieter than the muted text colour (the token "rule")
+	rule = lipgloss.Color("#383A3D")
 	good = lipgloss.Color("2")
 	warn = lipgloss.Color("3")
 	bad  = lipgloss.Color("1")
@@ -45,15 +47,47 @@ func readMode() string {
 	return strings.TrimSpace(string(b))
 }
 
+// ThemeColorsFile is the colours of the theme and the mode in use: quarkos-theme-switch keeps
+// ~/.config/quarkos/theme pointing at them (a test sets it to another file).
+var ThemeColorsFile = filepath.Join(os.Getenv("HOME"), ".config/quarkos/theme/colors.env")
+
+// readColors reads the KEY='#RRGGBB' lines of colors.env.
+func readColors(path string) map[string]string {
+	out := map[string]string{}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return out
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		k, v, ok := strings.Cut(strings.TrimSpace(line), "=")
+		v = strings.Trim(v, "'\"")
+		if ok && len(v) == 7 && v[0] == '#' && !strings.HasPrefix(k, "#") {
+			out[k] = v
+		}
+	}
+	return out
+}
+
 func applyMode(mode string) {
+	// the iris colours, for when the theme's own file is not there
 	if mode == "light" {
 		accent = lipgloss.Color("#3F3BB6")
-		selBg = lipgloss.Color("#D8D2C9")
-		rule = lipgloss.Color("#CFCAC1")
+		selBg = lipgloss.Color("#DED3BE")
+		rule = lipgloss.Color("#D5CAB6")
 	} else {
 		accent = lipgloss.Color("#ADB8FF")
-		selBg = lipgloss.Color("#36332F")
-		rule = lipgloss.Color("#3F3C37")
+		selBg = lipgloss.Color("#303134")
+		rule = lipgloss.Color("#383A3D")
+	}
+	c := readColors(ThemeColorsFile)
+	if v, ok := c["ACCENT"]; ok {
+		accent = lipgloss.Color(v)
+	}
+	if v, ok := c["SELECTION"]; ok {
+		selBg = lipgloss.Color(v)
+	}
+	if v, ok := c["RULE"]; ok {
+		rule = lipgloss.Color(v)
 	}
 	styRule = styRule.Foreground(rule)
 	styAccent = styAccent.Foreground(accent)

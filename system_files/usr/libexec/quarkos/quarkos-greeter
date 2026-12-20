@@ -5,7 +5,7 @@ and a password field, nothing else. Talks to greetd over $GREETD_SOCK (length-pr
 On success it starts /usr/bin/quarkos-sway-session. The last user name is remembered in /var/lib/greetd/last-user so only the
 password has to be typed. A failed login says "Incorrect username or password." and never which of the two was wrong.
 Sizes scale with the panel width (a 2880 px laptop panel gets 2x), because cage does not scale clients.
-Styled by /etc/greetd/greeter.css (generated from the design tokens by design/gen-sway.py; "12spx" in it means 12 px times the scale).
+Styled by the greeter.css of the theme in use (generated from the design tokens by design/gen-sway.py, picked by quarkos-greeter-session; "12spx" in it means 12 px times the scale).
 """
 import json
 import os
@@ -25,7 +25,7 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 
 SESSION_CMD = ["/usr/bin/quarkos-sway-session"]
 LAST_USER = os.environ.get("QUARKOS_GREETER_LAST_USER", "/var/lib/greetd/last-user")
-CSS = os.environ.get("QUARKOS_GREETER_CSS", "/etc/greetd/greeter.css")
+CSS = os.environ.get("QUARKOS_GREETER_CSS", "/usr/share/quarkos/themes/iris/dark/greeter.css")
 CONF = os.environ.get("QUARKOS_GREETER_CONF", "/etc/greetd/greeter.conf")
 WORDMARK = os.environ.get("QUARKOS_GREETER_WORDMARK", "/usr/share/quarkos/quarkos-wordmark-sand.png")
 
