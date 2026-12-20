@@ -67,6 +67,28 @@ The times come from a virtual machine on a shared runner: compare them with the 
 
 To run it on a machine with KVM, podman, QEMU and OVMF: `IMAGE_REF=ghcr.io/htcosta/quarkos@sha256:... bash ci/stages/vmtest.sh`. The results are in `vm-out/`. The parts that need no machine are tested by `tests/test_vm_lib.py`.
 
+### The installer in the pipeline
+
+The `vminstall` stage (`ci/stages/vminstall.sh`) installs the candidate the way a person does, and runs five times in parallel, one for each case of the table below. It builds an installer ISO from the candidate with `installer/build-iso.sh`, boots it in QEMU with Secure Boot on, runs the real `quarkos-install --answers` from an answers file, powers off, and boots the installed disk without the ISO. The installed machine is then measured exactly as in the `vmtest` stage above, with the report on top of it. Like `vmtest` it runs on the runner's own system and holds no secret.
+
+| case | what it shows |
+|---|---|
+| passphrase, Secure Boot on | the plain case: the installer, an encrypted disk, the passphrase typed at the prompt |
+| TPM only, Secure Boot on | the key sealed to the TPM comes out by itself, and the time to the login screen is the boot time of this way |
+| TPM and PIN, Secure Boot on | the TPM asks for the PIN, which is typed at the prompt |
+| passphrase, Secure Boot off | the machine without Secure Boot still installs and boots |
+| TPM only, Secure Boot off | **a negative test**: the installer has to refuse, and say why, before it writes anything: the key would be sealed to nothing |
+
+The two TPM cases with Secure Boot on have a second boot: the same disk and the same virtual TPM, started on firmware **without** Secure Boot. The key that was sealed to the TPM must not come out. The disk has to ask for a passphrase (a PIN first, in the PIN way), and the passphrase has to unlock it, because it is the key that is always there. If the TPM releases the key, or the passphrase does not work, the stage fails. These are the properties that the TPM way is chosen for.
+
+What differs from a release, and nothing else: the payload of the ISO is the candidate with the test overlay of `ci/vm/overlay` (a serial console with a root shell), so it is not the signed image, and the live system of the ISO has the same serial console. `installer/build-iso.sh` has two hooks for it, `ISO_EXTRA_CMDLINE` and `LIVE_EXTRA_FILES`, which a release never sets. The harness types nothing on a console before the guest says it is up, except at a prompt of the initrd for a passphrase or a PIN, which comes long after the firmware.
+
+The secrets are made for each run (`secrets.token_urlsafe`) and protect the disk of a machine that is thrown away. The virtual TPM (`swtpm`) keeps its state in a folder: when the machine that used it is gone `swtpm` ends too, so the boot of the installed disk gets a new `swtpm` on the same folder, which is what a real TPM is.
+
+The artifacts `vminstall-out-<unlock>-sb<on|off>` hold the report, the log of the installer, the serial logs of every machine, the screen of the installer's first page and every screen that changed. They are kept for 90 days.
+
+To run it where there is KVM, podman, skopeo, Go, `swtpm`, QEMU and OVMF: `IMAGE_REF=ghcr.io/htcosta/quarkos@sha256:... UNLOCK=tpm SECURE_BOOT=on bash ci/stages/vminstall.sh`. The results are in `vm-out-install/`; the ISO and the disk are in `/mnt/vmwork` (`VM_WORK`), about 8 GB.
+
 ### What a virtual machine shows
 
 Boot, the greeter, sway, SELinux denials, services, the audit, the installer flow, a USB device being blocked and allowed, Secure Boot on and off, and the disk unlock by the TPM. A changed Secure Boot state is made by booting with firmware variables that hold no keys. The software TPM keeps its state between boots, so a key sealed in the live installer is opened by the installed system on the same virtual machine.
