@@ -35,6 +35,33 @@ Read this before changing anything. It is short on purpose.
   the `test-scripts` stage (`ci/stages/test-scripts.sh`); Go tests sit next to their code
   (`*_test.go`).
 
+## The virtual machine tests
+
+Every build of main installs the image in a virtual machine and uses it (`vmtest` and `vminstall`,
+described in `docs/src/content/docs/build/testing.md`), and a release waits for them. What they
+need from a change:
+
+- **The keys of the sway config** (`system_files/usr/share/quarkos/sway/config`). The session test
+  logs in at the greeter and presses every `bindsym ... exec`. A key bound to a terminal,
+  `xdg-terminal-exec`, the browser or `quarkos-control` must open a window, the lock key must lock
+  and unlock with the password, and `quarkos-screenshot screen` must write a file. A launcher that
+  is meant to open a window and is not one of these goes in `WINDOW_PROGRAMS` in `ci/vm/session.py`;
+  any other key is pressed and photographed, not judged. The tests name no colour, no theme and no
+  terminal: a new theme, terminal or key needs no change in them, and `tests/test_vm_session.py`
+  parses the config of the repository on every build.
+- **`quarkos-audit`** must report no FAIL on the booted image. A change that moves a file, a
+  package, a key or a unit that the audit names changes the audit in the same commit, for example
+  the section "VPN clients and the 1Password CLI" when those programs change how they are installed.
+- **What is meant.** `EXPECTED_UNITS` and `EXPECTED_ERRORS` in `ci/vm/report.py` name the units and
+  the journal errors that are known and meant (Twingate before `twingate setup`, the TDX message of
+  a virtual machine). Anything else is listed under "To look at" in the report, for a person to
+  read.
+- **Screenshots are evidence, not baselines.** The artifacts `vminstall-out-*` hold a screenshot of
+  the greeter, the desktop, each window the keys open, the lock screen and every page of the
+  installer (`session/`, `installer-pages/`). Look at them to see a theme change.
+- Run the parts that need no machine with `python3 tests/test_vm_lib.py` and
+  `python3 tests/test_vm_session.py`.
+
 ## Checking your work
 
 - `mise run verify` runs the quick pipeline stages (lint, secrets, sast, deps, tests, docs, tools)
