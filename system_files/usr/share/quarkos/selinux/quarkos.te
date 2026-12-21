@@ -148,13 +148,20 @@ gen_require(`
 ')
 allow powerprofiles_t passwd_file_t:file { getattr open read };
 
-# `run0 chronyc tracking` printed nothing: run0 starts the command with the user's own context fixed
-# to unconfined_t, so there is no transition into chronyc_t, and Fedora's policy lets neither
-# unconfined_t enter chronyc_exec_t (AVC entrypoint, the exec fails with "Permission denied") nor
-# chronyd_t answer a datagram to unconfined_t (sendto). The first rule lets chronyc start, the
-# second lets chronyd reply on the command socket (/run/chrony, root and chrony only: cmdport is 0).
+# `run0 COMMAND` starts the command with the user's own context fixed to unconfined_t, so there is
+# no transition into the domain the command usually runs in, and Fedora's policy does not let
+# unconfined_t enter the executable types of the commands that have one of their own (AVC
+# entrypoint; the exec fails with "Permission denied", the unit with status 203 and nothing is
+# printed). Seen with run0 journalctl, dmesg, semodule and chronyc. The rule lets unconfined_t
+# start any executable type, which is what the context run0 gives it (the user's own, already
+# unconfined) can do anyway with the programs that have no type of their own.
 gen_require(`
-	type chronyd_t, chronyc_exec_t;
+	attribute exec_type;
 ')
-allow unconfined_t chronyc_exec_t:file entrypoint;
+allow unconfined_t exec_type:file entrypoint;
+# `run0 chronyc tracking` also needs chronyd_t to answer a datagram to unconfined_t (sendto): the
+# reply on the command socket (/run/chrony, root and chrony only: cmdport is 0).
+gen_require(`
+	type chronyd_t;
+')
 allow chronyd_t unconfined_t:unix_dgram_socket sendto;
