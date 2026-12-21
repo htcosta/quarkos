@@ -109,7 +109,7 @@ type Time struct {
 	NTS     bool     `toml:"nts"`     // custom servers: use NTS (default true)
 }
 
-// Software is the optional software that is not part of the image. quarkos-recipes installs it
+// Software is the optional software that is not part of the image. quarkos recipes installs it
 // into the new system at the end of the installation, over the network.
 type Software struct {
 	// Recipes are names from the Recipes table.

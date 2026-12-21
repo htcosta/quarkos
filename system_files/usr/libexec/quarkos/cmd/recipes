@@ -1,37 +1,22 @@
 #!/usr/bin/python3 -I
-"""quarkos-recipes: installs, verifies, updates and removes software that is NOT part of the image, from small recipes.
+"""quarkos recipes: installs, verifies, updates and removes software that is NOT part of the image, from small recipes.
 
 The image carries no VPN client and no password manager CLI, so choosing one never needs an image build and an update of one never waits for one. A
 recipe (TOML) says where the software comes from, how the download is checked, which files go where and, for a service, which unit runs it. Everything
 lives under /var/lib/quarkos/recipes, which survives image updates and rollbacks. The units of services are generated at boot (and at every daemon-reload) by
 the systemd generator /usr/lib/systemd/system-generators/quarkos-recipes-generator from what is stored here, so nothing lives in /etc that a rollback could lose.
 
-  quarkos-recipes list                       the recipes, what is installed, and how each one is checked
-  quarkos-recipes install NAME [--version V] [--extension | --no-extension]
-                                             download, check, install (and start, for a service); needs root: run0. A password manager can also
-                                             install its official Brave extension: it is asked at a terminal, or chosen with the flag
-  quarkos-recipes verify [NAME]              check the installed files against the hashes taken when they were installed (nothing is changed)
-  quarkos-recipes update [NAME] [--check|--auto]
-                                             update to the newest release; --check only looks and records it, --auto (the timer) updates only what was
-                                             switched on with `auto`
-  quarkos-recipes rollback NAME              back to the previous installed version
-  quarkos-recipes auto NAME on|off           let the daily timer update this one by itself (default: off)
-  quarkos-recipes extension NAME on|off      install or remove the official Brave extension of an installed password manager
-  quarkos-recipes remove NAME [--purge]      stop and remove; --purge also removes its settings and state
-  quarkos-recipes status [--json]            what is installed and what the services are doing
-  quarkos-recipes status --bar               the bar's one VPN button (JSON for waybar): a shield and how many of the VPN clients are connected
-  quarkos-recipes status --waybar N          the Nth VPN client alone (JSON for waybar)
-  quarkos-recipes connect NAME | disconnect NAME
-                                             turn a VPN client on or off (the commands of its recipe: `up` and `down`); needs root
-  quarkos-recipes sync                       seed missing default settings into /etc and put the commands on PATH (every service runs it before it starts)
+`quarkos recipes --help` lists the verbs. Reading verbs (list, info, status, verify, update --check) never ask for a password; the verbs that change the system
+start themselves again as root once (ui.need_root), after their arguments were checked. Machine output that other programs read, and so stays as it is:
+`status --json` (the VPN tab of quarkos control), `status --bar` and `status --waybar N` (the bar), the exit status of connect and disconnect.
 
-How a download is checked (shown by `list`, recorded at install, and re-checked by `verify`):
+How a download is checked (shown by `list` and `info`, recorded at install, and re-checked by `verify`):
   signed    the vendor's GPG signature on the repository index and on the package, against a key whose fingerprint is written in the recipe
   checksum  a SHA-256 the vendor publishes for the release (a checksum file, or the digest of the asset) and no signature
   index     a hash chain from the repository index, which is itself unsigned: the trust rests on HTTPS to the vendor
 
 Recipes: /usr/share/quarkos/recipes (the image's) and /etc/quarkos/recipes.d (yours; the same name replaces the image's).
-Environment (tests): QUARKOS_RECIPES_ROOT, QUARKOS_RECIPES_DIRS, QUARKOS_RECIPES_ETC, QUARKOS_RECIPES_NO_SYSTEMCTL.
+Environment (tests): QUARKOS_RECIPES_ROOT (also means "not root, do not elevate"), QUARKOS_RECIPES_DIRS, QUARKOS_RECIPES_ETC, QUARKOS_RECIPES_NO_SYSTEMCTL.
 """
 import argparse
 import fcntl
@@ -41,17 +26,23 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import tarfile
 import tempfile
+import textwrap
 import time
 import tomllib
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
+
+# the python programs run with -I, which leaves the folder of the library off the path
+sys.path.insert(0, os.environ.get("QUARKOS_SHARE", "/usr/share/quarkos"))
+import ui
 
 ROOT = os.environ.get("QUARKOS_RECIPES_ROOT", "/var/lib/quarkos/recipes")
 RECIPE_DIRS = os.environ.get("QUARKOS_RECIPES_DIRS", "/usr/share/quarkos/recipes:/etc/quarkos/recipes.d").split(":")
@@ -67,14 +58,61 @@ TIMEOUT = 60
 CLASSES = ("connected", "connecting", "attention", "disconnected", "stopped")
 
 
-def die(msg, code=1):
-    print(f"quarkos-recipes: {msg}", file=sys.stderr)
+def die(msg, fix="", code=1):
+    ui.error(msg, fix)
     sys.exit(code)
 
 
 def need_root():
-    if os.geteuid() != 0 and not TESTING:
-        die("this needs root: run it with run0 (run0 quarkos-recipes ...)")
+    """start this command again as root (once, asking for the password), unless it is root already;
+    called after the arguments were checked, so a typo does not cost a password. The tests run as
+    the user on a scratch folder: they never elevate."""
+    if not TESTING:
+        ui.need_root("recipes")
+
+
+# output: the look of ui.py, wrapped at the width of the terminal (ui.py does not wrap)
+def head(verb="", note=""):
+    ui.title("Recipes", (f"{verb} {note}" if verb else note).strip())
+
+
+def wrap(text, indent):
+    return textwrap.wrap(text, max(20, ui.cols() - indent), break_long_words=False, break_on_hyphens=False) or [""]
+
+
+def result(kind, label, detail=""):
+    """an ok/warn/fail/note line whose detail continues on muted lines under itself when it is long"""
+    col = len(ui.GLYPHS["ok"]) + 1 + ui.LABEL_W + 1
+    first, *rest = wrap(detail, col) if detail else [""]
+    getattr(ui, kind)(label, first)
+    for line in rest:
+        ui.muted(line, col)
+
+
+def more(text):
+    """a muted line under the detail of the line above, wrapped"""
+    col = len(ui.GLYPHS["ok"]) + 1 + ui.LABEL_W + 1
+    for line in wrap(text, col):
+        ui.muted(line, col)
+
+
+def kvw(label, value):
+    """ui.kv with a value that continues in its own column when it is long"""
+    col = 1 + ui.LABEL_W + 1
+    first, *more = wrap(str(value), col)
+    ui.kv(label, first)
+    for line in more:
+        print(" " * col + line)
+
+
+def next_step(cmd, why=""):
+    """ui.next, with the reason on a line of its own when both do not fit side by side"""
+    if why and len(cmd) + len(why) + 6 <= ui.cols():
+        ui.next(cmd, why)
+        return
+    ui.next(cmd)
+    for line in wrap(why, 4) if why else []:
+        ui.muted(line, 4)
 
 
 def load_recipes():
@@ -89,11 +127,11 @@ def load_recipes():
                 with open(os.path.join(d, fn), "rb") as fh:
                     r = tomllib.load(fh)
             except (OSError, tomllib.TOMLDecodeError) as e:
-                print(f"quarkos-recipes: ignoring {d}/{fn}: {e}", file=sys.stderr)
+                print(f"quarkos recipes: ignoring {d}/{fn}: {e}", file=sys.stderr)
                 continue
             name = r.get("name") or fn[:-5]
             if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,30}", name):
-                print(f"quarkos-recipes: ignoring {d}/{fn}: bad name {name!r}", file=sys.stderr)
+                print(f"quarkos recipes: ignoring {d}/{fn}: bad name {name!r}", file=sys.stderr)
                 continue
             r["name"] = name
             r["_file"] = os.path.join(d, fn)
@@ -104,7 +142,7 @@ def load_recipes():
 def recipe_for(name):
     r = load_recipes().get(name)
     if not r:
-        die(f"no recipe named {name!r}; known: {', '.join(sorted(load_recipes())) or 'none'}")
+        die(f"no recipe named {name!r}; known: {', '.join(sorted(load_recipes())) or 'none'}", "quarkos recipes list")
     return r
 
 
@@ -478,7 +516,6 @@ def unpack(data, kind, dest):
 # systemd
 def sysctl(*args, check=False):
     if NO_SYSTEMCTL:
-        print("  (systemctl " + " ".join(args) + ")")
         return 0
     p = subprocess.run(["systemctl", *args], capture_output=True, text=True)
     if check and p.returncode != 0:
@@ -526,7 +563,7 @@ def write_unit(r, extracted=None):
     with open(os.path.join(dd, "10-quarkos-recipes.conf"), "w") as fh:
         # before every start: put back default settings in /etc that an image rollback may have
         # taken away (no systemctl: this runs inside the start job)
-        fh.write("[Service]\nExecStartPre=+/usr/bin/quarkos-recipes sync\n")
+        fh.write("[Service]\nExecStartPre=+/usr/bin/quarkos recipes sync\n")
         if u.get("dropin"):
             fh.write(render(u["dropin"], r))
 
@@ -568,10 +605,13 @@ def missing_libraries(path):
     return sorted({ln.split("=>")[0].strip() for ln in out.splitlines() if "not found" in ln})
 
 
-def stage(r, version):
-    """download and verify a version, put it in versions/<version>; returns (version dir, how it was verified)"""
+def stage(r, version, report=None):
+    """download and verify a version, put it in versions/<version>; returns (version dir, how it was verified).
+    report(how, level) is called as soon as the download is checked, before it is unpacked."""
     name = r["name"]
     data, kind, how, level = get_package(r, version)
+    if report:
+        report(how, level)
     vdir = os.path.join(pdir(name), "versions", version)
     tmp = tempfile.mkdtemp(prefix=".stage-", dir=os.path.join(ROOT))
     try:
@@ -686,43 +726,86 @@ def write_extension_policy():
 
 def ask_extension(r):
     ext = extension_of(r)
-    print(f"Install the official {ext[0]} extension in Brave? It is installed by a Brave policy from the Chrome Web Store (id {ext[1]}),")
-    print("within seconds, and cannot be removed from Brave itself: quarkos-recipes extension " + r["name"] + " off removes it.")
-    try:
-        return input("Install it? [y/N] ").strip().lower() in ("y", "yes")
-    except EOFError:
-        return False
+    result("note", "extension", f"the official {ext[0]} extension for Brave is installed by a Brave policy from the Chrome Web Store "
+           f"(id {ext[1]}), within seconds. Brave itself cannot remove it: quarkos recipes extension {r['name']} off does.")
+    return ui.ask(f"Install the official {ext[0]} extension in Brave?")
 
 
 def print_next(r):
-    """the next step after an install: the command in bold, what it does dimmed, and for a VPN client
-    where its state shows (colours only on a terminal, and not when NO_COLOR is set)"""
-    hint = r.get("after_install")
-    if not hint:
-        return
-    color = sys.stdout.isatty() and "NO_COLOR" not in os.environ
-    bold, dim, head, off = ("\033[1m", "\033[2m", "\033[1;32m", "\033[0m") if color else ("", "", "", "")
-    hint = re.sub(r"^run:\s*", "", hint)
-    cmd, _, note = hint.partition("   (")
-    note = note.rstrip(")")
-    print(f"\n{head}next{off}  {bold}{cmd.strip()}{off}")
-    if note:
-        print(f"      {dim}{note}{off}")
+    """the next step after an install; for a VPN client also where its state shows"""
+    cmd, why = login_hint(r)
+    if cmd:
+        next_step(cmd, why)
     if r.get("status", {}).get("driver"):
-        print(f"      {dim}once it is connected, the shield in the top bar counts it{off}")
+        for line in wrap("The shield in the top bar is there now: grey until you are logged in, green when connected.", 2):
+            ui.muted(line, 2)
+
+
+def login_hint(r):
+    """(command, why) of the next step after an install: what a recipe says, or its own login verb"""
+    hint = r.get("after_install")
+    if not hint and r.get("commands", {}).get("login"):
+        hint = f"quarkos recipes login {r['name']}"
+    if not hint:
+        return "", ""
+    hint = re.sub(r"^run:\s*", "", hint)  # the form of a recipe written before the login verb
+    cmd, _, why = hint.partition("   (")
+    return cmd.strip(), why.rstrip(")")
+
+
+def recipe_command(argv):
+    """run a command of a recipe as root with the program of the recipe (an argument list, nothing goes through a shell)"""
+    exe = os.path.join(ROOT, "bin", argv[0])
+    if not os.path.exists(exe):
+        die(f"{argv[0]} is not there", "quarkos recipes sync")
+    sys.stdout.flush()  # what was printed comes before what the program prints, also in a pipe
+    return subprocess.run([exe] + list(argv[1:])).returncode
+
+
+def cmd_login(a):
+    """the vendor's login of a VPN client, run as root (it needs the socket of the service) with the terminal, so the login link prints"""
+    r = recipe_for(a.name)
+    if not read_state(a.name):
+        die(f"{a.name} is not installed", f"quarkos recipes install {a.name}")
+    line = r.get("commands", {}).get("login")
+    if not line:
+        cmd, _ = login_hint(r)
+        die(f"{r.get('title', a.name)} has no login that runs as root: its login is yours", cmd)
+    argv = shlex.split(line)
+    need_root()
+    head("login", a.name)
+    ui.muted(f"{line}  (as root, with the program of this recipe)")
+    print()
+    rc = recipe_command(argv)
+    print()
+    if rc == 0:
+        ui.ok("login", f"{line} finished")
+        ui.next("quarkos recipes status", "shows whether it is connected")
+    else:
+        ui.fail("login", f"{line} ended with status {rc}")
+    return rc
 
 
 def cmd_install(a):
-    need_root()
     r = recipe_for(a.name)
+    old = read_state(a.name)
+    if old:
+        die(f"{a.name} is already installed (version {old['version']})", f"quarkos recipes update {a.name}")
+    need_root()
+    title = r.get("title", a.name)
+    head("install", a.name)
     with Lock():
         if read_state(a.name):
-            die(f"{a.name} is already installed (version {read_state(a.name)['version']}); use update")
+            die(f"{a.name} is already installed", f"quarkos recipes update {a.name}")
         version = a.version or latest_version(r)
-        print(f"installing {a.name} {version} ...")
         os.makedirs(pdir(a.name), exist_ok=True)
+
+        def report(how, level):
+            ui.ok("downloaded", f"{a.name} {version}")
+            result("warn" if level == "index" else "ok", "checked", how)
+
         try:
-            vdir, how, level = stage(r, version)
+            vdir, how, level = stage(r, version, report)
             st = activate(r, version, how, level)
         except Exception:
             if not read_state(a.name):  # a failed first install leaves nothing behind
@@ -730,101 +813,133 @@ def cmd_install(a):
             raise
         if has_unit(r):
             sysctl("daemon-reload")
-            sysctl("start", unit_name(r))
+            rc = sysctl("start", unit_name(r))
             st["enabled"] = True
             write_state(a.name, st)
+            if rc == 0 and NO_SYSTEMCTL:  # the installer, in a chroot
+                result("ok", "installed", f"service {unit_name(r)} starts with the first boot")
+            elif rc == 0:
+                result("ok", "installed", f"service {unit_name(r)} started")
+            else:
+                result("warn", "installed", f"{title} {version}, but {unit_name(r)} did not start: systemctl status {unit_name(r)}")
+        else:
+            result("ok", "installed", f"{', '.join(r.get('links', {})) or title} on your PATH")
         if extension_of(r):
             want = a.extension if a.extension is not None else (ask_extension(r) if sys.stdin.isatty() else False)
             if want:
                 st["extension"] = True
                 write_state(a.name, st)
                 write_extension_policy()
-    print(f"installed {a.name} {version}\n  checked: {how}")
-    if st.get("extension"):
-        print(f"  the Brave extension is installed by policy ({os.path.join(ETC, BRAVE_POLICY)})")
+                result("ok", "extension", f"{extension_of(r)[0]} for Brave, installed by policy; it shows in Brave within seconds")
     print_next(r)
 
 
 def cmd_extension(a):
-    need_root()
     r = recipe_for(a.name)
     ext = extension_of(r)
     if not ext:
         die(f"{a.name} has no Brave extension")
+    if not read_state(a.name):
+        die(f"{a.name} is not installed", f"quarkos recipes install {a.name}")
+    need_root()
+    head("extension", a.name)
     with Lock():
         st = read_state(a.name)
         if not st:
-            die(f"{a.name} is not installed")
+            die(f"{a.name} is not installed", f"quarkos recipes install {a.name}")
         st["extension"] = a.mode == "on"
         write_state(a.name, st)
         write_extension_policy()
-    print(f"{a.name}: the Brave extension ({ext[0]}) is {'installed by policy' if a.mode == 'on' else 'removed'}")
+    if a.mode == "on":
+        result("ok", "extension", f"{ext[0]} for Brave, installed by policy; it shows in Brave within seconds")
+    else:
+        result("ok", "extension", f"{ext[0]} for Brave, removed")
 
 
 def cmd_connect(a):
     """turn a VPN client on (`up`) or off (`down`) with the command its recipe names: the program of the recipe, run as root"""
-    need_root()
     r = recipe_for(a.name)
     argv = r.get("commands", {}).get(a.direction)
     if not argv or not read_state(a.name):
-        die(f"{a.name} is not installed or has no `{a.direction}` command")
-    exe = os.path.join(ROOT, "bin", argv[0])
-    if not os.path.exists(exe):
-        die(f"{argv[0]} is not there: run `quarkos-recipes sync`")
-    return subprocess.run([exe] + list(argv[1:])).returncode
+        die(f"{a.name} is not installed or has no `{a.direction}` command", f"quarkos recipes info {a.name}")
+    need_root()
+    word = "connect" if a.direction == "up" else "disconnect"
+    head(word, a.name)
+    rc = recipe_command(argv)
+    if rc == 0:
+        ui.ok("turned on" if a.direction == "up" else "turned off", r.get("title", a.name))
+    else:
+        ui.fail("failed", f"{' '.join(argv)} ended with status {rc}")
+    return rc
 
 
 def cmd_update(a):
+    recipes = load_recipes()
+    if a.name and not read_state(a.name):
+        die(f"{a.name} is not installed", f"quarkos recipes install {a.name}")
+    names = [a.name] if a.name else installed_names()
+    if not names:
+        head("update", a.name or "")
+        ui.note("nothing yet", "no recipe is installed; quarkos recipes list shows them")
+        return 0
     if not a.check:
         need_root()
-    recipes = load_recipes()
-    names = [a.name] if a.name else installed_names()
+    head("update --check" if a.check else "update", a.name or "")
     updates = read_updates() if os.path.isdir(ROOT) else {}
     code = 0
+    waiting = False
     for n in names:
         st = read_state(n)
         r = recipes.get(n)
         if not st or not r:
-            print(f"{n}: not installed or no recipe")
+            result("fail", n, "not installed, or its recipe is gone")
             code = 1
             continue
         try:
             latest = latest_version(r)
         except Exception as e:
             updates[n] = {"checked": int(time.time()), "error": str(e)[:200]}
-            print(f"{n}: could not check: {e}")
+            result("fail", n, f"could not check: {e}")
             code = 1
             continue
         updates[n] = {"checked": int(time.time()), "latest": latest}
         newer = vkey(latest) > vkey(st["version"])
         if not newer:
-            print(f"{n}: {st['version']} is the newest")
+            ui.note(n, f"{st['version']} is the newest")
             continue
-        print(f"{n}: {st['version']} -> {latest} available")
         if a.check or (a.auto and not st.get("auto")):
+            ui.warn(n, f"{latest} is available, this is {st['version']}")
+            waiting = True
             continue
-        need_root()
         with Lock():
             try:
                 vdir, how, level = stage(r, latest)
             except Exception as e:
                 updates[n]["error"] = str(e)[:200]
-                print(f"{n}: update failed, nothing changed: {e}")
+                result("fail", n, f"update failed, nothing changed: {e}")
                 code = 1
                 continue
+            old = st["version"]
             st = activate(r, latest, how, level, read_state(n))
             if has_unit(r):
                 sysctl("daemon-reload")
                 sysctl("restart", unit_name(r))
-        print(f"{n}: updated to {latest}\n  checked: {how}")
+        ui.ok(n, f"updated {old} to {latest}")
+        more(f"checked: {how}")
     if os.path.isdir(ROOT) and os.access(ROOT, os.W_OK):
         write_json(os.path.join(ROOT, "updates.json"), updates)
+    if waiting:
+        ui.next("quarkos recipes update" + (f" {a.name}" if a.name else ""), "install the newest release" if a.name else "install the newest releases")
     return code
 
 
 def cmd_rollback(a):
-    need_root()
     r = recipe_for(a.name)
+    st = read_state(a.name)
+    if not st or not st.get("previous"):
+        die(f"{a.name} has no previous version to go back to" if st else f"{a.name} is not installed")
+    need_root()
+    head("rollback", a.name)
     with Lock():
         st = read_state(a.name)
         if not st or not st.get("previous"):
@@ -844,22 +959,32 @@ def cmd_rollback(a):
             write_unit(r)
             sysctl("daemon-reload")
             sysctl("restart", unit_name(r))
-    print(f"{a.name}: back to {prev} (auto-update switched off)")
+    ui.ok("rolled back", f"{a.name} {cur} to {prev}")
+    ui.note("auto-update", "switched off for it, so the bad release is not installed again")
 
 
 def cmd_auto(a):
+    if not read_state(a.name):
+        die(f"{a.name} is not installed", f"quarkos recipes install {a.name}")
     need_root()
+    head("auto", a.name)
     with Lock():
         st = read_state(a.name)
         if not st:
-            die(f"{a.name} is not installed")
+            die(f"{a.name} is not installed", f"quarkos recipes install {a.name}")
         st["auto"] = a.mode == "on"
         write_state(a.name, st)
-    print(f"{a.name}: automatic updates {a.mode}")
+    if a.mode == "on":
+        ui.ok("auto-update", f"{a.name} is updated by the daily timer by itself")
+    else:
+        ui.ok("auto-update", f"{a.name} is only updated when you say so")
 
 
 def cmd_remove(a):
+    if not read_state(a.name):
+        die(f"{a.name} is not installed", "quarkos recipes list")
     need_root()
+    head("remove", a.name)
     r = recipe_for(a.name) if a.name in load_recipes() else {"name": a.name}
     # no recipe any more, but it was a service
     if not has_unit(r) and os.path.isdir(os.path.join(pdir(a.name), "unit")):
@@ -882,11 +1007,15 @@ def cmd_remove(a):
                     shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else (os.path.exists(p) and os.unlink(p))
         if has_unit(r):
             sysctl("daemon-reload")  # the generator no longer finds the unit
-    print(f"removed {a.name}" + (" and its settings and state" if a.purge else " (settings and state kept; --purge removes them)"))
+    ui.ok("removed", a.name)
+    if a.purge:
+        ui.ok("purged", "its settings and state")
+    elif r.get("purge"):
+        ui.note("kept", "its settings and state (remove --purge takes them too)")
 
 
 def cmd_sync(a):
-    """default settings in /etc (per image deployment, so a rollback can take them away) and the commands on PATH; touches no service"""
+    """default settings in /etc (per image deployment, so a rollback can take them away) and the commands on PATH; touches no service. Silent: a service runs it before it starts."""
     need_root()
     recipes = load_recipes()
     for n in installed_names():
@@ -913,14 +1042,14 @@ def probe_netbird(binpath):
     except ValueError:
         return "stopped", "daemon not answering"
     return {"Connected": ("connected", "connected"), "Connecting": ("connecting", "connecting"),
-            "Idle": ("disconnected", "not connected"), "NeedsLogin": ("attention", "needs login (run0 netbird up)"),
+            "Idle": ("disconnected", "not connected"), "NeedsLogin": ("attention", "needs login (quarkos recipes login netbird)"),
             "LoginFailed": ("attention", "login failed"), "SessionExpired": ("attention", "session expired, log in again")
             }.get(s, ("disconnected", s or "unknown"))
 
 
 def probe_twingate(binpath):
     if not os.path.exists("/run/twingate/auth.sock"):
-        return "disconnected", "not running or not set up (run0 twingate setup)"
+        return "disconnected", "not running or not set up (quarkos recipes login twingate)"
     rc, out = run_out([binpath, "status"])
     word = out.strip().split("\n")[0].strip().lower() if out.strip() else ""
     if word == "online":
@@ -937,7 +1066,7 @@ def probe_tailscale(binpath):
     except ValueError:
         return "stopped", "daemon not answering"
     return {"Running": ("connected", "connected"), "Starting": ("connecting", "connecting"),
-            "Stopped": ("disconnected", "not connected (tailscale up)"), "NeedsLogin": ("attention", "needs login (tailscale up)"),
+            "Stopped": ("disconnected", "not connected (quarkos recipes connect tailscale)"), "NeedsLogin": ("attention", "needs login (quarkos recipes login tailscale)"),
             "NeedsMachineAuth": ("attention", "waiting for the admin to approve this machine")
             }.get(s, ("disconnected", s or "unknown"))
 
@@ -950,7 +1079,7 @@ def probe(r, st):
     driver = r.get("status", {}).get("driver", "systemd")
     cur = os.path.join(pdir(r["name"]), "current")
     if not os.path.isdir(cur):
-        return "stopped", "files missing, run quarkos-recipes sync"
+        return "stopped", "files missing, run quarkos recipes sync"
     if driver == "netbird":
         return probe_netbird(os.path.join(ROOT, "bin", "netbird"))
     if driver == "twingate":
@@ -1022,6 +1151,167 @@ def bar_entry(rows):
     return {"text": f"{BAR_GLYPH[cls]} {count}", "class": [cls] + (["update"] if any(x["update"] for x in vpn) else []), "tooltip": "\n".join(tip)}
 
 
+def source_words(r):
+    """where a recipe's software comes from, for `info`"""
+    src = r.get("source", {})
+    t = src.get("type")
+    if t == "github":
+        return f"the newest release of github.com/{src['repo']}"
+    if t == "github-digest":
+        return f"the newest release of github.com/{src['repo']} (tags {src.get('tag_prefix', 'v')}...)"
+    if t == "rpm-repo":
+        return f"the RPM repository {re.sub(r'^https://|/$', '', src['base'])}"
+    if t == "manifest":
+        return f"the manifest {re.sub(r'^https://', '', src['url'])}, which names the newest version and its download"
+    return "unknown"
+
+
+def check_words(r):
+    """how a recipe's downloads are checked, for `info` (the three levels of the top of this file)"""
+    src = r.get("source", {})
+    level = trust_of(r)
+    if level == "signed":
+        fpr = re.sub(r"\s", "", src["gpg_fingerprint"]).upper()[-16:]
+        return f"signed: the vendor's GPG signature on the repository index and on the package, against the key {fpr}, whose fingerprint the recipe pins"
+    if level == "index":
+        return "index: a SHA-256 chain from the repository index to the package; the index itself is unsigned, so the trust rests on HTTPS to the vendor"
+    return {"github": "checksum: the SHA-256 of the release's checksum file; the vendor publishes no signature",
+            "github-digest": "checksum: the SHA-256 GitHub records for the release file, and the vendor's own download link must lead to the same release; no signature",
+            "manifest": "checksum: the SHA-256 in the vendor's own manifest, over HTTPS; no signature"}.get(src.get("type"), "checksum")
+
+
+def kind_words(r):
+    if r.get("status", {}).get("driver"):
+        return "VPN client"
+    if extension_of(r):
+        return "password manager command line"
+    return "command line"
+
+
+def cmd_info(a):
+    r = recipe_for(a.name)
+    st = read_state(a.name)
+    title = r.get("title", a.name)
+    head("info", a.name)
+    kvw("what", f"{title}, a {kind_words(r)}" + (f", run by the service {unit_name(r)}" if has_unit(r) else ""))
+    kvw("source", source_words(r))
+    kvw("checked", check_words(r))
+    if st:
+        up = read_updates().get(a.name, {}).get("latest")
+        kvw("state", f"installed, version {st['version']}" + (f", newest {up}" if up and vkey(up) > vkey(st["version"]) else ""))
+        kvw("this install", st.get("verified") or "unknown")
+        kvw("updates", "by the daily timer, by itself" if st.get("auto") else "when you say so (quarkos recipes update)")
+    else:
+        kvw("state", "not installed")
+    if r.get("links"):
+        kvw("commands", ", ".join(r["links"]) + ("" if st else " (on your PATH once installed)"))
+    kvw("files", os.path.join(ROOT, a.name))
+    if r.get("purge"):
+        kvw("settings", ", ".join(r["purge"]) + " (kept by remove, taken by remove --purge)")
+    ext = extension_of(r)
+    if ext:
+        kvw("Brave", f"{ext[0]} extension available, " + ("on" if st and st.get("extension") else "off") + f" (id {ext[1]})")
+    kvw("recipe", r["_file"])
+    if not st:
+        next_step(f"quarkos recipes install {a.name}", "download, check and install it")
+    else:
+        cmd, why = login_hint(r)
+        if cmd:
+            next_step(cmd, why)
+    return 0
+
+
+def list_data():
+    recipes = load_recipes()
+    updates = read_updates()
+    out = []
+    for n in sorted(set(recipes) | set(installed_names())):
+        st = read_state(n)
+        r = recipes.get(n, {})
+        up = updates.get(n, {}).get("latest") or ""
+        newer = up if st and up and vkey(up) > vkey(st["version"]) else ""
+        desc = r.get("title", n) + (", VPN client" if r.get("status", {}).get("driver") else "")
+        if r and extension_of(r):
+            desc += f" {ui.GLYPHS['note']} Brave extension" + (" on" if st and st.get("extension") else "")
+        if st:
+            out.append({"name": n, "kind": "warn" if newer else "ok", "state": f"update {newer}" if newer else "installed",
+                        "version": st["version"], "level": st.get("level") or (trust_of(r) if r else ""), "desc": desc})
+        else:
+            out.append({"name": n, "kind": "note", "state": "not installed", "version": "", "level": "", "desc": desc})
+    return out
+
+
+def cmd_list(a):
+    data = list_data()
+    have = sum(1 for d in data if d["version"])
+    head("", f"{have} of {len(data)} installed")
+    widths = [max(len(d[k]) for d in data) for k in ("name", "state", "version", "level")] if data else [0] * 4
+    recs = [(d["name"].ljust(widths[0]), [d["state"].ljust(widths[1]), d["version"].ljust(widths[2]), d["level"].ljust(widths[3])], d["desc"]) for d in data]
+    wide = ui.record_fits(recs)
+    for d, (name, fields, note) in zip(data, recs):
+        ui.record(d["kind"], name, fields, note, wide)
+    if not data:
+        ui.note("no recipes", "none in /usr/share/quarkos/recipes or /etc/quarkos/recipes.d")
+    next_step("quarkos recipes info NAME", "what it is, where it comes from")
+    next_step("quarkos recipes install NAME", "download, check, install")
+    return 0
+
+
+def verify_one(n):
+    """(problems, count, state) of one installed recipe against the hashes taken when it was installed; problems is None without a record"""
+    st = read_state(n)
+    vdir = os.path.join(pdir(n), "versions", st["version"])
+    manifest = os.path.join(vdir, "manifest.sha256")
+    if not os.path.isfile(manifest):
+        return None, 0, st
+    problems = []
+    count = 0
+    with open(manifest) as fh:
+        for line in fh:
+            want, _, rel = line.rstrip("\n").partition("  ")
+            if not rel:
+                continue
+            count += 1
+            fp = os.path.join(vdir, rel)
+            if not os.path.isfile(fp):
+                problems.append(f"missing: {rel}")
+                continue
+            with open(fp, "rb") as g:
+                if sha256(g.read()) != want:
+                    problems.append(f"CHANGED: {rel}")
+    cur = os.path.realpath(os.path.join(pdir(n), "current"))
+    if cur != os.path.realpath(vdir):
+        problems.append(f"the current version points to {os.path.basename(cur)}, not to the recorded {st['version']}")
+    return problems, count, st
+
+
+def cmd_verify(a):
+    """compare the installed files with the SHA-256 taken when they were installed"""
+    names = [a.name] if a.name else installed_names()
+    head("verify", a.name or "")
+    bad = 0
+    if not names:
+        ui.note("nothing yet", "no recipe is installed; quarkos recipes list shows them")
+    for n in names:
+        if not read_state(n):
+            ui.fail(n, "not installed")
+            bad += 1
+            continue
+        problems, count, st = verify_one(n)
+        if problems is None:
+            result("fail", n, f"{st['version']}: no record of the hashes (installed before `verify` existed): update or reinstall to get one")
+            bad += 1
+        elif problems:
+            bad += 1
+            ui.fail(n, f"{st['version']}: NOT as installed")
+            for pr in problems:
+                more(pr)
+        else:
+            result("ok", n, f"{st['version']}: all {count} file(s) are as installed")
+            more(f"installed with: {st.get('verified', 'unknown')}")
+    return 1 if bad else 0
+
+
 def cmd_status(a):
     rows = gather()
     if a.bar:
@@ -1036,7 +1326,7 @@ def cmd_status(a):
         x = bar[i]
         tip = f"{x['title']} {x['version']}: {x['detail']}"
         if x["update"]:
-            tip += f"\nupdate available: {x['update']} (run0 quarkos-recipes update {x['name']})"
+            tip += f"\nupdate available: {x['update']} (quarkos recipes update {x['name']})"
         if x["update_error"]:
             tip += f"\nlast update check failed: {x['update_error']}"
         print(json.dumps({"text": x["short"], "class": [x["state"]] + (["update"] if x["update"] else []), "tooltip": tip}))
@@ -1044,73 +1334,67 @@ def cmd_status(a):
     if a.json:
         print(json.dumps(rows, indent=1))
         return 0
+    head("", f"{len(rows)} installed")
     if not rows:
-        print("nothing installed (quarkos-recipes list shows the recipes)")
+        ui.note("nothing yet", "no recipe is installed; quarkos recipes list shows them")
+        return 0
+    ui.LABEL_W = max(ui.LABEL_W, max(len(x["name"]) for x in rows))
+    kinds = {"connected": "ok", "connecting": "warn", "attention": "warn", "stopped": "fail", "disconnected": "note", "installed": "ok"}
+    todo = []
+    dot = ui.GLYPHS["note"]
     for x in rows:
-        extra = f"  update available: {x['update']}" if x["update"] else ""
-        print(f"{x['name']:<15} {x['version']:<14} {x['state']:<13} {x['detail']}{extra}")
+        words = STATE_WORDS.get(x["state"], "installed, a command" if x["state"] == "installed" else x["detail"])
+        result(kinds.get(x["state"], "note"), x["name"], f"{words} {dot} {x['version']}" + (f" {dot} update {x['update']} is available" if x["update"] else ""))
+        if x["state"] == "attention" and x["login"]:
+            todo.append((f"quarkos recipes login {x['name']}", "log in again"))
+        elif x["state"] == "disconnected" and x["up"]:
+            todo.append((f"quarkos recipes connect {x['name']}", "turn it on"))
+        if x["update"]:
+            todo.append((f"quarkos recipes update {x['name']}", f"install {x['update']}"))
+    for cmd, why in todo:
+        next_step(cmd, why)
     return 0
 
 
-def cmd_list(a):
-    recipes = load_recipes()
-    updates = read_updates()
-    print(f"{'name':<15} {'installed':<14} {'newest':<14} {'checked by':<9} {'auto':<5} what")
-    for n in sorted(set(recipes) | set(installed_names())):
-        st = read_state(n)
-        r = recipes.get(n, {})
-        up = updates.get(n, {}).get("latest") or ""
-        newest = up if st and up and vkey(up) > vkey(st["version"]) else ""
-        kind = "service" if has_unit(r) else "command"
-        ext = " + Brave extension" if r and extension_of(r) else ""
-        ext += " (extension on)" if st and st.get("extension") else ""
-        print(f"{n:<15} {(st['version'] if st else '-'):<14} {newest or '-':<14} {trust_of(r) if r else '-':<9} {('on' if st and st.get('auto') else 'off'):<5} {r.get('title', n)} ({kind}){ext}")
-    return 0
+HELP_VERBS = [
+    ("list", "the recipes and what is installed"),
+    ("info NAME", "what it is, where it comes from"),
+    ("install NAME", "download, check, install"),
+    ("login NAME", "log in to a VPN client"),
+    ("status", "what is installed, and its state"),
+    ("verify [NAME]", "are the files as they were installed?"),
+    ("update [NAME]", "install the newest (--check: look)"),
+    ("rollback NAME", "back to the previous version"),
+    ("auto NAME on|off", "let the daily timer update it"),
+    ("extension NAME on|off", "the Brave extension (password managers)"),
+    ("remove NAME", "remove it (--purge: its settings too)"),
+    ("connect NAME", "turn a VPN client on"),
+    ("disconnect NAME", "turn a VPN client off"),
+    ("sync", "default settings and commands on PATH"),
+]
 
 
-def cmd_verify(a):
-    """compare the installed files with the SHA-256 taken when they were installed"""
-    names = [a.name] if a.name else installed_names()
-    bad = 0
-    for n in names:
-        st = read_state(n)
-        if not st:
-            print(f"{n}: not installed")
-            bad += 1
-            continue
-        vdir = os.path.join(pdir(n), "versions", st["version"])
-        manifest = os.path.join(vdir, "manifest.sha256")
-        if not os.path.isfile(manifest):
-            print(f"{n}: no record of the hashes (installed before `verify` existed): update or reinstall to get one")
-            bad += 1
-            continue
-        problems = []
-        count = 0
-        with open(manifest) as fh:
-            for line in fh:
-                want, _, rel = line.rstrip("\n").partition("  ")
-                if not rel:
-                    continue
-                count += 1
-                fp = os.path.join(vdir, rel)
-                if not os.path.isfile(fp):
-                    problems.append(f"missing: {rel}")
-                    continue
-                with open(fp, "rb") as g:
-                    if sha256(g.read()) != want:
-                        problems.append(f"CHANGED: {rel}")
-        cur = os.path.realpath(os.path.join(pdir(n), "current"))
-        if cur != os.path.realpath(vdir):
-            problems.append(f"the current version points to {os.path.basename(cur)}, not to the recorded {st['version']}")
-        if problems:
-            bad += 1
-            print(f"{n} {st['version']}: NOT as installed")
-            for pr in problems:
-                print(f"  {pr}")
+def show_help():
+    ui.title("quarkos recipes", "software that is not in the image")
+    ui.usage("quarkos recipes VERB [NAME] [OPTIONS]")
+    ui.section("verbs")
+    for left, right in HELP_VERBS:
+        ui.row(left, right, 22)
+    print()
+    ui.section("examples")
+    ui.example("quarkos recipes install netbird")
+    ui.example("quarkos recipes login netbird")
+    ui.example("quarkos recipes update --check")
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        m = re.search(r"invalid choice: '([^']*)'", message)
+        if m and self.prog == "quarkos recipes":
+            ui.error(f"quarkos recipes has no verb {m.group(1)!r}", "quarkos recipes --help")
         else:
-            print(f"{n} {st['version']}: all {count} file(s) are as installed")
-            print(f"  installed with: {st.get('verified', 'unknown')}")
-    return 1 if bad else 0
+            ui.error(f"{self.prog}: {message}", "quarkos recipes --help")
+        sys.exit(2)
 
 
 def main():
@@ -1118,14 +1402,20 @@ def main():
     # recipe would be unreadable to you, so the bar could not see the VPN client and the command
     # could not be run. What is stored here is meant to be read by everyone.
     os.umask(0o022)
-    ap = argparse.ArgumentParser(prog="quarkos-recipes", description="software outside the image, from small recipes")
-    sub = ap.add_subparsers(dest="cmd", required=True)
+    args = sys.argv[1:]
+    if not args or args[0] == "help" or any(x in ("-h", "--help") for x in args):
+        show_help()
+        sys.exit(0)
+    ap = Parser(prog="quarkos recipes", add_help=False)
+    sub = ap.add_subparsers(dest="cmd", required=True, parser_class=lambda **kw: Parser(add_help=False, **kw))
     sub.add_parser("list").set_defaults(fn=cmd_list)
+    p = sub.add_parser("info"); p.add_argument("name"); p.set_defaults(fn=cmd_info)
     p = sub.add_parser("install"); p.add_argument("name"); p.add_argument("--version")
     g = p.add_mutually_exclusive_group()
     g.add_argument("--extension", dest="extension", action="store_const", const=True, default=None)
     g.add_argument("--no-extension", dest="extension", action="store_const", const=False)
     p.set_defaults(fn=cmd_install)
+    p = sub.add_parser("login"); p.add_argument("name"); p.set_defaults(fn=cmd_login)
     p = sub.add_parser("extension"); p.add_argument("name"); p.add_argument("mode", choices=["on", "off"]); p.set_defaults(fn=cmd_extension)
     p = sub.add_parser("verify"); p.add_argument("name", nargs="?"); p.set_defaults(fn=cmd_verify)
     p = sub.add_parser("update"); p.add_argument("name", nargs="?"); p.add_argument("--check", action="store_true"); p.add_argument("--auto", action="store_true"); p.set_defaults(fn=cmd_update)
@@ -1136,13 +1426,13 @@ def main():
     p = sub.add_parser("connect"); p.add_argument("name"); p.set_defaults(fn=cmd_connect, direction="up")
     p = sub.add_parser("disconnect"); p.add_argument("name"); p.set_defaults(fn=cmd_connect, direction="down")
     sub.add_parser("sync").set_defaults(fn=cmd_sync)
-    a = ap.parse_args()
+    a = ap.parse_args(args)
     try:
         sys.exit(a.fn(a) or 0)
     except RuntimeError as e:
         die(str(e))
     except KeyboardInterrupt:
-        die("interrupted", 130)
+        die("interrupted", code=130)
 
 
 if __name__ == "__main__":

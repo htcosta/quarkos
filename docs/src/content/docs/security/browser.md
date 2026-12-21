@@ -7,10 +7,10 @@ Brave reads managed policies from `/etc/brave/policies/managed/*.json`. The fold
 
 | File | What it holds |
 |---|---|
-| `10-quarkos-theme.json` | the force-installed theme extension of the theme in use, dark or light (swapped by `quarkos-theme --variant` and `quarkos-theme set`) |
+| `10-quarkos-theme.json` | the force-installed theme extension of the theme in use, dark or light (swapped by `quarkos theme --variant` and `quarkos theme set`) |
 | `20-quarkos-defaults.json` | no "make Brave the default browser" prompt (it would run `xdg-settings`, which the confined browser may not do); every download goes to `~/inbox`, without a "where to save" question (`DownloadDirectory`, `PromptForDownloadLocation`); **Brave Search** is the search engine, the page of a new tab and the page Brave starts on (`NewTabPageLocation`, `RestoreOnStartup` with `RestoreOnStartupURLs`, `DefaultSearchProvider*`), so there are no widgets, news or background photos |
 | `30-quarkos-privacy.json` | the privacy and safety policies below |
-| `50-quarkos-extensions.json` | **not in the image**: written by `quarkos-recipes` when you choose the official Brave extension of the 1Password, Bitwarden or Proton Pass recipe, with one `ExtensionInstallForcelist` for all the extensions you chose (the Chrome Web Store, within seconds of the next start). The file does not exist until you choose one, and it is removed with the last one: `run0 quarkos-recipes extension NAME off`. A force-installed extension cannot be removed from inside Brave. See [Recipes](/use/recipes/#the-brave-extension-of-a-password-manager) |
+| `50-quarkos-extensions.json` | **not in the image**: written by `quarkos recipes` when you choose the official Brave extension of the 1Password, Bitwarden or Proton Pass recipe, with one `ExtensionInstallForcelist` for all the extensions you chose (the Chrome Web Store, within seconds of the next start). The file does not exist until you choose one, and it is removed with the last one: `quarkos recipes extension NAME off`. A force-installed extension cannot be removed from inside Brave. See [Recipes](/use/recipes/#the-brave-extension-of-a-password-manager) |
 
 ## What the privacy file sets
 
@@ -30,7 +30,7 @@ Brave reads managed policies from `/etc/brave/policies/managed/*.json`. The fold
 
 ## What is deliberately left alone
 
-Video calls work in the browser, so the policy sets none of these. `quarkos-audit` checks that no policy of the WebRTC, capture, autoplay, notification, clipboard, popup and third-party cookie families appears in any file of the folder.
+Video calls work in the browser, so the policy sets none of these. `quarkos check audit` checks that no policy of the WebRTC, capture, autoplay, notification, clipboard, popup and third-party cookie families appears in any file of the folder.
 
 | Not set | What would break |
 |---|---|
@@ -53,7 +53,7 @@ Brave Origin shows a page of its own on the first start ("Thanks for installing 
 
 A file of your own in the same folder, for example `90-local.json` (the folder belongs to root, so write it with `run0`), is read with the others (a syntax error drops that whole file, so check it with `jq . file.json`). Two common ones:
 
-- **Another extension:** `{"ExtensionInstallForcelist": ["<id>;https://clients2.google.com/service/update2/crx"]}`. A later file replaces the list of an earlier one, it does not add to it, so one file must hold all of them. This includes `50-quarkos-extensions.json`, which `quarkos-recipes` writes: your own list in a file that sorts after it (`90-local.json`) replaces the list of the recipes, so put their extension ids in your list too (they are in the `[extension]` table of each recipe). A file that sorts before it is replaced by it. Brave's own password manager is off, because the image has no keyring ([the privacy file](#what-the-privacy-file-sets)).
+- **Another extension:** `{"ExtensionInstallForcelist": ["<id>;https://clients2.google.com/service/update2/crx"]}`. A later file replaces the list of an earlier one, it does not add to it, so one file must hold all of them. This includes `50-quarkos-extensions.json`, which `quarkos recipes` writes: your own list in a file that sorts after it (`90-local.json`) replaces the list of the recipes, so put their extension ids in your list too (they are in the `[extension]` table of each recipe). A file that sorts before it is replaced by it. Brave's own password manager is off, because the image has no keyring ([the privacy file](#what-the-privacy-file-sets)).
 - **A certificate authority of your own** (for internal hosts): `CACertificatesWithConstraints` takes the certificate as base64 DER and the names it may sign, for example `{"CACertificatesWithConstraints": [{"certificate": "<base64>", "constraints": {"permitted_dns_names": ["example.internal"]}}]}`. Chromium supports it since version 132; check `brave://policy` to see that Brave accepted it.
 
 ## Check what is applied

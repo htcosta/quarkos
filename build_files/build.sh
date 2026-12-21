@@ -271,7 +271,7 @@ rm -f /etc/cron.daily/brave-*
 ln -sfn /usr/libexec/quarkos/brave-origin /usr/bin/brave-origin-stable
 
 # The VPN clients (NetBird, Twingate, Tailscale) and the password manager CLIs (1Password,
-# Bitwarden, Proton Pass) are NOT in the image: quarkos-recipes installs, checks and updates them on
+# Bitwarden, Proton Pass) are NOT in the image: quarkos recipes installs, checks and updates them on
 # the machine (docs/src/content/docs/use/recipes.md), so changing provider or updating a client
 # never needs an image build. Twingate's daemon is linked against these libraries, which the image
 # keeps for it (the recipe refuses to install if one is missing):
@@ -414,7 +414,7 @@ else
     printf 'UseSimpledrm=1\n' >> /usr/share/plymouth/plymouthd.defaults
 fi
 
-# The design scripts that draw a theme: the image carries them so that quarkos-theme add can build
+# The design scripts that draw a theme: the image carries them so that quarkos theme add can build
 # a theme of the user's own with the same code that built the themes of the image.
 install -d /usr/share/quarkos/design/themes /usr/share/quarkos/scripts
 install -m0644 /ctx/design/palette.py /ctx/design/earth.py /ctx/design/wallpapers.py /ctx/design/gen-theme.py \
@@ -425,13 +425,13 @@ install -m0644 /ctx/scripts/wrapcomments.py /usr/share/quarkos/scripts/
 # Every theme of the image: its wallpapers as NAME-dark.png and NAME-light.png (drawn from the
 # colours of the theme, design/wallpapers.py), and the wordmark pictures of the login screen and the
 # boot menu.
-# quarkos-wallpaper picks one wallpaper; quarkos-theme picks the theme.
+# quarkos theme wallpaper picks one wallpaper; quarkos theme picks the theme.
 for theme in /usr/share/quarkos/themes/*/; do
     /usr/libexec/quarkos/theme-render "${theme%/}"
 done
-# The wallpaper in use: two links in /etc (kept over updates; quarkos-wallpaper and quarkos-theme
-# change them). sway, gtklock and the greeter read only these. The theme and the wallpaper the
-# machine starts with are in /etc/quarkos/theme.conf.
+# The wallpaper in use: two links in /etc (kept over updates; quarkos theme wallpaper and
+# quarkos theme change them). sway, gtklock and the greeter read only these. The theme and the
+# wallpaper the machine starts with are in /etc/quarkos/theme.conf.
 (
     export QUARKOS_ETC=/etc/quarkos QUARKOS_SHARE=/usr/share/quarkos
     . /usr/share/quarkos/theme-lib.sh
@@ -620,13 +620,13 @@ systemctl enable nftables.service
 systemctl enable usbguard.service
 # a user service, started in every user's session: notifies when USBGuard blocked a device
 systemctl --global enable quarkos-usbguard-notify.service
-# Software installed on the machine with quarkos-recipes (VPN clients, password manager CLIs): their
+# Software installed on the machine with quarkos recipes (VPN clients, password manager CLIs): their
 # units come from a systemd generator (nothing to enable here); the timer looks for new releases
 # daily (updates only for those switched on with `auto`)
 systemctl enable quarkos-recipes-update.timer
 systemctl enable quarkos-setup.service quarkos-grub-theme.service
 systemctl enable quarkos-os-status.timer quarkos-etc-drift.timer
-# a user timer, started in every user's session (the quarkos-motd data)
+# a user timer, started in every user's session (the quarkos status data)
 systemctl --global enable quarkos-motd.timer
 # a user timer: the desktop notification that a downloaded update waits for a restart
 systemctl --global enable quarkos-update-notify.timer
@@ -643,8 +643,8 @@ systemctl set-default graphical.target
 # Hardening, phase 1 (docs/src/content/docs/security/hardening.md). The kernel arguments,
 # sysctl values, blocked modules, nftables ruleset, NetworkManager and resolved settings are plain
 # files in system_files. What needs a command is here:
-# - units that are masked (the list is /usr/share/quarkos/hardening/masked-units, so quarkos-audit
-#   checks the same list) or disabled
+# - units that are masked (the list is /usr/share/quarkos/hardening/masked-units, so
+#   quarkos check audit checks the same list) or disabled
 while IFS= read -r unit; do
     if [ -e "/usr/lib/systemd/system/${unit}" ]; then systemctl mask "${unit}"; else echo "note: ${unit} is not in this image, nothing to mask"; fi
 done < <(sed -e 's/[[:space:]]*#.*$//' -e '/^[[:space:]]*$/d' /usr/share/quarkos/hardening/masked-units)
@@ -717,9 +717,9 @@ rm -f /etc/xdg/autostart/xdg-user-dirs.desktop
 rm -f /etc/skel/.bashrc /etc/skel/.bash_profile /etc/skel/.bash_logout
 # - mise: the lock file and policy a new account gets must agree with its tool list and with each
 #   other (a copy of /etc/skel is the home for this check, mise writes state files into $HOME)
-SKELHOME="$(mktemp -d)" && cp -a /etc/skel/. "${SKELHOME}/" && HOME="${SKELHOME}" /usr/bin/quarkos-mise audit && rm -rf "${SKELHOME}"
+SKELHOME="$(mktemp -d)" && cp -a /etc/skel/. "${SKELHOME}/" && HOME="${SKELHOME}" /usr/bin/quarkos tools audit && rm -rf "${SKELHOME}"
 # - fail the build when any of it is missing (the same check runs on the booted system:
-#   quarkos-audit)
+#   quarkos check audit)
 # /usr/local is a real folder of the image (not a link to /var), and
 # tmpfiles.d/rpm-ostree-0-integration.conf makes its subfolders at every boot: the one that is
 # missing
@@ -727,7 +727,7 @@ SKELHOME="$(mktemp -d)" && cp -a /etc/skel/. "${SKELHOME}/" && HOME="${SKELHOME}
 # /usr/local/sbin: Read-only file system").
 install -d -m 0755 /usr/local/sbin
 
-/usr/bin/quarkos-audit --static
+/usr/bin/quarkos check audit --static
 
 # Fonts: Inter, JetBrainsMono Nerd Font Mono and Liberation (Brave asks for it) are the text fonts;
 # fontconfig's defaults (Cantarell, Noto Sans) and the Adwaita fonts are not needed

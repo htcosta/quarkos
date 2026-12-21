@@ -1,10 +1,10 @@
 ---
 title: "Recipes: software outside the image"
-description: "VPN clients and password manager command lines are installed on the machine with quarkos-recipes: where each one comes from, how it is checked, the Brave extension, updates, and how to add your own."
+description: "VPN clients and password manager command lines are installed on the machine with quarkos recipes: where each one comes from, how it is checked, the Brave extension, updates, and how to add your own."
 ---
 
 Some software must not wait for an image build and must not be baked into the image: a **VPN client** that a service refuses when it is a version behind, and a **password manager command line** that receives security updates often and holds your credentials.
-`quarkos-recipes` installs them on the machine, from small **recipes** that say where the software comes from and how the download is checked. Six recipes ship with the image: **NetBird**, **Twingate** and **Tailscale** (VPN clients), and the **1Password CLI** (`op`), the **Bitwarden CLI** (`bw`) and the **Proton Pass CLI** (`pass-cli`). The installer offers them at the end of the installation ([Install](/start/install/#optional-software)); this page covers everything after that.
+`quarkos recipes` installs them on the machine, from small **recipes** that say where the software comes from and how the download is checked. Six recipes ship with the image: **NetBird**, **Twingate** and **Tailscale** (VPN clients), and the **1Password CLI** (`op`), the **Bitwarden CLI** (`bw`) and the **Proton Pass CLI** (`pass-cli`). The installer offers them at the end of the installation ([Install](/start/install/#optional-software)); this page covers everything after that.
 
 ## What belongs here, and what does not
 
@@ -14,33 +14,104 @@ Everything else is one of two kinds: the **command-line tools** that every machi
 
 ## Everyday use
 
-Installing, updating and removing change the system, so they need root: `run0`. Looking does not. What a recipe stores under `/var/lib/quarkos/recipes` is readable by everyone (the tool sets its own umask, because the one of a `run0` session is 027): the bar reads the state of your VPN client from there, and you run its command from there.
+You never type `run0`. A verb that changes the system (install, update, remove, login and the others below) says so in one line, asks for the administrator password once and goes on; a typo in the arguments is refused before it asks. Looking never asks: `list`, `info`, `status`, `verify` and `update --check`. What a recipe stores under `/var/lib/quarkos/recipes` is readable by everyone (the tool sets its own umask, because the one of a `run0` session is 027): the bar reads the state of your VPN client from there, and you run its command from there.
 
 ```bash
-quarkos-recipes list                       # the recipes, what is installed, the newest release, how each is checked
-run0 quarkos-recipes install bitwarden-cli # download, check, install (a service is started too)
-quarkos-recipes verify                     # are the installed files still the ones that were installed?
-quarkos-recipes status                     # what is installed (and what the VPN services are doing)
-run0 quarkos-recipes update                # the newest release of everything installed
-run0 quarkos-recipes remove NAME           # remove (--purge also removes a service's settings and state)
+quarkos recipes list                       # the recipes, which are installed, how each is checked
+quarkos recipes info netbird               # what it is, where it comes from, how it is checked
+quarkos recipes install bitwarden-cli      # download, check, install (a service is started too)
+quarkos recipes login netbird              # the login of a VPN client, with its link
+quarkos recipes verify                     # are the installed files still the ones that were installed?
+quarkos recipes status                     # what is installed, in words (and what the VPN services are doing)
+quarkos recipes update                     # the newest release of everything installed
+quarkos recipes remove NAME                # remove (--purge also removes a service's settings and state)
 ```
+
+`quarkos recipes --help` lists every verb.
 
 `install NAME --version V` takes a release other than the newest (the Proton Pass CLI is the exception: only its newest release can be installed, see below). A failed download or a failed check changes nothing, and a failed first install leaves nothing behind.
 
-The commands (`op`, `bw`, `pass-cli`, `netbird`, `tailscale`, `twingate`) are on your `PATH` (`/var/lib/quarkos/recipes/bin`, added by `/etc/profile.d/quarkos-recipes.sh`). After installing, the tool prints the vendor's own next step; it is the login:
+### `list`
+
+One record per recipe: a glyph, the name, the state, the version and how the download was checked (for the installed ones), and the description. When the records do not all fit on one line (a narrow window, 64 columns) the description is the muted second line of each record, so nothing wraps in the middle of a word; from about 100 columns up it is one row per recipe. A newer release shows as a `!` and `update 0.86.0` in the state.
+
+```text
+Recipes                                       2 of 6 installed
+
+ ✓ 1password-cli    installed      2.44.0  signed
+   1Password CLI · Brave extension on
+ · bitwarden-cli    not installed
+   Bitwarden CLI · Brave extension
+ ✓ netbird          installed      0.85.2  checksum
+   NetBird, VPN client
+ · proton-pass-cli  not installed
+   Proton Pass CLI · Brave extension
+ · tailscale        not installed
+   Tailscale, VPN client
+ · twingate         not installed
+   Twingate, VPN client
+
+next
+  quarkos recipes info NAME    what it is, where it comes from
+  quarkos recipes install NAME    download, check, install
+```
+
+### `info NAME`
+
+What the recipe is, where the software comes from, how the download is checked, and, when it is installed, the version, how this install was checked, whether the daily timer updates it, the files and settings, the Brave extension and the recipe's file. It ends with the next step. It works for a recipe that is not installed, so you can read how it is checked before you install it.
+
+### `status`
+
+One line per installed recipe, in the words of the bar's tooltip, and the command that fixes what needs one. `status --json`, `--bar` and `--waybar N` are the machine forms that the bar and `quarkos control` read.
+
+```text
+Recipes                                            2 installed
+
+✓ 1password-cli installed, a command · 2.44.0
+! netbird       needs a login · 0.85.2
+
+next
+  quarkos recipes login netbird    log in again
+```
+
+### `install NAME`
+
+Prints what was done, then what comes next:
+
+```text
+Recipes                                            install netbird
+
+✓ downloaded    netbird 0.85.2
+✓ checked       SHA-256 from the release's checksum file (same GitHub
+                release; no signature published)
+✓ installed     service netbird.service started
+
+next
+  quarkos recipes login netbird    opens the login link
+  The shield in the top bar is there now: grey until you are logged
+  in, green when connected.
+```
+
+A download that is only protected by the repository's unsigned index (the level `index`) shows its `checked` line as a `!`.
+
+### Logging in
+
+The commands (`op`, `bw`, `pass-cli`, `netbird`, `tailscale`, `twingate`) are on your `PATH` (`/var/lib/quarkos/recipes/bin`, added by `/etc/profile.d/quarkos-recipes.sh`). The `next` block after installing is the login:
 
 | Recipe | Next step |
 |---|---|
+| `netbird` | `quarkos recipes login netbird` (it prints the login link) |
+| `tailscale` | `quarkos recipes login tailscale` (it prints the login link) |
+| `twingate` | `quarkos recipes login twingate` (the service exits until the account is set up) |
 | `1password-cli` | `op account add`, or a service account token in `OP_SERVICE_ACCOUNT_TOKEN` |
 | `bitwarden-cli` | `bw login`, then `export BW_SESSION="$(bw unlock --raw)"` |
 | `proton-pass-cli` | `pass-cli login` |
-| `netbird` | `run0 netbird up` (it prints the login link) |
-| `tailscale` | `run0 tailscale up` (it prints the login link) |
-| `twingate` | `run0 twingate setup` (the service exits until the account is set up) |
+
+**`login NAME`** is for the VPN clients. The vendor's login (`netbird up`, `tailscale up`, `twingate setup`, the `login` entry of the recipe's `[commands]`) has to talk to the client's service, which only root can reach, so `quarkos recipes login` runs it as root, with the program of the recipe, and keeps your terminal: the login link and its questions appear as they do for the vendor's own command. It ends with `quarkos recipes status` as the next step. A password manager logs in as **you**, because it keeps your session in your own folder: `login` refuses it and names the vendor command to run.
 
 ## Where each one comes from, and what is checked
 
-Every recipe is shown by `quarkos-recipes list` with one of three levels, and every install records which one applied:
+Every recipe is shown by `quarkos recipes list` with one of three levels, and every install records which one applied:
 
 | Level | Meaning |
 |---|---|
@@ -59,30 +130,30 @@ Every recipe is shown by `quarkos-recipes list` with one of three levels, and ev
 
 Choose the stricter source yourself if you want one: the recipe is a plain text file, see [Adding or changing a recipe](#adding-or-changing-a-recipe).
 
-### After the install: `quarkos-recipes verify`
+### After the install: `quarkos recipes verify`
 
 Every install stores a SHA-256 of each installed file next to it. `verify` compares the files on disk with them and says `all N file(s) are as installed` or names what is `CHANGED` or missing, with a non-zero exit status. It also prints how the install was checked. It catches corruption and any change made without root; whoever has root can change the record as well, which no file on the same machine can prevent.
-The programs live in `/var/lib/quarkos/recipes/<name>/versions/<version>`, owned by root: your own user cannot write there. `quarkos-audit` runs `verify` too.
+The programs live in `/var/lib/quarkos/recipes/<name>/versions/<version>`, owned by root: your own user cannot write there. `quarkos check audit` runs `verify` too.
 
 ## The Brave extension of a password manager
 
 The three password manager recipes can also install the **official extension in Brave**: 1Password (`aeblfdkhhhdcdjpifhhbdiojplfjncoa`), Bitwarden (`nngceckbapebfimnlniiiahkandclblb`) and Proton Pass (`ghmbeldphafepmbegfdlkpapadhbakde`), from the Chrome Web Store. The VPN clients have none. The image itself force-installs no password manager extension, so this is a choice of yours.
 
-- `run0 quarkos-recipes install bitwarden-cli` asks at a terminal: *Install the official Bitwarden extension in Brave?* The default is **no**.
+- `quarkos recipes install bitwarden-cli` asks at a terminal: *Install the official Bitwarden extension in Brave?* The default is **no**.
 - `--extension` and `--no-extension` decide without asking. With no terminal (a script) and no flag, the answer is no.
-- `run0 quarkos-recipes extension NAME on` or `off` changes it later, for an installed recipe. `list` shows `+ Brave extension` for a recipe that has one and `(extension on)` for one that is switched on.
+- `quarkos recipes extension NAME on` or `off` changes it later, for an installed recipe. `list` shows `Brave extension` in the description of a recipe that has one, and `Brave extension on` for one that is switched on.
 
-The extension is a Brave **managed policy**, the same mechanism as the [other policies of the browser](/security/browser/): one file for all the extensions you chose, `/etc/brave/policies/managed/50-quarkos-extensions.json`, with an `ExtensionInstallForcelist`. It is written by root and rewritten whenever you switch an extension on or off, install or remove a recipe; with no extension chosen, the file does not exist. Brave installs the extension within seconds, and **an extension installed by policy cannot be removed from inside Brave**: `run0 quarkos-recipes extension NAME off` (or `remove NAME`) removes it. `brave://policy` shows whether Brave took the policy.
+The extension is a Brave **managed policy**, the same mechanism as the [other policies of the browser](/security/browser/): one file for all the extensions you chose, `/etc/brave/policies/managed/50-quarkos-extensions.json`, with an `ExtensionInstallForcelist`. It is written by root and rewritten whenever you switch an extension on or off, install or remove a recipe; with no extension chosen, the file does not exist. Brave installs the extension within seconds, and **an extension installed by policy cannot be removed from inside Brave**: `quarkos recipes extension NAME off` (or `remove NAME`) removes it. `brave://policy` shows whether Brave took the policy.
 
 ## Updates
 
 These tools change often, so the update path is short:
 
 - `quarkos-recipes-update.timer` looks for new releases 5 minutes after boot and then daily, and records what it finds. It **only looks**, unless you switched automatic updating on for a recipe.
-- A newer release shows in three places: `quarkos-recipes list` (the **newest** column), the status box (`recipes  2 installed · 1 update(s)`, with the command that updates, see [Updates](/use/updates/)) and **one notification** per list of updates ("Software update available").
-- `run0 quarkos-recipes update` installs the newest release of everything installed, with the same checks as the first install. `run0 quarkos-recipes update netbird` does one. `quarkos-recipes update --check` only looks and needs no root.
-- `run0 quarkos-recipes auto NAME on` lets the daily timer install new releases of that one by itself. The default is **off**.
-- The running version and the previous one stay on disk. `run0 quarkos-recipes rollback NAME` goes back, and switches automatic updating off for it, so a bad release is not installed again on the next run.
+- A newer release shows in three places: `quarkos recipes list` (a `!` and the version in the state), `quarkos recipes status`, the status box (`recipes  2 installed  ! 1 update(s)  quarkos recipes update`, see [Updates](/use/updates/)) and **one notification** per list of updates ("Software update available").
+- `quarkos recipes update` installs the newest release of everything installed, with the same checks as the first install. `quarkos recipes update netbird` does one. `quarkos recipes update --check` only looks, says which are behind and asks for no password.
+- `quarkos recipes auto NAME on` lets the daily timer install new releases of that one by itself. The default is **off**.
+- The running version and the previous one stay on disk. `quarkos recipes rollback NAME` goes back, and switches automatic updating off for it, so a bad release is not installed again on the next run.
 - A failed download or check changes nothing; it is recorded and shown in the list and in the bar's tooltip.
 - Settings and state live outside the version folders, so an update or a rollback keeps your logins.
 
@@ -90,7 +161,7 @@ The 7-day waiting rule that mise applies to developer tools does **not** apply h
 
 ## The bar (VPN clients)
 
-The VPN clients (the recipes with a `[status]`) share one button in the bar: a shield and the number of clients that are connected, in the colour of the state. With none installed, nothing shows. Hover for each client by name and its state; a click opens the VPN section of [`quarkos-control`](/use/control/), where you connect, disconnect and update each client. `quarkos-recipes status` says the same in words.
+The VPN clients (the recipes with a `[status]`) share one button in the bar: a shield and the number of clients that are connected, in the colour of the state. With none installed, nothing shows. Hover for each client by name and its state; a click opens the VPN section of [`quarkos-control`](/use/control/), where you connect, disconnect and update each client. `quarkos recipes status` says the same in words, one line per installed recipe: `✓` connected, `!` needs a login or is connecting, `✗` the service is not running, `·` not connected, with the command that fixes it in the `next` block.
 
 | State of the button | Shield | Count | Colour |
 |---|---|---|---|
@@ -113,7 +184,7 @@ When a newer release of a client is available the tooltip says so. Commands with
 | The Brave extension policy | `/etc/brave/policies/managed/50-quarkos-extensions.json` |
 | Settings of the software itself | its usual places: `~/.config/op`, `~/.config/Bitwarden CLI`, `/etc/twingate`, `/var/lib/netbird`, `/var/lib/tailscale` |
 
-`/etc` belongs to one image deployment: after `bootc rollback` you get the older deployment's `/etc`. So nothing about the units is kept in `/etc`: the generator builds them from `/var`, which survives image updates and rollbacks. A service also puts back its default settings in `/etc` before every start (`quarkos-recipes sync`), if a rollback took them away; it never overwrites a file that is there.
+`/etc` belongs to one image deployment: after `bootc rollback` you get the older deployment's `/etc`. So nothing about the units is kept in `/etc`: the generator builds them from `/var`, which survives image updates and rollbacks. A service also puts back its default settings in `/etc` before every start (`quarkos recipes sync`), if a rollback took them away; it never overwrites a file that is there.
 `/var/lib/quarkos/recipes` carries the SELinux label of programs (`bin_t`), so the root services can run from it. They never run from your home folder, which your own user could write.
 
 `remove NAME` stops the service and removes the program and its record, and keeps the software's own settings and state; `--purge` removes those too (for example `/var/lib/netbird` and `/etc/netbird`). It also takes the Brave extension away.
@@ -130,8 +201,8 @@ At the top:
 |---|---|
 | `name` | lower case letters, digits and `-`, at most 31 characters; the file name without `.toml` when left out |
 | `title` | the name shown in lists and the bar's tooltip |
-| `short` | two letters that name the client where a short name is needed (`quarkos-recipes status --waybar N`), for a recipe with a `[status]` |
-| `after_install` | the line printed after the install: the next step |
+| `short` | two letters that name the client where a short name is needed (`quarkos recipes status --waybar N`), for a recipe with a `[status]` |
+| `after_install` | the next step printed after the install: a command, and after three spaces its reason in parentheses. A VPN client names `quarkos recipes login NAME`; a password manager names the vendor's own command, which you run as yourself |
 | `purge` | absolute paths that `remove --purge` deletes |
 
 The tables:
@@ -146,13 +217,14 @@ The tables:
 - **`[seed]`** maps files of the package to default settings copied into `/etc` when missing, never overwritten.
 - **`[unit]`**, only for a service: `name`, and the unit either written out in `text` or taken from the vendor's package with `from_package` and rewritten with `replace` (pairs of old and new text). `{current}` stands for the folder of the running version. `dropin` adds a drop-in file.
 - **`[status]`**, only for a service that should have a bar entry: `driver = "netbird"`, `"tailscale"`, `"twingate"` or `"systemd"` (is the service active).
-- **`[extension]`**, only for a password manager: `name` and `id`, the 32 letters (a to p) of its Chrome Web Store id. `quarkos-recipes install` then offers the Brave extension, as above.
+- **`[commands]`**, only for a VPN client: `up` and `down` (argument lists, run as root by `connect` and `disconnect`, which the VPN section of [`quarkos-control`](/use/control/) uses) and `login`, the vendor's login as one string (`"netbird up"`), run as root by `login`. The program is the one of this recipe.
+- **`[extension]`**, only for a password manager: `name` and `id`, the 32 letters (a to p) of its Chrome Web Store id. `quarkos recipes install` then offers the Brave extension, as above.
 
-`quarkos-audit` checks that the shipped recipes parse, that a recipe with a key has its fingerprint, and that extension ids have the shape Brave takes. The installer offers only the six recipes of the image, not yours.
+`quarkos check audit` checks that the shipped recipes parse, that a recipe with a key has its fingerprint, and that extension ids have the shape Brave takes. The installer offers only the six recipes of the image, not yours.
 
 ## Caveats
 
-- A fresh install has none of these until you choose them in the installer or run `quarkos-recipes install`, which needs a network. Wi-Fi works without it.
-- You own updating them; the list, the status box and the notification tell you when one is behind.
+- A fresh install has none of these until you choose them in the installer or run `quarkos recipes install`, which needs a network. Wi-Fi works without it.
+- You own updating them; `list`, the status box and the notification tell you when one is behind.
 - The 1Password CLI is installed without the desktop-app integration (the package's setgid group is not set up, the image has no setgid file): sign in with `op account add` or a service account token.
 - The vendors can release when they like: unlike the image, a recipe's release is not tested by quarkos.

@@ -7,7 +7,7 @@
 . "$(dirname "$0")/../lib.sh"
 
 # every tracked shell script: the ones with .sh, and the programs that have a shell shebang
-# (system_files/usr/bin/quarkos-audit and the like)
+# (system_files/usr/bin/quarkos and the like)
 mapfile -t SHELLS < <(git ls-files -z | xargs -0 grep -l -I -E -m1 '^#!.*[/ ](ba)?sh( |$)' | sort -u)
 
 step "gates: a failure stops the release"

@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# quarkos system dns: shows or changes how this machine resolves names. A change starts itself as
+# root (ui_need_root); showing the state never asks.
+#   strict          (default) DNS over TLS to the servers in
+#     /usr/lib/systemd/resolved.conf.d/20-quarkos-dot.conf; if TLS does not work there is no DNS
+#   opportunistic   the same servers, TLS when possible, plain DNS to them when port 853 is blocked
+#   off             no DoT servers: the network's own DNS (DHCP) answers everything, plain; use it
+#     on a captive portal or when port 853 is blocked, then go back to strict
+# Writes or removes 90-quarkos-mode.conf in /etc/systemd/resolved.conf.d and restarts
+# systemd-resolved. QUARKOS_RESOLVED_DIR names another folder (the tests).
+# `current` prints the mode word and nothing else, for programs (the audit reads it).
+# shellcheck disable=SC2034
+set -euo pipefail
+# shellcheck source=/dev/null
+. "${QUARKOS_SHARE:-/usr/share/quarkos}/ui.sh"
+dir=${QUARKOS_RESOLVED_DIR:-/etc/systemd/resolved.conf.d}
+conf=${dir}/90-quarkos-mode.conf
+
+mode_now() {
+    if [ ! -f "${conf}" ]; then echo strict; elif grep -q '^DNSOverTLS=opportunistic' "${conf}"; then echo opportunistic; elif grep -q '^DNSOverTLS=no' "${conf}"; then echo off; else echo custom; fi
+}
+
+help() {
+    ui_title "quarkos system dns" "how names are resolved"
+    ui_usage "quarkos system dns [status|strict|opportunistic|off]"
+    ui_section modes
+    UI_ROW_W=14
+    ui_row strict "DNS over TLS only, no plain fallback (the default)"
+    ui_row opportunistic "TLS when possible, plain DNS to the same servers"
+    ui_row off "the network's own DNS, plain (captive portal)"
+    ui_row status "the mode and what resolved does now (the default)"
+    printf '\n'
+    ui_section examples
+    ui_example "quarkos system dns"
+    ui_example "quarkos system dns off"
+    ui_example "quarkos system dns strict"
+}
+
+# one line of `resolvectl status` for the Global section: the text after "LABEL:"
+global_value() {
+    resolvectl status 2> /dev/null | sed -n '/^Global/,/^Link/p' | sed -n "s/^ *$1: *//p" | head -n1
+}
+
+cmd_status() {
+    local mode servers s first=1 v
+    mode=$(mode_now)
+    ui_title "quarkos system dns" "how names are resolved"
+    case "${mode}" in
+        strict) ui_ok strict "DNS over TLS only, no plain fallback" ;;
+        opportunistic) ui_warn opportunistic "TLS when possible, plain DNS to the same servers" ;;
+        off) ui_warn off "the network's own DNS, plain" ;;
+        *) ui_warn custom "a mode file this command did not write" ;;
+    esac
+    printf '\n'
+    v=$(global_value Protocols)
+    [ -z "${v}" ] || ui_kv protocols "${v}"
+    servers=$(global_value "DNS Servers")
+    if [ -n "${servers}" ]; then
+        for s in ${servers}; do
+            if [ "${first}" = 1 ]; then ui_kv servers "${s}"; first=0; else ui_kv "" "${s}"; fi
+        done
+    else
+        ui_kv servers "none set here: the network's own"
+    fi
+    v=$(global_value "DNS Domain")
+    [ -z "${v}" ] || ui_kv domain "${v}"
+    if [ "${mode}" != strict ]; then
+        ui_next "quarkos system dns strict" "back to the default"
+    fi
+}
+
+case "${1:-status}" in
+    -h | --help | help) help; exit 0 ;;
+    status) cmd_status; exit 0 ;;
+    current) mode_now; exit 0 ;;
+    strict | opportunistic | off) ;;
+    *)
+        ui_error "no mode named '$1' (strict, opportunistic or off)" "quarkos system dns --help"
+        exit 2
+        ;;
+esac
+
+ui_need_root dns "$@"
+# files in /etc/systemd/resolved.conf.d must be readable by systemd-resolve (the login umask of this
+# system is 027)
+umask 022
+mkdir -p "${dir}"
+chmod 755 "${dir}"
+case "$1" in
+    strict) rm -f "${conf}" ;;
+    opportunistic) printf '# written by quarkos system dns\n[Resolve]\nDNSOverTLS=opportunistic\n' > "${conf}" ;;
+    off) printf '# written by quarkos system dns\n[Resolve]\nDNS=\nDomains=\nDNSOverTLS=no\nDNSSEC=no\n' > "${conf}" ;;
+esac
+[ ! -f "${conf}" ] || chmod 644 "${conf}"
+systemctl restart systemd-resolved.service
+ui_title "quarkos system dns" "how names are resolved"
+case "$1" in
+    strict) ui_ok strict "DNS over TLS only, no plain fallback" ;;
+    opportunistic) ui_warn opportunistic "TLS when possible, plain DNS otherwise" ;;
+    off) ui_warn off "the network's own DNS, plain" ;;
+esac
+ui_ok "resolved" "restarted"
+if [ "$1" = strict ]; then
+    ui_next "quarkos system dns" "see what resolved does now"
+else
+    ui_next "quarkos system dns strict" "back to the default"
+fi

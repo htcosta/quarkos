@@ -10,11 +10,11 @@ Tests have three jobs: pin the behaviour of the programs the image ships, show t
 | Suite | Run with | What it covers |
 |---|---|---|
 | Go unit tests | `mise run control-test`, `mise run installer-test` | `quarkos-control` (`control/`) and the installer (`installer/`): gofmt, `go vet` and `go test`. The pipeline runs the `test-go` stage |
-| Script tests | `mise run script-test` (`tests/test_scripts.sh`) | the shell programs of the image against fake programs and fake folders, without touching the machine: `quarkos-idle`, the dim and undim steps, `quarkos-os-status`, `quarkos-update-notify`, `quarkos-osd`, `quarkos-battery-notify`, `quarkos-health-notify`, `quarkos-wifi-notify` and `quarkos-motd` |
-| Python tests | `python3 tests/test_recipes.py`, `python3 tests/test_fetch_tools.py` | `quarkos-recipes` against fake sources (nothing is downloaded: the checks of a download, the pinned vendor key, install, `verify`, update and rollback, the Brave extensions), and `build_files/fetch-tools.py`: what it must refuse and how it lays files out |
+| Script tests | `mise run script-test` (`tests/test_scripts.sh`) | the shell programs of the image against fake programs and fake folders, without touching the machine: `quarkos-idle`, the dim and undim steps, `quarkos-os-status`, `quarkos-update-notify`, `quarkos-osd`, `quarkos-battery-notify`, `quarkos-health-notify`, `quarkos-wifi-notify` and `quarkos status` |
+| Python tests | `python3 tests/test_recipes.py`, `python3 tests/test_tools.py`, `python3 tests/test_fetch_tools.py` | `quarkos tools` against a fake mise on a scratch home (what audit, policy and lock print, the exit status 1 the image build relies on, a refused lock put back), and `quarkos recipes` against fake sources (nothing is downloaded: the checks of a download, the pinned vendor key, install, `verify`, update and rollback, the Brave extensions), and `build_files/fetch-tools.py`: what it must refuse and how it lays files out |
 | Walk of the control center | `mise run control-walk` | `quarkos-control` in a private tmux server against fake `nmcli`, `bluetoothctl`, `swaymsg`, `powerprofilesctl` and `wpctl` (`control/testdata`), printing the screen after each step |
 | Installer demo | `mise run installer-demo` | the installer interface with fake disks and a simulated install |
-| Image audit | `quarkos-audit --static` at the end of the build and on the pushed image, `quarkos-audit` on a running system | every promised setting ([Verification](/build/verification/)) |
+| Image audit | `quarkos check audit --static` at the end of the build and on the pushed image, `quarkos check audit` on a running system | every promised setting ([Verification](/build/verification/)) |
 
 The pipeline's `test-scripts` stage runs `tests/test_scripts.sh` and the Python tests. Every file in `tests/` starts with `test_`, and a test of a new program is a new `test_*` file that the stage starts. Go tests sit next to their code (`*_test.go`). [Pipeline](/build/pipeline/) lists the stages.
 
@@ -47,7 +47,7 @@ Plymouth, the greeter, the boot console and SELinux in enforcing mode cannot be 
 
 3. Add a test user to the deployment. The image has no sshd, so a way in has to be put on the disk.
 4. Boot the disk with `qemu-system-x86_64 -enable-kvm` and OVMF firmware. A monitor socket takes screenshots and key presses, and a serial console runs commands as root in the guest. Add `swtpm` for a TPM 2.0.
-5. Run `run0 quarkos-audit` in the guest and read the journal for denials and failures.
+5. Run `quarkos check audit --root` in the guest and read the journal for denials and failures.
 
 The installer ISO is tested the same way: an empty disk, the ISO attached as a USB stick, Secure Boot firmware with the Microsoft keys enrolled, and the installer driven through the monitor socket. Then the installed disk is booted and logged into ([The installer](/build/installer/)).
 

@@ -24,7 +24,7 @@
 # the account that runs it, taken from the account database, never from $HOME. An item is named
 # NAME_YYYYMMDD_HHMMSS (a counter is added when two land in the same second); a small file in
 # .trash/.info remembers the original path and the time. .trash/.stat caches the total for the
-# status box (quarkos-motd), which must not walk the folder.
+# status box (quarkos status), which must not walk the folder.
 # Not moved, with a message: /, ., .., your home folder, the top level system folders, the trash
 # itself and what is already in it.
 # `\rm` or `command rm` is the real rm. Nothing here is ever sent anywhere.

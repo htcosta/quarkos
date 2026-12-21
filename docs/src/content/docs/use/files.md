@@ -29,11 +29,25 @@ A home folder follows one rule: `inbox` for what arrives and `data` for what you
 ### An account that already exists
 
 ```bash
-quarkos-home status     # what differs from the layout
-quarkos-home apply      # move to the layout
+quarkos system home status     # what differs from the layout
+quarkos system home apply      # move to the layout
 ```
 
-`apply` replaces `~/.config/user-dirs.dirs` with the one from `/etc/skel` (the old one is kept as `user-dirs.dirs.bak`), renames `~/downloads` and `~/Downloads`, the folders of earlier layouts, to `~/inbox` (merged when both exist) and moves `~/Pictures/Screenshots` into `~/inbox/screenshots`. The old folders are removed only when they are empty; a folder with files in it is left alone and listed, so you move the files to `~/data` yourself.
+```text
+quarkos system home             the layout of your home folder
+
+! ~/Music                  has 1 file(s): move to ~/data
+! ~/Downloads              has 1 file(s), goes to ~/inbox
+! ~/inbox                  missing, apply makes it
+! ~/inbox/screenshots      missing, apply makes it
+! ~/data                   missing, apply makes it
+! ~/.config/user-dirs.dirs differs from /etc/skel
+
+next
+  quarkos system home apply    move to the layout
+```
+
+Both verbs work on your own home folder and never ask for the administrator. `apply` prints one line for each thing it did (a tick), a `!` for each old folder it kept, and says so when the folder was already in the layout. It replaces `~/.config/user-dirs.dirs` with the one from `/etc/skel` (the old one is kept as `user-dirs.dirs.bak`), renames `~/downloads` and `~/Downloads`, the folders of earlier layouts, to `~/inbox` (merged when both exist) and moves `~/Pictures/Screenshots` into `~/inbox/screenshots`. The old folders are removed only when they are empty; a folder with files in it is left alone and listed, so you move the files to `~/data` yourself.
 
 ## Viewing images, videos and PDFs
 
@@ -90,6 +104,6 @@ An item is named `NAME_YYYYMMDD_HHMMSS` (a counter is added when two land in the
 
 ### Where the size shows
 
-- **The status box** of a new shell has a `trash` row: the number of items and the size, yellow from 1 GiB, with the command to empty it. It reads two numbers from `~/.trash/.stat`, so nothing is scanned.
+- **The status box** of a new shell has a `trash` row: the number of items and the size, marked `!` from 1 GiB, with `trash-it --empty` at the end of the line. It reads two numbers from `~/.trash/.stat`, so nothing is scanned.
 - **quarkos-control** has a **Trash** section (`qctl trash`, or `:trash`); your trash size is also a line of the Disk tile on the dashboard. The list shows each item with its original path; <kbd>r</kbd> restores, <kbd>x</kbd> deletes one for good, <kbd>e</kbd> empties (each asks first).
 - **Root's trash** is in `/root`, which your account cannot read, so it starts **locked**. Press <kbd>u</kbd> in the Trash section: the interface steps aside for the system's own password prompt (`run0`), one elevated command writes root's list to a file in your runtime folder, and the section shows it. <kbd>a</kbd> switches between the two lists. Every action on root's trash asks `run0` again (the system may remember your password for a few minutes). You do not have to start `qctl` with `run0`.

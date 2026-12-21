@@ -15,8 +15,8 @@ import (
 // vendors, so no other address says more.
 const networkProbe = "https://proton.me"
 
-// recipesTool is the program of the installed system that installs the recipes.
-const recipesTool = "/usr/bin/quarkos-recipes"
+// recipesTool is the front door of the installed system; its "recipes" area installs the recipes.
+const recipesTool = "/usr/bin/quarkos"
 
 // SoftwareMessages says, in plain words, which of the chosen software was not installed and how to
 // install it later. Empty when everything chosen was installed (or nothing was chosen).
@@ -27,7 +27,7 @@ func (r Result) SoftwareMessages() []string {
 		if rc, ok := answers.FindRecipe(n); ok {
 			title = rc.Title
 		}
-		out = append(out, title+" could not be installed (no network?). Install it later: run0 quarkos-recipes install "+n)
+		out = append(out, title+" could not be installed (no network?). Install it later: quarkos recipes install "+n)
 	}
 	return out
 }
@@ -43,7 +43,7 @@ func chosenRecipes(s answers.Software) []answers.Recipe {
 	return l
 }
 
-// recipes installs the software the person chose into the new system with quarkos-recipes, run in
+// recipes installs the software the person chose into the new system with quarkos recipes, run in
 // a chroot of the deployment. It never fails the installation: the system is complete without the
 // software, which can be installed later, so whatever goes wrong is logged and remembered in
 // e.st.recipesFailed for the last page.
@@ -75,7 +75,7 @@ func (e *Engine) recipes(ctx context.Context) {
 			fail(i)
 			return
 		}
-		args := []string{e.st.deploy, recipesTool, "install", r.Name}
+		args := []string{e.st.deploy, recipesTool, "recipes", "install", r.Name}
 		if r.Extension && e.A.Software.WantsExtension(r.Name) {
 			args = append(args, "--extension")
 		}

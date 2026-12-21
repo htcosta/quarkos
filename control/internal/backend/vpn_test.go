@@ -56,7 +56,7 @@ func TestVPNClientsRunsQuarkosRecipes(t *testing.T) {
 	if err != nil || len(cs) != 2 {
 		t.Fatalf("%v %v", cs, err)
 	}
-	if got != "quarkos-recipes status --json" {
+	if got != "quarkos recipes status --json" {
 		t.Errorf("ran %q", got)
 	}
 }
@@ -67,11 +67,11 @@ func TestVPNStepsRunQuarkosRecipesAsRoot(t *testing.T) {
 		step         AdminStep
 		title, shows string
 	}{
-		{VPNConnectStep(c, true), "Turn on NetBird", "quarkos-recipes connect net'bird"},
-		{VPNConnectStep(c, false), "Turn off NetBird", "quarkos-recipes disconnect net'bird"},
-		{VPNUpdateStep(c), "Update NetBird", "quarkos-recipes update net'bird"},
-		{VPNAutoStep(c, true), "Update NetBird by itself every day", "quarkos-recipes auto net'bird on"},
-		{VPNAutoStep(c, false), "Stop updating NetBird by itself", "quarkos-recipes auto net'bird off"},
+		{VPNConnectStep(c, true), "Turn on NetBird", "quarkos recipes connect net'bird"},
+		{VPNConnectStep(c, false), "Turn off NetBird", "quarkos recipes disconnect net'bird"},
+		{VPNUpdateStep(c), "Update NetBird", "quarkos recipes update net'bird"},
+		{VPNAutoStep(c, true), "Update NetBird by itself every day", "quarkos recipes auto net'bird on"},
+		{VPNAutoStep(c, false), "Stop updating NetBird by itself", "quarkos recipes auto net'bird off"},
 	} {
 		if tc.step.Title != tc.title || strings.TrimSpace(tc.step.Body) != tc.shows {
 			t.Errorf("%+v, want %q / %q", tc.step, tc.title, tc.shows)

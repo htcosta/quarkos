@@ -31,7 +31,7 @@ func TestVPNViewShowsClientsStatesLegendAndDetails(t *testing.T) {
 	out := v.View(154, 30)
 	for _, want := range []string{"Clients", "3 installed", "NetBird", "Tailscale", "Twingate", "connected", "not connected", "needs a login",
 		"0.85.2", "● connected  ○ off  ▲ needs a login  ✕ not running", "active (netbird.service)", "update available: 0.86.0",
-		"signed index", "updates off", "netbird up", "quarkos-recipes disconnect netbird"} {
+		"signed index", "updates off", "netbird up", "quarkos recipes disconnect netbird"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the VPN section does not show %q:\n%s", want, out)
 		}
@@ -44,7 +44,7 @@ func TestVPNViewShowsClientsStatesLegendAndDetails(t *testing.T) {
 
 func TestVPNViewWithoutClientsSaysHowToInstallOne(t *testing.T) {
 	out := vpnWith(nil).View(120, 30)
-	for _, want := range []string{"No VPN client is installed", "run0 quarkos-recipes install netbird", "twingate", "tailscale"} {
+	for _, want := range []string{"No VPN client is installed", "quarkos recipes install netbird", "twingate", "tailscale"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the empty VPN section does not show %q:\n%s", want, out)
 		}
@@ -72,9 +72,9 @@ func TestVPNEnterConnectsOrDisconnectsByState(t *testing.T) {
 		pos  int
 		want string
 	}{
-		{0, "quarkos-recipes disconnect netbird"},
-		{1, "quarkos-recipes connect tailscale"},
-		{2, "quarkos-recipes connect twingate"},
+		{0, "quarkos recipes disconnect netbird"},
+		{1, "quarkos recipes connect tailscale"},
+		{2, "quarkos recipes connect twingate"},
 	} {
 		v := vpnWith(vpnClients())
 		v.cur.pos = tc.pos
@@ -105,18 +105,18 @@ func TestVPNEnterOnAClientThatCannotBeTurnedOn(t *testing.T) {
 func TestVPNUpdateAndAutoUpdateAskForTheAdministrator(t *testing.T) {
 	v := vpnWith(vpnClients())
 	v.key("u")
-	if !v.flow.open || strings.TrimSpace(v.flow.steps[0].Body) != "quarkos-recipes update netbird" {
+	if !v.flow.open || strings.TrimSpace(v.flow.steps[0].Body) != "quarkos recipes update netbird" {
 		t.Errorf("u updates the selected client: %+v", v.flow)
 	}
 	v.key("esc")
 	v.key("a")
-	if !v.flow.open || strings.TrimSpace(v.flow.steps[0].Body) != "quarkos-recipes auto netbird on" {
+	if !v.flow.open || strings.TrimSpace(v.flow.steps[0].Body) != "quarkos recipes auto netbird on" {
 		t.Errorf("a turns automatic updates on: %+v", v.flow)
 	}
 	v.key("esc")
 	v.cur.pos = 1 // updates are on for Tailscale
 	v.key("a")
-	if !v.flow.open || strings.TrimSpace(v.flow.steps[0].Body) != "quarkos-recipes auto tailscale off" {
+	if !v.flow.open || strings.TrimSpace(v.flow.steps[0].Body) != "quarkos recipes auto tailscale off" {
 		t.Errorf("a turns them off again: %+v", v.flow)
 	}
 }

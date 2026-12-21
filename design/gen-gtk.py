@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Writes the GTK3 themes of one quarkos theme (dark and light) from the design tokens (design/palette.py):
 system_files/usr/share/quarkos/themes/NAME/<mode>/gtk/{index.theme,gtk-3.0/gtk.css}. Run from the repo root: python3 design/gen-gtk.py
-(QUARKOS_THEME=NAME for another theme than iris; QUARKOS_OUT=DIR to write only the files of the theme into DIR, as quarkos-theme add
-does). quarkos-theme links each folder as ~/.local/share/themes/quarkos-<mode>, which is where GTK looks for it.
+(QUARKOS_THEME=NAME for another theme than iris; QUARKOS_OUT=DIR to write only the files of the theme into DIR, as quarkos theme add
+does). quarkos theme links each folder as ~/.local/share/themes/quarkos-<mode>, which is where GTK looks for it.
 
 What they style: every GTK3 window, in practice the file chooser that xdg-desktop-portal-gtk shows for Brave and other apps (GTK4 and
 libadwaita apps ignore the theme name; the image has none). The theme imports GTK's built-in Adwaita (for all the widget structure:
 sizes, arrows, the check marks) and then replaces its colours and flattens its gradients with the quarkos tokens.
-quarkos-theme sets the gtk-theme key together with the colour scheme, so the theme follows the dark/light switch live."""
+quarkos theme sets the gtk-theme key together with the colour scheme, so the theme follows the dark/light switch live."""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)

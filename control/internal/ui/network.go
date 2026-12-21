@@ -652,7 +652,7 @@ func (t *netTab) dnsPanel(w, h int) string {
 			lines = append(lines, "        "+styMuted.Render(s))
 		}
 	}
-	return panel("DNS", styMuted.Render("quarkos-dns"), strings.Join(lines, "\n"), w, h, t.focus == npDNS)
+	return panel("DNS", styMuted.Render("quarkos system dns"), strings.Join(lines, "\n"), w, h, t.focus == npDNS)
 }
 
 func (t *netTab) timePanel(w, h int) string {

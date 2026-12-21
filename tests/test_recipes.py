@@ -1,7 +1,8 @@
 #!/usr/bin/python3
-"""Tests of quarkos-recipes with fake sources (nothing is downloaded): the verification of a GitHub asset, the pinned vendor key, installing a command that has no
-service, `verify` after a change, an update and a rollback, a vendor's manifest, and the Brave extensions. Run: python3 tests/test_recipes.py (also run by the
-test-scripts stage)."""
+"""Tests of quarkos recipes with fake sources (nothing is downloaded): the verification of a GitHub asset, the pinned vendor key, installing a command that has no
+service, `verify` after a change, an update and a rollback, a vendor's manifest, and the Brave extensions, and what the commands print (the look of ui.py at two
+widths, the login and info verbs, the elevation). Run: python3 tests/test_recipes.py (also run by the test-scripts stage)."""
+import contextlib
 import importlib.machinery
 import importlib.util
 import io
@@ -13,12 +14,17 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPT = os.path.join(os.path.dirname(HERE), "system_files", "usr", "bin", "quarkos-recipes")
+REPO = os.path.dirname(HERE)
+SCRIPT = os.path.join(REPO, "system_files", "usr", "libexec", "quarkos", "cmd", "recipes")
+SHARE = os.path.join(REPO, "system_files", "usr", "share", "quarkos")
+SHIPPED = os.path.join(SHARE, "recipes")
 
 
 def load(root, recipes_dir):
+    os.environ["QUARKOS_SHARE"] = SHARE
     os.environ["QUARKOS_RECIPES_ROOT"] = root
     os.environ["QUARKOS_RECIPES_DIRS"] = recipes_dir
     os.environ["QUARKOS_RECIPES_ETC"] = os.path.join(root, "etc")
@@ -27,7 +33,32 @@ def load(root, recipes_dir):
     spec = importlib.util.spec_from_loader("quarkos_recipes", loader)
     mod = importlib.util.module_from_spec(spec)
     loader.exec_module(mod)
+    mod.ui.LABEL_W = 13  # `status` widens it for the names it shows
     return mod
+
+
+def capture(fn, *args, columns="80", color="0", **kw):
+    """(result, what fn printed) with the width of the terminal and the colour decided by the test"""
+    env = {"COLUMNS": columns, "QUARKOS_UI_COLOR": color, "NO_COLOR": "1"}
+    old = {k: os.environ.get(k) for k in env}
+    os.environ.update(env)
+    out, err = io.StringIO(), io.StringIO()
+    fn_module = getattr(fn, "__globals__", {}).get("ui")
+    if fn_module:
+        fn_module._next_open = False  # a process prints one `next` block: here every call is one
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                rc = fn(*args, **kw)
+            except SystemExit as e:
+                rc = e.code
+    finally:
+        for k, v in old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    return rc, out.getvalue() + err.getvalue()
 
 
 def zip_of(files):
@@ -40,7 +71,7 @@ def zip_of(files):
 
 class Args:
     def __init__(self, **kw):
-        self.__dict__.update(dict(name=None, version=None, check=False, auto=False, mode="on", purge=False, json=False, waybar=None, extension=None), **kw)
+        self.__dict__.update(dict(name=None, version=None, check=False, auto=False, mode="on", purge=False, json=False, waybar=None, bar=False, direction="up", extension=None), **kw)
 
 
 class RecipeTests(unittest.TestCase):
@@ -463,5 +494,295 @@ class ExtensionTests(unittest.TestCase):
                 self.assertNotIn("extension", tomllib.load(fh), n)
 
 
+class OutputTests(unittest.TestCase):
+    """what the commands print: the grammar of ui.py (title, glyph lines, next block, errors) at 64 and at 100 columns"""
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.m = load(os.path.join(self.tmp, "state"), SHIPPED)
+        self.m.SOURCES["github"] = (lambda src: "1.2.0", lambda src, v: (zip_of({"netbird": b"#!/bin/sh\necho \"$@\" > " + os.path.join(self.tmp, "ran").encode() + b"\n"}), "zip",
+                                    "SHA-256 from the release's checksum file (same GitHub release; no signature published)", "checksum"))
+        self.m.SOURCES["manifest"] = (lambda src: "2.8.2", lambda src, v: (b"#!/bin/sh\n", "raw", "SHA-256 from the vendor's own manifest", "checksum"))
+        self.m.SOURCES["github-digest"] = (lambda src: "2.8.2", lambda src, v: (zip_of({"bw": b"#!/bin/sh\n"}), "zip", "SHA-256 recorded by GitHub", "checksum"))
+        self.m.SOURCES["rpm-repo"] = (lambda src: "1.0", lambda src, v: (b"", "rpm", "never used", "signed"))
+
+    def install(self, name, **kw):
+        return capture(self.m.cmd_install, Args(name=name, **kw), **{k: v for k, v in kw.items() if k in ("columns", "color")})
+
+    def test_list_is_two_lines_per_recipe_at_64_columns_and_one_row_at_100(self):
+        self.m.cmd_install(Args(name="netbird"))
+        rc, out = capture(self.m.cmd_list, Args(), columns="64")
+        self.assertEqual(rc, 0)
+        lines = out.splitlines()
+        self.assertTrue(lines[0].startswith("Recipes") and lines[0].endswith("1 of 6 installed"), lines[0])
+        self.assertEqual(lines[1], "")
+        self.assertTrue(all(len(x) <= 64 for x in lines), [x for x in lines if len(x) > 64])
+        nb = next(i for i, x in enumerate(lines) if " netbird " in x)
+        self.assertIn("installed", lines[nb])
+        self.assertIn("1.2.0", lines[nb])
+        self.assertIn("checksum", lines[nb], "how an installed recipe was checked")
+        self.assertEqual(lines[nb + 1].strip(), "NetBird, VPN client", "the description is the muted second line")
+        tw = next(i for i, x in enumerate(lines) if " twingate " in x)
+        self.assertIn("not installed", lines[tw])
+        self.assertIn("quarkos recipes info NAME", out, "list points at info")
+        rc, out = capture(self.m.cmd_list, Args(), columns="100")
+        lines = out.splitlines()
+        row = next(x for x in lines if " netbird " in x)
+        self.assertIn("NetBird, VPN client", row, "from 100 columns up the description is on the row")
+        self.assertTrue(all(len(x) <= 100 for x in lines))
+        self.assertEqual(sum(1 for x in lines if x.startswith(" ") and not x.startswith("  ")), 6, "one row per recipe")
+
+    def test_install_prints_ok_lines_and_a_next_block_with_the_login_verb(self):
+        rc, out = self.install("netbird", columns="64")
+        self.assertIsNone(rc)
+        lines = out.splitlines()
+        self.assertTrue(lines[0].startswith("Recipes") and lines[0].endswith("install netbird"))
+        for word in ("downloaded", "checked", "installed"):
+            self.assertTrue(any(x.startswith("\u2713 " + word) for x in lines), word)
+        self.assertIn("service netbird.service starts with the first boot", " ".join(out.split()), "no systemctl here: the installer's chroot")
+        self.m.NO_SYSTEMCTL = False
+        self.m.sysctl = lambda *args, check=False: 0
+        self.m.cmd_remove(Args(name="netbird"))
+        rc, out = self.install("netbird")
+        self.assertIn("service netbird.service started", out)
+        self.assertEqual(lines[lines.index("next") + 1].split("    ")[0].strip(), "quarkos recipes login netbird")
+        self.assertNotIn("run0", out)
+        self.assertTrue(all(len(x) <= 64 for x in lines), [x for x in lines if len(x) > 64])
+
+    def test_install_of_a_password_manager_keeps_the_vendor_login_in_the_next_block(self):
+        rc, out = self.install("bitwarden-cli", extension=True)
+        self.assertIn("Brave", out)
+        self.assertEqual(out.splitlines()[out.splitlines().index("next") + 1].split()[:2], ["bw", "login"])
+        self.assertNotIn("run0", out)
+
+    def test_an_unknown_recipe_is_an_error_with_the_fix_on_stderr(self):
+        rc, out = capture(self.m.cmd_install, Args(name="nope"))
+        self.assertEqual(rc, 1)
+        self.assertIn("no recipe named 'nope'", out)
+        self.assertIn("fix   quarkos recipes list", out)
+
+    def test_status_has_one_glyph_line_per_installed_recipe_with_the_words_of_the_bar(self):
+        self.m.cmd_install(Args(name="netbird"))
+        self.m.cmd_install(Args(name="bitwarden-cli"))
+        self.m.probe_netbird = lambda binpath: ("attention", "needs login")
+        rc, out = capture(self.m.cmd_status, Args(), columns="64")
+        lines = out.splitlines()
+        self.assertTrue(lines[0].endswith("2 installed"))
+        nb = next(x for x in lines if x.startswith("! netbird"))
+        self.assertIn(self.m.STATE_WORDS["attention"], nb)
+        self.assertTrue(any(x.startswith("\u2713 bitwarden-cli") for x in lines))
+        self.assertIn("quarkos recipes login netbird", out)
+        self.assertTrue(all(len(x) <= 64 for x in lines))
+        for state, glyph in (("connected", "\u2713"), ("stopped", "\u2717"), ("disconnected", "\u00b7"), ("attention", "!")):
+            self.m.probe_netbird = lambda binpath, s=state: (s, s)
+            rc, out = capture(self.m.cmd_status, Args(), columns="100")
+            row = next(x for x in out.splitlines() if " netbird" in x)
+            self.assertTrue(row.startswith(glyph + " netbird"), (state, row))
+            self.assertIn(self.m.STATE_WORDS[state], row)
+
+    def test_status_json_bar_and_waybar_are_machine_output_and_unchanged(self):
+        self.m.cmd_install(Args(name="netbird"))
+        self.m.probe_netbird = lambda binpath: ("attention", "needs login (quarkos recipes login netbird)")
+        rc, out = capture(self.m.cmd_status, Args(json=True))
+        rows = json.loads(out)
+        self.assertEqual(list(rows[0]), ["name", "title", "short", "state", "detail", "version", "auto", "update", "update_error", "bar", "checked", "level", "extension", "up", "login"])
+        self.assertEqual(rows[0]["login"], "netbird up", "the TUI shows this vendor command")
+        rc, out = capture(self.m.cmd_status, Args(bar=True))
+        bar = json.loads(out)
+        self.assertEqual(bar["class"], ["attention"])
+        self.assertEqual(bar["tooltip"], "NetBird  needs a login")
+        rc, out = capture(self.m.cmd_status, Args(waybar=1))
+        self.assertEqual(json.loads(out)["text"], "NB")
+        self.assertIn("quarkos recipes login netbird", json.loads(out)["tooltip"])
+        self.assertNotIn("run0", json.dumps(rows) + out)
+
+    def test_probe_texts_name_the_login_verb_not_run0(self):
+        with open(SCRIPT) as fh:
+            self.assertNotIn("run0 ", "".join(l for l in fh if "probe" not in l and "ui.need_root" not in l and not l.lstrip().startswith("#") and "--background" not in l).replace("run0 opens", ""))
+        self.assertIn("quarkos recipes login netbird", self.m.probe_netbird.__code__.co_consts.__repr__())
+        self.assertIn("quarkos recipes login twingate", self.m.probe_twingate.__code__.co_consts.__repr__())
+        self.assertIn("quarkos recipes login tailscale", self.m.probe_tailscale.__code__.co_consts.__repr__())
+
+    def test_info_says_what_it_is_where_it_comes_from_how_it_is_checked_and_the_next_step(self):
+        rc, out = capture(self.m.cmd_info, Args(name="tailscale"), columns="64")
+        for label in ("what", "source", "checked", "state", "files", "recipe"):
+            self.assertTrue(any(x.startswith(" " + label + " ") for x in out.splitlines()), label)
+        self.assertIn("signed", out)
+        self.assertIn("2596A99EAAB33821893C0A79458CA832957F5868"[-16:], out)
+        self.assertIn("not installed", out)
+        self.assertIn("quarkos recipes install tailscale", out)
+        # the path of the recipe cannot wrap, and in the repository it is longer than on a machine
+        self.assertTrue(all(len(x) <= 64 for x in out.splitlines() if not x.startswith(" recipe ")))
+        self.m.cmd_install(Args(name="bitwarden-cli"))
+        rc, out = capture(self.m.cmd_info, Args(name="bitwarden-cli"))
+        self.assertIn("installed, version 2.8.2", out)
+        self.assertIn("Bitwarden extension available, off", out)
+        self.assertIn("bw login", out)
+        rc, out = capture(self.m.cmd_info, Args(name="nope"))
+        self.assertEqual(rc, 1)
+
+    def test_help_is_short_and_lists_every_verb(self):
+        argv = sys.argv
+        try:
+            for flag in ("--help", "-h", "help"):
+                sys.argv = ["recipes", flag]
+                rc, out = capture(self.m.main, columns="64")
+                self.assertEqual(rc, 0)
+                lines = out.splitlines()
+                self.assertTrue(lines[0].startswith("quarkos recipes"))
+                self.assertIn("usage  quarkos recipes VERB", out)
+                for verb in ("list", "info", "install", "login", "status", "verify", "update", "rollback", "auto", "extension", "remove", "connect", "disconnect", "sync"):
+                    self.assertTrue(any(x.startswith("  " + verb) for x in lines), verb)
+                self.assertIn("examples", out)
+                self.assertLess(len(lines), 40)
+                self.assertTrue(all(len(x) <= 64 for x in lines))
+            sys.argv = ["recipes", "frobnicate"]
+            rc, out = capture(self.m.main)
+            self.assertEqual(rc, 2)
+            self.assertIn("quarkos recipes --help", out)
+        finally:
+            sys.argv = argv
+
+    def test_colour_is_there_when_forced_and_not_otherwise(self):
+        rc, out = capture(self.m.cmd_list, Args(), color="1")
+        self.assertIn("\033[", out)
+        rc, out = capture(self.m.cmd_list, Args())
+        self.assertNotIn("\033[", out)
+
+    def test_the_shipped_recipes_point_at_the_login_verb_or_the_vendor_command_of_the_user(self):
+        import tomllib
+        want = {"netbird": "quarkos recipes login netbird", "tailscale": "quarkos recipes login tailscale", "twingate": "quarkos recipes login twingate",
+                "1password-cli": "op account add", "bitwarden-cli": "bw login", "proton-pass-cli": "pass-cli login"}
+        for n, cmd in want.items():
+            with open(os.path.join(SHIPPED, n + ".toml"), "rb") as fh:
+                r = tomllib.load(fh)
+            self.assertTrue(r["after_install"].startswith(cmd), n)
+            self.assertNotIn("run0", r["after_install"])
+
+
+class LoginTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        recipes = os.path.join(self.tmp, "recipes")
+        os.makedirs(recipes)
+        for n, extra in (("vpn", '[commands]\nup = ["vpn", "on"]\ndown = ["vpn", "off"]\nlogin = "vpn up --login"\n'), ("pw", "")):
+            with open(os.path.join(recipes, n + ".toml"), "w") as fh:
+                fh.write(f'name = "{n}"\ntitle = "{n.upper()}"\nafter_install = "{n} login"\n[source]\ntype = "fake"\n[files]\n"demo" = "bin/{n}"\n[links]\n{n} = "bin/{n}"\n{extra}')
+        self.m = load(os.path.join(self.tmp, "state"), recipes)
+        script = b"#!/bin/sh\necho \"$@\" > " + os.path.join(self.tmp, "ran").encode() + b"\nexit ${FAIL:-0}\n"
+        self.m.SOURCES["fake"] = (lambda src: "1.0.0", lambda src, v: (zip_of({"demo": script}), "zip", "a test source", "checksum"))
+
+    def test_login_runs_the_login_command_of_the_recipe_with_its_program(self):
+        self.m.cmd_install(Args(name="vpn"))
+        rc, out = capture(self.m.cmd_login, Args(name="vpn"))
+        self.assertEqual(rc, 0)
+        self.assertEqual(open(os.path.join(self.tmp, "ran")).read().strip(), "up --login")
+        self.assertIn("login", out.splitlines()[0])
+        self.assertIn("\u2713 login", out)
+        self.assertIn("quarkos recipes status", out)
+
+    def test_a_failing_login_is_a_failure_and_keeps_the_exit_status(self):
+        self.m.cmd_install(Args(name="vpn"))
+        os.environ["FAIL"] = "3"
+        self.addCleanup(os.environ.pop, "FAIL", None)
+        rc, out = capture(self.m.cmd_login, Args(name="vpn"))
+        self.assertEqual(rc, 3)
+        self.assertIn("\u2717 login", out)
+
+    def test_login_of_a_recipe_that_is_not_installed_or_has_no_login_is_refused(self):
+        rc, out = capture(self.m.cmd_login, Args(name="vpn"))
+        self.assertEqual(rc, 1)
+        self.assertIn("fix   quarkos recipes install vpn", out)
+        self.m.cmd_install(Args(name="pw"))
+        rc, out = capture(self.m.cmd_login, Args(name="pw"))
+        self.assertEqual(rc, 1)
+        self.assertIn("fix   pw login", out, "a password manager logs in as you: the vendor command is the fix")
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "ran")))
+
+    def test_the_shipped_vpn_logins_are_the_vendor_commands_the_tui_also_shows(self):
+        import tomllib
+        for n, cmd in (("netbird", "netbird up"), ("tailscale", "tailscale up"), ("twingate", "twingate setup")):
+            with open(os.path.join(SHIPPED, n + ".toml"), "rb") as fh:
+                self.assertEqual(tomllib.load(fh)["commands"]["login"], cmd, n)
+
+
+class ElevationTests(unittest.TestCase):
+    """a verb that changes the system starts itself again as root, after the arguments were checked; reading verbs never do"""
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.m = load(os.path.join(self.tmp, "state"), SHIPPED)
+        self.m.TESTING = False  # as in a real run
+        self.calls = []
+
+        class Elevated(Exception):
+            pass
+
+        def fake_exec(file, argv):
+            self.calls.append((file, argv))
+            raise Elevated()
+
+        self.Elevated = Elevated
+        patches = (mock.patch("os.execvp", fake_exec), mock.patch("os.geteuid", lambda: 1000))
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        self.argv = sys.argv
+        sys.argv = ["/usr/libexec/quarkos/cmd/recipes", "install", "netbird"]
+        self.addCleanup(setattr, sys, "argv", self.argv)
+
+    def test_install_execs_run0_with_the_unit_name_and_the_same_arguments(self):
+        with self.assertRaises(self.Elevated):
+            capture(self.m.cmd_install, Args(name="netbird"))
+        file, argv = self.calls[0]
+        self.assertEqual(file, "run0")
+        self.assertEqual(argv[:3], ["run0", "--unit=quarkos-run-recipes", "--background="])
+        self.assertEqual(argv[3:], [os.path.realpath("/usr/libexec/quarkos/cmd/recipes"), "install", "netbird"])
+
+    def test_it_says_why_in_one_line(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(self.Elevated):
+            self.m.cmd_install(Args(name="netbird"))
+        self.assertEqual(out.getvalue().strip(), "this changes the system: it asks for the administrator password")
+
+    def test_a_typo_does_not_cost_a_password(self):
+        rc, out = capture(self.m.cmd_install, Args(name="netbrid"))
+        self.assertEqual(rc, 1)
+        self.assertEqual(self.calls, [])
+        for fn, a in ((self.m.cmd_remove, Args(name="netbird")), (self.m.cmd_auto, Args(name="netbird")), (self.m.cmd_login, Args(name="netbird")),
+                      (self.m.cmd_rollback, Args(name="netbird")), (self.m.cmd_connect, Args(name="netbird", direction="up"))):
+            capture(fn, a)
+        self.assertEqual(self.calls, [], "nothing installed: every one of these refused before it asked")
+
+    def test_the_verbs_that_change_things_all_elevate(self):
+        for n in ("netbird",):
+            with open(os.path.join(self.tmp, "x"), "w"):
+                pass
+        os.makedirs(self.m.ROOT, exist_ok=True)
+        self.m.installed_names = lambda: ["netbird"]
+        self.m.read_state = lambda name: {"version": "1", "previous": "0", "versions": []}
+        for fn, a in ((self.m.cmd_sync, Args()), (self.m.cmd_update, Args()), (self.m.cmd_auto, Args(name="netbird")), (self.m.cmd_remove, Args(name="netbird")),
+                      (self.m.cmd_rollback, Args(name="netbird")), (self.m.cmd_extension, Args(name="1password-cli")),
+                      (self.m.cmd_connect, Args(name="netbird", direction="up")), (self.m.cmd_connect, Args(name="netbird", direction="down")),
+                      (self.m.cmd_login, Args(name="netbird"))):
+            self.calls.clear()
+            with self.assertRaises(self.Elevated, msg=fn.__name__), contextlib.redirect_stdout(io.StringIO()):
+                fn(a)
+            self.assertEqual(self.calls[0][1][1], "--unit=quarkos-run-recipes", fn.__name__)
+
+    def test_the_reading_verbs_never_ask(self):
+        self.m.installed_names = lambda: []
+        for fn, a in ((self.m.cmd_list, Args()), (self.m.cmd_status, Args()), (self.m.cmd_status, Args(json=True)), (self.m.cmd_verify, Args()),
+                      (self.m.cmd_info, Args(name="netbird")), (self.m.cmd_update, Args(check=True))):
+            capture(fn, a)
+        self.assertEqual(self.calls, [])
+
+    def test_root_does_not_start_itself_again(self):
+        with mock.patch("os.geteuid", lambda: 0):
+            self.m.need_root()
+        self.assertEqual(self.calls, [])
+
+
 if __name__ == "__main__":
-    unittest.main(verbosity=1)
+    unittest.main(verbosity=1, buffer=True)

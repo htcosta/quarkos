@@ -13,10 +13,11 @@ import (
 )
 
 // The Security section: a list of things that are true of this machine right now, and the three
-// checks quarkos can run: its own audit of the hardening (quarkos-audit), a scan of everything
-// installed for known vulnerabilities (grype) and a scan of the home folder for credentials left
-// lying around (betterleaks). The two scans are the ones the login summary (quarkos-motd) already
-// runs once a day; this section reads their results and can start them now.
+// checks quarkos can run: its own audit of the hardening (quarkos check audit), a scan of
+// everything installed for known vulnerabilities (grype) and a scan of the home folder for
+// credentials left lying around (betterleaks). The two scans are the ones the login summary
+// (quarkos status) already runs once a day; this section reads their results and can start them
+// now.
 
 // PostureItem is one line of "this machine, right now".
 type PostureItem struct {
@@ -126,7 +127,7 @@ func ReadPosture() []PostureItem {
 		add("Boot loader", "updates are blocked: bootloader-update.service failed, usually because the firmware lacks the 2023 Secure Boot certificate (see Hardware: firmware)", "warn")
 	}
 
-	// /etc against the baseline taken after the install (quarkos-etc-drift, a root timer)
+	// /etc against the baseline taken after the install (quarkos check etc, a root timer)
 	switch d := ReadEtcDrift(); {
 	case !d.Known:
 		add("/etc", "no scan yet (a timer runs it after the start)", "unknown")
@@ -149,7 +150,7 @@ func ReadPosture() []PostureItem {
 
 // the audit
 
-// AuditResult is one run of quarkos-audit.
+// AuditResult is one run of quarkos check audit.
 type AuditResult struct {
 	At    time.Time `json:"at"`
 	OK    int       `json:"ok"`
@@ -163,7 +164,7 @@ var (
 	auditSum  = regexp.MustCompile(`^(\d+) OK, (\d+) FAIL, (\d+) SKIP`)
 )
 
-// ParseAudit reads the output of quarkos-audit.
+// ParseAudit reads the output of quarkos check audit.
 func ParseAudit(out string) AuditResult {
 	var r AuditResult
 	section := ""
@@ -200,13 +201,13 @@ func LoadAudit() (AuditResult, bool) {
 	return r, true
 }
 
-// RunAudit runs quarkos-audit as the person at the keyboard (checks that need root say SKIP) and
-// keeps the result.
+// RunAudit runs quarkos check audit as the person at the keyboard (checks that need root say
+// SKIP) and keeps the result.
 func RunAudit() (AuditResult, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	// exit status 1 means "something failed": the output is still the answer
-	out, err := exec.CommandContext(ctx, "quarkos-audit").Output()
+	out, err := exec.CommandContext(ctx, "/usr/bin/quarkos", "check", "audit", "--plain").Output()
 	if len(out) == 0 && err != nil {
 		return AuditResult{}, err
 	}

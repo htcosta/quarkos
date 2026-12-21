@@ -1,39 +1,21 @@
 #!/usr/bin/env bash
-# quarkos-theme: chooses and adds the theme of the whole machine (the colours of the desktop, the
+# quarkos theme: chooses and adds the theme of the whole machine (the colours of the desktop, the
 # terminal and its programs, the lock screen, the login screen, the boot menu and Brave, and the
-# wallpapers drawn in them) and switches between its dark and light variant.
+# wallpapers drawn in them) and switches between its dark and light variant. /usr/bin/quarkos runs
+# this program for "quarkos theme"; "quarkos theme wallpaper" is the program next to it (wallpaper).
+# The verbs are in help() below (quarkos theme --help). Super+Shift+t runs
+# quarkos theme --variant toggle.
 #
-#   quarkos-theme                  the theme in use and the list (same as: list)
-#   quarkos-theme list             the themes, the one in use marked with *
-#   quarkos-theme current          only the name of the one in use
-#   quarkos-theme set NAME [--variant dark|light]
-#                                  use NAME (asks for the administrator password: it is one setting
-#                                  for the whole machine, like the wallpaper); with --variant the
-#                                  variant changes too
-#   quarkos-theme --variant dark|light|toggle
-#                                  the variant of the theme in use (the Super+Shift+t key toggles);
-#                                  everything that wears its colours follows: GNOME's colour scheme
-#                                  and GTK, sway, the bar, the notifications, the lock screen, the
-#                                  terminal, Helix, btop, Atuin and sofka. Brave follows too, which
-#                                  asks for the administrator password (Ctrl+C skips it)
-#   quarkos-theme --variant        which variant is in use (dark or light)
-#   quarkos-theme login dark|light the look of the login screen and the boot menu (dark by default)
-#   quarkos-theme check FILE       tells whether a theme file is valid and readable (no password)
-#   quarkos-theme add FILE         builds the theme of a file (see the documentation, "Your own
-#                                  theme") into /etc/quarkos/themes (asks for the password); use it
-#                                  with: quarkos-theme set NAME
-#   quarkos-theme remove NAME      removes a theme you added
-#   quarkos-theme path [NAME]      the folder of a theme
-#   quarkos-theme init             make the per-user parts match GNOME's current scheme and the
-#                                  theme in use (run at login by quarkos-sway-session)
-#   quarkos-theme apply            the same, and reload what is running (set calls it)
-#   quarkos-theme brave            make Brave's theme match the current variant (asks for the
-#                                  administrator password)
+# list, current, path and --variant (without a word) print what scripts may read, one plain line
+# each; everything else prints in the look of ui.sh. Only the steps that write system state run as
+# root, through ui_run_root: set (the setting, the wallpaper links, the boot menu and Brave in one
+# run, so one password), login, add and remove run their internal step (_set, _login, _add,
+# _remove) that way, and a change of variant asks only for Brave's step.
 #
 # A theme is a small file of colours (design/themes/iris.toml is the model: dark and light grounds,
 # text and one accent). The image has two: iris and signal. Everything else (the terminal colours,
 # the selection, the lines, the second accent) is derived from the file and fitted to the contrast
-# the text needs, so a theme that passes `quarkos-theme check` is readable. The Plymouth splash is
+# the text needs, so a theme that passes `quarkos theme check` is readable. The Plymouth splash is
 # part of the image (it is in the initramfs) and keeps the look the image was built with.
 #
 # How it works: one link, ~/.config/quarkos/theme, points at the folder of the variant of the theme
@@ -51,19 +33,61 @@
 # color-scheme), which is also written to /tmp/theme_switcher.mode for the prompt and the programs
 # that cannot read dconf; /tmp/theme_switcher.stamp names the theme and the variant, and starship,
 # fzf and eza follow through it.
+# UI_ROW_W is read by ui.sh
+# shellcheck disable=SC2034
 set -euo pipefail
 
 # shellcheck source=/dev/null
 . "${QUARKOS_SHARE:-/usr/share/quarkos}/theme-lib.sh"
+# shellcheck source=/dev/null
+. "$QUARKOS_SHARE/ui.sh"
 DESIGN="${QUARKOS_DESIGN:-$QUARKOS_SHARE/design}"
+# the helpers that run as root, and the policy Brave reads (the tests point them at a scratch dir)
+LIBEXEC="${QUARKOS_LIBEXEC:-/usr/libexec/quarkos}"
+BRAVE_POLICY="${QUARKOS_BRAVE_POLICY:-/etc/brave/policies/managed/10-quarkos-theme.json}"
 
-die() { echo "quarkos-theme: $*" >&2; exit 1; }
+die() { ui_error "$@"; exit 1; }
+# a wrong command line: the usage on stderr, status 2
+usage_error() { ui_error "usage: $1"; exit 2; }
+
+# The "next" lines are kept until the end of the command: ui_next starts a block that every line
+# after it would end up in.
+NEXTS=()
+defer_next() { NEXTS+=("$1"$'\t'"${2:-}"); }
+flush_next() {
+  local n
+  for n in ${NEXTS[@]+"${NEXTS[@]}"}; do ui_next "${n%%$'\t'*}" "${n#*$'\t'}"; done
+}
 
 as_root() {
-  # run the internal step of this script as root (run0 asks for the password). The step sets its
-  # own umask: run0 opens a login session whose umask is 027 (login.defs), and the files of the
-  # theme must stay readable by the login screen and by you.
-  if [ "$(id -u)" -eq 0 ]; then "$0" "$@"; else run0 --background= "$0" "$@"; fi
+  # run the internal step of this script as root (run0 asks for the password, once, after one muted
+  # line). The step sets its own umask: run0 opens a login session whose umask is 027
+  # (login.defs), and the files of the theme must stay readable by the login screen and by you.
+  ui_run_root theme "$(readlink -f "$0")" "$@"
+}
+
+help() {
+  ui_title "quarkos theme" "the look of the whole machine"
+  ui_usage "quarkos theme [VERB] [ARGUMENTS]"
+  ui_section verbs
+  UI_ROW_W=18
+  ui_row list "the themes, * marks the one in use"
+  ui_row current "the name of the theme in use"
+  ui_row "set NAME" "use a theme (--variant dark|light too)"
+  ui_row "--variant V" "dark, light or toggle; without V: which"
+  ui_row "login dark|light" "the login screen and the boot menu"
+  ui_row wallpaper "the picture of every screen"
+  ui_row "check FILE" "is a theme file readable? no password"
+  ui_row "add FILE" "build a theme of your own"
+  ui_row "remove NAME" "remove a theme you added"
+  ui_row "path [NAME]" "the folder of a theme"
+  ui_row "init, apply" "link this user's programs to the theme"
+  ui_row brave "make Brave match the variant"
+  printf '\n'
+  ui_section examples
+  ui_example "quarkos theme set signal --variant dark"
+  ui_example "quarkos theme --variant toggle"
+  ui_example "quarkos theme wallpaper set silk"
 }
 
 # the names of the themes: the image's, then the ones added here
@@ -80,7 +104,7 @@ list() {
   local cur n
   cur=$(theme_name)
   while read -r n; do
-    if [ "$n" = "$cur" ]; then printf '* %s\n' "$n"; else printf '  %s\n' "$n"; fi
+    if [ "$n" = "$cur" ]; then printf '%s* %s%s\n' "$UI_C_BOLD" "$n" "$UI_C_RESET"; else printf '  %s\n' "$n"; fi
   done < <(all_themes)
 }
 
@@ -99,6 +123,26 @@ check_file() {
   [ -f "$1" ] || die "no such file: $1"
   # the report prints what is below the contrast floors; the exit status is 1 then
   QUARKOS_THEME="$1" python3 -I "$DESIGN/palette.py" "$1" | sed -n '/^==.*\(clears\|below\)/,$p'
+}
+
+# the lines of a palette report that failed, as records: what, then the measure muted below it
+show_report() { # show_report REPORT
+  local line n=0 shown=0 total
+  total=$(sed -n -E 's/^== .*: ([0-9]+) below the floor$/\1/p' <<< "$1")
+  ui_fail "not readable" "${total:-some} colours are below their contrast floor"
+  while IFS= read -r line; do
+    case "$line" in
+      "  FAIL "*)
+        n=$((n + 1))
+        [ "$shown" -lt 8 ] || continue
+        shown=$((shown + 1))
+        # FAIL dark: text-muted on canvas #2a2b30 on #0D0E11 = 1.37 (< 4.5)
+        ui_fail "$(printf '%s' "$line" | sed -E 's/^  FAIL ([a-z]+): (.*) #[0-9A-Fa-f]{6} on #.*/\1 \2/')"
+        ui_kv "" "$(printf '%s' "$line" | sed -E 's/.* (#[0-9A-Fa-f]{6} on #[0-9A-Fa-f]{6}) = ([0-9.]+) \(< ([0-9.]+)\)$/\1 = \2, needs \3/')"
+        ;;
+    esac
+  done <<< "$1"
+  [ "$n" -le "$shown" ] || ui_note "and $((n - shown)) more"
 }
 
 
@@ -183,27 +227,36 @@ fix_theme_names() {
 }
 
 # Brave: its colours are a theme extension that the managed policy names (one for dark, one for
-# light, for each theme). The policy folder is root-owned on purpose, so this is the one step that
-# asks for the administrator password: /usr/libexec/quarkos/brave-theme (started with run0) copies
-# the policy of the theme in use and the mode into place, and Brave installs that theme within
-# seconds, with no restart. Skipping the password leaves Brave in its other theme; nothing else is
-# affected.
+# light, for each theme). The policy folder is root-owned on purpose, so this is the one step of a
+# change of variant that asks for the administrator password: /usr/libexec/quarkos/brave-theme
+# (started as root) copies the policy of the theme in use and the mode into place, and Brave
+# installs that theme within seconds, with no restart. Skipping the password leaves Brave in its
+# other theme; nothing else is affected.
 # From a terminal the password is asked right there; from the Super+Shift+t key there is no
 # terminal, so a small floating Alacritty window carries the prompt.
+# It prints one line for Brave and leaves the "next" line to the end of the command.
 apply_brave() {
-  local mode="$1" root want cur="/etc/brave/policies/managed/10-quarkos-theme.json"
+  local mode="$1" root want
   root=$(theme_root)
   want="$root/$mode/brave-policy.json"
-  [ -r "$want" ] || return 0
-  cmp -s "$want" "$cur" && return 0
   case "$mode" in dark | light) ;; *) return 0 ;; esac
+  if [ ! -r "$want" ]; then ui_note Brave "this theme has no Brave theme"; return 0; fi
+  if cmp -s "$want" "$BRAVE_POLICY"; then ui_note Brave "already in the $mode theme"; return 0; fi
   if [ -t 0 ] && [ -t 1 ]; then
-    echo "Brave: its theme changes to $mode, which needs the administrator password (Ctrl+C skips it; quarkos-theme brave asks again)."
-    run0 --background= /usr/libexec/quarkos/brave-theme "$mode" || echo "Brave keeps its other theme."
+    if ui_run_root theme "$LIBEXEC/brave-theme" "$mode"; then
+      ui_ok Brave "theme extension switched"
+    else
+      ui_warn Brave "keeps its other theme"
+      defer_next "quarkos theme brave" "asks for the password again"
+    fi
   elif [ -n "${WAYLAND_DISPLAY:-}" ] && command -v alacritty >/dev/null 2>&1; then
     setsid -f alacritty --class quarkos-auth --title "Brave theme" -e sh -c \
-      "echo 'Brave: its theme changes to $mode, which needs the administrator password.'; echo '(close this window to skip it)'; echo; run0 --background= /usr/libexec/quarkos/brave-theme $mode && echo Done.; sleep 1" \
+      "echo 'Brave: its theme changes to $mode, which needs the administrator password.'; echo '(close this window to skip it)'; echo; run0 --unit=quarkos-run-theme --background= $LIBEXEC/brave-theme $mode && echo Done.; sleep 1" \
       >/dev/null 2>&1 || true
+    ui_note Brave "switches after the password in a small window"
+  else
+    ui_warn Brave "keeps its other theme"
+    defer_next "quarkos theme brave" "from a terminal: it asks for the password"
   fi
 }
 
@@ -217,7 +270,7 @@ current_mode() {
   fi
 }
 
-# the mode file: read by the zsh prompt (starship, fzf and eza colors), quarkos-motd and
+# the mode file: read by the zsh prompt (starship, fzf and eza colors), quarkos status and
 # quarkos-control before they draw
 write_mode() {
   mkdir -p "$RUN"
@@ -257,19 +310,42 @@ do_init_apply() {
   fi
 }
 
+# the login screen has its own look; when it is not the variant now in use, say how to change it
+login_note() {
+  local lm
+  lm=$(theme_login_mode)
+  [ "$lm" = "$1" ] && return 0
+  ui_warn "login screen" "stays $lm"
+  defer_next "quarkos theme login $1" "make the login screen $1 too"
+}
+
+# the boot menu step of the root runs: its files come from the theme in use and the login look
+grub_step() {
+  if [ ! -x "$LIBEXEC/quarkos-grub-theme" ]; then
+    ui_note "boot menu" "not on this machine"
+  elif "$LIBEXEC/quarkos-grub-theme" > /dev/null; then
+    ui_ok "boot menu" "updated"
+  else
+    ui_warn "boot menu" "not updated"
+  fi
+}
+
 # --variant dark|light|toggle
 do_variant() {
-  local want="$1" cur new
+  local want="$1" cur new w
   cur=$(current_mode)
   case "$want" in
     toggle) if [ "$cur" = dark ]; then new=light; else new=dark; fi ;;
     dark | light) new=$want ;;
-    *) die "usage: quarkos-theme --variant dark|light|toggle" ;;
+    *) usage_error "quarkos theme --variant dark|light|toggle" ;;
   esac
+  ui_title "quarkos theme" "$(theme_name)"
   set_scheme "$new"
-  echo "Switched to: $new"
   write_mode "$new"
   apply_links "$new" 1
+  ui_ok theme "$(theme_name), $new"
+  ui_ok terminals "open windows recoloured"
+  if w=$(wallpaper_current); then ui_ok wallpaper "$w, the $new picture"; fi
   # Tell the user (the change can come from a key, the control center or a schedule, and the
   # windows change colour one by one).
   command -v notify-send > /dev/null 2>&1 && notify-send --app-name=quarkos --expire-time=3000 -h string:x-canonical-private-synchronous:quarkos-theme "Theme: $new" "Terminals, the bar and the lock screen follow." || true
@@ -278,8 +354,10 @@ do_variant() {
   # used to, and the prompt, fzf, eza, Helix and btop stayed in the old theme). init does not do
   # this: nobody can type a password at login. The trap keeps this script alive when Ctrl+C reaches
   # it along with run0 (a command that is not ignored by the trap still gets the default action).
-  trap 'echo "Brave keeps its other theme."' INT
+  trap ':' INT
   apply_brave "$new" || true
+  login_note "$new"
+  flush_next
 }
 
 case "${1:-list}" in
@@ -290,27 +368,48 @@ case "${1:-list}" in
     theme_name
     ;;
   path)
-    theme_dir "${2:-$(theme_name)}" || die "no theme named '${2:-$(theme_name)}'"
+    theme_dir "${2:-$(theme_name)}" || die "no theme named '${2:-$(theme_name)}'" "quarkos theme list"
     ;;
   check)
-    [ -n "${2:-}" ] || die "usage: quarkos-theme check FILE"
-    check_file "$2"
+    [ -n "${2:-}" ] || usage_error "quarkos theme check FILE"
+    [ -f "$2" ] || die "no such file: $2"
+    ui_title "quarkos theme check" "${2##*/}"
+    report=$(check_file "$2" || true)
+    case "$report" in
+      *"clears its contrast floor"*)
+        ui_ok readable "every text colour clears its contrast floor"
+        ui_next "quarkos theme add $2" "build it into /etc/quarkos/themes"
+        ;;
+      *)
+        show_report "$report"
+        exit 1
+        ;;
+    esac
     ;;
   set)
     name=${2:-}
-    [ -n "$name" ] || die "usage: quarkos-theme set NAME [--variant dark|light] (see: quarkos-theme list)"
+    [ -n "$name" ] || usage_error "quarkos theme set NAME [--variant dark|light]  (see: quarkos theme list)"
     want=""
     case "${3:-}" in
       "") ;;
-      --variant) want=${4:-}; case "$want" in dark | light) ;; *) die "usage: quarkos-theme set NAME --variant dark|light" ;; esac ;;
-      *) die "usage: quarkos-theme set NAME [--variant dark|light]" ;;
+      --variant) want=${4:-}; case "$want" in dark | light) ;; *) usage_error "quarkos theme set NAME --variant dark|light" ;; esac ;;
+      *) usage_error "quarkos theme set NAME [--variant dark|light]" ;;
     esac
-    theme_dir "$name" > /dev/null || die "no theme named '$name' (see: quarkos-theme list)"
+    theme_dir "$name" > /dev/null || die "no theme named '$name'" "quarkos theme list"
     # the variant of this user's desktop, for Brave's policy (the root step has no desktop)
     mode=dark
     [[ "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null || true)" == "'prefer-dark'" ]] || mode=light
     [ -z "$want" ] || mode=$want
-    as_root _set "$name" "$mode"
+    ui_title "quarkos theme" "$name"
+    # one run as root: the setting, the wallpaper links, the boot menu and Brave (status 3: all but
+    # Brave worked)
+    rc=0
+    as_root _set "$name" "$mode" || rc=$?
+    case "$rc" in
+      0) ;;
+      3) defer_next "quarkos theme brave" "Brave keeps its other theme: asks for the password again" ;;
+      *) die "the theme was not changed" "quarkos theme set $name" ;;
+    esac
     # the variant that was asked for
     [ -z "$want" ] || set_scheme "$mode" 2> /dev/null || true
     # this user's links and the running programs now; other users get it at their next login
@@ -318,7 +417,9 @@ case "${1:-list}" in
     if [ -n "${SWAYSOCK:-}" ] && command -v swaymsg > /dev/null 2>&1; then
       swaymsg output '*' bg "$QUARKOS_ETC/background/$mode.png" fill > /dev/null 2>&1 || true
     fi
-    echo "theme: $name, $mode (the login screen and the boot menu change with: quarkos-theme login dark|light)"
+    ui_ok terminals "open windows recoloured"
+    login_note "$mode"
+    flush_next
     ;;
   --variant | variant)
     case "${2:-}" in
@@ -327,40 +428,53 @@ case "${1:-list}" in
     esac
     ;;
   init) do_init_apply init ;;
-  apply) do_init_apply apply ;;
-  brave) apply_brave "$(current_mode)" ;;
+  apply)
+    ui_title "quarkos theme" "$(theme_name)"
+    do_init_apply apply
+    ui_ok terminals "links read again, open windows recoloured"
+    ;;
+  brave)
+    ui_title "quarkos theme" "Brave"
+    apply_brave "$(current_mode)"
+    flush_next
+    ;;
   update-themes)
-    echo "the themes are links into the theme folder, there is nothing to copy (quarkos-theme apply reads them again)"
+    ui_note themes "nothing to copy: they are links (quarkos theme apply reads them again)"
     ;;
   login)
-    case "${2:-}" in dark | light) ;; *) die "usage: quarkos-theme login dark|light" ;; esac
-    as_root _login "$2"
-    echo "login screen and boot menu: $2"
+    case "${2:-}" in dark | light) ;; *) usage_error "quarkos theme login dark|light" ;; esac
+    ui_title "quarkos theme login"
+    as_root _login "$2" || die "the login screen was not changed" "quarkos theme login $2"
     ;;
   add)
     file=${2:-}
-    [ -n "$file" ] || die "usage: quarkos-theme add FILE"
+    [ -n "$file" ] || usage_error "quarkos theme add FILE"
     [ -f "$file" ] || die "no such file: $file"
     file=$(realpath "$file")
     # unprivileged first: a file that does not pass the check should not cost a password
     name=$(theme_file_name "$file")
-    shipped "$name" && die "'$name' is the name of a theme of the image; give your theme another name"
+    shipped "$name" && die "'$name' is the name of a theme of the image" "give your theme another name in $file"
+    ui_title "quarkos theme add" "$name"
     report=$(check_file "$file" || true)
     case "$report" in *"clears its contrast floor"*) ;; *)
-      echo "$report" >&2
-      die "the colours of this theme are below the contrast the text needs (the lines above); change them and try again"
+      show_report "$report"
+      die "the colours of this theme are below the contrast the text needs" "quarkos theme check $file"
       ;;
     esac
-    as_root _add "$file"
-    echo "theme '$name' added; use it with: quarkos-theme set $name"
+    ui_ok checked "every text colour clears its contrast floor"
+    as_root _add "$file" || die "the theme was not built" "quarkos theme add $file"
+    ui_ok built "$name, in /etc/quarkos/themes"
+    ui_next "quarkos theme set $name" "use it"
     ;;
   remove)
     name=${2:-}
-    [ -n "$name" ] || die "usage: quarkos-theme remove NAME"
+    [ -n "$name" ] || usage_error "quarkos theme remove NAME"
     shipped "$name" && die "'$name' is a theme of the image and cannot be removed"
-    [ -d "$QUARKOS_ETC/themes/$name" ] || die "no theme named '$name' that you added"
-    [ "$(theme_name)" = "$name" ] && die "'$name' is in use; choose another theme first"
-    as_root _remove "$name"
+    [ -d "$QUARKOS_ETC/themes/$name" ] || die "no theme named '$name' that you added" "quarkos theme list"
+    [ "$(theme_name)" = "$name" ] && die "'$name' is in use" "quarkos theme set iris"
+    ui_title "quarkos theme" "$name"
+    as_root _remove "$name" || die "the theme was not removed" "quarkos theme remove $name"
+    ui_ok removed "$name"
     ;;
   _set) # the part that needs root: the setting, the wallpaper links, the boot menu, Brave
     [ "$(id -u)" -eq 0 ] || die "_set is internal"
@@ -368,16 +482,37 @@ case "${1:-list}" in
     name=${2:?}
     valid_name "$name" && theme_dir "$name" > /dev/null || exit 1
     conf_set theme "$name"
-    link_wallpaper > /dev/null || true
-    [ -x /usr/libexec/quarkos/quarkos-grub-theme ] && /usr/libexec/quarkos/quarkos-grub-theme || true
-    case "${3:-}" in dark | light) [ -x /usr/libexec/quarkos/brave-theme ] && /usr/libexec/quarkos/brave-theme "$3" || true ;; esac
+    ui_ok theme "$name${3:+, $3}"
+    if w=$(link_wallpaper); then
+      ui_ok wallpaper "$w, in the colours of $name"
+    else
+      ui_warn wallpaper "none to show"
+    fi
+    grub_step
+    rc=0
+    case "${3:-}" in
+      dark | light)
+        if [ -x "$LIBEXEC/brave-theme" ]; then
+          if "$LIBEXEC/brave-theme" "$3" > /dev/null; then
+            ui_ok Brave "theme extension switched"
+          else
+            ui_warn Brave "keeps its other theme"
+            rc=3
+          fi
+        else
+          ui_note Brave "not on this machine"
+        fi
+        ;;
+    esac
+    exit "$rc"
     ;;
   _login)
     [ "$(id -u)" -eq 0 ] || die "_login is internal"
     umask 022
     case "${2:-}" in dark | light) ;; *) exit 1 ;; esac
     conf_set login "$2"
-    [ -x /usr/libexec/quarkos/quarkos-grub-theme ] && /usr/libexec/quarkos/quarkos-grub-theme || true
+    ui_ok "login screen" "$2"
+    grub_step
     ;;
   _add)
     [ "$(id -u)" -eq 0 ] || die "_add is internal"
@@ -401,7 +536,7 @@ case "${1:-list}" in
     done
     cp "$file" "$tmp/theme.toml"
     # the wallpapers and the wordmark pictures, drawn from the colours of the theme
-    /usr/libexec/quarkos/theme-render "$tmp" "$file" || { rm -rf "$tmp"; die "drawing the wallpapers failed"; }
+    "$LIBEXEC/theme-render" "$tmp" "$file" || { rm -rf "$tmp"; die "drawing the wallpapers failed"; }
     chmod -R go+rX "$tmp"
     find "$tmp" -name 'brave.pem' -exec chmod 0600 {} +
     rm -rf "${root:?}/$name"
@@ -416,10 +551,9 @@ case "${1:-list}" in
     rm -rf "${QUARKOS_ETC:?}/themes/$name"
     ;;
   -h | --help | help)
-    sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'
+    help
     ;;
   *)
-    echo "usage: quarkos-theme [list|current|set NAME [--variant dark|light]|--variant dark|light|toggle|login dark|light|check FILE|add FILE|remove NAME|path [NAME]]" >&2
-    exit 2
+    usage_error "quarkos theme [VERB]  (quarkos theme --help lists the verbs)"
     ;;
 esac

@@ -25,9 +25,9 @@ type (
 	}
 )
 
-// vpnTab is the VPN section: the VPN clients that quarkos-recipes installed (NetBird, Twingate,
+// vpnTab is the VPN section: the VPN clients that quarkos recipes installed (NetBird, Twingate,
 // Tailscale), what each one is doing, and the keys to turn it on or off, log in and update. Every
-// change goes through quarkos-recipes as the administrator, in the popup the other sections use.
+// change goes through quarkos recipes as the administrator, in the popup the other sections use.
 type vpnTab struct {
 	clients []backend.VPNClient
 	have    bool // the first answer has come
@@ -313,7 +313,7 @@ func (t *vpnTab) View(w, h int) string {
 func (t *vpnTab) empty(w int) string {
 	body := []string{"No VPN client is installed. Install one with:", ""}
 	for _, n := range []string{"NetBird", "Twingate", "Tailscale"} {
-		body = append(body, "  "+pad(n, 10)+styAccent.Render("run0 quarkos-recipes install "+strings.ToLower(n)))
+		body = append(body, "  "+pad(n, 10)+styAccent.Render("quarkos recipes install "+strings.ToLower(n)))
 	}
 	return panel("VPN", "", strings.Join(body, "\n"), w, len(body)+2, true)
 }
@@ -382,7 +382,7 @@ func (t *vpnTab) detailPanel(w, h int, focused bool) string {
 		kv("checked ", checked),
 		kv("auto    ", auto),
 		kv("log in  ", login),
-		kv("turn off", styAccent.Render("quarkos-recipes disconnect "+c.Name)),
+		kv("turn off", styAccent.Render("quarkos recipes disconnect "+c.Name)),
 	)
 	for i := range body {
 		body[i] = trunc(body[i], w-4)

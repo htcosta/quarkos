@@ -1,5 +1,5 @@
 #!/bin/bash
-# quarkos-motd-gather: collects what quarkos-motd shows, on a systemd user timer
+# quarkos-motd-gather: collects what quarkos status shows, on a systemd user timer
 # (quarkos-motd.timer), never on shell start.
 # Ported from the dotfiles' gather-data-motd.sh with Debian's apt replaced by this system's own: rpm
 # (installed count) and bootc (is a newer image available: /var/lib/quarkos/os-status, written as
@@ -36,7 +36,7 @@ os_name="$(. /etc/os-release && echo "${PRETTY_NAME:-quarkos}")"
 rpm_installed="$(num "$(rpm -qa 2> /dev/null | wc -l)")"
 os_update="$(kv update)"; os_update="${os_update:-unknown}"
 os_checked="$(kv checked)"
-# /etc against the image (quarkos-etc-drift, a root timer writes the summary)
+# /etc against the image (quarkos check etc, a root timer writes the summary)
 etc_changed="$(num "$(sed -n 's/^changed=//p' "${ETC_DRIFT}" 2> /dev/null | head -n1)")"
 etc_watched="$(num "$(sed -n 's/^watched=//p' "${ETC_DRIFT}" 2> /dev/null | head -n1)")"
 [ -r "${ETC_DRIFT}" ] && etc_known=yes || etc_known=no
@@ -80,7 +80,7 @@ if command -v mise > /dev/null; then
     mise_missing="$(num "$(jq '[to_entries[] | select(.value.current == null)] | length' <<< "${mise_json}" 2> /dev/null)")"
 fi
 
-# Software that quarkos-recipes installed (VPN clients, password manager CLIs): how many, and which
+# Software that quarkos recipes installed (VPN clients, password manager CLIs): how many, and which
 # have a newer release (found by the daily check, recorded in updates.json)
 recipes_installed=0 recipes_updates=0 recipes_update_list=""
 RR="${QUARKOS_RECIPES_ROOT:-/var/lib/quarkos/recipes}"

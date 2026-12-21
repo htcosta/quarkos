@@ -30,10 +30,10 @@ Documentation: <https://quarkos.org>
   a mise tool, installed on request at its newest release.
 - **VPN and passwords, by choice.** Not in the image: NetBird, Twingate and Tailscale (an entry each in the
   bar) and the 1Password, Bitwarden and Proton Pass command lines are installed on the machine by
-  `quarkos-recipes`, from the developer and checked.
+  `quarkos recipes`, from the developer and checked.
 - **Developer tools per user.** Languages and project tools come from mise, pinned in a lock file
   and checked against a provenance policy.
-- **Audit and status.** `quarkos-audit` checks every promised setting, and a status box at login
+- **Audit and status.** `quarkos check audit` checks every promised setting, and a status box at login
   shows updates, vulnerabilities (grype) and secrets left in the home folder (betterleaks).
 
 ## Layout

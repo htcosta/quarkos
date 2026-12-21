@@ -3,7 +3,7 @@ title: "Notifications"
 description: "What quarkos tells you with a notification, when, and what it never tells."
 ---
 
-Notifications are small square boxes at the top right (mako), in the theme colours, six seconds long (the volume and brightness ones two). **Urgent** ones have a red border and wait until you dismiss them. Nothing makes a sound. Each one is told when something *changes*, never twice for the same state, and none of them contains a secret or a file name: details are in the status box (`quarkos-motd`).
+Notifications are small square boxes at the top right (mako), in the theme colours, six seconds long (the volume and brightness ones two). **Urgent** ones have a red border and wait until you dismiss them. Nothing makes a sound. Each one is told when something *changes*, never twice for the same state, and none of them contains a secret or a file name: details are in the status box (`quarkos status`).
 
 | What | When | Urgent |
 |---|---|---|
@@ -18,7 +18,7 @@ Notifications are small square boxes at the top right (mako), in the theme colou
 | **Update downloaded** | once for each system image that was downloaded and waits for a restart; it stays a minute | no |
 | **USB device blocked** | USBGuard stopped a device it does not know; the notification names the commands to allow it | yes |
 
-The scans (secrets, vulnerabilities) run at most once a day, niced, in the background; their results are in the status box, which every new shell prints.
+The scans (secrets, vulnerabilities) run at most once a day, niced, in the background; their results are in the status box, which every new shell prints and `quarkos status` prints on demand. The software update notification names the command: `quarkos recipes update`.
 
 ## Where they come from
 
@@ -28,6 +28,6 @@ The scans (secrets, vulnerabilities) run at most once a day, niced, in the backg
 | battery | `quarkos-battery-notify` | user timer, every 2 minutes, only on battery |
 | secrets, vulnerabilities, disk | `quarkos-health-notify` | after each run of `quarkos-motd-gather` (15 seconds after login and four times a day) |
 | Wi-Fi | `quarkos-wifi-notify` | user service waiting on `nmcli monitor`, no polling |
-| theme | `quarkos-theme --variant` | at the end of the switch |
+| theme | `quarkos theme --variant` | at the end of the switch |
 | update | `quarkos-update-notify` | user timer, every 30 minutes |
 | USB | `quarkos-usbguard-notify` | user service for members of `wheel`, waiting on `usbguard watch` |

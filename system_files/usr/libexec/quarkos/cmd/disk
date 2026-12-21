@@ -1,0 +1,150 @@
+#!/bin/bash
+# quarkos system disk: unlocks the encrypted disk with the TPM 2.0 (the computer's security chip)
+# instead of typing the passphrase, and undoes it.
+#
+#   quarkos system disk status           how the disk unlocks now, and whether this computer can use
+#     the TPM
+#   quarkos system disk enroll [--pin]   seal the disk key to the TPM (again, if it was sealed
+#     before): asks for the disk passphrase; with --pin it also asks for a PIN to type at every
+#     start
+#   quarkos system disk remove           take the TPM out of it: the disk is unlocked with the
+#     passphrase only
+#
+# The key is sealed to PCR 7, the Secure Boot state: the TPM hands the key over only while Secure
+# Boot is on and its keys are unchanged. A kernel or boot loader update does not change it. A change
+# in the firmware's Secure Boot keys (an update of the forbidden-signature list by fwupd, resetting
+# the firmware) does: the computer then asks for the passphrase at the next start, and `quarkos
+# system disk enroll` seals the key again.
+# The passphrase stays a key of the disk in every case, it is what opens the disk when the TPM will
+# not. Nothing here changes it.
+# TPM alone: no PIN, nothing to type, but whoever takes the computer and edits its boot files (/boot
+# is not encrypted) gets a started system, and only the login password stands in the way. With --pin
+# the TPM releases the key only for the right PIN, and counts wrong tries.
+# QUARKOS_SYS_TPM and QUARKOS_TPMRM name another TPM folder and device (the tests).
+# Every verb that reads or writes the LUKS header starts itself as root (ui_need_root), after the
+# arguments are checked.
+# shellcheck disable=SC2034
+set -u
+# shellcheck source=/dev/null
+. "${QUARKOS_SHARE:-/usr/share/quarkos}/ui.sh"
+
+help() {
+    ui_title "quarkos system disk" "unlock the disk with the TPM"
+    ui_usage "quarkos system disk [status|enroll [--pin]|remove]"
+    ui_section verbs
+    UI_ROW_W=14
+    ui_row status "how the disk unlocks now, and whether the TPM can be used"
+    ui_row enroll "seal the disk key to the TPM (--pin: and a PIN at every start)"
+    ui_row remove "back to the passphrase only"
+    printf '\n'
+    ui_section examples
+    ui_example "quarkos system disk"
+    ui_example "quarkos system disk enroll --pin"
+    ui_example "quarkos system disk remove"
+}
+
+# the encrypted volume: the one partition of type crypto_LUKS (the installer makes exactly one)
+luks_dev() { lsblk -nrpo PATH,FSTYPE 2> /dev/null | awk '$2 == "crypto_LUKS" {print $1; exit}'; }
+
+tpm_present() {
+    [ "$(cat "${QUARKOS_SYS_TPM:-/sys/class/tpm/tpm0}/tpm_version_major" 2> /dev/null)" = 2 ] && [ -e "${QUARKOS_TPMRM:-/dev/tpmrm0}" ]
+}
+
+secure_boot() {
+    case "$(mokutil --sb-state 2> /dev/null)" in *"SecureBoot enabled"*) return 0 ;; esac
+    return 1
+}
+
+# does the volume have a TPM token, and does it ask for a PIN: "none", "tpm" or "tpm-pin"
+mode_of() {
+    local dev=$1 json
+    json=$(cryptsetup luksDump --dump-json-metadata "$dev" 2> /dev/null) || { echo unknown; return; }
+    if ! jq -e '[.tokens[]? | select(.type == "systemd-tpm2")] | length > 0' <<< "$json" > /dev/null 2>&1; then echo none; return; fi
+    if jq -e '[.tokens[]? | select(.type == "systemd-tpm2" and (."tpm2-pin" == true))] | length > 0' <<< "$json" > /dev/null 2>&1; then echo tpm-pin; else echo tpm; fi
+}
+
+cmd_status() {
+    ui_need_root disk status
+    local dev mode
+    dev=$(luks_dev)
+    ui_title "quarkos system disk" "unlock the disk with the TPM"
+    if tpm_present; then ui_ok "TPM 2.0" "present"; else ui_warn "TPM 2.0" "none: the TPM cannot unlock the disk here"; fi
+    if secure_boot; then ui_ok "Secure Boot" "on"; else ui_warn "Secure Boot" "off: the TPM key would be sealed to nothing"; fi
+    [ -n "$dev" ] || { ui_fail "disk" "no encrypted volume found"; return 1; }
+    mode=$(mode_of "$dev")
+    case "$mode" in
+        none) ui_note "disk unlock" "the passphrase" ;;
+        tpm) ui_ok "disk unlock" "the TPM" ;;
+        tpm-pin) ui_ok "disk unlock" "the TPM and a PIN" ;;
+        *) ui_warn "disk unlock" "could not be read" ;;
+    esac
+    ui_kv volume "$dev"
+    case "$mode" in
+        tpm | tpm-pin)
+            ui_kv "sealed to" "PCR 7 (the Secure Boot state)"
+            ui_kv recovery "the passphrase"
+            ;;
+        none)
+            if tpm_present && secure_boot; then ui_next "quarkos system disk enroll --pin" "TPM and a PIN"; fi
+            ;;
+    esac
+}
+
+cmd_enroll() {
+    local pin=no a
+    for a in "$@"; do
+        case "$a" in
+            --pin) pin=yes ;;
+            *) ui_error "unknown option '$a'" "quarkos system disk --help"; exit 2 ;;
+        esac
+    done
+    ui_need_root disk enroll "$@"
+    tpm_present || { ui_error "this computer has no TPM 2.0"; exit 1; }
+    secure_boot || { ui_error "Secure Boot is off, so the key would be sealed to nothing" "turn it on in the firmware, then: quarkos system disk enroll"; exit 1; }
+    local dev
+    dev=$(luks_dev)
+    [ -n "$dev" ] || { ui_error "no encrypted volume found"; exit 1; }
+    ui_title "quarkos system disk" "unlock the disk with the TPM"
+    ui_note "sealing" "the disk key of $dev to the TPM (PCR 7)"
+    if [ "$pin" = yes ]; then
+        ui_note "asks for" "the disk passphrase, then a new PIN"
+    else
+        ui_note "asks for" "the disk passphrase"
+    fi
+    printf '\n'
+    # --wipe-slot=tpm2 runs after the new slot is made, so an earlier TPM slot is replaced and never
+    # left without one
+    if [ "$pin" = yes ]; then
+        systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7 --tpm2-with-pin=yes "$dev" || { ui_error "systemd-cryptenroll failed, see its message above" "quarkos system disk enroll --pin"; exit 1; }
+    else
+        systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7 "$dev" || { ui_error "systemd-cryptenroll failed, see its message above" "quarkos system disk enroll"; exit 1; }
+    fi
+    printf '\n'
+    if [ "$pin" = yes ]; then
+        ui_ok "sealed" "the next start unlocks with the TPM and your PIN"
+    else
+        ui_ok "sealed" "the next start unlocks with the TPM"
+    fi
+    ui_ok "passphrase" "still works"
+    ui_next "quarkos system disk status" "see how the disk unlocks now"
+}
+
+cmd_remove() {
+    ui_need_root disk remove
+    local dev
+    dev=$(luks_dev)
+    [ -n "$dev" ] || { ui_error "no encrypted volume found"; exit 1; }
+    ui_title "quarkos system disk" "unlock the disk with the TPM"
+    [ "$(mode_of "$dev")" != none ] || { ui_note "TPM" "the disk is not unlocked by it, nothing to remove"; exit 0; }
+    systemd-cryptenroll --wipe-slot=tpm2 "$dev" || { ui_error "systemd-cryptenroll failed" "quarkos system disk remove"; exit 1; }
+    ui_ok "removed" "the TPM key of $dev"
+    ui_ok "next start" "asks for the disk passphrase"
+}
+
+case "${1:-status}" in
+    -h | --help | help) help; exit 0 ;;
+    status) cmd_status ;;
+    enroll) shift; cmd_enroll "$@" ;;
+    remove) cmd_remove ;;
+    *) ui_error "no verb named '$1'" "quarkos system disk --help"; exit 2 ;;
+esac

@@ -76,10 +76,10 @@ There is **one account**. It is the administrator (a member of `wheel`, it asks 
 
 ## Optional software
 
-The image carries no password manager command line and no VPN client apart from what the system itself needs. The software of question 10 is installed on the new system by `quarkos-recipes`, the tool that installs and checks software that is not part of the image: it downloads each program from its vendor and checks it the way its recipe says (a signature, or the checksum the vendor publishes). The installer runs it for what you ticked, in the installed system, at the end of the setup of the machine and before the labels are written. It needs a network connection **while the installer runs**: the live system uses the connection it has: a wired network with DHCP, or the Wi-Fi you connected to on the network page. A fixed address is only set up on the installed system, so with that choice the downloads work only if the wired network also hands out addresses.
+The image carries no password manager command line and no VPN client apart from what the system itself needs. The software of question 10 is installed on the new system by `quarkos recipes`, the tool that installs and checks software that is not part of the image: it downloads each program from its vendor and checks it the way its recipe says (a signature, or the checksum the vendor publishes). The installer runs it for what you ticked, in the installed system, at the end of the setup of the machine and before the labels are written. It needs a network connection **while the installer runs**: the live system uses the connection it has: a wired network with DHCP, or the Wi-Fi you connected to on the network page. A fixed address is only set up on the installed system, so with that choice the downloads work only if the wired network also hands out addresses.
 
-- **No network, or a download that fails: the installation still succeeds.** Nothing is lost except the software. The last page lists what is missing, for example `Tailscale could not be installed (no network?). Install it later: run0 quarkos-recipes install tailscale`, and the same words are in the log.
-- **Install later.** On the installed system, `run0 quarkos-recipes install NAME` installs one (`1password-cli`, `bitwarden-cli`, `proton-pass-cli`, `netbird`, `twingate` or `tailscale`); `run0 quarkos-recipes install NAME --extension` also puts the official Brave extension of a password manager in place. Without a terminal and without the flag, no extension is installed.
+- **No network, or a download that fails: the installation still succeeds.** Nothing is lost except the software. The last page lists what is missing, for example `Tailscale could not be installed (no network?). Install it later: quarkos recipes install tailscale`, and the same words are in the log.
+- **Install later.** On the installed system, `quarkos recipes install NAME` installs one (`1password-cli`, `bitwarden-cli`, `proton-pass-cli`, `netbird`, `twingate` or `tailscale`); `quarkos recipes install NAME --extension` also puts the official Brave extension of a password manager in place. Without a terminal and without the flag, no extension is installed. `quarkos recipes` asks for the administrator password itself, so there is no `run0` in front.
 - **The extension is a choice of its own.** It is installed by a Brave policy from the Chrome Web Store, and only for the password managers you ticked in the second list.
 
 ## What it does to the disk
@@ -127,7 +127,7 @@ An unattended install prints a `warning:` line for every recipe that could not b
 
 1. The disk unlock screen on the quarkos boot screen: the passphrase or the PIN, typed on the layout you chose. With the TPM alone it does not appear.
 2. The quarkos greeter, then the sway session, on the same layout.
-3. `systemctl --failed` is empty and SELinux is enforcing. `quarkos-audit` confirms the rest.
+3. `systemctl --failed` is empty and SELinux is enforcing. `quarkos check audit` confirms the rest.
 4. The installed system follows `ghcr.io/htcosta/quarkos:stable` for updates, the tag of the newest signed release. `run0 bootc upgrade` and the daily staging pick up new releases, see [Updates](/use/updates/).
 
 How boot and login work is on [Boot and login](/use/boot-and-login/). Continue with [First steps](/start/first-steps/).

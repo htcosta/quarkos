@@ -4,7 +4,7 @@
 # the login screen and of the boot menu. DIR is the folder of the theme (it must hold the generated
 # files:
 # tokens.json and the dark and light folders). The image build runs it for the themes of the image,
-# and quarkos-theme add for a theme you add (THEMEFILE is the file the theme was made from).
+# and quarkos theme add for a theme you add (THEMEFILE is the file the theme was made from).
 set -eu
 dir=${1:?usage: theme-render DIR [THEMEFILE]}
 name=$(basename "$dir")

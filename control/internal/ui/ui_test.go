@@ -436,7 +436,7 @@ func TestNetworkSystemChangesAreStagedThenAskedFor(t *testing.T) {
 		t.Fatalf("a DNS mode and a host name: %+v", n.flow.steps)
 	}
 	v := n.View(120, 30)
-	if !strings.Contains(v, "quarkos-dns opportunistic") || !strings.Contains(v, "hostnamectl hostname laptop2") || !strings.Contains(v, "administrator") {
+	if !strings.Contains(v, "quarkos system dns opportunistic") || !strings.Contains(v, "hostnamectl hostname laptop2") || !strings.Contains(v, "administrator") {
 		t.Fatalf("the popup must say what runs:\n%s", v)
 	}
 	n.key(tea.KeyMsg{Type: tea.KeyEsc})
@@ -513,7 +513,7 @@ func TestUpdatesSection(t *testing.T) {
 	u.Update(updLoadMsg{os: backend.OSStatus{Update: "available", Image: "registry.example/quarkos:dev", Version: "45.1", Checked: time.Now().Add(-10 * time.Minute)}, have: true})
 	u.Update(updMiseMsg{tools: []backend.MiseTool{{Name: "go", Current: "1.27.4", Latest: "1.27.5", Requested: "latest"}, {Name: "node", Current: "26.1.0", Latest: "26.2.1", Requested: "latest"}}})
 	v := u.View(120, 30)
-	for _, want := range []string{"quarkos (the system image)", "A newer image is available", "registry.example/quarkos:dev", "mise tools", "go", "1.27.5", "node", "2 can be updated", "quarkos-mise lock --bump"} {
+	for _, want := range []string{"quarkos (the system image)", "A newer image is available", "registry.example/quarkos:dev", "mise tools", "go", "1.27.5", "node", "2 can be updated", "quarkos tools lock --bump"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("Updates does not show %q:\n%s", want, v)
 		}

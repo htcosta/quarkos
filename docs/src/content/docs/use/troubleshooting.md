@@ -21,8 +21,8 @@ Behind a docking station or hub, allow the **hub first**; devices behind a block
 DNS over TLS is strict: if the network blocks port 853, there is no DNS at all (by design, there is no plain fallback).
 
 ```bash
-run0 quarkos-dns off          # use the network's own DNS, sign in to the portal
-run0 quarkos-dns strict       # then back to the default
+quarkos system dns off          # use the network's own DNS, sign in to the portal
+quarkos system dns strict       # then back to the default
 ```
 
 `opportunistic` uses TLS when it can and plain DNS to the same servers otherwise. See [Network, DNS and time](/security/network/).
@@ -95,15 +95,15 @@ Passwords need at least 14 characters, not a dictionary word and not containing 
 An image update replaces `/usr` as a whole, but **never rewrites your home folder**: the Helix and Atuin settings, the mise tool list and lock file and the other starting files were copied from `/etc/skel` when the account was made. A home that is several images old can therefore disagree with the new image. The colours are not part of this: the themes are links into the image and follow every update by themselves. The status box of a new shell says so in a line or two and names the fix:
 
 ```bash
-quarkos-mise lock                      # check your tool list against your provenance policy and write the lock file
-quarkos-home status                    # and, if it lists something, quarkos-home apply: the folder layout
+quarkos tools lock                      # check your tool list against your provenance policy and write the lock file
+quarkos system home status                    # and, if it lists something, quarkos system home apply: the folder layout
 ```
 
-If `quarkos-mise lock` says a tool is "NOT accepted", that tool is weaker than the policy you set. A tool that comes with the image (starship, for example) should be removed from `~/.config/mise/config.toml`; others can be accepted in `provenance.toml` with a reason. Until the lock is complete, mise keeps its warnings out of your shell and the status box counts the tools that are missing.
+If `quarkos tools lock` says "not accepted", the tool is weaker than the policy you set. A tool that comes with the image (starship, for example) should be removed from `~/.config/mise/config.toml`; others can be accepted in `provenance.toml` with a reason. Until the lock is complete, mise keeps its warnings out of your shell and the status box counts the tools that are missing.
 
 ## A tool from mise says it is "not in the lockfile"
 
-Global tools install only from the lock. Add the tool to `~/.config/mise/config.toml`, then `quarkos-mise lock` and `mise install`. If `quarkos-mise lock` refuses, the tool is weaker than your provenance policy: read the table it prints, then either pick another source or add an exception with a reason to `provenance.toml`. See [mise tools and provenance](/security/developer-tools/).
+Global tools install only from the lock. Add the tool to `~/.config/mise/config.toml`, then `quarkos tools lock` and `mise install`. If `quarkos tools lock` refuses, the tool is weaker than your provenance policy: read the lines it prints (a cross marks the tool), then either pick another source or add an exception with a reason to `provenance.toml`. See [mise tools and provenance](/security/developer-tools/).
 
 ## `systemctl status` says "degraded": bootloader-update.service failed
 
@@ -131,11 +131,11 @@ Keep a second terminal open (`Ctrl+Alt+F3`) when changing anything about passwor
 
 ## The bar shows a VPN entry in red or grey
 
-The bar has one VPN button when you installed a VPN client with [`quarkos-recipes`](/use/recipes/): a shield and how many of them are connected. Hover to see each one by name, and the VPN section of `quarkos-control` or `quarkos-recipes status` says the same in words. Red means a service is not running: `run0 systemctl status netbird.service` (or `twingate.service`, `tailscaled.service`) shows why, and `run0 systemctl daemon-reload` makes systemd read the units again. Grey means the service runs but is not connected: log in with `run0 netbird up`, `run0 twingate setup` or `run0 tailscale up` (Twingate stays grey until the account is set up). Yellow means the login failed or expired.
+The bar has one VPN button when you installed a VPN client with [`quarkos recipes`](/use/recipes/): a shield and how many of them are connected. Hover to see each one by name, and the VPN section of `quarkos-control` or `quarkos recipes status` says the same in words. Red means a service is not running: `run0 systemctl status netbird.service` (or `twingate.service`, `tailscaled.service`) shows why, and `run0 systemctl daemon-reload` makes systemd read the units again. Grey means the service runs but is not connected: log in with `quarkos recipes login NAME` (`netbird`, `twingate` or `tailscale`; Twingate stays grey until the account is set up). Yellow means the login failed or expired.
 
 ## A VPN service says the client is too old
 
-The clients are not part of the image: they are updated by `quarkos-recipes`, which looks daily for a newer release. `run0 quarkos-recipes update` installs it now (`quarkos-recipes list` shows what is newer), and `run0 quarkos-recipes auto NAME on` lets the daily timer do it by itself.
+The clients are not part of the image: they are updated by `quarkos recipes`, which looks daily for a newer release. `quarkos recipes update` installs it now (`quarkos recipes update --check` says what is newer), and `quarkos recipes auto NAME on` lets the daily timer do it by itself.
 
 ## `run0 chronyc tracking` prints nothing, or `chronyc` fails
 
@@ -144,7 +144,7 @@ The clients are not part of the image: they are updated by `quarkos-recipes`, wh
 ## Checking what is going on
 
 ```bash
-quarkos-audit                         # is the hardening really in effect?
+quarkos check audit                         # is the hardening really in effect?
 systemctl --failed                    # failed units
 journalctl -b -p warning              # warnings and worse since boot
 journalctl -t quarkos-session         # the sway session's output

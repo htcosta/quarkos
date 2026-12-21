@@ -1,11 +1,11 @@
-# Twingate client (https://www.twingate.com), installed by quarkos-recipes, not part of the image.
+# Twingate client (https://www.twingate.com), installed by quarkos recipes, not part of the image.
 # Twingate publishes its Linux client only as an RPM in an unsigned repository: the download is
 # checked against the repository's SHA-256 index (hash chain repomd.xml -> primary -> package), but
 # the index itself is only protected by HTTPS.
 name = "twingate"
 title = "Twingate"
 short = "TG"
-after_install = "run: run0 twingate setup   (the service exits until the account is set up)"
+after_install = "quarkos recipes login twingate   (the service exits until the account is set up)"
 purge = ["/var/lib/twingate", "/etc/twingate"]
 
 [source]

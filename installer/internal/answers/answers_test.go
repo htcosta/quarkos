@@ -90,7 +90,7 @@ func TestSoftwareSummary(t *testing.T) {
 }
 
 // The table in recipes.go and the recipe files of the image must say the same, or the installer
-// would offer something quarkos-recipes does not know, or show another name than the tool does.
+// would offer something quarkos recipes does not know, or show another name than the tool does.
 func TestRecipeTableMatchesTheRecipeFiles(t *testing.T) {
 	dir := filepath.Join("..", "..", "..", "system_files", "usr", "share", "quarkos", "recipes")
 	files, _ := filepath.Glob(filepath.Join(dir, "*.toml"))

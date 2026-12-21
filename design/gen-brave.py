@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes the Brave themes (dark and light) of one theme from the design tokens (design/palette.py). Run from the repo root:
 python3 design/gen-brave.py   (QUARKOS_THEME=NAME for another theme than iris; QUARKOS_OUT=DIR to write only the files of the theme
-into DIR, as quarkos-theme add does)
+into DIR, as quarkos theme add does)
 
 Brave (Chromium) takes its colours from a theme extension, and a theme has ONE set of colours. So a quarkos theme has two Brave
 themes, and the managed policy names the one that matches the desktop. This builds both, packs each as a CRX3 file and writes the
@@ -10,13 +10,13 @@ pieces that make Brave install one by itself, with no click and no network, in s
   brave-update.xml    the update manifest the policy points at (a file:// URL)
   brave-policy.json   the managed policy: force-install that theme
 For the default theme (iris) it also writes the policy in use, system_files/etc/brave/policies/managed/10-quarkos-theme.json (the
-dark one in the image); quarkos-theme swaps it through /usr/libexec/quarkos/brave-theme, which needs the administrator
+dark one in the image); quarkos theme swaps it through /usr/libexec/quarkos/brave-theme, which needs the administrator
 password. Brave reads a changed policy file live (a new theme is installed within seconds, no restart), so the swap is all it
 takes. Each extension id comes from its signing key. Those keys sign nothing but these themes. In the repository they are
 design/brave/quarkos-theme.pem (iris dark), quarkos-theme-light.pem (iris light) and quarkos-theme-NAME[-light].pem for the other
 themes; they are NOT in the git repository (design/brave/*.pem is ignored, the repository is public): keep them in a safe place
 and copy them to design/brave/ before running this script, so that the ids (and so the policies) stay the same whenever the colours
-are regenerated; without them the script makes new keys and new ids. A theme built on a machine (quarkos-theme add) keeps its keys
+are regenerated; without them the script makes new keys and new ids. A theme built on a machine (quarkos theme add) keeps its keys
 in its own folder. Bump VERSION when the colours change, Brave only updates to a higher version (a theme built on a machine gets
 the date and time as its version).
 
@@ -137,7 +137,7 @@ def build(scheme):
 
 policies = {s: build(s) for s in ("dark", "light")}
 if SYSTEM and g.NAME == "iris":
-    # the image starts dark; quarkos-theme swaps this file
+    # the image starts dark; quarkos theme swaps this file
     write("etc/brave/policies/managed/10-quarkos-theme.json", policies["dark"], root=SF)
     # the files of the single theme of earlier builds
     import shutil

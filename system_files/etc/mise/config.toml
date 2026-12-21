@@ -36,7 +36,7 @@ lockfile = true
 lockfile_platforms = ["linux-x64"]
 
 # The tools of the global config (~/.config/mise/config.toml) are installed ONLY from their lock
-# file, which `quarkos-mise lock` writes after checking every tool against the user's provenance
+# file, which `quarkos tools lock` writes after checking every tool against the user's provenance
 # policy (~/.config/mise/provenance.toml). A tool that is not in the lock cannot be installed.
 # Project configs (a mise.toml in a repository) are not locked this way: they need `mise trust`,
 # wait for the 7 day rule and get their own mise.lock.

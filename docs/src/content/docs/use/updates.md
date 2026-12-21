@@ -19,18 +19,37 @@ So an update is downloaded while you work, and takes effect when *you* restart. 
 
 ## The status box
 
-Every new interactive shell prints a status box (`quarkos-motd`) with a **bootc** row, fed by the file above:
+Every new interactive shell prints a status box, and `quarkos status` prints it on demand. It has the same look as every quarkos command: the title with the state of the whole machine at the right ("all good" or "needs attention"), a muted label for each row, a glyph for a state and, at the end of the line, the command that fixes it. It adapts to the width of the terminal: a row that does not fit goes on to a line under its values.
+
+```text
+quarkos  status                                needs attention
+
+ disk     18G of 237G (8%)
+ trash    empty
+ image    quarkos 45 (45.20261209.0)
+          ! update staged: reboot to apply
+ rpm      767 installed · from the image
+ etc      ✓ unchanged since the install
+ tools    15 installed  ! 2 not installed  mise install
+          ! 5 outdated  mise upgrade
+ recipes  1 installed  ✓ no updates
+ grype    ✓ 0 high · 0 critical
+ secrets  ✓ 0 findings
+ checked  3m ago
+```
+
+It only reads the state file that a timer collected, so it is instant; without one (a new account, the first minute) `quarkos status` says so and the shell start stays quiet (`quarkos status --quiet`). The **image** row is fed by the file above:
 
 | It says | Meaning |
 |---|---|
 | up to date | the last check found nothing newer |
-| new image available | there is one that was not downloaded (metered connection, `stage=off`, or the download failed); the box prints `run0 bootc upgrade --apply` |
+| new image available | there is one that was not downloaded (metered connection, `stage=off`, or the download failed); the row ends with `run0 bootc upgrade --apply` |
 | update staged, reboot to apply | an update was downloaded and waits for a reboot |
 | not checked | the check failed or has not run (no network, registry unreachable, an archive that was moved). It is never shown as "up to date" |
 
-The **mise** row counts the tools of your global list: how many are installed, how many are **outdated** and, only when there are some, how many are **not installed** yet (`mise install`). "Outdated" follows the 7 day rule: a release younger than `minimum_release_age` (7 days) is not newer for mise, so it is not counted. A tool that is not installed yet is counted on its own.
+The **tools** row counts the tools of your global list (mise): how many are installed, how many are **outdated** (`mise upgrade`) and how many are **not installed** yet (`mise install`). "Outdated" follows the 7 day rule: a release younger than `minimum_release_age` (7 days) is not newer for mise, so it is not counted. A tool that is not installed yet is counted on its own.
 
-The **recipes** row appears only when something was installed with [`quarkos-recipes`](/use/recipes/): how many are installed and how many have a newer release, with the command that updates them. It is separate from the image: those updates do not need a reboot of the image.
+The **recipes** row appears only when something was installed with [`quarkos recipes`](/use/recipes/): how many are installed and how many have a newer release, with the command that updates them (`quarkos recipes update`). A **lock** row appears when tools of the image are not in your mise lock file yet (`quarkos tools lock`). The **etc** row comes from [`quarkos check etc`](/security/etc-drift/), and a **details** row names the state file when a scan found something. It is separate from the image: those updates do not need a reboot of the image.
 
 ## Updating
 
@@ -65,8 +84,8 @@ The pull is checked like every other: the policy comes with the image the machin
 
 ## The recipes
 
-The VPN clients and the password manager command lines that you chose are installed and updated by `quarkos-recipes`, not by the image: `run0 quarkos-recipes update`, see [Recipes](/use/recipes/). They survive an image update and a rollback.
+The VPN clients and the password manager command lines that you chose are installed and updated by `quarkos recipes`, not by the image: `quarkos recipes update`, see [Recipes](/use/recipes/). They survive an image update and a rollback.
 
 ## The mise tools
 
-Tools in your home folder are separate from the image: `quarkos-mise lock --bump` and `mise install`, see [mise tools and provenance](/security/developer-tools/).
+Tools in your home folder are separate from the image: `quarkos tools lock --bump` and `mise install`, see [mise tools and provenance](/security/developer-tools/).

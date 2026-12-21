@@ -1,4 +1,4 @@
-# Bitwarden CLI (`bw`, https://bitwarden.com/help/cli), installed by quarkos-recipes, not part of
+# Bitwarden CLI (`bw`, https://bitwarden.com/help/cli), installed by quarkos recipes, not part of
 # the image.
 #
 # Where it comes from: the release assets of github.com/bitwarden/clients (tags cli-v...), the same
@@ -13,7 +13,7 @@
 # not prove who built the file. The list shows this recipe as `checksum`.
 name = "bitwarden-cli"
 title = "Bitwarden CLI"
-after_install = "run: bw login   (then: export BW_SESSION=\"$(bw unlock --raw)\")"
+after_install = "bw login   (then: export BW_SESSION=\"$(bw unlock --raw)\")"
 purge = []
 
 [source]
@@ -30,7 +30,7 @@ crosscheck = "https://vault.bitwarden.com/download/?app=cli&platform=linux"
 bw = "bin/bw"
 
 # the official extension, installed in Brave only if you say so (a Brave policy, see
-# quarkos-recipes)
+# quarkos recipes)
 [extension]
 name = "Bitwarden"
 id = "nngceckbapebfimnlniiiahkandclblb"

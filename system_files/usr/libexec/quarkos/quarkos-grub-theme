@@ -8,7 +8,7 @@
 # quarkos-grub-theme.service runs it at every boot, so an updated image brings its theme along.
 #
 # What it writes, all under BOOT/grub2: themes/quarkos/ (theme.txt, the selection bar, the wordmark:
-# the files of the theme in use, in the look of the login screen, see quarkos-theme) and custom.cfg,
+# the files of the theme in use, in the look of the login screen, see quarkos theme) and custom.cfg,
 # the file GRUB's own grub.cfg reads last (bootupd rewrites grub.cfg on every update and never
 # touches custom.cfg). custom.cfg is changed only between the two marker lines; anything else in it
 # stays as it is.

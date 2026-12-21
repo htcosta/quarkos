@@ -22,28 +22,28 @@ Nothing installs by surprise: auto-install is off. Language runtimes, linters an
 The VPN clients (NetBird, Twingate, Tailscale) and the password manager command lines (1Password, Bitwarden, Proton Pass) are not in the image. If you did not choose them in the installer, install the ones you use:
 
 ```bash
-quarkos-recipes list
-run0 quarkos-recipes install netbird
-run0 netbird up
+quarkos recipes list
+quarkos recipes install netbird
+quarkos recipes login netbird
 ```
 
-The tool prints the vendor's own next step for each (`run0 netbird up`, `run0 tailscale up`, `run0 twingate setup`, `op account add`, `bw login`, `pass-cli login`). The bar shows one VPN button while a VPN client is installed (a shield and how many of them are connected), and the VPN section of `quarkos-control` says in words what each shows. A password manager can also install its official Brave extension: the tool asks. See [Recipes](/use/recipes/).
+`list` shows which of the six recipes are installed (`1 of 6 installed`), `info NAME` says what one is and how its download is checked, and `install` asks for the administrator password itself: no `run0`. It ends with a `next` block, the next step for each: `quarkos recipes login NAME` for a VPN client (it runs the vendor's login as root and prints the login link), and the vendor's own command for a password manager, which you run as yourself (`op account add`, `bw login`, `pass-cli login`). The bar shows one VPN button while a VPN client is installed (a shield and how many of them are connected), and the VPN section of `quarkos-control` says in words what each shows. A password manager can also install its official Brave extension: the tool asks. See [Recipes](/use/recipes/).
 
 ## Check the hardening
 
 ```bash
-quarkos-audit
+quarkos check audit
 ```
 
-The audit is read only. It checks, one line each, that the settings the image promises are in effect on this machine (kernel arguments, sysctls, units, firewall, DNS, SELinux and more) and ends with a count of OK and FAIL.
+The audit is read only. It checks that the settings the image promises are in effect on this machine (kernel arguments, sysctls, units, firewall, DNS, SELinux and more) and prints a count of checks passed, skipped and failed. Only a failure is spelled out, with why it matters and how to fix it; `quarkos check audit --all` lists every check.
 
 ## Choose the look
 
-`Super+Shift+t` flips between dark and light: the terminal, editor, file chooser, bar, notifications and the wallpaper follow, and Brave after you type the administrator password. `quarkos-theme list` shows the themes and `quarkos-theme set NAME` chooses one (iris is the default, signal is the other, and you can [write your own](/use/your-own-theme/)). `quarkos-wallpaper list` shows the wallpapers and `quarkos-wallpaper set NAME` chooses one for the desktop, the lock screen and the login screen. See [Look](/use/look/).
+`Super+Shift+t` flips between dark and light: the terminal, editor, file chooser, bar, notifications and the wallpaper follow, and Brave after you type the administrator password. `quarkos theme list` shows the themes and `quarkos theme set NAME` chooses one (iris is the default, signal is the other, and you can [write your own](/use/your-own-theme/)). `quarkos theme wallpaper list` shows the wallpapers and `quarkos theme wallpaper set NAME` chooses one for the desktop, the lock screen and the login screen. See [Look](/use/look/).
 
 ## Read the status box
 
-Every new interactive shell prints a short status box: disk, the size of your trash (`rm` moves things to `~/.trash`, see [Files](/use/files/)), whether a newer image is available, changes in `/etc`, packages, mise tools and the result of the vulnerability and secrets scans. A timer collects it, never the shell start. See [Updates](/use/updates/).
+Every new interactive shell prints a short status box, and `quarkos status` prints it again when you want: disk, the size of your trash (`rm` moves things to `~/.trash`, see [Files](/use/files/)), whether a newer image is available, changes in `/etc`, packages, tools and the result of the vulnerability and secrets scans. The title says "all good" or "needs attention", and a row that needs a look ends with the command that fixes it. A timer collects the data, never the shell start. See [Updates](/use/updates/).
 
 ## Devices
 

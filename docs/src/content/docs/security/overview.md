@@ -3,7 +3,7 @@ title: "Security overview"
 description: "The layers of protection in the quarkos image, what each one does, and how to check that they are in place."
 ---
 
-quarkos is a hardened workstation: a small set of programs, no way to install software on the running system, and a stack of settings that close what a single user does not need. The hardening follows the feature list of [secureblue](https://secureblue.dev), item by item. Every item has an ID (A1, F3, H6 and so on) that the [hardening reference](/security/hardening/) explains and that the configuration files and `quarkos-audit` cite.
+quarkos is a hardened workstation: a small set of programs, no way to install software on the running system, and a stack of settings that close what a single user does not need. The hardening follows the feature list of [secureblue](https://secureblue.dev), item by item. Every item has an ID (A1, F3, H6 and so on) that the [hardening reference](/security/hardening/) explains and that the configuration files and `quarkos check audit` cite.
 
 ## The layers
 
@@ -17,10 +17,10 @@ quarkos is a hardened workstation: a small set of programs, no way to install so
 | **Disk** | LUKS2 on every install, unlocked by a passphrase, by the TPM and a PIN, or by the TPM alone. See [Disk unlock](/security/disk-unlock/). |
 | **Devices** | [USBGuard](/security/usbguard/) blocks every USB device that is neither storage, built in, nor present at the first start, and notifies you with the command that allows it. The user at the screen may use the I2C buses of the video connectors, only to set the brightness of an external monitor (item L1). |
 | **SELinux** | Enforcing, with six policy modules of the image: nothing executed from `~/inbox`; a viewer domain with no network for images, videos and PDFs; no AF_ALG, CAN, XDP or MCTP sockets (only Bluetooth and the Wi-Fi daemon keep AF_ALG); no user namespaces for unconfined programs; Brave and `iwd` in confined domains. See [SELinux](/security/selinux/). |
-| **Configuration** | `quarkos-etc-drift` reports files of `/etc` that changed since the install: [Changes in /etc](/security/etc-drift/). Brave's managed policy sets privacy and safety defaults and leaves video calls alone: [Browser policy](/security/browser/). |
+| **Configuration** | `quarkos check etc` reports files of `/etc` that changed since the install: [Changes in /etc](/security/etc-drift/). Brave's managed policy sets privacy and safety defaults and leaves video calls alone: [Browser policy](/security/browser/). |
 | **Crypto** | The `FUTURE` crypto policy with a module that still accepts 2048-bit RSA keys (`FUTURE:RSA2048`). |
 | **Supply chain** | Images are built, scanned and signed with cosign by the GitHub Actions pipeline, and the container policy on the machine accepts only that signature for the quarkos registry. Tools that Fedora lacks are downloaded and verified at build time. mise installs your tools only from a lock file, checked against a provenance policy: [mise tools and provenance](/security/developer-tools/). |
-| **Proof** | `quarkos-audit` checks all of the above from the same configuration files the image ships, so the check and the settings cannot drift apart. |
+| **Proof** | `quarkos check audit` checks all of the above from the same configuration files the image ships, so the check and the settings cannot drift apart. |
 
 ## What is left out on purpose
 
@@ -39,9 +39,10 @@ The reasons are recorded in [Decisions](/decisions/).
 ## Check it yourself
 
 ```bash
-quarkos-audit            # on the running system: one line per check, a count at the end
-quarkos-audit --static   # the same checks against the files only (the image build runs this)
-quarkos-mise audit       # the provenance of every mise tool against your policy
+quarkos check audit            # on the running system: a count, and what failed with its fix
+quarkos check audit --all      # every check, one line each
+quarkos check audit --static   # the same checks against the files only (the image build runs this)
+quarkos tools audit       # the provenance of every mise tool against your policy
 ```
 
-`quarkos-audit` prints `OK`, `FAIL` or `SKIP` per check and exits with status 1 when anything failed. Some checks need root to read their files and report `SKIP` otherwise: run it with `run0 quarkos-audit`.
+`quarkos check audit` counts the checks that passed, were skipped and failed, spells out each failure with why and how to fix it, and exits with status 1 when anything failed. Some checks need root to read their files and are skipped otherwise: `quarkos check audit --root` asks for the administrator password and runs it again.

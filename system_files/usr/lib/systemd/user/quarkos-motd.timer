@@ -1,5 +1,5 @@
 [Unit]
-Description=Collect the quarkos-motd data 4 times a day and shortly after login
+Description=Collect the quarkos status data 4 times a day and shortly after login
 
 [Timer]
 # 15 s after the session starts (the first status used to take minutes), then every 6 hours;

@@ -186,7 +186,7 @@ func (t *updTab) key(k string) (tab, tea.Cmd) {
 	case k == "r":
 		return t, t.loadMise()
 	case k == "l":
-		return t, runInTerminal("quarkos-mise lock --bump")
+		return t, runInTerminal("quarkos tools lock --bump")
 	case k == "i":
 		return t, runInTerminal("mise install")
 	}
@@ -285,7 +285,7 @@ func (t *updTab) toolsPanel(w, h int) string {
 			rows = append(rows, marker(sel)+name+pad(cur, 16)+styWarn.Render(pad(x.Latest, 16))+styMuted.Render(x.Requested))
 		}
 	}
-	rows = append(rows, "", styMuted.Render("l runs quarkos-mise lock --bump: the lock moves to the newest version that is at"),
+	rows = append(rows, "", styMuted.Render("l runs quarkos tools lock --bump: the lock moves to the newest version that is at"),
 		styMuted.Render("least 7 days old, and each is checked against your provenance policy."),
 		styMuted.Render("i runs mise install for exactly what the lock holds. Both run in the terminal."))
 	for i := range rows {

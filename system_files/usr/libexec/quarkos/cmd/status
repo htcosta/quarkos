@@ -1,0 +1,223 @@
+#!/bin/bash
+# quarkos status: the state of the machine at a glance, and the box that every new interactive shell
+# prints: disk, the OS image (is a newer bootc image available), rpm packages, /etc, mise tools,
+# recipes and the grype (vulnerabilities) and betterleaks (secrets) results.
+# It only reads and formats the state that quarkos-motd-gather collected
+# (~/.local/state/quarkos/motd) on its timer, so it is instant; nothing is scanned here. Counts
+# only, with a pointer to the file for details.
+#   quarkos status           the box; without a state file it says so and how to make one
+#   quarkos status --quiet   the same, but nothing at all when there is no state file yet (the
+#     shell start uses it: a new home has none for the first minute)
+# QUARKOS_MOTD_STATE overrides the state file and QUARKOS_TRASH_STAT the trash's counters (used by
+# the tests and by design/gen-cli-shots.py).
+# shellcheck disable=SC2034
+set -uo pipefail
+shopt -s extglob
+# shellcheck source=/dev/null
+. "${QUARKOS_SHARE:-/usr/share/quarkos}/ui.sh"
+
+STATE_FILE="${QUARKOS_MOTD_STATE:-${XDG_STATE_HOME:-${HOME}/.local/state}/quarkos/motd}"
+
+quiet=0
+case "${1:-}" in
+    "") ;;
+    --quiet) quiet=1 ;;
+    -h | --help | help)
+        ui_title "quarkos status" "the state of the machine at a glance"
+        ui_usage "quarkos status [--quiet]"
+        ui_section options
+        UI_ROW_W=9
+        ui_row --quiet "print nothing when no status was collected yet"
+        printf '\n'
+        ui_section examples
+        ui_example "quarkos status"
+        exit 0
+        ;;
+    *) ui_error "quarkos status has no option '$1'" "quarkos status --help"; exit 2 ;;
+esac
+
+if [ ! -f "${STATE_FILE}" ]; then
+    [ "${quiet}" = 1 ] && exit 0
+    ui_error "no status has been collected yet" "systemctl --user start quarkos-motd.service"
+    exit 1
+fi
+
+# the key=value lines at the top of the file; the [sections] after the blank line are not read
+declare -A data
+while IFS='=' read -r key value; do
+    [ -n "${key}" ] || break
+    data["${key}"]="${value}"
+done < "${STATE_FILE}"
+get() { echo "${data[$1]:-0}"; }
+num() { [ "$1" -gt 0 ] 2> /dev/null; }
+
+cols="$(ui_cols)"
+UI_LABEL_W=8
+G_OK="${UI_C_GOOD}${UI_G_OK}${UI_C_RESET}" G_WARN="${UI_C_WARN}${UI_G_WARN}${UI_C_RESET}"
+G_BAD="${UI_C_BAD}${UI_G_BAD}${UI_C_RESET}" G_NOTE="${UI_C_MUTE}${UI_G_NOTE}${UI_C_RESET}"
+mute() { printf '%s%s%s' "${UI_C_MUTE}" "$1" "${UI_C_RESET}"; }
+bold() { printf '%s%s%s' "${UI_C_BOLD}" "$1" "${UI_C_RESET}"; }
+
+# row LABEL PIECE [FIX]...: the pieces after the label, two spaces apart. A piece that starts with a
+# US character (\037) is the fix of the piece before it, muted by the caller: it stays at the end of
+# that piece's line, or goes to the line under it when it does not fit. A piece that does not fit
+# the rest of the line starts the next one, under the values.
+row() {
+    local label="$1" piece plain unit="" ulen=0 line="" len=0 indent=$((UI_LABEL_W + 2))
+    shift
+    emit() { # print what is collected, with the label the first time
+        if [ -n "${label}" ]; then ui_kv "${label}" "$1"; label=""; else printf '%*s%s\n' "${indent}" '' "$1"; fi
+    }
+    flush() { # add the unit to the line, or start a new one
+        [ -n "${unit}" ] || return 0
+        if [ -n "${line}" ] && [ $((indent + len + 2 + ulen)) -gt "${cols}" ]; then emit "${line}"; line="" len=0; fi
+        if [ -n "${line}" ]; then line="${line}  ${unit}" len=$((len + 2 + ulen)); else line="${unit}" len=${ulen}; fi
+        unit="" ulen=0
+    }
+    for piece in "$@"; do
+        plain="${piece//$'\033'\[*([0-9;])m/}"
+        if [ "${piece:0:1}" = $'\037' ]; then
+            piece="${piece:1}" plain="${plain:1}"
+            # the fix does not fit beside its piece: it goes to the line under it
+            if [ $((indent + ulen + 2 + ${#plain})) -gt "${cols}" ]; then
+                flush
+                emit "${line}"; line="" len=0
+                unit="${piece}" ulen=${#plain}
+            else
+                unit="${unit}  ${piece}" ulen=$((ulen + 2 + ${#plain}))
+            fi
+        else
+            flush
+            unit="${piece}" ulen=${#plain}
+        fi
+    done
+    flush
+    [ -z "${line}" ] || emit "${line}"
+}
+fix() { printf '\037%s%s%s' "${UI_C_MUTE}" "$1" "${UI_C_RESET}"; }
+
+# how long ago the last collection was
+rel=unknown
+if now_epoch="$(date -u +%s 2> /dev/null)" && ts_epoch="$(date -u -d "$(get timestamp)" +%s 2> /dev/null)"; then
+    diff=$((now_epoch - ts_epoch))
+    if [ "${diff}" -lt 60 ]; then rel="just now"
+    elif [ "${diff}" -lt 3600 ]; then rel="$((diff / 60))m ago"
+    elif [ "${diff}" -lt 86400 ]; then rel="$((diff / 3600))h ago"
+    else rel="$((diff / 86400))d ago"; fi
+fi
+
+os_update="${data[os_update]:-unknown}"
+mise_outdated="$(get mise_outdated)" mise_missing="$(get mise_missing)" mise_unlocked="$(get mise_unlocked)"
+grype_high="$(get grype_high)" grype_critical="$(get grype_critical)" secrets="$(get secrets_findings)"
+recipes_installed="$(get recipes_installed)" recipes_updates="$(get recipes_updates)"
+etc_changed="$(get etc_changed)" etc_watched="$(get etc_watched)"
+disk_percent="$(get disk_percent)"
+
+# the trash (rm is an alias for trash-it): the two numbers trash-it keeps in ~/.trash/.stat, so
+# nothing is walked here. Root's trash (/root/.trash) cannot be read by the account:
+# quarkos-control shows both.
+trash_bytes=0 trash_count=0
+TRASH_STAT="${QUARKOS_TRASH_STAT:-${HOME}/.trash/.stat}"
+if [ -r "${TRASH_STAT}" ]; then
+    while IFS='=' read -r tk tv; do
+        case "${tk}" in bytes) trash_bytes="${tv//[!0-9]/}" ;; count) trash_count="${tv//[!0-9]/}" ;; esac
+    done < "${TRASH_STAT}"
+fi
+trash_bytes="${trash_bytes:-0}" trash_count="${trash_count:-0}"
+
+# the state of the whole box: the worst row. Red for what may be an incident (a secret, a critical
+# vulnerability, a change in /etc where it matters), yellow for what wants a look.
+state_kind=good state_text="all good"
+if [ "${os_update}" = available ] || [ "${os_update}" = staged ] || num "${mise_outdated}" || num "${mise_missing}" \
+    || num "${mise_unlocked}" || num "${recipes_updates}" || num "${grype_high}" || num "${etc_changed}" \
+    || [ "${disk_percent%\%}" -ge 90 ] 2> /dev/null || [ "${trash_bytes}" -ge 1073741824 ] 2> /dev/null; then
+    state_kind=warn state_text="needs attention"
+fi
+if num "${grype_critical}" || num "${secrets}" || num "${etc_watched}"; then
+    state_kind=bad state_text="needs attention"
+fi
+
+ui_head quarkos status "${state_text}" "${state_kind}"
+
+# disk
+if [ "${disk_percent%\%}" -ge 90 ] 2> /dev/null; then
+    row disk "$(bold "$(get disk_used)") of $(get disk_total) ${G_WARN} $(get disk_percent) full"
+else
+    row disk "$(bold "$(get disk_used)") of $(get disk_total) $(mute "($(get disk_percent))")"
+fi
+
+# trash: quiet when empty, a warning from 1 GiB, with the way to empty it
+if [ "${trash_count}" -eq 0 ] 2> /dev/null; then
+    row trash "$(mute empty)"
+elif [ "${trash_bytes}" -ge 1073741824 ] 2> /dev/null; then
+    row trash "${trash_count} item(s) $(mute "·") ${G_WARN} $(numfmt --to=iec --suffix=B "${trash_bytes}" 2> /dev/null || echo "${trash_bytes} B")" "$(fix "trash-it --empty")"
+else
+    row trash "${trash_count} item(s) $(mute "· $(numfmt --to=iec --suffix=B "${trash_bytes}" 2> /dev/null || echo "${trash_bytes} B")")"
+fi
+
+# the OS image: the bootc answer is the reason this box exists on an image-based system
+image="${data[os_name]:-quarkos}${data[os_version]:+ $(mute "(${data[os_version]})")}"
+case "${os_update}" in
+    none) row image "${image}" "${G_OK} up to date" ;;
+    available) row image "${image}" "${G_WARN} new image available" "$(fix "run0 bootc upgrade --apply")" ;;
+    staged) row image "${image}" "${G_WARN} update staged: reboot to apply" ;;
+    *) row image "${image}" "${G_NOTE} $(mute "not checked")" ;;
+esac
+row rpm "$(get rpm_installed) installed $(mute "· from the image")"
+
+# /etc against the image and the install-time baseline (quarkos check etc)
+if [ "${data[etc_known]:-no}" = yes ]; then
+    if [ "${etc_changed}" -eq 0 ] 2> /dev/null; then
+        row etc "${G_OK} $(mute "unchanged since the install")"
+    elif num "${etc_watched}"; then
+        row etc "${G_BAD} ${etc_changed} changed, ${etc_watched} where it matters" "$(fix "quarkos check etc")"
+    else
+        row etc "${G_WARN} ${etc_changed} changed" "$(fix "quarkos check etc")"
+    fi
+fi
+
+# mise: tools of the list that are not installed yet are not "outdated" (older state files have no
+# such key)
+tools_pieces=("$(get mise_installed) installed")
+if num "${mise_missing}"; then tools_pieces+=("${G_WARN} ${mise_missing} not installed" "$(fix "mise install")"); fi
+if num "${mise_outdated}"; then tools_pieces+=("${G_WARN} ${mise_outdated} outdated" "$(fix "mise upgrade")"); fi
+if ! num "${mise_missing}" && ! num "${mise_outdated}"; then tools_pieces+=("${G_OK} $(mute "up to date")"); fi
+row tools "${tools_pieces[@]}"
+# an older home than the image: said once here, not by mise at every prompt
+if num "${mise_unlocked}"; then
+    row lock "${G_WARN} ${mise_unlocked} tool(s) not in your lock file" "$(fix "quarkos tools lock")"
+fi
+
+# software installed with quarkos recipes (only when there is some): a newer release of one of them
+# is a reason to look, these are the tools that hold credentials
+if num "${recipes_installed}"; then
+    if num "${recipes_updates}"; then
+        row recipes "${recipes_installed} installed" "${G_WARN} ${recipes_updates} update(s)" "$(fix "quarkos recipes update")"
+    else
+        row recipes "${recipes_installed} installed" "${G_OK} $(mute "no updates")"
+    fi
+fi
+
+case "${data[grype_available]:-false}" in
+    true)
+        g="${G_OK}"
+        num "${grype_high}" && g="${G_WARN}"
+        num "${grype_critical}" && g="${G_BAD}"
+        row grype "${g} ${grype_high} high $(mute "·") ${grype_critical} critical" ;;
+    pending) row grype "${G_NOTE} $(mute "scanning...")" ;;
+    *) row grype "${G_NOTE} $(mute "not installed")" ;;
+esac
+# betterleaks matches patterns and does not verify them, so the row says "finding(s)", never
+# "leaked"
+case "${data[secrets_available]:-false}" in
+    true)
+        if num "${secrets}"; then row secrets "${G_BAD} ${secrets} finding(s)"; else row secrets "${G_OK} 0 findings"; fi ;;
+    pending) row secrets "${G_NOTE} $(mute "scanning...")" ;;
+    failed) row secrets "${G_WARN} $(mute "scan failed")" ;;
+    *) row secrets "${G_NOTE} $(mute "not installed")" ;;
+esac
+
+if [ -n "$(awk '/^\[(grype|secrets)_incidents\]$/{f=1; next} /^\[/{f=0} f && NF' "${STATE_FILE}")" ]; then
+    row details "$(mute "${STATE_FILE/#"${HOME}"/\~}")"
+fi
+row checked "$(mute "${rel}")"

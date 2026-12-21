@@ -1,5 +1,5 @@
-# Your provenance policy for the global mise tool list (checked by `quarkos-mise lock` and
-# `quarkos-mise audit`). It is yours: change it, mise and the image never rewrite it.
+# Your provenance policy for the global mise tool list (checked by `quarkos tools lock` and
+# `quarkos tools audit`). It is yours: change it, mise and the image never rewrite it.
 # What a lock entry can prove, strongest first:
 #   signed    a publisher signature or GitHub attestation that mise verified (cosign, minisign,
 #     slsa, github-attestations)

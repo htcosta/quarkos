@@ -1,10 +1,10 @@
 #!/bin/bash
 # quarkos-health-notify: tells the person at the keyboard about three things that the data
-# collection of quarkos-motd found: secrets left in the home folder, known vulnerabilities in the
+# collection of quarkos status found: secrets left in the home folder, known vulnerabilities in the
 # installed software, and a full disk. Run by quarkos-motd.service after quarkos-motd-gather
 # (ExecStartPost), so after every collection.
 # Only a change is told, never the same state twice; the details (files, packages) are in the status
-# box (quarkos-motd), never in the notification.
+# box (quarkos status), never in the notification.
 #
 # Reads  ~/.local/state/quarkos/motd         (key=value, written by quarkos-motd-gather)
 # Keeps  ~/.local/state/quarkos/health-notified   what was told last: secrets=N  vuln=CRITICAL,HIGH
@@ -36,7 +36,7 @@ if [ "$(kv secrets_available)" = true ]; then
     if [ "${n}" -gt "${was}" ]; then
         new=$((n - was))
         [ "${was}" = 0 ] && new="${n}"
-        tell critical "Secrets found in your files" "${n} finding$([ "${n}" != 1 ] && echo s), ${new} new. See them with: quarkos-motd" && remember secrets "${n}"
+        tell critical "Secrets found in your files" "${n} finding$([ "${n}" != 1 ] && echo s), ${new} new. See them with: quarkos status" && remember secrets "${n}"
     elif [ "${n}" -lt "${was}" ]; then
         remember secrets "${n}"
     fi
@@ -52,16 +52,16 @@ if [ "$(kv grype_available)" = true ]; then
         if [ "${now}" = "0,0" ]; then
             tell normal "Vulnerability scan finished" "No critical or high findings." && remember vuln "${now}"
         else
-            tell critical "Vulnerabilities in installed software" "${c} critical, ${h} high. See them with: quarkos-motd" && remember vuln "${now}"
+            tell critical "Vulnerabilities in installed software" "${c} critical, ${h} high. See them with: quarkos status" && remember vuln "${now}"
         fi
     fi
 fi
 
-# Software installed with quarkos-recipes: a newer release; told again only when the list of
+# Software installed with quarkos recipes: a newer release; told again only when the list of
 # what is newer changes
 list="$(kv recipes_update_list)"
 if [ -n "${list}" ] && [ "${list}" != "$(mem recipes)" ]; then
-    tell normal "Software update available" "${list}. Update: run0 quarkos-recipes update" && remember recipes "${list}"
+    tell normal "Software update available" "${list}. Update: quarkos recipes update" && remember recipes "${list}"
 elif [ -z "${list}" ] && [ -n "$(mem recipes)" ]; then
     remember recipes ""
 fi

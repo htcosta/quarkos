@@ -1,14 +1,8 @@
-#!/bin/sh
-# quarkos-wallpaper: chooses the one wallpaper that the desktop, the lock screen and the login
-# screen all show.
+#!/usr/bin/env bash
+# quarkos theme wallpaper: chooses the one wallpaper that the desktop, the lock screen and the login
+# screen all show. (/usr/bin/quarkos runs this program for "quarkos theme wallpaper".)
 #
-#   quarkos-wallpaper              the current one and the list (same as: list)
-#   quarkos-wallpaper list         the wallpapers of the theme in use, the current one marked with *
-#   quarkos-wallpaper current      only the name of the current one
-#   quarkos-wallpaper set NAME     use NAME everywhere (asks for the administrator password, run0:
-#     it is one setting for the whole machine)
-#
-# Every wallpaper is a pair of pictures in the folder of the theme (see quarkos-theme):
+# Every wallpaper is a pair of pictures in the folder of the theme (see quarkos theme):
 # NAME-dark.png and NAME-light.png, drawn in the colours of that theme (made from
 # design/wallpapers.py when the image is built, or when a theme is added). The choice is two links
 # in /etc/quarkos/background and the line wallpaper= in /etc/quarkos/theme.conf:
@@ -20,8 +14,16 @@
 # greeter (greeter.css) all read those two links, so they cannot drift apart. /etc is kept over
 # image updates, so the choice stays. The running desktop is told to show the new picture at once;
 # the lock and login screens read it the next time they appear.
+#
+# list, current and set print what scripts may read: list marks the current one with *, current is
+# only the name. Only the link step of set runs as root (ui_run_root), the rest runs as you.
+# UI_ROW_W is read by ui.sh
+# shellcheck disable=SC2034
 set -eu
+# shellcheck source=/dev/null
 . "${QUARKOS_SHARE:-/usr/share/quarkos}/theme-lib.sh"
+# shellcheck source=/dev/null
+. "$QUARKOS_SHARE/ui.sh"
 
 names() {
     dir=$(theme_dir_in_use) || return 0
@@ -33,35 +35,56 @@ names() {
     done
 }
 
-# the name of the wallpaper the links name
-current() {
-    t=$(readlink "$QUARKOS_ETC/background/dark.png" 2> /dev/null) || return 1
-    t=${t##*/}
-    printf '%s\n' "${t%-dark.png}"
+help() {
+    ui_title "quarkos theme wallpaper" "the picture of every screen"
+    ui_usage "quarkos theme wallpaper [list|current|set NAME]"
+    ui_section verbs
+    UI_ROW_W=10
+    ui_row list "the wallpapers, * marks the current one"
+    ui_row current "only the name of the current one"
+    ui_row "set NAME" "use NAME on every screen"
+    printf '\n'
+    ui_section examples
+    ui_example "quarkos theme wallpaper list"
+    ui_example "quarkos theme wallpaper set silk"
+}
+
+# a wrong command line: the usage on stderr, status 2
+usage_error() {
+    ui_error "usage: $1"
+    exit 2
 }
 
 case "${1:-list}" in
     current)
-        current
+        wallpaper_current
         ;;
     list)
-        cur=$(current || true)
+        cur=$(wallpaper_current || true)
         names | while read -r n; do
-            if [ "$n" = "$cur" ]; then printf '* %s\n' "$n"; else printf '  %s\n' "$n"; fi
+            if [ "$n" = "$cur" ]; then
+                printf '%s* %s%s\n' "$UI_C_BOLD" "$n" "$UI_C_RESET"
+            else
+                printf '  %s\n' "$n"
+            fi
         done
         ;;
     set)
-        name=${2:?usage: quarkos-wallpaper set NAME (see: quarkos-wallpaper list)}
-        names | grep -qx -- "$name" || { echo "quarkos-wallpaper: no wallpaper named '$name' in this theme (see: quarkos-wallpaper list)" >&2; exit 1; }
-        if [ "$(id -u)" -ne 0 ]; then
-            run0 --background= /usr/bin/quarkos-wallpaper _link "$name"
-        else
-            "$0" _link "$name"
+        [ -n "${2:-}" ] || usage_error "quarkos theme wallpaper set NAME"
+        name=$2
+        if ! names | grep -qx -- "$name"; then
+            ui_error "no wallpaper named '$name' in this theme" "quarkos theme wallpaper list"
+            exit 1
         fi
+        ui_title "quarkos theme wallpaper" "$(theme_name)"
+        ui_run_root wallpaper "$(readlink -f "$0")" _link "$name" || {
+            ui_error "the wallpaper was not changed" "quarkos theme wallpaper set $name"
+            exit 1
+        }
         # The running desktop: sway only reads the link when it loads its configuration, so tell it
         # to show the new picture.
         if [ -n "${SWAYSOCK:-}" ] && command -v swaymsg > /dev/null 2>&1; then
-            # the same rule as quarkos-theme: only 'prefer-dark' is the dark theme (the light
+            # the same rule as quarkos theme: only 'prefer-dark' is the dark theme (the light
             # theme is the scheme 'default', which has no "light" in it)
             case "$(gsettings get org.gnome.desktop.interface color-scheme 2> /dev/null)" in
                 *prefer-dark*) mode=dark ;;
@@ -69,10 +92,11 @@ case "${1:-list}" in
             esac
             swaymsg output '*' bg "$QUARKOS_ETC/background/$mode.png" fill > /dev/null 2>&1 || true
         fi
-        echo "wallpaper: $name (desktop, lock screen and login screen, in both themes)"
+        ui_ok wallpaper "$name"
+        ui_note "the desktop, the lock screen and the login screen show it"
         ;;
     _link) # the part that needs root, only called by "set"
-        [ "$(id -u)" -eq 0 ] || { echo "quarkos-wallpaper: _link is internal" >&2; exit 1; }
+        [ "$(id -u)" -eq 0 ] || { ui_error "_link is internal"; exit 1; }
         umask 022 # run0's session has 027 (login.defs); the login screen reads these files
         name=${2:?}
         valid_name "$name" || exit 1
@@ -81,15 +105,14 @@ case "${1:-list}" in
         link_wallpaper > /dev/null
         ;;
     _relink) # after a change of theme: the same wallpaper in the colours of the new theme
-        [ "$(id -u)" -eq 0 ] || { echo "quarkos-wallpaper: _relink is internal" >&2; exit 1; }
+        [ "$(id -u)" -eq 0 ] || { ui_error "_relink is internal"; exit 1; }
         umask 022
         link_wallpaper > /dev/null
         ;;
     -h | --help | help)
-        sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+        help
         ;;
     *)
-        echo "usage: quarkos-wallpaper [list|current|set NAME]" >&2
-        exit 2
+        usage_error "quarkos theme wallpaper [list|current|set NAME]"
         ;;
 esac

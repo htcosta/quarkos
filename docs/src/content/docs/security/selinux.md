@@ -63,4 +63,4 @@ A program of yours that needs a user namespace (`bwrap`, `unshare`, headless Chr
 
 Some programs ask for one and carry on without it. The lock screen and the wallpaper program load images through Glycin, which tries to decode them inside a `bwrap` sandbox, is refused, and decodes without one (about two denials per start). The journal carries a "Glycin running without sandbox" warning for each, and there is no setting that silences it. `quarkos-control` lists these denials as **expected** and leaves them out of the "not reviewed" count: they are the policy working. It does the same for AF_ALG socket denials.
 
-`quarkos-audit` checks that the six modules are installed, that none of the image's domains is permissive, and, on a running system, that a user namespace and an AF_ALG socket are refused for your own programs.
+`quarkos check audit` checks that the six modules are installed, that none of the image's domains is permissive, and, on a running system, that a user namespace and an AF_ALG socket are refused for your own programs.

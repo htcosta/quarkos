@@ -1,4 +1,4 @@
-# Tailscale client (https://tailscale.com), installed by quarkos-recipes, not part of the image.
+# Tailscale client (https://tailscale.com), installed by quarkos recipes, not part of the image.
 #
 # Where it comes from: Tailscale's own RPM repository (pkgs.tailscale.com/stable/fedora), not
 # Fedora's package, which is several releases behind. Tailscale signs both the repository index
@@ -13,7 +13,7 @@
 name = "tailscale"
 title = "Tailscale"
 short = "TS"
-after_install = "run: run0 tailscale up   (it prints the login link)"
+after_install = "quarkos recipes login tailscale   (opens the login link)"
 purge = ["/var/lib/tailscale", "/var/cache/tailscale", "/etc/default/tailscaled"]
 
 [source]

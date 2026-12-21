@@ -11,7 +11,7 @@ An installed system is never reinstalled. It gets every change through `bootc up
 |---|---|---|
 | `/usr` | replaced as a whole | programs, units, sysctl, modprobe and udev files, the sway and Alacritty defaults, the policies of Brave: all arrive |
 | Kernel arguments in `usr/lib/bootc/kargs.d` | applied again by bootc: new ones are added, removed ones are dropped | the place for every argument that is the same on all machines |
-| `/etc` | three-way merge: files you did not change follow the image, new files appear, files you changed are kept | a changed file hides the image's newer version; [`quarkos-etc-drift`](/security/etc-drift/) shows which |
+| `/etc` | three-way merge: files you did not change follow the image, new files appear, files you changed are kept | a changed file hides the image's newer version; [`quarkos check etc`](/security/etc-drift/) shows which |
 | `/var` and home folders | never touched | state only; nothing that must change belongs here |
 | Boot loader on the EFI partition | updated by `bootloader-update.service` at start | refused on firmware that lacks Microsoft's 2023 Secure Boot certificate, see [Troubleshooting](/use/troubleshooting/) |
 
@@ -20,15 +20,15 @@ An installed system is never reinstalled. It gets every change through `bootc up
 The installer writes only what belongs to one machine: the disk, the passphrase, the TPM slot, the keyboard, the account and the host name. Everything that is the same on every machine is in the image. Two checks keep it so:
 
 - `TestInstallerPassesOnlyMachineSpecificKernelArguments` (`installer/internal/engine/engine_test.go`) fails when the installer puts any kernel argument on the command line other than `rd.luks.uuid`, `rd.luks.options` and `vconsole.keymap`.
-- `quarkos-audit` reads the kernel arguments from the files in `kargs.d` and checks that each one is on the running command line. A system that has not yet restarted into an image with a new argument fails that line with "booted before the update? reboot", and nothing else is out of order.
+- `quarkos check audit` reads the kernel arguments from the files in `kargs.d` and checks that each one is on the running command line. A system that has not yet restarted into an image with a new argument fails that line with "booted before the update? reboot", and nothing else is out of order.
 
 For example, the btrfs mount options of the root file system are in `usr/lib/bootc/kargs.d/30-quarkos-storage.toml`, not in the installer, so a system installed earlier gets them too.
 
 ## What a change that must reach old systems needs
 
 1. **Put it in the image.** A file under `/usr`, a line in `kargs.d`, a unit with its preset. Not in a script that runs once.
-2. **If it needs state that exists only on the machine** (a key slot, a partition), the image ships the tool and the audit reports when the state is missing. The tool (`quarkos-tpm`, `quarkos-etc-drift`) is how the state is made, with a visible result in `qctl`.
-3. **Add the check to `quarkos-audit`** with the same data that defines the setting, so the check and the setting cannot drift apart ([Verification](/build/verification/)).
+2. **If it needs state that exists only on the machine** (a key slot, a partition), the image ships the tool and the audit reports when the state is missing. The tool (`quarkos system disk`, `quarkos check etc`) is how the state is made, with a visible result in `qctl`.
+3. **Add the check to `quarkos check audit`** with the same data that defines the setting, so the check and the setting cannot drift apart ([Verification](/build/verification/)).
 
 ## How an installed system gets the update
 

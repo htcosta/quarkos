@@ -5,11 +5,11 @@ import (
 	"strings"
 )
 
-// Recipe is one piece of optional software that quarkos-recipes can install. It is the only list of
+// Recipe is one piece of optional software that quarkos recipes can install. It is the only list of
 // them in the installer: the questions, the checks and the engine all read it, and a test compares
 // it with the recipe files of the image.
 type Recipe struct {
-	// Name is the recipe's file name without .toml, and what `quarkos-recipes install` takes.
+	// Name is the recipe's file name without .toml, and what `quarkos recipes install` takes.
 	Name string
 	// Title is the `title` of the recipe file.
 	Title string

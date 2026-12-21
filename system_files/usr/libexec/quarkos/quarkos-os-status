@@ -1,6 +1,6 @@
 #!/bin/bash
 # quarkos-os-status: asks bootc whether a newer image of this system is available and writes a small
-# summary for quarkos-motd.
+# summary for quarkos status.
 # Run as root by quarkos-os-status.timer (a few minutes after boot, then daily): bootc needs root,
 # the MOTD does not.
 #

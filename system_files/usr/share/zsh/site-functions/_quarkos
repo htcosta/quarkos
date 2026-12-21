@@ -1,0 +1,25 @@
+#compdef quarkos
+# Completion of quarkos: the areas, then the verbs of the area.
+local -a areas
+areas=(
+  'theme:theme, dark or light, wallpaper, login screen'
+  'recipes:VPN clients and password managers, not in the image'
+  'tools:your developer tools (mise) and their policy'
+  'status:the state of the machine at a glance'
+  'check:audit the hardening, what changed in /etc'
+  'system:dns, the TPM disk unlock, your home layout'
+  'control:the settings program'
+)
+if (( CURRENT == 2 )); then
+  _describe -t areas area areas
+  return
+fi
+local -a verbs
+case $words[2] in
+  theme) verbs=(list current set login wallpaper add remove path check init apply brave update-themes help) ;;
+  recipes) verbs=(list info install login connect disconnect update rollback auto extension remove verify status sync help) ;;
+  tools) verbs=(lock audit policy) ;;
+  check) verbs=(audit etc) ;;
+  system) verbs=(dns disk home) ;;
+esac
+(( CURRENT == 3 )) && _describe -t verbs verb verbs

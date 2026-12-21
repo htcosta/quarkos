@@ -169,8 +169,8 @@ var dnsServers = map[string][]string{
 	"quad9":      {"9.9.9.9#dns.quad9.net", "149.112.112.112#dns.quad9.net", "2620:fe::fe#dns.quad9.net", "2620:fe::9#dns.quad9.net"},
 }
 
-// DNS is the resolver setup: the mode quarkos-dns knows (strict, opportunistic, off) and which
-// servers.
+// DNS is the resolver setup: the mode quarkos system dns knows (strict, opportunistic, off) and
+// which servers.
 type DNS struct {
 	Mode    string   `json:"mode"`
 	Preset  string   `json:"preset"`  // "", cloudflare, quad9, custom
@@ -224,7 +224,7 @@ func DNSSteps(cur, want DNS) []AdminStep {
 		}
 	}
 	if want.Mode != cur.Mode {
-		steps = append(steps, AdminStep{Title: "DNS mode: " + want.Mode, File: DNSModeFile, Body: "quarkos-dns " + want.Mode + "\n", Script: "quarkos-dns " + want.Mode + "\n"})
+		steps = append(steps, AdminStep{Title: "DNS mode: " + want.Mode, File: DNSModeFile, Body: "quarkos system dns " + want.Mode + "\n", Script: "quarkos system dns " + want.Mode + "\n"})
 	}
 	return steps
 }

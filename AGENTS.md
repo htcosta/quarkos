@@ -51,4 +51,4 @@ Read this before changing anything. It is short on purpose.
 - Sensitive software that not everybody uses (the VPN clients NetBird, Twingate and Tailscale, the
   password manager CLIs of 1Password, Bitwarden and Proton Pass) is a recipe in
   `system_files/usr/share/quarkos/recipes`, taken from the developer and installed on the machine by
-  `quarkos-recipes`, not in the image. Developer tools you install yourself come from mise.
+  `quarkos recipes`, not in the image. Developer tools you install yourself come from mise.

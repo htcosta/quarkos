@@ -234,7 +234,7 @@ func TestWholeFlow(t *testing.T) {
 	// software: optional; two recipes and the extension of one of them
 	want(t, m, "Software")
 	want(t, m, "optional")
-	want(t, m, "run0 quarkos-recipes install NAME")
+	want(t, m, "quarkos recipes install NAME")
 	m = key(t, m, " ") // 1Password CLI
 	m = key(t, m, "down")
 	m = key(t, m, "down")

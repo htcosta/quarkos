@@ -32,11 +32,27 @@ The input chain includes every file of that folder. `quarkos-control` (Firewall)
 The default mode is **strict**: if TLS does not work on a network, there is no DNS. NetworkManager passes the setting on to every connection (`connection.dns-over-tls=1`), so the DNS servers that a network hands out (DHCP, a phone hotspot) are used with TLS when they offer it, and only for the names that network claims.
 
 ```bash
-quarkos-dns                       # show the mode and the state of resolved
-run0 quarkos-dns off              # captive portal or a network that blocks port 853
-run0 quarkos-dns opportunistic    # TLS when possible, plain DNS to the same servers otherwise
-run0 quarkos-dns strict           # back to the default
+quarkos system dns                       # show the mode and the state of resolved
+quarkos system dns off                   # captive portal or a network that blocks port 853
+quarkos system dns opportunistic         # TLS when possible, plain DNS to the same servers otherwise
+quarkos system dns strict                # back to the default
 ```
+
+Showing the state never asks for a password. A change asks for your account password once (the command starts itself again as the administrator), and only after its argument was accepted, so a typo costs nothing. The state of the default mode:
+
+```text
+quarkos system dns                      how names are resolved
+
+✓ strict        DNS over TLS only, no plain fallback
+
+ protocols     -LLMNR -mDNS +DNSOverTLS DNSSEC=yes/supported
+ servers       1.1.1.3#family.cloudflare-dns.com
+               1.0.0.3#family.cloudflare-dns.com
+               2606:4700:4700::1113#family.cloudflare-dns.com
+ domain        ~.
+```
+
+In any other mode the state says so with a `!` and ends with the command that goes back to `strict`. Programs that need only the mode use `quarkos system dns current`, which prints one word: `strict`, `opportunistic`, `off` or `custom` (a mode file that the command did not write).
 
 Names inside a private network (a company's internal zone, for instance) need a routing domain on that link, so they go to that network's own DNS and not to the public servers:
 

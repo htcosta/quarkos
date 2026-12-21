@@ -1,15 +1,14 @@
 #!/bin/bash
-# quarkos-etc-drift: tells you which files in /etc differ from the image, since the install (or
+# quarkos check etc: tells you which files in /etc differ from the image, since the install (or
 # since you last accepted).
 #
-#   quarkos-etc-drift [status]   the files that changed since the baseline, and which of them are in
-#     places that matter (PAM, sudo, systemd units,
-#                                kernel and module settings, SELinux, the firewall, the trust
-#                                anchors, accounts)
-#   quarkos-etc-drift accept     take the present state as the new baseline (asks for the
-#     administrator)
-#   quarkos-etc-drift scan       what the daily timer runs: compares, writes
-#     /var/lib/quarkos/etc-drift for the status box (root)
+#   quarkos check etc [status]   the files that changed since the baseline, and which of them are in
+#     places that matter (PAM, sudo, systemd units, kernel and module settings, SELinux, the
+#     firewall, the trust anchors, accounts)
+#   quarkos check etc accept     take the present state as the new baseline (asks for the
+#     administrator password)
+#   quarkos check etc scan       what the daily timer runs: compares, writes
+#     /var/lib/quarkos/etc-drift for the status box (root; by hand it asks for the password)
 #
 # The system image is read-only and /etc is the one place where a program, or you, can change how
 # the machine behaves. `ostree admin config-diff` lists the files of /etc that differ from the
@@ -20,10 +19,13 @@
 # Limit: this is a way to notice a surprise, not a defence. Anyone who is root can change the
 # baseline too; it is kept in /var/lib/quarkos.
 # /var/lib/quarkos/etc-drift (world readable, read by the status box and quarkos-control): checked=,
-# changed=, watched=, a line "---", then the files.
+# changed=, watched=, a line "---", then the files. Its format is read by programs: keep it.
 # QUARKOS_STATE and OSTREE override the state folder and the ostree binary (used by the tests);
 # QUARKOS_ETC overrides /etc.
+# shellcheck disable=SC2034
 set -u
+# shellcheck source=/dev/null
+. "${QUARKOS_SHARE:-/usr/share/quarkos}/ui.sh"
 STATE="${QUARKOS_STATE:-/var/lib/quarkos}"
 ETC="${QUARKOS_ETC:-/etc}"
 OSTREE="${OSTREE:-ostree}"
@@ -48,14 +50,17 @@ snapshot() { # one line per changed file: status, path, content hash
 }
 
 differences() { # lines of CUR not in BASE (new or changed), and paths of BASE no longer present
-    LC_ALL=C comm -13 "$BASE" "$CUR" | awk '{print "~ " $2}'
-    LC_ALL=C comm -23 "$BASE" "$CUR" | awk '{print $2}' | LC_ALL=C sort > "$STATE/.gone"
+    # comm wants whole-line order, and the files are ordered by path (older ones too): sort here
+    local base cur
+    base="$(LC_ALL=C sort "$BASE")" cur="$(LC_ALL=C sort "$CUR")"
+    LC_ALL=C comm -13 <(printf '%s\n' "$base") <(printf '%s\n' "$cur") | awk '{print "~ " $2}'
+    LC_ALL=C comm -23 <(printf '%s\n' "$base") <(printf '%s\n' "$cur") | awk '{print $2}' | LC_ALL=C sort > "$STATE/.gone"
     awk '{print $2}' "$CUR" | LC_ALL=C sort | LC_ALL=C comm -23 "$STATE/.gone" - | awk '{print "- " $1}'
     rm -f "$STATE/.gone"
 }
 
 scan() {
-    [ "$(id -u)" = 0 ] || { echo "quarkos-etc-drift: scan needs root" >&2; exit 1; }
+    [ "$(id -u)" = 0 ] || ui_need_root etc scan
     mkdir -p "$STATE"; umask 022
     snapshot > "$CUR.new" && mv "$CUR.new" "$CUR"
     [ -f "$BASE" ] || cp "$CUR" "$BASE"
@@ -74,28 +79,70 @@ scan() {
 }
 
 status() {
-    [ -r "$OUT" ] || { echo "No scan yet. The timer runs it a few minutes after the start; or: run0 quarkos-etc-drift scan"; exit 0; }
+    local changed watched l p
+    ui_title Etc "what changed since the install"
+    if [ ! -r "$OUT" ]; then
+        ui_note "no scan yet" "the timer runs one a few minutes after the start"
+        ui_next "quarkos check etc scan" "scan now (asks for the password)"
+        return 0
+    fi
     changed="$(sed -n 's/^changed=//p' "$OUT")" watched="$(sed -n 's/^watched=//p' "$OUT")"
-    if [ "${changed:-0}" = 0 ]; then echo "/etc: no change since the baseline ($(sed -n 's/^checked=//p' "$OUT"))"; exit 0; fi
-    echo "/etc: ${changed} changed since the baseline, ${watched} in places that matter (marked *)"
+    if [ "${changed:-0}" = 0 ]; then
+        ui_ok "no change since the baseline"
+        printf '\n'
+        ui_kv checked "$(sed -n 's/^checked=//p' "$OUT")"
+        return 0
+    fi
+    if [ "${watched:-0}" -gt 0 ]; then
+        ui_fail "${changed} changed since the baseline, ${watched} in places that matter"
+    else
+        ui_warn "${changed} changed since the baseline"
+    fi
+    printf '\n'
+    UI_LABEL_W=0
     sed '1,/^---$/d' "$OUT" | while IFS= read -r l; do
-        case "$l" in ?!*) printf ' * %s %s\n' "${l%%!*}" "${l#*! }" ;; *) printf '   %s\n' "$l" ;; esac
+        p="${l#* }"
+        case "$l" in
+            -!*) ui_warn "$p" "(removed, in a place that matters)" ;;
+            -*) ui_note "$p" "(removed)" ;;
+            ?!*) ui_warn "$p" "(in a place that matters)" ;;
+            *) ui_note "$p" ;;
+        esac
     done
-    echo "(~ changed or new, - removed. To accept the present state: run0 quarkos-etc-drift accept)"
+    UI_LABEL_W=13
+    printf '\n'
+    ui_kv checked "$(sed -n 's/^checked=//p' "$OUT")"
+    ui_next "quarkos check etc accept" "make this the new baseline"
 }
 
 accept() {
-    if [ "$(id -u)" != 0 ]; then exec run0 --background= /usr/bin/quarkos-etc-drift accept; fi
+    local n
+    ui_need_root etc accept
     mkdir -p "$STATE"
     snapshot > "$BASE.new" && mv "$BASE.new" "$BASE"
     scan
-    echo "The present state of /etc is the new baseline."
+    n="$(wc -l < "$BASE")"
+    ui_ok baseline "the present state of /etc is the new baseline ($n files differ from the image)"
+}
+
+help() {
+    ui_title "quarkos check etc" "what changed in /etc"
+    ui_usage "quarkos check etc [status|accept|scan]"
+    ui_section verbs
+    UI_ROW_W=8
+    ui_row status "the files that changed since the baseline (the default)"
+    ui_row accept "the present state becomes the new baseline"
+    ui_row scan "compare now; the daily timer does it too"
+    printf '\n'
+    ui_section examples
+    ui_example "quarkos check etc"
+    ui_example "quarkos check etc accept"
 }
 
 case "${1:-status}" in
     status) status ;;
     scan) scan ;;
     accept) accept ;;
-    -h | --help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' ;;
-    *) echo "usage: quarkos-etc-drift [status|accept|scan]" >&2; exit 2 ;;
+    -h | --help | help) help ;;
+    *) ui_error "quarkos check etc has no '$1'" "quarkos check etc --help"; exit 2 ;;
 esac

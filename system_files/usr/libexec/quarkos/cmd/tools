@@ -1,0 +1,356 @@
+#!/usr/bin/python3 -I
+"""quarkos tools: puts the provenance policy between your tool list and the lock file of mise
+(docs/src/content/docs/security/hardening.md, mise).
+
+  quarkos tools lock [--bump]   lock the global tool list (`mise lock --global`), then check what was
+                                locked against your policy; if something is weaker than the policy
+                                allows, the lock file is put back as it was and nothing new can be
+                                installed. --bump moves "latest" to the newest version allowed by
+                                the 7 day rule.
+  quarkos tools audit [DIR]     check the lock file of the global config (or of the project in DIR)
+                                against your policy; changes nothing. Exit status 1 when a tool is
+                                weaker than the policy allows (the image build relies on it).
+  quarkos tools policy          show the policy that is in force
+
+mise installs the global tools only from the lock file (locked = true in /etc/mise/config.toml), so
+a tool gets installed only after `quarkos tools lock` accepted it. Policy file:
+~/.config/mise/provenance.toml (yours, from /etc/skel). Levels, strongest first:
+  signed    a publisher signature or GitHub attestation that mise verified (cosign, minisign, slsa,
+            github-attestations, or a packslip manifest signed by the publisher)
+  checksum  a SHA-256 in the lock file (from the publisher's checksum file or computed when the lock
+            was made): the same bytes every time, but nothing proves who published them
+  none      no artifact hash: the integrity comes from the language ecosystem (npm, uv and Go
+            dependency graphs pinned with hashes next to the lock file)
+
+The look is /usr/share/quarkos/ui.py (QUARKOS_SHARE names another folder). Nothing here needs root.
+"""
+import json
+import os
+import re
+import shutil
+import tempfile
+import subprocess
+import sys
+import textwrap
+import tomllib
+
+sys.path.insert(0, os.environ.get("QUARKOS_SHARE", "/usr/share/quarkos"))
+import ui  # noqa: E402
+
+CFG = os.path.expanduser("~/.config/mise")
+LOCK = os.path.join(CFG, "mise.lock")
+# the dependency graphs (uv.lock, ...) that the lock file holds a digest of
+LOCKS = os.path.join(CFG, "locks")
+POLICY = os.path.join(CFG, "provenance.toml")
+RANK = {"signed": 3, "checksum": 2, "none": 1}
+SIGNED = {"cosign", "minisign", "slsa", "github-attestations", "github-attestation", "slsa-provenance"}
+
+
+def level(provenance):
+    p = (provenance or "none").strip().lower()
+    if p in SIGNED or p.startswith("slsa") or p.startswith("cosign") or p.startswith("packslip"):
+        return "signed"
+    if "checksum" in p:
+        return "checksum"
+    return "none"
+
+
+def die(message, fix="", detail=""):
+    """a failure: the message with its fix on stderr, then the text of the program that failed"""
+    ui.error(message, fix)
+    if detail:
+        sys.stderr.write(detail.rstrip() + "\n")
+    sys.exit(1)
+
+
+def short(path):
+    """the path with ~ for the home folder, as the user types it"""
+    home = os.path.expanduser("~")
+    return "~" + path[len(home):] if path.startswith(home + os.sep) else path
+
+
+def load_policy():
+    if not os.path.isfile(POLICY):
+        return {"default": "signed", "tools": {}, "source": None}
+    with open(POLICY, "rb") as f:
+        d = tomllib.load(f)
+    default = d.get("default", "signed")
+    if default not in RANK:
+        die("provenance.toml: default must be signed, checksum or none", "edit " + short(POLICY))
+    tools = {}
+    for name, v in (d.get("tools") or {}).items():
+        mn = v.get("min") if isinstance(v, dict) else v
+        if mn not in RANK:
+            die("provenance.toml: tool %s needs min = signed, checksum or none" % name, "edit " + short(POLICY))
+        tools[name] = {"min": mn, "why": v.get("why", "") if isinstance(v, dict) else ""}
+    return {"default": default, "tools": tools, "source": POLICY}
+
+
+def run(cmd, env=None):
+    return subprocess.run(cmd, capture_output=True, text=True, env=env)
+
+
+def entries(target):
+    cmd = ["mise", "lock", "--check", "--json"] + (["--global"] if target is None else ["-C", target])
+    r = run(cmd)
+    out = r.stdout
+    try:
+        data = json.loads(out[out.index("["):out.rindex("]") + 1])
+    except ValueError:
+        die("mise lock --check gave no JSON", "", r.stderr or out)
+    return data
+
+
+def signers(target):
+    """tool -> signer, from the lock file. A tool installed by the packslip backend (the publisher signs a manifest and mise verifies it) is recorded there as `signer`,
+    while `mise lock --check` still calls it "checksum only"."""
+    # the folder is the one the user names on the command line of their own program (quarkos tools
+    # audit DIR): reading its mise.lock is the purpose
+    path = LOCK if target is None else os.path.join(target, "mise.lock")
+    try:
+        with open(path, "rb") as f:  # nosemgrep: python-path-traversal
+            d = tomllib.load(f)
+    except (OSError, tomllib.TOMLDecodeError):
+        return {}
+    found = {}
+    for tool, v in (d.get("tools") or {}).items():
+        for e in (v if isinstance(v, list) else [v]):
+            for key, plat in e.items():
+                if key.startswith("platforms") and isinstance(plat, dict) and plat.get("signer"):
+                    found[tool] = plat["signer"]
+    return found
+
+
+def record(fn, name, detail, why=""):
+    """one result line: the name and its detail side by side when they fit in the width of the
+    terminal, else the name and then the detail, muted, on a line of its own. A reason goes under it."""
+    glyph = {ui.ok: "ok", ui.warn: "warn", ui.fail: "bad", ui.note: "note"}[fn]
+    indent = len(ui.GLYPHS[glyph]) + 1
+    if len(name) <= ui.LABEL_W and indent + ui.LABEL_W + 1 + len(detail) <= ui.cols():
+        fn(name, detail)
+    else:
+        fn(name)
+        for line in textwrap.wrap(detail, max(20, ui.cols() - indent)):
+            ui.muted(line, indent)
+    for line in textwrap.wrap(why, max(20, ui.cols() - indent - 2)):
+        ui.muted(line, indent + 2)
+
+
+def fit_labels(names):
+    """the label column as wide as the longest tool name, between the default and 16: a longer name
+    goes on a line of its own (see record). No names puts the default back."""
+    ui.LABEL_W = min(16, max([13] + [len(n) for n in names]))
+
+
+def title(verb):
+    ui.title("quarkos tools" + (" " + verb if verb else ""), "provenance policy")
+
+
+def audit(target=None, heading=True):
+    """check the lock file against the policy, print one line per tool, return how many are weaker
+    than the policy allows"""
+    pol = load_policy()
+    bad = 0
+    accepted_weak = 0
+    rows = []
+    signed_by = signers(target)
+    for e in entries(target):
+        problems = e.get("problems") or []
+        tool = e.get("tool")
+        if tool is None:
+            bad += 1
+            rows.append(("fail", "?", "; ".join(problems), ""))
+            continue
+        prov = e.get("provenance")
+        if level(prov) != "signed" and tool in signed_by:
+            prov = "packslip, signer " + signed_by[tool].replace("https://", "").split(":", 1)[-1].split("/.github")[0]
+        lv = level(prov)
+        rule = pol["tools"].get(tool, {"min": pol["default"], "why": ""})
+        accepted = RANK[lv] >= RANK[rule["min"]] and not problems
+        version = e.get("version") or ""
+        how = lv + (" (" + prov + ")" if prov and prov != lv and prov != "none" else "")
+        if not accepted:
+            bad += 1
+            rows.append(("fail", tool, ("%s  %s, needs %s" % (version, how, rule["min"])).strip(), "; ".join(problems) or rule["why"]))
+        elif RANK[lv] < RANK[pol["default"]]:
+            accepted_weak += 1
+            rows.append(("warn", tool, ("%s  %s, accepted by your policy" % (version, how)).strip(), rule["why"]))
+        else:
+            rows.append(("ok", tool, ("%s  %s" % (version, how)).strip(), ""))
+    if heading:
+        title("audit")
+    ui.kv("policy", (short(pol["source"]) if pol["source"] else "built-in") + ", default " + pol["default"])
+    print()
+    fit_labels([r[1] for r in rows])
+    if not rows:
+        ui.note("tools", "none are locked")
+    for kind, tool, detail, why in rows:
+        record(getattr(ui, kind), tool, detail, why)
+    fit_labels([])
+    print()
+    n = "%d tool" % len(rows) + ("" if len(rows) == 1 else "s")
+    if bad:
+        ui.fail("%d of %d are weaker than the policy allows" % (bad, len(rows)))
+    elif accepted_weak:
+        ui.warn("%s accepted, %d of them by an exception in your policy" % (n, accepted_weak))
+    elif rows:
+        ui.ok("%s accepted, all as strong as the policy asks" % n)
+    return bad
+
+
+def read_lock():
+    if not os.path.isfile(LOCK):
+        return None, {}
+    raw = open(LOCK, "rb").read()
+    d = tomllib.loads(raw.decode())
+    vers = {}
+    for t, v in (d.get("tools") or {}).items():
+        for e in (v if isinstance(v, list) else [v]):
+            vers[t] = e.get("version")
+    return raw, vers
+
+
+def snapshot_locks():
+    """A copy of the dependency graphs next to the lock file. `mise lock` rewrites them, and a lock file that is put back without them no longer matches their digests:
+    the next `mise install` then stops with "dependency sidecar digest mismatch"."""
+    if not os.path.isdir(LOCKS):
+        return None
+    tmp = tempfile.mkdtemp(prefix="quarkos-mise-locks-")
+    snap = os.path.join(tmp, "locks")
+    shutil.copytree(LOCKS, snap, symlinks=True)
+    return snap
+
+
+def mise_output(text):
+    """what mise printed, muted and wrapped, so that it reads as detail of the step"""
+    lines = text[-1500:].splitlines()
+    if text[-1500:] != text:
+        lines = lines[1:]  # the first line is cut in the middle
+    for raw in lines:
+        for line in textwrap.wrap(raw.strip(), max(20, ui.cols() - 2)):
+            ui.muted(line, 2)
+
+
+def lock(bump):
+    old_raw, old = read_lock()
+    snap = snapshot_locks()
+    env_unlocked = dict(os.environ, MISE_LOCKED="0")
+    cmd = ["mise", "lock", "--global"] + (["--bump"] if bump else [])
+    title("lock")
+    for _ in range(5):
+        ui.note("running", " ".join(cmd))
+        sys.stdout.flush()
+        # the lock command is what makes the lock file, so locked mode (installs only from the lock)
+        # must not apply to it: in locked mode a tool that is not in the lock yet does not even
+        # count as installed when mise looks for what the lock needs (uv for the ansible graph)
+        r = subprocess.run(cmd, text=True, capture_output=True, env=env_unlocked)
+        mise_output(r.stdout)
+        if r.returncode == 0:
+            break
+        m = re.search(r"run `mise install ([^`]+)`", r.stderr)
+        if not m:
+            restore(old_raw, snap)
+            die("mise lock failed, the lock file was left as it was", "", r.stderr[-1500:])
+        ui.note("installing", "%s, so that mise can lock the rest (unlocked, this once)" % m.group(1))
+        sys.stdout.flush()
+        ri = subprocess.run(["mise", "install"] + m.group(1).split(), env=env_unlocked)
+        if ri.returncode != 0:
+            restore(old_raw, snap)
+            die("could not install %s" % m.group(1))
+    else:
+        restore(old_raw, snap)
+        die("mise lock still asks for more tools after five tries")
+    print()
+    bad = audit(None, heading=False)
+    print()
+    if bad:
+        restore(old_raw, snap)
+        ui.fail("not accepted: the lock file is back as it was")
+        ui.muted("nothing new will be installed. To accept a tool, add it to", 2)
+        ui.muted("%s with the level you accept and the reason." % short(POLICY), 2)
+        ui.next("quarkos tools policy", "the policy that is in force")
+        ui.next("quarkos tools lock", "again, once the policy accepts the tool")
+        sys.exit(1)
+    if snap is not None:  # accepted: the old graphs are not needed any more
+        shutil.rmtree(os.path.dirname(snap), ignore_errors=True)
+    _, new = read_lock()
+    changed = [t for t in sorted(set(old) | set(new)) if old.get(t) != new.get(t)]
+    if not changed:
+        ui.ok("accepted", "the lock file did not change")
+        return
+    ui.ok("accepted", "%d change(s) in the lock file" % len(changed))
+    fit_labels(changed)
+    for t in changed:
+        record(ui.note, t, "%s -> %s" % (old.get(t) or "(new)", new.get(t) or "(removed)"))
+    fit_labels([])
+    ui.next("mise install", "install what is locked")
+
+
+def restore(raw, snap=None):
+    if raw is None:
+        if os.path.exists(LOCK):
+            os.remove(LOCK)
+    else:
+        with open(LOCK, "wb") as f:
+            f.write(raw)
+    if snap is not None:  # the graphs go back with the lock file, with their modes
+        shutil.rmtree(LOCKS, ignore_errors=True)
+        shutil.copytree(snap, LOCKS, symlinks=True)
+        shutil.rmtree(os.path.dirname(snap), ignore_errors=True)
+
+
+def help():
+    ui.title("quarkos tools", "provenance policy")
+    ui.usage("quarkos tools [lock [--bump]|audit [DIR]|policy]")
+    ui.section("verbs")
+    ui.row("lock [--bump]", "lock the global tool list, then check it against the policy", 15)
+    ui.row("audit [DIR]", "check a lock file against the policy (the default)", 15)
+    ui.row("policy", "show the policy that is in force", 15)
+    print()
+    ui.section("examples")
+    ui.example("quarkos tools")
+    ui.example("quarkos tools lock --bump")
+    ui.example("quarkos tools audit ~/work/project")
+
+
+def policy():
+    p = load_policy()
+    title("policy")
+    ui.kv("file", short(p["source"]) if p["source"] else "none, so every tool must be signed")
+    ui.kv("default", p["default"])
+    print()
+    if not p["tools"]:
+        ui.ok("exceptions", "none")
+        return
+    ui.section("exceptions")
+    names = sorted(p["tools"])
+    fit_labels(names)
+    for t in names:
+        v = p["tools"][t]
+        weaker = RANK[v["min"]] < RANK[p["default"]]
+        record(ui.warn if weaker else ui.ok, t, "needs " + v["min"], v["why"])
+    fit_labels([])
+
+
+def main(argv):
+    cmd = argv[1] if len(argv) > 1 else "audit"
+    args = argv[2:]
+    if cmd in ("-h", "--help", "help"):
+        help()
+        return
+    right_usage = (cmd == "lock" and set(args) <= {"--bump"}) or (cmd == "audit" and len(args) <= 1) or (cmd == "policy" and not args)
+    if not right_usage:
+        ui.error("cannot do '%s'" % " ".join(argv[1:]), "quarkos tools --help")
+        sys.exit(2)
+    if cmd != "policy" and shutil.which("mise") is None:
+        die("mise is not installed")
+    if cmd == "lock":
+        lock("--bump" in args)
+    elif cmd == "audit":
+        sys.exit(1 if audit(args[0] if args else None) else 0)
+    else:
+        policy()
+
+
+if __name__ == "__main__":
+    main(sys.argv)

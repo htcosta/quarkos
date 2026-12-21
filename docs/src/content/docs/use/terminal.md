@@ -28,7 +28,7 @@ The keys are Alacritty's own defaults ([Key bindings](/use/keys/#alacritty)).
 
 ## Colours
 
-The colours are not in that file. It imports `~/.config/quarkos/alacritty-theme.toml`, a link that `quarkos-theme` points at the `alacritty.toml` of the dark or the light folder of the theme in use (`/usr/share/quarkos/themes/NAME/MODE/`, [Look](/use/look/)). Alacritty watches the file, so **Super+Shift+t** changes the colours of every open window at once, with no restart, and so does `quarkos-theme set`. The files are generated from the theme, like the rest of the desktop ([Generators](/design/generators/)).
+The colours are not in that file. It imports `~/.config/quarkos/alacritty-theme.toml`, a link that `quarkos theme` points at the `alacritty.toml` of the dark or the light folder of the theme in use (`/usr/share/quarkos/themes/NAME/MODE/`, [Look](/use/look/)). Alacritty watches the file, so **Super+Shift+t** changes the colours of every open window at once, with no restart, and so does `quarkos theme set`. The files are generated from the theme, like the rest of the desktop ([Generators](/design/generators/)).
 
 **What is already on the screen changes too.** The prompt and `ls` do not print hex colours: they use the terminal's 16 colours and three more slots of the 256-colour table (16 the accent, 17 the second accent, 18 the strong line), which the `alacritty.toml` of the theme sets. Alacritty paints a colour that is a number again when the palette changes, so the text printed before **Super+Shift+t** takes the new colours as well. A program that prints a 24-bit colour (`38;2;R;G;B`) keeps it until the line scrolls away: that is how the terminal works, so the tools of quarkos avoid it.
 

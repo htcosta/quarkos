@@ -19,7 +19,7 @@ The package list is short on purpose: anything not named here is not in the imag
 | Hardware | PipeWire and WirePlumber, bluez, bolt, fwupd, brightnessctl; [`quarkos-control`](/use/control/) drives them |
 | Security | USBGuard, SELinux (enforcing), YubiKey tools (`pcscd`, `ykman`), grype and betterleaks scans, restic and age |
 | Containers and VMs | podman; QEMU/KVM without libvirt (`qemu-system-x86_64 -enable-kvm`, `swtpm` for a guest TPM, `virtiofsd`, UEFI firmware for guests) |
-| VPN clients, password manager command lines | not in the image, [recipes](/use/recipes/) that you choose: NetBird, Twingate and Tailscale (a bar entry each), and the 1Password CLI (`op`), the Bitwarden CLI (`bw`) and the Proton Pass CLI (`pass-cli`). `quarkos-recipes install NAME` |
+| VPN clients, password manager command lines | not in the image, [recipes](/use/recipes/) that you choose: NetBird, Twingate and Tailscale (a bar entry each), and the 1Password CLI (`op`), the Bitwarden CLI (`bw`) and the Proton Pass CLI (`pass-cli`). `quarkos recipes install NAME` |
 | Tools per user | mise: the tool list is yours, see [mise tools and provenance](/security/developer-tools/) |
 | Fonts | Inter, JetBrainsMono Nerd Font Mono, Liberation |
 

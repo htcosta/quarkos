@@ -1,4 +1,4 @@
-# Units the image masks at build time (build.sh) and quarkos-audit checks. One per line.
+# Units the image masks at build time (build.sh) and quarkos check audit checks. One per line.
 # docs/src/content/docs/security/hardening.md G1 G2 G3.
 # G1 systemd-homed: a user database and daemon nobody uses here
 systemd-homed.service

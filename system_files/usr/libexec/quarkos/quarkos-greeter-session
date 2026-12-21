@@ -10,7 +10,7 @@ if [ -r /etc/quarkos/keyboard.conf ]; then
     set +a
 fi
 # the theme of the machine and the look chosen for the login screen (dark by default): the style
-# sheet and the wordmark picture of that mode, from the theme's folder (see quarkos-theme). Without
+# sheet and the wordmark picture of that mode, from the theme's folder (see quarkos theme). Without
 # them the greeter uses its own defaults.
 . /usr/share/quarkos/theme-lib.sh
 if dir=$(theme_dir "$(theme_name)") || dir=$(theme_dir iris); then

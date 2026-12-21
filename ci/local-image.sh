@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build the image from a clean checkout of your tracked files, as the pipeline does, then scan it:
-# the build's own audit (quarkos-audit --static runs at the end of the build and fails it), syft,
-# grype (with ci/policy/grype.yaml: a critical vulnerability that has a fix fails) and grant,
+# the build's own audit (quarkos check audit --static runs at the end of the build and fails it),
+# syft, grype (with ci/policy/grype.yaml: a critical vulnerability that has a fix fails) and grant,
 # through `ci/run.sh scan`.
 #
 #   mise run verify:image

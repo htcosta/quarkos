@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// EtcDriftFile is the summary that quarkos-etc-drift writes (a root timer, world readable):
+// EtcDriftFile is the summary that quarkos check etc writes (a root timer, world readable):
 //
 //	checked=<UTC time>  changed=<n>  watched=<n>  ---
 //
@@ -80,7 +80,8 @@ func ParseEtcDrift(text string) EtcDrift {
 }
 
 // EtcDriftAcceptCommand is the command that takes the present state of /etc as the new baseline; it
-// asks for the administrator password (run0), so it is run with the interface suspended.
+// asks for the administrator password itself, so it is run with the interface suspended (it
+// has the terminal).
 func EtcDriftAcceptCommand() *exec.Cmd {
-	return exec.Command("run0", "--background=", "/usr/bin/quarkos-etc-drift", "accept")
+	return exec.Command("/usr/bin/quarkos", "check", "etc", "accept")
 }

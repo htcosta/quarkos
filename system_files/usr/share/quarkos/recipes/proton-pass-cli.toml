@@ -1,4 +1,4 @@
-# Proton Pass CLI (`pass-cli`, https://proton.me/support/pass-cli), installed by quarkos-recipes,
+# Proton Pass CLI (`pass-cli`, https://proton.me/support/pass-cli), installed by quarkos recipes,
 # not part of the image.
 #
 # Where it comes from: Proton's own download site. Proton publishes a manifest
@@ -12,7 +12,7 @@
 # newest release has a hash in the manifest, so only the newest release can be installed.
 name = "proton-pass-cli"
 title = "Proton Pass CLI"
-after_install = "run: pass-cli login"
+after_install = "pass-cli login"
 purge = []
 
 [source]
@@ -30,7 +30,7 @@ asset_hash = "passCliVersions.urls.linux.x86_64.hash"
 pass-cli = "bin/pass-cli"
 
 # the official extension, installed in Brave only if you say so (a Brave policy, see
-# quarkos-recipes)
+# quarkos recipes)
 [extension]
 name = "Proton Pass"
 id = "ghmbeldphafepmbegfdlkpapadhbakde"

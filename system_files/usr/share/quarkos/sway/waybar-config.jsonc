@@ -4,7 +4,7 @@
 // Nerd Font in the font stack draws it).
 // A workspace is its number, or "3: mail" once quarkos-workspace-rename named it: {value} is the whole
 // name ({name} would drop the number).
-// Right side: one VPN button when a VPN client is installed with quarkos-recipes: a shield and how many
+// Right side: one VPN button when a VPN client is installed with quarkos recipes: a shield and how many
 // of the clients are connected, in the colour of the state (its tooltip names each client); a click
 // opens the VPN section of quarkos-control. Volume, network and Bluetooth
 // widgets are left out on purpose: the control center has them, and the volume and brightness keys
@@ -49,7 +49,7 @@
         "on-click": "alacritty --class quarkos-control -e quarkos-control"
     },
     "custom/vpn": {
-        "exec": "/usr/bin/quarkos-recipes status --bar",
+        "exec": "/usr/bin/quarkos recipes status --bar",
         "return-type": "json",
         "interval": 15,
         "hide-empty-text": true,

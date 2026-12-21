@@ -37,11 +37,11 @@ func resolvedServers(d answers.DNS) string {
 	return "# written by the quarkos installer; the image's own servers are in /usr/lib/systemd/resolved.conf.d/20-quarkos-dot.conf\n[Resolve]\nDNS=\nDNS=" + strings.Join(l, " ") + "\n"
 }
 
-// resolvedMode is the same file quarkos-dns writes for "opportunistic"; strict is the image's
-// default and needs no file.
+// resolvedMode is the same file quarkos system dns writes for "opportunistic"; strict is the
+// image's default and needs no file.
 func resolvedMode(d answers.DNS) string {
 	if d.Mode == "opportunistic" {
-		return "# written by quarkos-dns\n[Resolve]\nDNSOverTLS=opportunistic\n"
+		return "# written by quarkos system dns\n[Resolve]\nDNSOverTLS=opportunistic\n"
 	}
 	return ""
 }

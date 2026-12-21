@@ -374,7 +374,7 @@ func (p *dnsPage) update(m *model, msg tea.Msg) (bool, bool, tea.Cmd) {
 func (p *dnsPage) view(m *model, w int) string {
 	switch p.stage {
 	case 0:
-		lead := leadText(w, "Every name lookup goes to these servers over an encrypted connection (DNS over TLS), never to the network's own server.", "You can change this later with quarkos-dns.")
+		lead := leadText(w, "Every name lookup goes to these servers over an encrypted connection (DNS over TLS), never to the network's own server.", "You can change this later with quarkos system dns.")
 		return compose(lead, panel("DNS servers", "", p.preset.view(w-6), w, kFocus))
 	case 1:
 		return panel("Your DNS servers", "", p.custom.view(), w, kFocus)
@@ -577,7 +577,7 @@ func (p *softwarePage) view(m *model, w int) string {
 	}
 	lead := leadText(w,
 		"All of this is optional and is not part of the system image. It is downloaded from the vendors and checked at the end of the installation, so it needs a network connection.",
-		"Tick nothing to skip. Anything left out can be installed later with: run0 quarkos-recipes install NAME")
+		"Tick nothing to skip. Anything left out can be installed later with: quarkos recipes install NAME")
 	return compose(lead, panel("Software", "", p.pick.view(w-6), w, kFocus))
 }
 
@@ -842,7 +842,7 @@ func softwareNote(r engine.Result) string {
 		}
 		titles = append(titles, n)
 	}
-	return strings.Join(titles, ", ") + " could not be installed (no network?). Install each one later: run0 quarkos-recipes install NAME, where NAME is " + strings.Join(r.SoftwareFailed, ", ") + "."
+	return strings.Join(titles, ", ") + " could not be installed (no network?). Install each one later: quarkos recipes install NAME, where NAME is " + strings.Join(r.SoftwareFailed, ", ") + "."
 }
 
 // installedSoftware is the titles of the chosen software that did get installed.

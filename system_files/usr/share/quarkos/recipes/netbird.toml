@@ -1,10 +1,10 @@
-# NetBird client (https://netbird.io), installed by quarkos-recipes, not part of the image.
+# NetBird client (https://netbird.io), installed by quarkos recipes, not part of the image.
 # To add another provider, copy this file to /etc/quarkos/recipes.d/<name>.toml and change it: same
 # name = yours replaces the image's.
 name = "netbird"
 title = "NetBird"
 short = "NB"
-after_install = "run: run0 netbird up   (it prints the login link)"
+after_install = "quarkos recipes login netbird   (opens the login link)"
 purge = ["/var/lib/netbird", "/etc/netbird", "/var/log/netbird", "/etc/sysconfig/netbird"]
 
 [source]
@@ -35,7 +35,7 @@ driver = "netbird"                                # how the bar asks whether it 
 name = "netbird.service"
 text = '''
 [Unit]
-Description=NetBird mesh network client (installed by quarkos-recipes)
+Description=NetBird mesh network client (installed by quarkos recipes)
 ConditionFileIsExecutable={current}/bin/netbird
 After=network.target
 StartLimitIntervalSec=5

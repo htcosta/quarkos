@@ -34,7 +34,7 @@ The checks a description file can name, strongest first: `sigstore` (the release
 1. The `tools` stage runs `build_files/fetch-tools.py`. It takes the newest release of each project (GitHub's "latest", never a pre-release), downloads the file, verifies it, and lays the files out in their place in `tools-out/`. A failed check stops the stage and so the build. Nothing unverified is used.
 2. The `Containerfile` mounts `tools-out/`, and `build.sh` copies it into `/usr`, then checks that every program starts and that Helix finds its runtime folder.
 3. `/usr/share/quarkos/tools.lock.json` in the image records, for every tool, the version, the URL, the SHA-256 and how it was checked. It lists the five tools from their developers. The same file is an artifact of the pipeline run.
-4. `quarkos-audit` checks that all programs are there, that the eight Fedora packages and the two vendor packages are installed, that the five others are not packages (two copies would hide which one runs), and that the lock file lists the five.
+4. `quarkos check audit` checks that all programs are there, that the eight Fedora packages and the two vendor packages are installed, that the five others are not packages (two copies would hide which one runs), and that the lock file lists the five.
 
 Because the newest release is taken at build time, the tools move with the image. Nothing is edited by hand to update a tool, and a build made on a later day can carry newer tools.
 
@@ -45,13 +45,13 @@ Because the newest release is taken at build time, the tools move with the image
 | programs | `/usr/bin` |
 | zsh completions | `/usr/share/zsh/site-functions/_<name>` |
 | licences | `/usr/share/licenses/<name>/` |
-| btop and Helix themes | not in the package folders: each theme has its own (`/usr/share/quarkos/themes/NAME/MODE/btop.theme` and `helix.toml`), and `quarkos-theme` links them into `~/.config/btop/themes` and `~/.config/helix/themes` as the theme named `quarkos` |
+| btop and Helix themes | not in the package folders: each theme has its own (`/usr/share/quarkos/themes/NAME/MODE/btop.theme` and `helix.toml`), and `quarkos theme` links them into `~/.config/btop/themes` and `~/.config/helix/themes` as the theme named `quarkos` |
 
 The five tools have no man pages: the image carries none. Only `age`, `age-keygen` and `age-inspect` are installed from age, not its plugins.
 
 ## Vendor repositories
 
-The repository files are in `system_files/etc/yum.repos.d`. The image has two, both signed. The vendors of the VPN clients and of the password manager command lines are not here: that software is installed on the machine by `quarkos-recipes`, see [Recipes](/use/recipes/).
+The repository files are in `system_files/etc/yum.repos.d`. The image has two, both signed. The vendors of the VPN clients and of the password manager command lines are not here: that software is installed on the machine by `quarkos recipes`, see [Recipes](/use/recipes/).
 
 | Package | Repository | Checked against |
 |---|---|---|

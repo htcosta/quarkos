@@ -90,9 +90,9 @@ func TestRecipesAreInstalledInTheChroot(t *testing.T) {
 	// after the account, before the end; the recipes come in the order of the table
 	user := indexOf(r, 0, "usermod --root")
 	curl := indexOf(r, user, "curl -fsS --max-time 10 -o /dev/null https://")
-	op := indexOf(r, curl, "chroot "+deploy+" /usr/bin/quarkos-recipes install 1password-cli --extension")
-	bw := indexOf(r, op, "chroot "+deploy+" /usr/bin/quarkos-recipes install bitwarden-cli")
-	nb := indexOf(r, bw, "chroot "+deploy+" /usr/bin/quarkos-recipes install netbird")
+	op := indexOf(r, curl, "chroot "+deploy+" /usr/bin/quarkos recipes install 1password-cli --extension")
+	bw := indexOf(r, op, "chroot "+deploy+" /usr/bin/quarkos recipes install bitwarden-cli")
+	nb := indexOf(r, bw, "chroot "+deploy+" /usr/bin/quarkos recipes install netbird")
 	if user < 0 || curl < 0 || op < 0 || bw < 0 || nb < 0 {
 		t.Fatalf("the commands are missing or out of order (%d %d %d %d %d):\n%s", user, curl, op, bw, nb, strings.Join(r.Lines(), "\n"))
 	}
@@ -174,7 +174,7 @@ func TestNoNetworkDoesNotFailTheInstall(t *testing.T) {
 		t.Errorf("failed: %s", got)
 	}
 	msgs := res.SoftwareMessages()
-	if len(msgs) != 2 || msgs[0] != "Proton Pass CLI could not be installed (no network?). Install it later: run0 quarkos-recipes install proton-pass-cli" ||
+	if len(msgs) != 2 || msgs[0] != "Proton Pass CLI could not be installed (no network?). Install it later: quarkos recipes install proton-pass-cli" ||
 		!strings.HasPrefix(msgs[1], "Tailscale could not be installed (no network?)") {
 		t.Errorf("messages: %q", msgs)
 	}
@@ -185,7 +185,7 @@ func TestOneFailingRecipeDoesNotStopTheOthers(t *testing.T) {
 	r, res, err, deploy, _ := softwareInstall(t, sw, func(r *sys.Recorder, _ string) {
 		r.FailFn = func(c sys.Cmd) error {
 			if c.Name == "chroot" && c.Args[len(c.Args)-1] == "netbird" {
-				return errors.New("quarkos-recipes: netbird: download failed")
+				return errors.New("quarkos recipes: netbird: download failed")
 			}
 			return nil
 		}
@@ -239,8 +239,8 @@ func TestSoftwareStepInADryRun(t *testing.T) {
 	e.st.varDir = e.st.deploy + "-var"
 	e.recipes(context.Background())
 	all := strings.Join(out, "\n")
-	for _, w := range []string{"would run: curl -fsS --max-time 10", "would run: mount --rbind /proc", "would run: chroot " + e.st.deploy + " /usr/bin/quarkos-recipes install 1password-cli --extension",
-		"would run: chroot " + e.st.deploy + " /usr/bin/quarkos-recipes install twingate", "would run: umount -R " + e.st.deploy + "/proc"} {
+	for _, w := range []string{"would run: curl -fsS --max-time 10", "would run: mount --rbind /proc", "would run: chroot " + e.st.deploy + " /usr/bin/quarkos recipes install 1password-cli --extension",
+		"would run: chroot " + e.st.deploy + " /usr/bin/quarkos recipes install twingate", "would run: umount -R " + e.st.deploy + "/proc"} {
 		if !strings.Contains(all, w) {
 			t.Errorf("a dry run should say %q:\n%s", w, all)
 		}

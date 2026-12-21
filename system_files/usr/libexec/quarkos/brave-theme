@@ -1,6 +1,6 @@
 #!/bin/sh
 # brave-theme dark|light: makes Brave use the quarkos dark or light theme. Runs as root
-# (quarkos-theme starts it with run0, which asks for the administrator password): the managed
+# (quarkos theme starts it with run0, which asks for the administrator password): the managed
 # policy folder is root-owned on purpose, because a policy overrides the user and anything running
 # as the user would otherwise be able to force-install extensions into Brave.
 #
