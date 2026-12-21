@@ -72,8 +72,8 @@ find /ctx/system_files -type f ! -perm -u+x -printf '%P\0' | xargs -0 -r -I{} ch
 # Empty directories are not kept by git, so a clean checkout (the GitHub build) does not have them:
 # the folders a new account starts with, and the ones Brave is confined to (quarkos-brave.cil,
 # quarkos.fc), are made here.
-mkdir -p /etc/skel/data /etc/skel/downloads/screenshots /etc/skel/.cache/BraveSoftware /etc/skel/.config/BraveSoftware /etc/skel/.local/share/pki
-chmod 0755 /etc/skel/data /etc/skel/downloads /etc/skel/downloads/screenshots /etc/skel/.cache/BraveSoftware /etc/skel/.config/BraveSoftware /etc/skel/.local/share/pki
+mkdir -p /etc/skel/data /etc/skel/inbox/screenshots /etc/skel/.cache/BraveSoftware /etc/skel/.config/BraveSoftware /etc/skel/.local/share/pki
+chmod 0755 /etc/skel/data /etc/skel/inbox /etc/skel/inbox/screenshots /etc/skel/.cache/BraveSoftware /etc/skel/.config/BraveSoftware /etc/skel/.local/share/pki
 
 # Sway desktop: compositor, bar, launcher, notifications, lock and idle, screenshots, clipboard, and
 # the login screen (greetd runs quarkos-greeter, a small GTK program, inside cage). Nothing else: no
@@ -303,13 +303,13 @@ dnf5 install -y --setopt=install_weak_deps=False usbguard usbguard-selinux
 # (the Brave domain and the labels of its folders, source in /usr/share/quarkos/selinux, compiled
 # here with selinux-policy-devel) and four CIL modules (no AF_ALG/CAN/XDP/MCTP sockets; no user
 # namespaces for the user's own programs and unconfined services; what the Brave domain may not
-# touch in the home folder; nothing executed from ~/downloads).
+# touch in the home folder; nothing executed from ~/inbox).
 # The development packages are removed again.
 rpm -qa --qf '%{NAME}\n' | sort > /tmp/selinux-before.txt
 dnf5 install -y --setopt=install_weak_deps=False selinux-policy-devel make
 mkdir -p /tmp/quarkos-policy && cp /usr/share/quarkos/selinux/* /tmp/quarkos-policy/
 make -C /tmp/quarkos-policy -f /usr/share/selinux/devel/Makefile quarkos.pp
-semodule -i /tmp/quarkos-policy/quarkos.pp /tmp/quarkos-policy/quarkos-sockets.cil /tmp/quarkos-policy/quarkos-userns.cil /tmp/quarkos-policy/quarkos-brave.cil /tmp/quarkos-policy/quarkos-downloads.cil
+semodule -i /tmp/quarkos-policy/quarkos.pp /tmp/quarkos-policy/quarkos-sockets.cil /tmp/quarkos-policy/quarkos-userns.cil /tmp/quarkos-policy/quarkos-brave.cil /tmp/quarkos-policy/quarkos-inbox.cil
 [ "$(semodule -l | grep -c '^quarkos')" = 5 ]
 rm -rf /tmp/quarkos-policy
 rpm -qa --qf '%{NAME}\n' | sort > /tmp/selinux-after.txt
@@ -683,7 +683,7 @@ systemctl enable polkit-agent-helper.socket
 rm -f /usr/share/dbus-1/system-services/org.freedesktop.home1.service
 # - I4: USBGuard rule files are root-only, like the daemon's own rules.conf
 chmod 0600 /etc/usbguard/rules.d/*.conf
-# - the home folder has "downloads" and "data" only: nothing creates the XDG folders
+# - the home folder has "inbox" and "data" only: nothing creates the XDG folders
 #   (system_files/etc/xdg/user-dirs.conf, the user service is masked in etc/systemd/user,
 #   the autostart entry of the package is removed, quarkos-sway-session does not call
 #   xdg-user-dirs-update)

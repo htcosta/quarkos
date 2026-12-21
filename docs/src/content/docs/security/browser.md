@@ -8,7 +8,7 @@ Brave reads managed policies from `/etc/brave/policies/managed/*.json`. The fold
 | File | What it holds |
 |---|---|
 | `10-quarkos-theme.json` | the force-installed theme extension, dark or light (swapped by `quarkos-theme-switch`) |
-| `20-quarkos-defaults.json` | no "make Brave the default browser" prompt (it would run `xdg-settings`, which the confined browser may not do) |
+| `20-quarkos-defaults.json` | no "make Brave the default browser" prompt (it would run `xdg-settings`, which the confined browser may not do); every download goes to `~/inbox`, without a "where to save" question (`DownloadDirectory`, `PromptForDownloadLocation`) |
 | `30-quarkos-privacy.json` | the privacy and safety policies below |
 | `40-quarkos-extensions.json` | the 1Password extension (`aeblfdkhhhdcdjpifhhbdiojplfjncoa`), force-installed from the Chrome Web Store |
 

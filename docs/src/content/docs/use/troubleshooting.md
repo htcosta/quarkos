@@ -39,7 +39,7 @@ then reconnect. A VPN that claims `~.` takes over **all** lookups and bypasses D
 
 ## Brave cannot upload or save a file
 
-Brave is confined and may only use `~/downloads` and its own profile. Copy or move the file into `~/downloads`, or save into it. See [SELinux](/security/selinux/). To confirm it is the policy and not something else:
+Brave is confined and may only use `~/inbox` and its own profile. Copy or move the file into `~/inbox`, or save into it. See [SELinux](/security/selinux/). To confirm it is the policy and not something else:
 
 ```bash
 journalctl -b | grep "avc:  denied" | grep brave_t

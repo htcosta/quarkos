@@ -143,7 +143,7 @@ workspace 9 output eDP-1 LVDS-1 DP-1 DP-2 DP-3 HDMI-A-1 HDMI-A-2 HDMI-A-3 VGA-1
 bindsym $mod+Shift+c reload
 bindsym $mod+Shift+l exec kitty --class quarkos-session -o background_opacity=1 -o tab_bar_style=hidden quarkos-control session
 
-### Screenshots (saved to ~/downloads/screenshots and copied to the clipboard)
+### Screenshots (saved to ~/inbox/screenshots and copied to the clipboard)
 bindsym Print exec quarkos-screenshot area
 bindsym Shift+Print exec quarkos-screenshot screen
 bindsym $mod+Print exec quarkos-screenshot window

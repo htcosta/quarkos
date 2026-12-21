@@ -45,7 +45,7 @@ description: "The sway and kitty key bindings of quarkos, grouped by what they d
 
 ## Screenshots and media keys
 
-Screenshots go to `~/downloads/screenshots` and onto the clipboard, with a notification.
+Screenshots go to `~/inbox/screenshots` and onto the clipboard, with a notification.
 
 | Keys | Action |
 |---|---|

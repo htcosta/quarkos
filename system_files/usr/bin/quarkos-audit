@@ -168,11 +168,11 @@ section "Home folder layout and Brave confinement (F4)"
 grep -q '^enabled=False' "$ROOT/etc/xdg/user-dirs.conf" 2>/dev/null && ok "xdg-user-dirs is disabled" || fail "/etc/xdg/user-dirs.conf does not say enabled=False"
 [ "$(readlink "$ROOT/etc/systemd/user/xdg-user-dirs.service" 2>/dev/null)" = /dev/null ] && ok "the xdg-user-dirs user service is masked" || fail "xdg-user-dirs.service is not masked"
 [ ! -e "$ROOT/etc/xdg/autostart/xdg-user-dirs.desktop" ] && ok "no xdg-user-dirs autostart entry" || fail "/etc/xdg/autostart/xdg-user-dirs.desktop exists"
-[ -d "$ROOT/etc/skel/downloads/screenshots" ] && [ -d "$ROOT/etc/skel/data" ] && ok "a new home folder gets downloads/screenshots and data" || fail "/etc/skel lacks downloads/screenshots or data"
-extra=$(ls -A "$ROOT/etc/skel" 2>/dev/null | grep -v -E '^(\.[A-Za-z_.-]+|downloads|data)$' | tr '\n' ' ')
-[ -z "$extra" ] && ok "/etc/skel holds nothing but dot files, downloads and data" || fail "/etc/skel holds other folders or files: $extra"
-grep -q '^XDG_DOWNLOAD_DIR="\$HOME/downloads"' "$ROOT/etc/skel/.config/user-dirs.dirs" 2>/dev/null && ok "user-dirs.dirs: downloads" || fail "skel user-dirs.dirs has no downloads"
-grep -q 'downloads/screenshots' "$ROOT/usr/bin/quarkos-screenshot" 2>/dev/null && ok "screenshots go to downloads/screenshots" || fail "quarkos-screenshot does not use downloads/screenshots"
+[ -d "$ROOT/etc/skel/inbox/screenshots" ] && [ -d "$ROOT/etc/skel/data" ] && ok "a new home folder gets inbox/screenshots and data" || fail "/etc/skel lacks inbox/screenshots or data"
+extra=$(ls -A "$ROOT/etc/skel" 2>/dev/null | grep -v -E '^(\.[A-Za-z_.-]+|inbox|data)$' | tr '\n' ' ')
+[ -z "$extra" ] && ok "/etc/skel holds nothing but dot files, inbox and data" || fail "/etc/skel holds other folders or files: $extra"
+grep -q '^XDG_DOWNLOAD_DIR="\$HOME/inbox"' "$ROOT/etc/skel/.config/user-dirs.dirs" 2>/dev/null && ok "user-dirs.dirs: downloads" || fail "skel user-dirs.dirs has no downloads"
+grep -q 'inbox/screenshots' "$ROOT/usr/bin/quarkos-screenshot" 2>/dev/null && ok "screenshots go to inbox/screenshots" || fail "quarkos-screenshot does not use inbox/screenshots"
 for d in .config/BraveSoftware .cache/BraveSoftware .local/share/pki; do
   [ -d "$ROOT/etc/skel/$d" ] && ok "/etc/skel/$d (labelled for Brave when the account is made)" || fail "missing /etc/skel/$d"
 done
@@ -489,6 +489,7 @@ bashdots=""; for f in .bashrc .bash_profile .bash_logout .bashrc.d; do [ -e "$RO
 [ -z "$bashdots" ] && ok "a new account gets no bash dot files" || fail "/etc/skel still has:$bashdots"
 [ -r "$ROOT/etc/profile.d/quarkos-mise.sh" ] && ok "interactive bash activates mise from /etc/profile.d" || fail "/etc/profile.d/quarkos-mise.sh is missing"
 [ ! -e "$ROOT/etc/skel/.config/k9s" ] && ! grep -q -E '^(k9s|popeye) ' "$ROOT/etc/skel/.config/mise/config.toml" 2>/dev/null && ok "no k9s or popeye in the starting tools" || fail "k9s or popeye is still in /etc/skel"
+grep -q '"DownloadDirectory": "${user_home}/inbox"' "$ROOT/etc/brave/policies/managed/20-quarkos-defaults.json" 2>/dev/null && ok "Brave saves every download to ~/inbox" || fail "Brave's DownloadDirectory policy is not ~/inbox"
 grep -q '"DefaultBrowserSettingEnabled": false' "$ROOT/etc/brave/policies/managed/20-quarkos-defaults.json" 2>/dev/null && [ -r "$ROOT/etc/xdg/mimeapps.list" ] && ok "Brave does not try to become the default browser (that write is refused by SELinux)" || fail "Brave's default-browser check is not switched off"
 # the 1Password extension: its id is the one that 1Password's own download page links, installed
 # from the Chrome Web Store by policy
@@ -646,13 +647,13 @@ else
 fi
 
 section "SELinux (F2 F3 F4 F5)"
-for f in quarkos.te quarkos.fc quarkos-sockets.cil quarkos-userns.cil quarkos-brave.cil quarkos-downloads.cil; do
+for f in quarkos.te quarkos.fc quarkos-sockets.cil quarkos-userns.cil quarkos-brave.cil quarkos-inbox.cil; do
   [ -f "$ROOT/usr/share/quarkos/selinux/$f" ] && ok "policy source $f" || fail "missing /usr/share/quarkos/selinux/$f"
 done
 if [ ! -x "$ROOT/etc/selinux/targeted/active/modules" ] && [ "$(id -u)" != 0 ]; then
   skip "installed policy modules: the folder is readable by root only (run: run0 quarkos-audit)"
 else
-  for m in quarkos quarkos-sockets quarkos-userns quarkos-brave quarkos-downloads; do
+  for m in quarkos quarkos-sockets quarkos-userns quarkos-brave quarkos-inbox; do
     [ -d "$ROOT/etc/selinux/targeted/active/modules/400/$m" ] && ok "policy module $m is installed" || fail "policy module $m is not installed"
   done
 fi
@@ -672,11 +673,11 @@ if [ "$STATIC" != 1 ] && [ "$(getenforce 2>/dev/null)" = Enforcing ]; then
 try: socket.socket(socket.AF_ALG, socket.SOCK_SEQPACKET, 0); sys.exit(1)
 except OSError: sys.exit(0)' && ok "AF_ALG sockets are refused" || fail "an AF_ALG socket can be opened"
   fi
-  # a program copied into ~/downloads (the folder gives the copy its label) must not run from there
-  if [ "$(id -u)" != 0 ] && [ -d "$HOME/downloads" ] && grep -q 'unconfined_t' /proc/self/attr/current 2>/dev/null; then
-    probe=$(mktemp "$HOME/downloads/.quarkos-audit.XXXXXX" 2>/dev/null) && cp /usr/bin/true "$probe" && chmod +x "$probe"
+  # a program copied into ~/inbox (the folder gives the copy its label) must not run from there
+  if [ "$(id -u)" != 0 ] && [ -d "$HOME/inbox" ] && grep -q 'unconfined_t' /proc/self/attr/current 2>/dev/null; then
+    probe=$(mktemp "$HOME/inbox/.quarkos-audit.XXXXXX" 2>/dev/null) && cp /usr/bin/true "$probe" && chmod +x "$probe"
     if [ -n "${probe:-}" ] && [ -f "$probe" ]; then
-      "$probe" 2>/dev/null && fail "a program in ~/downloads can be executed" || ok "nothing is executed from ~/downloads"
+      "$probe" 2>/dev/null && fail "a program in ~/inbox can be executed" || ok "nothing is executed from ~/inbox"
       rm -f "$probe"
     fi
   fi

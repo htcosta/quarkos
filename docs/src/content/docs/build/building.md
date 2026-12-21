@@ -26,7 +26,7 @@ In this order:
 2. **Copy `system_files/` onto `/`.** File modes are normalised, and the empty folders that git does not keep (the starting folders of a new account, the folders Brave is confined to) are made.
 3. **Install the Fedora packages.** The sway desktop, the network and radio stack, camera and diagnostic tools, graphics and power management, QEMU/KVM, the shell, the ten command-line tools listed in [Command-line tools](/build/tools/), and the YubiKey tools. Weak dependencies are off, so everything the session needs is listed.
 4. **Install the vendor packages.** Brave and mise from their repositories. NetBird, the 1Password CLI and Twingate from theirs, without their install scripts. USBGuard from Fedora.
-5. **Build the SELinux policy.** Compiles the quarkos module with `selinux-policy-devel`, loads it with the four CIL modules (sockets, user namespaces, Brave, downloads), checks that five `quarkos` modules are loaded, and removes the compiler packages again.
+5. **Build the SELinux policy.** Compiles the quarkos module with `selinux-policy-devel`, loads it with the four CIL modules (sockets, user namespaces, Brave, inbox), checks that five `quarkos` modules are loaded, and removes the compiler packages again.
 6. **Lay in the tool tree.** Copies `tools-out/` into `/usr`, then starts every installed tool and checks that Helix finds its runtime folder. A tool that does not run fails the build.
 7. **Add the terminal font.** JetBrainsMono Nerd Font Mono, a pinned release checked against a SHA-256 in the script.
 8. **Build `quarkos-control`.** With a Go toolchain that is installed and removed again in the same step, modules pinned by `control/go.sum`, its unit tests run before the toolchain goes. The build retries a flaky module proxy.

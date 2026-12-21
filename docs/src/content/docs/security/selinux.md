@@ -1,17 +1,17 @@
 ---
 title: "SELinux"
-description: "SELinux is enforcing, with five policy modules of the image, Brave in a confined domain, no program run from the downloads folder and the Wi-Fi daemon in its own domain."
+description: "SELinux is enforcing, with five policy modules of the image, Brave in a confined domain, no program run from the inbox folder and the Wi-Fi daemon in its own domain."
 ---
 
 SELinux runs in enforcing mode with Fedora's targeted policy. The image adds five modules, compiled at build time from `/usr/share/quarkos/selinux/` (the sources stay in the image) and loaded with `semodule`. The compiler packages (`selinux-policy-devel` and `make`) are removed again in the same build step. The boolean `deny_ptrace` is on: nobody can ptrace another process, not even root (item F1).
 
 | Module | What it does |
 |---|---|
-| `quarkos` | The compiled `quarkos.te` and `quarkos.fc`. It holds the domain `brave_t` for the Brave binary (`brave_exec_t`) and the types for its profile (`brave_home_t`) and for `~/downloads` (`quarkos_downloads_t`); the domain `iwd_t` for the Wi-Fi daemon; and a few small rules described below. |
+| `quarkos` | The compiled `quarkos.te` and `quarkos.fc`. It holds the domain `brave_t` for the Brave binary (`brave_exec_t`) and the types for its profile (`brave_home_t`) and for `~/inbox` (`quarkos_inbox_t`); the domain `iwd_t` for the Wi-Fi daemon; and a few small rules described below. |
 | `quarkos-sockets` | No program can create AF_ALG (the kernel crypto API), CAN, XDP or MCTP sockets. The Bluetooth daemon and `iwd` keep AF_ALG, because BlueZ and iwd do their cryptography through it. These families are built into the Fedora kernel, so a module blacklist cannot remove them; this policy is the only lever. |
 | `quarkos-userns` | Programs in the `unconfined_t` and `unconfined_service_t` domains cannot create user namespaces. Brave, the container runtime and containers can. |
 | `quarkos-brave` | What `brave_t` may **not** do. |
-| `quarkos-downloads` | No program can execute a file in `~/downloads`, run it or load it as code. See below. |
+| `quarkos-inbox` | No program can execute a file in `~/inbox`, run it or load it as code. See below. |
 
 The `quarkos` module also holds these rules:
 
@@ -20,13 +20,13 @@ The `quarkos` module also holds these rules:
 - **`chronyc` through `run0`.** `run0` starts a command in `unconfined_t`, which Fedora's policy does not let enter `chronyc_exec_t`, and `chronyd_t` may not answer it. Two rules let `run0 chronyc tracking` work.
 - **power-profiles-daemon** may read `/etc/passwd`, which it needs to look the user up.
 
-## Nothing runs from `~/downloads`
+## Nothing runs from `~/inbox`
 
-`~/downloads` is where files from the outside land: what Brave saves and whatever else you put there. Its files carry their own label, `quarkos_downloads_t`, and `quarkos-downloads` takes away the permission to execute that label from every domain, yours (`unconfined_t`), root's `run0` and Brave included. A downloaded binary, or a script you made executable with `chmod +x`, fails with "Permission denied" when you start it from there. A shared library is refused too (a library is loaded as code). It does the job of a `noexec` mount without a separate partition: a mount option needs a mount point of its own, and the home folder is one file system.
+`~/inbox` is where files from the outside land: what Brave saves and whatever else you put there. Its files carry their own label, `quarkos_inbox_t`, and `quarkos-inbox` takes away the permission to execute that label from every domain, yours (`unconfined_t`), root's `run0` and Brave included. A downloaded binary, or a script you made executable with `chmod +x`, fails with "Permission denied" when you start it from there. A shared library is refused too (a library is loaded as code). It does the job of a `noexec` mount without a separate partition: a mount option needs a mount point of its own, and the home folder is one file system.
 
 - **Reading, writing, deleting, moving are unchanged.** Brave, viewers and editors work as before.
 - **A script is not stopped when you run it through its interpreter:** `sh file.sh` and `python3 file.py` only read the file. The rule stops programs, not text you feed to an interpreter.
-- **To run something you downloaded, copy it out first.** `cp ~/downloads/tool ~/.local/bin/` gives the copy the label of the folder it lands in, and from there it runs. Moving it with `mv` inside the same file system keeps the old label: use `cp`, or relabel with `restorecon`.
+- **To run something you downloaded, copy it out first.** `cp ~/inbox/tool ~/.local/bin/` gives the copy the label of the folder it lands in, and from there it runs. Moving it with `mv` inside the same file system keeps the old label: use `cp`, or relabel with `restorecon`.
 - **The rule is tied to the folder's label.** A folder you make with another name is not covered, and neither is a file somewhere else.
 
 ## What Brave cannot do
@@ -35,9 +35,9 @@ The browser is the largest piece of code that reads untrusted input all day, so 
 
 - It cannot read `~/.ssh` or `~/.gnupg`, and it cannot read ordinary files in your home folder (`~/data`, dot files, `~/.kube`, `~/.aws` and so on).
 - It cannot plant persistence: no writes to shell startup files, autostart entries, systemd user units, sway settings, `~/.local/bin` or new files in `~`.
-- It can read and write `~/downloads`, its own profile and cache (`~/.config/BraveSoftware`, `~/.cache/BraveSoftware`) and the certificate store (`~/.local/share/pki`).
+- It can read and write `~/inbox`, its own profile and cache (`~/.config/BraveSoftware`, `~/.cache/BraveSoftware`) and the certificate store (`~/.local/share/pki`).
 
-In practice, **files to upload have to be in `~/downloads`**, and a "Save as" elsewhere is refused. Camera, microphone, sound and screen sharing keep working for Google Meet, Zoom in the browser and Teams (the permission prompts per site are Brave's own). An external USB webcam or headset is blocked by [USBGuard](/security/usbguard/) until you allow it.
+In practice, **files to upload have to be in `~/inbox`**, and a "Save as" elsewhere is refused. Camera, microphone, sound and screen sharing keep working for Google Meet, Zoom in the browser and Teams (the permission prompts per site are Brave's own). An external USB webcam or headset is blocked by [USBGuard](/security/usbguard/) until you allow it.
 
 Brave starts through `/usr/libexec/quarkos/brave-origin`, which sets `GSETTINGS_BACKEND=memory` so that its settings thread does not write into a folder that the policy protects.
 
