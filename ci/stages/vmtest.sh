@@ -44,7 +44,7 @@ disk() {
     "$IMG" bootc install to-disk --via-loopback --generic-image --filesystem btrfs /data/disk.img
 }
 boot() {
-  python3 ci/vm/run_boot.py --disk "$WORK/disk.img" --out "$OUT" --code "$CODE" --vars "$VARS" --image "$IMAGE_REF"
+  python3 ci/vm/run_boot.py --disk "$WORK/disk.img" --out "$OUT" --code "$CODE" --vars "$VARS" --image "$IMAGE_REF" --update-checks "$IMAGE_REF"
 }
 
 gate host host

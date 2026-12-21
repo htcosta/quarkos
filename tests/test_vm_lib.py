@@ -5,6 +5,7 @@ Run: python3 tests/test_vm_lib.py"""
 import os
 import re
 import struct
+import subprocess
 import sys
 import unittest
 import zlib
@@ -272,6 +273,49 @@ class Metrics(unittest.TestCase):
         # phase 1 has no unlock and no LUKS: nothing is asked of it
         self.assertEqual(report.verdict(report.build_metrics("x", dict(SECTIONS, storage=""), BOOT)), [])
 
+    def test_an_installed_system_that_accepts_an_unsigned_image_fails_the_build(self):
+        up = "unsigned_candidate=ok\nother_registry=policy\nstable=ok\n"
+        text = " ".join(report.verdict(report.build_metrics("x", dict(SECTIONS, updates=up), BOOT)))
+        self.assertIn("accepted an unsigned image of the quarkos repository", text)
+
+    def test_an_installed_system_that_accepts_another_registry_fails_the_build(self):
+        up = "unsigned_candidate=policy\nother_registry=ok\nstable=ok\n"
+        text = " ".join(report.verdict(report.build_metrics("x", dict(SECTIONS, updates=up), BOOT)))
+        self.assertIn("accepted an image of another registry", text)
+
+    def test_a_stable_image_that_the_key_in_this_image_does_not_verify_fails_the_build(self):
+        up = "unsigned_candidate=policy\nother_registry=policy\nstable=policy\n"
+        text = " ".join(report.verdict(report.build_metrics("x", dict(SECTIONS, updates=up), BOOT)))
+        self.assertIn("does not verify the signature of the image that machines follow", text)
+
+    def test_the_right_answers_pass_and_a_registry_that_was_not_reached_is_a_note(self):
+        good = "unsigned_candidate=policy\nother_registry=policy\nstable=ok\nstable_staged=sha256:aaa\nexpected_stable=sha256:aaa\n"
+        m = report.build_metrics("x", dict(SECTIONS, updates=good), BOOT)
+        self.assertEqual(report.verdict(m), [])
+        self.assertEqual([n for n in report.anomalies(m) if "update policy" in n], [])
+        down = "unsigned_candidate=network\nother_registry=network\nstable=network\n"
+        m = report.build_metrics("x", dict(SECTIONS, updates=down), BOOT)
+        self.assertEqual(report.verdict(m), [])
+        notes = " ".join(report.anomalies(m))
+        self.assertIn("asked to update to an unsigned image, the answer was not the policy: network", notes)
+        self.assertIn("the signed stable image was not staged: network", notes)
+
+    def test_what_was_staged_must_be_what_stable_is(self):
+        up = "unsigned_candidate=policy\nother_registry=policy\nstable=ok\nstable_staged=sha256:aaa\nexpected_stable=sha256:bbb\n"
+        self.assertIn("is not what stable is now", " ".join(report.anomalies(report.build_metrics("x", dict(SECTIONS, updates=up), BOOT))))
+
+    def test_a_run_without_update_checks_has_no_section_and_no_complaint(self):
+        m = report.build_metrics("x", SECTIONS, BOOT)
+        self.assertEqual(report.updates_section(m["updates"]), [])
+        self.assertEqual(report.verdict(m), [])
+
+    def test_the_section_says_what_was_asked_and_what_the_answer_was(self):
+        up = {"unsigned_candidate": "policy", "other_registry": "policy", "stable": "ok", "stable_staged": "sha256:aaa", "expected_stable": "sha256:aaa"}
+        text = "\n".join(report.updates_section(up))
+        for part in ("### Updating the installed system", "an unsigned image of the quarkos repository | rejected by the policy",
+                     "the signed `stable` image", "accepted and staged", "sha256:aaa"):
+            self.assertIn(part, text)
+
     def test_an_error_or_a_unit_that_is_not_expected_is_reported(self):
         sec = dict(SECTIONS, **{"units-not-clean": "twingate.service loaded activating auto-restart X\nfoo.service loaded failed failed Foo",
                                "journal-errors": "errors-this-boot: 3\nwarnings-this-boot: 0\nDec 19 22:03:25 quarkos kernel: virt/tdx: TDX not supported by the host platform\n"
@@ -297,6 +341,31 @@ class Metrics(unittest.TestCase):
     def test_an_empty_run_still_renders(self):
         none = report.build_metrics("x", {}, {"idle_s": 60})
         self.assertIn("FAIL", report.render_report(none, report.verdict(none), report.anomalies(none), []))
+
+
+class UpdateScript(unittest.TestCase):
+    """the part of update-checks.sh that tells a rejection of the policy from a registry that was not reached"""
+
+    @staticmethod
+    def classify(rc, output):
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ci", "vm", "update-checks.sh")
+        with open(script, encoding="utf-8") as fh:
+            text = fh.read()
+        fn = text[text.index("classify() {"):text.index("try() {")]
+        return subprocess.run(["bash", "-c", fn + f'\nclassify {rc} "$1"', "_", output], capture_output=True, text=True).stdout.strip()
+
+    def test_a_missing_signature_and_a_default_reject_are_the_policy(self):
+        self.assertEqual(self.classify(1, "Error: Source image rejected: A signature was required, but no signature exists"), "policy")
+        self.assertEqual(self.classify(1, "Running image docker://quay.io/fedora/fedora-bootc:latest is rejected by policy."), "policy")
+        self.assertEqual(self.classify(1, "Signature validation failed: sigstore signature does not verify"), "policy")
+
+    def test_a_registry_that_was_not_reached_is_not_a_rejection(self):
+        self.assertEqual(self.classify(1, "dial tcp: lookup ghcr.io: no such host"), "network")
+        self.assertEqual(self.classify(1, "Get https://ghcr.io/v2/: net/http: TLS handshake timeout"), "network")
+
+    def test_success_is_ok_and_anything_else_says_what_it_was(self):
+        self.assertEqual(self.classify(0, "Queued for next boot"), "ok")
+        self.assertTrue(self.classify(1, "Error: disk full").startswith("other: Error: disk full"))
 
 
 class Command(unittest.TestCase):
