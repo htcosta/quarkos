@@ -51,7 +51,7 @@ If you want to choose your own tools, quarkos is the wrong base. That is a fair 
 | Editor | `helix` | vim, Neovim, nano |
 | Delete a file | `trash-it` (`rm` is an alias for it in zsh) | a trash that only a desktop environment can see |
 | Browser | Brave Origin, confined by [SELinux](/security/selinux/) | a second browser |
-| Look | [`quarkos-theme`](/use/look/) and `quarkos-theme-switch`: one theme and one switch for everything | per-program themes |
+| Look | [`quarkos-theme`](/use/look/): one theme, in a dark and a light variant, for everything | per-program themes |
 | Wallpaper | [`quarkos-wallpaper`](/use/look/): one wallpaper for desktop, lock and login, drawn in the colours of the theme | a different picture on each screen |
 | Network | NetworkManager, with iwd for Wi-Fi | other network managers |
 | Firewall | `nftables` | firewalld, iptables |

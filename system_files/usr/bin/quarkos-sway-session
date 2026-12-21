@@ -1,7 +1,7 @@
 #!/bin/bash
 # quarkos-sway-session: the session command greetd starts after login. Sets the environment a sway
 # session needs, points the per-user theme links at the current dark/light variant
-# (quarkos-theme-switch --init, which also keeps the Atuin theme in step), and runs sway.
+# (quarkos-theme init, which also keeps the Atuin theme in step), and runs sway.
 # Nothing of this session may be written to the console: between the greeter closing and sway taking
 # over the screen, the tty shows whatever was printed to it (startup messages of the scripts below
 # and of sway). Clear the screen and hide the cursor once, then run the whole session with its
@@ -41,5 +41,5 @@ ls "${HOME}"/.config/sway/config.d/*.conf > /dev/null 2>&1 \
 
 # (no xdg-user-dirs-update here: the home folder has "inbox" and "data" only, see
 # /etc/xdg/user-dirs.conf)
-/usr/bin/quarkos-theme-switch --init || true
+/usr/bin/quarkos-theme init || true
 exec sway "$@"

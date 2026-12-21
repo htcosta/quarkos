@@ -28,6 +28,6 @@ The scans (secrets, vulnerabilities) run at most once a day, niced, in the backg
 | battery | `quarkos-battery-notify` | user timer, every 2 minutes, only on battery |
 | secrets, vulnerabilities, disk | `quarkos-health-notify` | after each run of `quarkos-motd-gather` (15 seconds after login and four times a day) |
 | Wi-Fi | `quarkos-wifi-notify` | user service waiting on `nmcli monitor`, no polling |
-| theme | `quarkos-theme-switch` | at the end of the switch |
+| theme | `quarkos-theme --variant` | at the end of the switch |
 | update | `quarkos-update-notify` | user timer, every 30 minutes |
 | USB | `quarkos-usbguard-notify` | user service for members of `wheel`, waiting on `usbguard watch` |

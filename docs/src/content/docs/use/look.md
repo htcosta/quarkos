@@ -3,17 +3,16 @@ title: "Look"
 description: "The theme of the machine, the dark and light switch, the wallpapers, the look of the login screen and the boot menu, and the commands that change them."
 ---
 
-The look of quarkos is one theme in two variants, dark and light, carried through the boot menu, the login, the desktop, the terminal and the editor (see [Identity](/design/identity/)). The image has two themes, **iris** (graphite and cream with a blue-violet accent, the default) and **signal** (the same neutrals with an orange accent), and you can add your own ([Your own theme](/use/your-own-theme/)). Three commands change the look, each for one thing:
+The look of quarkos is one theme in two variants, dark and light, carried through the boot menu, the login, the desktop, the terminal and the editor (see [Identity](/design/identity/)). The image has two themes, **iris** (graphite and cream with a blue-violet accent, the default) and **signal** (the same neutrals with an orange accent), and you can add your own ([Your own theme](/use/your-own-theme/)). Two commands change the look, each for one thing:
 
 | Command | What it chooses |
 |---|---|
-| `quarkos-theme` | the theme of the machine (iris, signal or one you added), and the look of the login screen and the boot menu |
-| `quarkos-theme-switch` | dark or light, for the session you are in (Super+Shift+t) |
+| `quarkos-theme` | the theme of the machine (iris, signal or one you added), its variant, dark or light (`quarkos-theme --variant dark\|light\|toggle`, or Super+Shift+t), and the look of the login screen and the boot menu |
 | `quarkos-wallpaper` | the wallpaper, one of the six drawn in the colours of the theme |
 
 ## Dark and light
 
-**Super+Shift+t** (or `quarkos-theme-switch`) flips the whole desktop between the dark and the light variant of the theme in use. A notification says which one is in use.
+**Super+Shift+t** (or `quarkos-theme --variant toggle`) flips the whole desktop between the dark and the light variant of the theme in use. A notification says which one is in use.
 
 The switch keeps one link, `~/.config/quarkos/theme`, pointing at the folder of the theme and the mode in use (`/usr/share/quarkos/themes/NAME/MODE`, or `/etc/quarkos/themes/NAME/MODE` for a theme you added). That folder holds a colour file for each program, and the programs read their colours through the link. Nothing is copied into your home: changing the mode or the theme is moving a link and telling what is running to read its colours again.
 
@@ -27,7 +26,7 @@ The switch keeps one link, `~/.config/quarkos/theme`, pointing at the folder of 
 | sofka (the Kubernetes interface) | `~/.config/sofka/conf.d/10-quarkos-skin.toml` is a link to the skin of the theme; a running sofka reads it with `:reload`. Your own `config.toml` wins over the skin |
 | starship prompt, fzf, eza, the status box, `quarkos-control` | read the files of the theme and the mode before each prompt or each start |
 
-At login `quarkos-theme-switch --init` runs from the session script: it makes the links match the current colour scheme and the theme of the machine, and points a btop or Atuin or Helix setting that names an old `quarkos-dark` or `quarkos-light` at `quarkos`. A theme file you put in those folders under another name is never touched.
+At login `quarkos-theme init` runs from the session script: it makes the links match the current colour scheme and the theme of the machine, and points a btop or Atuin or Helix setting that names an old `quarkos-dark` or `quarkos-light` at `quarkos`. A theme file you put in those folders under another name is never touched.
 
 ### Brave: the one step that asks for a password
 
@@ -36,13 +35,13 @@ Brave takes its colours from a theme extension, and a theme has a single set of 
 So after the rest of the desktop has switched, the switch asks for **the administrator password** for this one step:
 
 - From a terminal, the question is asked right there. From the **Super+Shift+t** key there is no terminal, so a small floating window carries the prompt. Close it (or press Ctrl+C) to skip: Brave then keeps its other theme and nothing else is affected.
-- `quarkos-theme-switch --brave` makes Brave match the current scheme and asks again. Nothing asks for a password at login. `quarkos-theme set` swaps the policy in the same step as the setting, so it asks once.
+- `quarkos-theme brave` makes Brave match the current scheme and asks again. Nothing asks for a password at login. `quarkos-theme set` swaps the policy in the same step as the setting, so it asks once.
 - What runs as root is `/usr/libexec/quarkos/brave-theme dark|light`: it copies the policy file of the theme in use and the mode over `10-quarkos-theme.json`. It takes no path and no other value. There is no polkit rule that lets it run without the password, and `quarkos-audit` fails if one appears.
 - Brave reads the changed policy at once: the new theme is installed within seconds, with no restart. A policy file that is not world readable is silently ignored, which is why the helper sets mode 0644.
 
 ### Updating the theme files you copied
 
-There is nothing to update. Older images copied theme files from `/etc/skel` into your home, and `quarkos-theme-switch --update-themes` refreshed them. The themes are links into the theme folders now, and they change with the image by themselves. `--update-themes` only prints that there is nothing to copy.
+There is nothing to update. Older images copied theme files from `/etc/skel` into your home, and `quarkos-theme-switch --update-themes` (now `quarkos-theme update-themes`) refreshed them. The themes are links into the theme folders now, and they change with the image by themselves. It only prints that there is nothing to copy. The old name, `quarkos-theme-switch`, still works and calls `quarkos-theme`, so a key binding of yours keeps working.
 
 ## The theme of the machine
 

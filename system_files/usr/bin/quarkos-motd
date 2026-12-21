@@ -14,7 +14,7 @@ STATE_FILE="${QUARKOS_MOTD_STATE:-${XDG_STATE_HOME:-${HOME}/.local/state}/quarko
 # quarkos colors: the status colors are the terminal's own ANSI slots (green, yellow, red, comment
 # grey), the heading is the accent of the theme in use and RULE draws the lines of the box: much
 # quieter than GRAY (the muted text). Both come from ~/.config/quarkos/theme/colors.env, a link that
-# quarkos-theme-switch points at the theme and the mode in use; iris dark if it is not there yet.
+# quarkos-theme points at the theme and the mode in use; iris dark if it is not there yet.
 ACCENT_HEX='#ADB8FF'
 RULE_HEX='#3F3C37'
 colors="${XDG_CONFIG_HOME:-${HOME}/.config}/quarkos/theme/colors.env"

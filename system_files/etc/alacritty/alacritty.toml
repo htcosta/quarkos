@@ -1,7 +1,7 @@
 # quarkos default Alacritty config (system-wide, /etc/alacritty/alacritty.toml). A
 # ~/.config/alacritty/alacritty.toml of your own replaces this file entirely: copy this file there
 # to start from it, and keep the import below to keep the dark and light colors.
-# The colors are not in this file. The import is a link that quarkos-theme-switch points at the dark
+# The colors are not in this file. The import is a link that quarkos-theme points at the dark
 # or the light colors of the theme in use (alacritty.toml in the folder of the theme, see
 # quarkos-theme), and Alacritty reads it again by itself, in every open window, when the link
 # changes. Imports that do not exist are skipped, and the settings of this file win over the import.

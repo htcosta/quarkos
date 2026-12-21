@@ -61,7 +61,7 @@ case "${1:-list}" in
         # The running desktop: sway only reads the link when it loads its configuration, so tell it
         # to show the new picture.
         if [ -n "${SWAYSOCK:-}" ] && command -v swaymsg > /dev/null 2>&1; then
-            # the same rule as quarkos-theme-switch: only 'prefer-dark' is the dark theme (the light
+            # the same rule as quarkos-theme: only 'prefer-dark' is the dark theme (the light
             # theme is the scheme 'default', which has no "light" in it)
             case "$(gsettings get org.gnome.desktop.interface color-scheme 2> /dev/null)" in
                 *prefer-dark*) mode=dark ;;

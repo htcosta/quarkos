@@ -36,7 +36,7 @@ var (
 
 func init() { applyMode(readMode()) }
 
-// ThemeModeFile is where quarkos-theme-switch records "dark" or "light".
+// ThemeModeFile is where quarkos-theme records "dark" or "light".
 var ThemeModeFile = "/tmp/theme_switcher.mode"
 
 func readMode() string {
@@ -47,7 +47,7 @@ func readMode() string {
 	return strings.TrimSpace(string(b))
 }
 
-// ThemeColorsFile is the colours of the theme and the mode in use: quarkos-theme-switch keeps
+// ThemeColorsFile is the colours of the theme and the mode in use: quarkos-theme keeps
 // ~/.config/quarkos/theme pointing at them (a test sets it to another file).
 var ThemeColorsFile = filepath.Join(os.Getenv("HOME"), ".config/quarkos/theme/colors.env")
 

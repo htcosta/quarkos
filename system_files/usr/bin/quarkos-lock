@@ -2,7 +2,7 @@
 # quarkos-lock: locks the screen (gtklock, the session lock of the sway session): one square card
 # over the wallpaper with the user name, the password field, the time and the date, in the colours
 # of the current dark or light theme (~/.config/quarkos/theme/gtklock.css, a link that
-# quarkos-theme-switch points at the theme in use). The wallpaper is the one quarkos-wallpaper
+# quarkos-theme points at the theme in use). The wallpaper is the one quarkos-wallpaper
 # chose, the same as on the desktop and the login screen. Used by Super+Ctrl+l, by quarkos-idle and
 # before suspend.
 # --daemonize returns once the screen IS locked (gtklock's parent waits for that), which swayidle's

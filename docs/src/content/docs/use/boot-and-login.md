@@ -44,7 +44,7 @@ greetd starts on the first virtual terminal as the unprivileged `greetd` user an
 
 1. exports the Wayland environment (`XDG_SESSION_TYPE=wayland`, `MOZ_ENABLE_WAYLAND`, `QT_QPA_PLATFORM`, `ELECTRON_OZONE_PLATFORM_HINT` and so on) and the keyboard layout;
 2. makes sure `~/.config/sway/config.d/` has a file, because sway counts an include glob with no match as a config error;
-3. runs `quarkos-theme-switch --init`, which points the per-user theme links at the folder of the theme of the machine and the mode that matches the current colour scheme;
+3. runs `quarkos-theme init`, which points the per-user theme links at the folder of the theme of the machine and the mode that matches the current colour scheme;
 4. starts sway with `/etc/sway/config`.
 
 sway then starts the `sway-session.target` user target, which brings up the desktop portals (file chooser, screen sharing), then waybar, mako, `quarkos-sway-scale` (the starting scale for the panel) and `quarkos-idle`. Eight seconds later `quarkos-control apply` puts back the power profile and sound devices you chose.

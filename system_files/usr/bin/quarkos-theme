@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
-# quarkos-theme: chooses and adds the theme of the whole machine: the colours of the desktop, the
+# quarkos-theme: chooses and adds the theme of the whole machine (the colours of the desktop, the
 # terminal and its programs, the lock screen, the login screen, the boot menu and Brave, and the
-# wallpapers drawn in them.
+# wallpapers drawn in them) and switches between its dark and light variant.
 #
 #   quarkos-theme                  the theme in use and the list (same as: list)
 #   quarkos-theme list             the themes, the one in use marked with *
 #   quarkos-theme current          only the name of the one in use
-#   quarkos-theme set NAME         use NAME (asks for the administrator password: it is one setting
-#                                  for the whole machine, like the wallpaper)
+#   quarkos-theme set NAME [--variant dark|light]
+#                                  use NAME (asks for the administrator password: it is one setting
+#                                  for the whole machine, like the wallpaper); with --variant the
+#                                  variant changes too
+#   quarkos-theme --variant dark|light|toggle
+#                                  the variant of the theme in use (the Super+Shift+t key toggles);
+#                                  everything that wears its colours follows: GNOME's colour scheme
+#                                  and GTK, sway, the bar, the notifications, the lock screen, the
+#                                  terminal, Helix, btop, Atuin and sofka. Brave follows too, which
+#                                  asks for the administrator password (Ctrl+C skips it)
+#   quarkos-theme --variant        which variant is in use (dark or light)
 #   quarkos-theme login dark|light the look of the login screen and the boot menu (dark by default)
 #   quarkos-theme check FILE       tells whether a theme file is valid and readable (no password)
 #   quarkos-theme add FILE         builds the theme of a file (see the documentation, "Your own
@@ -15,12 +24,33 @@
 #                                  with: quarkos-theme set NAME
 #   quarkos-theme remove NAME      removes a theme you added
 #   quarkos-theme path [NAME]      the folder of a theme
+#   quarkos-theme init             make the per-user parts match GNOME's current scheme and the theme
+#                                  in use (run at login by quarkos-sway-session)
+#   quarkos-theme apply            the same, and reload what is running (set calls it)
+#   quarkos-theme brave            make Brave's theme match the current variant (asks for the
+#                                  administrator password)
 #
 # A theme is a small file of colours (design/themes/iris.toml is the model: dark and light grounds,
 # text and one accent). The image has two: iris and signal. Everything else (the terminal colours,
 # the selection, the lines, the second accent) is derived from the file and fitted to the contrast
 # the text needs, so a theme that passes `quarkos-theme check` is readable. The Plymouth splash is
 # part of the image (it is in the initramfs) and keeps the look the image was built with.
+#
+# How it works: one link, ~/.config/quarkos/theme, points at the folder of the variant of the theme
+# in use (/usr/share/quarkos/themes/NAME/VARIANT, or /etc/quarkos/themes/NAME/VARIANT for a theme you
+# added). That folder holds a file for each program (sway-colors.conf, waybar.css, mako.conf,
+# gtklock.css, alacritty.toml, sofka-skin.toml, btop.theme, helix.toml, atuin.toml, starship.toml,
+# fzf.opts, eza.colors, colors.env), and the programs read them through the link; Helix, btop, Atuin
+# and sofka find theirs through a link in their own config folder. So a change of variant or of
+# theme is the same step: move the link, tell what is running to read its colours again. Nothing in
+# a home is ever copied from the image: what the user owns is the program's own config, which only
+# names the theme (theme = "quarkos"), and a theme file the user puts there under another name is
+# not touched.
+#
+# The variant is the one of GNOME's color scheme (the dconf key org.gnome.desktop.interface
+# color-scheme), which is also written to /tmp/theme_switcher.mode for the prompt and the programs
+# that cannot read dconf; /tmp/theme_switcher.stamp names the theme and the variant, and starship,
+# fzf and eza follow through it.
 set -euo pipefail
 
 # shellcheck source=/dev/null
@@ -69,6 +99,187 @@ check_file() {
   QUARKOS_THEME="$1" python3 -I "$DESIGN/palette.py" "$1" | sed -n '/^==.*\(clears\|below\)/,$p'
 }
 
+
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
+# where the mode and the stamp are written (QUARKOS_RUN_DIR is for the tests)
+RUN="${QUARKOS_RUN_DIR:-/tmp}"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+# the folder of the theme in use; iris if the setting names a theme that is gone
+theme_root() {
+  local n
+  n=$(theme_name)
+  theme_dir "$n" || theme_dir iris || echo "$QUARKOS_SHARE/themes/iris"
+}
+
+# Points the links at the theme of the mode and tells what is running to read its colours again
+# (only when asked to: at login nothing is running yet).
+apply_links() {
+  local mode="$1" reload="$2" root
+  root=$(theme_root)
+  mkdir -p "$CFG/quarkos"
+  ln -sfn "$root/$mode" "$CFG/quarkos/theme"
+  # Alacritty watches the folder of the file it imports and reads it again when that file is
+  # replaced, so its colours are a file link of their own (a change of the folder link above would
+  # not tell it)
+  ln -sfn "$root/$mode/alacritty.toml" "$CFG/quarkos/alacritty-theme.toml"
+  # GTK: the theme folders of the mode, where GTK looks for a theme by name
+  mkdir -p "$DATA/themes"
+  ln -sfn "$root/dark/gtk" "$DATA/themes/quarkos-dark"
+  ln -sfn "$root/light/gtk" "$DATA/themes/quarkos-light"
+  # sofka (the Kubernetes TUI): its skin is a drop-in of its own config folder (a running sofka
+  # reads it again with :reload)
+  mkdir -p "$CFG/sofka/conf.d"
+  ln -sfn "$CFG/quarkos/theme/sofka-skin.toml" "$CFG/sofka/conf.d/10-quarkos-skin.toml"
+  # Helix, btop and Atuin read a theme by name from a folder of their own config
+  mkdir -p "$CFG/helix/themes" "$CFG/btop/themes" "$CFG/atuin/themes"
+  ln -sfn "$CFG/quarkos/theme/helix.toml" "$CFG/helix/themes/quarkos.toml"
+  ln -sfn "$CFG/quarkos/theme/btop.theme" "$CFG/btop/themes/quarkos.theme"
+  ln -sfn "$CFG/quarkos/theme/atuin.toml" "$CFG/atuin/themes/quarkos.toml"
+  fix_theme_names
+  [ "$reload" = 1 ] || return 0
+  if [ -n "${SWAYSOCK:-}" ]; then
+    swaymsg reload >/dev/null 2>&1 || true
+    pkill -USR2 -x waybar 2>/dev/null || true
+    makoctl reload >/dev/null 2>&1 || true
+  fi
+  pkill -USR2 -x btop 2>/dev/null || true
+  pkill -USR1 -x hx 2>/dev/null || true
+}
+
+# The configs of the programs name the theme. Before the themes were links they named quarkos-dark
+# or quarkos-light and this script rewrote the line at every switch; now the name is the same for
+# every mode and theme, so an old line is changed once. Only a quarkos name is touched, so a theme
+# the user picked is kept.
+fix_theme_names() {
+  local f
+  f="$CFG/helix/config.toml"
+  if [ -f "$f" ] && [ ! -L "$f" ]; then
+    sed -i -E 's/^(theme[[:space:]]*=[[:space:]]*)"quarkos-(dark|light)"/\1"quarkos"/' "$f"
+  fi
+  f="$CFG/atuin/config.toml"
+  if [ -f "$f" ] && [ ! -L "$f" ]; then
+    sed -i -E 's/^(name[[:space:]]*=[[:space:]]*)"quarkos-(dark|light)"/\1"quarkos"/' "$f"
+  fi
+  # btop falls back to its black-and-grey default when color_theme names a theme it cannot find (a
+  # stale "aurora-dark", a dotfiles theme that is not installed here) or is the factory "Default":
+  # such a setting is replaced by the quarkos theme. Any theme that exists (btop's own, one in
+  # ~/.config/btop/themes) is left alone.
+  f="$CFG/btop/btop.conf"
+  if [ -f "$f" ] && [ ! -L "$f" ]; then
+    local cur
+    cur=$(sed -n -E 's/^color_theme[[:space:]]*=[[:space:]]*"(.*)"[[:space:]]*$/\1/p' "$f" | head -n1)
+    case "$cur" in
+      TTY | quarkos) ;;
+      Default | "" | quarkos-dark | quarkos-light) sed -i -E 's/^color_theme[[:space:]]*=.*/color_theme = "quarkos"/' "$f" ;;
+      *)
+        if [ ! -f "/usr/share/btop/themes/$cur.theme" ] && [ ! -f "$CFG/btop/themes/$cur.theme" ]; then
+          sed -i -E 's/^color_theme[[:space:]]*=.*/color_theme = "quarkos"/' "$f"
+        fi
+        ;;
+    esac
+  fi
+}
+
+# Brave: its colours are a theme extension that the managed policy names (one for dark, one for
+# light, for each theme). The policy folder is root-owned on purpose, so this is the one step that
+# asks for the administrator password: /usr/libexec/quarkos/brave-theme (started with run0) copies
+# the policy of the theme in use and the mode into place, and Brave installs that theme within
+# seconds, with no restart. Skipping the password leaves Brave in its other theme; nothing else is
+# affected.
+# From a terminal the password is asked right there; from the Super+Shift+t key there is no
+# terminal, so a small floating Alacritty window carries the prompt.
+apply_brave() {
+  local mode="$1" root want cur="/etc/brave/policies/managed/10-quarkos-theme.json"
+  root=$(theme_root)
+  want="$root/$mode/brave-policy.json"
+  [ -r "$want" ] || return 0
+  cmp -s "$want" "$cur" && return 0
+  case "$mode" in dark | light) ;; *) return 0 ;; esac
+  if [ -t 0 ] && [ -t 1 ]; then
+    echo "Brave: its theme changes to $mode, which needs the administrator password (Ctrl+C skips it; quarkos-theme brave asks again)."
+    run0 --background= /usr/libexec/quarkos/brave-theme "$mode" || echo "Brave keeps its other theme."
+  elif [ -n "${WAYLAND_DISPLAY:-}" ] && command -v alacritty >/dev/null 2>&1; then
+    setsid -f alacritty --class quarkos-auth --title "Brave theme" -e sh -c \
+      "echo 'Brave: its theme changes to $mode, which needs the administrator password.'; echo '(close this window to skip it)'; echo; run0 --background= /usr/libexec/quarkos/brave-theme $mode && echo Done.; sleep 1" \
+      >/dev/null 2>&1 || true
+  fi
+}
+
+# GNOME's scheme says which mode it is: only 'prefer-dark' is the dark theme (the light theme is the
+# scheme 'default', which has no "light" in it)
+current_mode() {
+  if [[ "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null || echo "'default'")" == "'prefer-dark'" ]]; then
+    echo dark
+  else
+    echo light
+  fi
+}
+
+# the mode file: read by the zsh prompt (starship, fzf and eza colors), quarkos-motd and
+# quarkos-control before they draw
+write_mode() {
+  mkdir -p "$RUN"
+  printf "%s" "$1" >"$RUN/theme_switcher.mode"
+  # what the zsh prompt looks at to know the colours changed: the theme and the mode
+  printf "%s-%s" "$(theme_name)" "$1" >"$RUN/theme_switcher.stamp"
+}
+
+
+# the variant that is in use now, as dark or light
+variant_now() { current_mode; }
+
+# sets GNOME's colour scheme and the GTK theme to a variant
+set_scheme() {
+  if [ "$1" = dark ]; then
+    gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'
+  else
+    gsettings set org.gnome.desktop.interface color-scheme 'default'
+  fi
+  gsettings set org.gnome.desktop.interface gtk-theme "quarkos-$1"
+}
+
+# init and apply: the per-user parts for the current variant (apply also reloads what is running)
+do_init_apply() {
+  case "${XDG_CURRENT_DESKTOP:-}" in *Greeter*) exit 0 ;; esac
+  local mode
+  mode=$(current_mode)
+  write_mode "$mode"
+  gsettings set org.gnome.desktop.interface gtk-theme "quarkos-$mode" 2>/dev/null || true
+  if [ "$1" = apply ]; then
+    # GTK reads a theme again only when the name changes
+    gsettings set org.gnome.desktop.interface gtk-theme Adwaita 2>/dev/null || true
+    apply_links "$mode" 1
+    gsettings set org.gnome.desktop.interface gtk-theme "quarkos-$mode" 2>/dev/null || true
+  else
+    apply_links "$mode" 0
+  fi
+}
+
+# --variant dark|light|toggle
+do_variant() {
+  local want="$1" cur new
+  cur=$(current_mode)
+  case "$want" in
+    toggle) if [ "$cur" = dark ]; then new=light; else new=dark; fi ;;
+    dark | light) new=$want ;;
+    *) die "usage: quarkos-theme --variant dark|light|toggle" ;;
+  esac
+  set_scheme "$new"
+  echo "Switched to: $new"
+  write_mode "$new"
+  apply_links "$new" 1
+  # Tell the user (the change can come from a key, the control center or a schedule, and the
+  # windows change colour one by one).
+  command -v notify-send > /dev/null 2>&1 && notify-send --app-name=quarkos --expire-time=3000 -h string:x-canonical-private-synchronous:quarkos-theme "Theme: $new" "Terminals, the bar and the lock screen follow." || true
+  # Brave: the one step that asks for the administrator password (see apply_brave), so it is the
+  # last: Ctrl+C at the prompt skips it, and it must not take any of the steps above with it (it
+  # used to, and the prompt, fzf, eza, Helix and btop stayed in the old theme). init does not do
+  # this: nobody can type a password at login. The trap keeps this script alive when Ctrl+C reaches
+  # it along with run0 (a command that is not ignored by the trap still gets the default action).
+  trap 'echo "Brave keeps its other theme."' INT
+  apply_brave "$new" || true
+}
+
 case "${1:-list}" in
   list)
     list
@@ -85,18 +296,39 @@ case "${1:-list}" in
     ;;
   set)
     name=${2:-}
-    [ -n "$name" ] || die "usage: quarkos-theme set NAME (see: quarkos-theme list)"
+    [ -n "$name" ] || die "usage: quarkos-theme set NAME [--variant dark|light] (see: quarkos-theme list)"
+    want=""
+    case "${3:-}" in
+      "") ;;
+      --variant) want=${4:-}; case "$want" in dark | light) ;; *) die "usage: quarkos-theme set NAME --variant dark|light" ;; esac ;;
+      *) die "usage: quarkos-theme set NAME [--variant dark|light]" ;;
+    esac
     theme_dir "$name" > /dev/null || die "no theme named '$name' (see: quarkos-theme list)"
-    # the mode of this user's desktop, for Brave's policy (the root step has no desktop)
+    # the variant of this user's desktop, for Brave's policy (the root step has no desktop)
     mode=dark
     [[ "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null || true)" == "'prefer-dark'" ]] || mode=light
+    [ -z "$want" ] || mode=$want
     as_root _set "$name" "$mode"
+    # the variant that was asked for
+    [ -z "$want" ] || set_scheme "$mode" 2> /dev/null || true
     # this user's links and the running programs now; other users get it at their next login
-    quarkos-theme-switch --apply || true
+    do_init_apply apply || true
     if [ -n "${SWAYSOCK:-}" ] && command -v swaymsg > /dev/null 2>&1; then
       swaymsg output '*' bg "$QUARKOS_ETC/background/$mode.png" fill > /dev/null 2>&1 || true
     fi
-    echo "theme: $name (the login screen and the boot menu change with: quarkos-theme login dark|light)"
+    echo "theme: $name, $mode (the login screen and the boot menu change with: quarkos-theme login dark|light)"
+    ;;
+  --variant | variant)
+    case "${2:-}" in
+      "") current_mode ;;
+      *) do_variant "$2" ;;
+    esac
+    ;;
+  init) do_init_apply init ;;
+  apply) do_init_apply apply ;;
+  brave) apply_brave "$(current_mode)" ;;
+  update-themes)
+    echo "the themes are links into the theme folder, there is nothing to copy (quarkos-theme apply reads them again)"
     ;;
   login)
     case "${2:-}" in dark | light) ;; *) die "usage: quarkos-theme login dark|light" ;; esac
@@ -178,10 +410,10 @@ case "${1:-list}" in
     rm -rf "${QUARKOS_ETC:?}/themes/$name"
     ;;
   -h | --help | help)
-    sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'
     ;;
   *)
-    echo "usage: quarkos-theme [list|current|set NAME|login dark|light|check FILE|add FILE|remove NAME|path [NAME]]" >&2
+    echo "usage: quarkos-theme [list|current|set NAME [--variant dark|light]|--variant dark|light|toggle|login dark|light|check FILE|add FILE|remove NAME|path [NAME]]" >&2
     exit 2
     ;;
 esac

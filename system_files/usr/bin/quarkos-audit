@@ -508,7 +508,7 @@ grep -q '^z /boot/efi' "$ROOT/usr/lib/tmpfiles.d/quarkos-perms.conf" 2>/dev/null
 [ -d "$ROOT/usr/local/sbin" ] && ok "/usr/local/sbin exists (tmpfiles.d would try to make it on a read-only /usr at every boot)" || fail "/usr/local/sbin is missing: an error in the journal at every boot"
 [ -f "$ROOT/etc/tmpfiles.d/root.conf" ] && ! grep -q '^z ' "$ROOT/etc/tmpfiles.d/root.conf" && ok "the 'z /' line of systemd's root.conf is replaced (it fails on a read-only root)" || fail "etc/tmpfiles.d/root.conf does not replace systemd's"
 # the terminal is Alacritty: borderless, a little see-through, colors from the theme link that
-# quarkos-theme-switch keeps (both themes are in the image), and no second terminal next to it
+# quarkos-theme keeps (both themes are in the image), and no second terminal next to it
 ALAC="$ROOT/etc/alacritty/alacritty.toml"
 rpm --root "${ROOT:-/}" -q alacritty > /dev/null 2>&1 && grep -q '^decorations = "None"' "$ALAC" 2>/dev/null && grep -q '^opacity = 0.96' "$ALAC" 2>/dev/null && ok "the terminal is Alacritty: no title bar or frame, opacity 0.96" || fail "Alacritty is missing or its config has decorations or opacity other than none and 0.96"
 grep -q 'alacritty-theme.toml' "$ALAC" 2>/dev/null && [ -s "$ROOT/usr/share/quarkos/themes/iris/dark/alacritty.toml" ] && [ -s "$ROOT/usr/share/quarkos/themes/iris/light/alacritty.toml" ] && ok "Alacritty imports the theme link that has a dark and a light file" || fail "Alacritty does not import alacritty-theme.toml, or a dark or light theme file is missing"
@@ -538,7 +538,7 @@ if [ -x "$ROOT/usr/bin/quarkos-wallpaper" ] && [ -e "$ROOT/etc/quarkos/backgroun
 # the two links name the dark and the light picture of the same wallpaper
 d=$(readlink "$ROOT/etc/quarkos/background/dark.png" 2>/dev/null); l=$(readlink "$ROOT/etc/quarkos/background/light.png" 2>/dev/null)
 [ -n "$d" ] && [ "${d%-dark.png}" = "${l%-light.png}" ] && ok "the wallpaper links name the dark and the light picture of one wallpaper" || fail "dark.png and light.png in /etc/quarkos/background do not name the two pictures of one wallpaper"
-# Brave has a dark and a light theme; the policy in /etc names one and quarkos-theme-switch swaps it
+# Brave has a dark and a light theme; the policy in /etc names one and quarkos-theme swaps it
 # through a root helper that asks for the password
 B="$ROOT/usr/share/quarkos/themes"
 brave_ok=1

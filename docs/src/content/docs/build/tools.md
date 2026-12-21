@@ -45,7 +45,7 @@ Because the newest release is taken at build time, the tools move with the image
 | programs | `/usr/bin` |
 | zsh completions | `/usr/share/zsh/site-functions/_<name>` |
 | licences | `/usr/share/licenses/<name>/` |
-| btop and Helix themes | not in the package folders: each theme has its own (`/usr/share/quarkos/themes/NAME/MODE/btop.theme` and `helix.toml`), and `quarkos-theme-switch` links them into `~/.config/btop/themes` and `~/.config/helix/themes` as the theme named `quarkos` |
+| btop and Helix themes | not in the package folders: each theme has its own (`/usr/share/quarkos/themes/NAME/MODE/btop.theme` and `helix.toml`), and `quarkos-theme` links them into `~/.config/btop/themes` and `~/.config/helix/themes` as the theme named `quarkos` |
 
 The five tools have no man pages: the image carries none. Only `age`, `age-keygen` and `age-inspect` are installed from age, not its plugins.
 

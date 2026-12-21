@@ -10,7 +10,7 @@ pieces that make Brave install one by itself, with no click and no network, in s
   brave-update.xml    the update manifest the policy points at (a file:// URL)
   brave-policy.json   the managed policy: force-install that theme
 For the default theme (iris) it also writes the policy in use, system_files/etc/brave/policies/managed/10-quarkos-theme.json (the
-dark one in the image); quarkos-theme-switch swaps it through /usr/libexec/quarkos/brave-theme, which needs the administrator
+dark one in the image); quarkos-theme swaps it through /usr/libexec/quarkos/brave-theme, which needs the administrator
 password. Brave reads a changed policy file live (a new theme is installed within seconds, no restart), so the swap is all it
 takes. Each extension id comes from its signing key. Those keys sign nothing but these themes. In the repository they are
 design/brave/quarkos-theme.pem (iris dark), quarkos-theme-light.pem (iris light) and quarkos-theme-NAME[-light].pem for the other
@@ -137,7 +137,7 @@ def build(scheme):
 
 policies = {s: build(s) for s in ("dark", "light")}
 if SYSTEM and g.NAME == "iris":
-    # the image starts dark; quarkos-theme-switch swaps this file
+    # the image starts dark; quarkos-theme swaps this file
     write("etc/brave/policies/managed/10-quarkos-theme.json", policies["dark"], root=SF)
     # the files of the single theme of earlier builds
     import shutil

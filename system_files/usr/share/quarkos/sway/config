@@ -1,7 +1,7 @@
 # quarkos sway config, installed as /etc/sway/config (a ~/.config/sway/config of your own replaces
 # it entirely; copy this file there to start from it). Colors, the wallpaper and the
 # bar/notification/lock styles are NOT in this file: they come from ~/.config/quarkos/theme, a link
-# that quarkos-theme-switch points at the dark or light folder of the theme in use (quarkos-theme).
+# that quarkos-theme points at the dark or light folder of the theme in use.
 #
 # Keys: Super+Space terminal, Ctrl+Alt+Return xdg-terminal-exec,
 # Super+Return browser, Shift+Super+q close, Super+1..9 workspaces, Super+[ and ] previous/next
@@ -55,7 +55,7 @@ bindsym $mod+space exec $term
 bindsym Ctrl+Mod1+Return exec xdg-terminal-exec
 bindsym $mod+Return exec brave-origin
 bindsym $mod+Ctrl+l exec $lock
-bindsym $mod+Shift+t exec quarkos-theme-switch
+bindsym $mod+Shift+t exec quarkos-theme --variant toggle
 bindsym $mod+n exec alacritty --class quarkos-control -e quarkos-control
 
 ### Windows

@@ -502,14 +502,14 @@ th quarkos-theme login light > /dev/null
 check "theme: login sets the look of the login screen" grep -qx 'login=light' "${TH}/etc/theme.conf"
 check "theme: login takes dark or light only" has "$(th quarkos-theme login blue)" "usage"
 
-# quarkos-theme-switch: one link at the folder of the theme and the mode, and a link for each
+# quarkos-theme init: one link at the folder of the theme and the mode, and a link for each
 # program
-sw() { th quarkos-theme-switch "$@"; }
+sw() { th quarkos-theme "$@"; }
 mkdir -p "${TH}/home/.config/helix" "${TH}/home/.config/btop" "${TH}/home/.config/atuin"
 printf 'theme = "quarkos-dark"\n' > "${TH}/home/.config/helix/config.toml"
 printf 'color_theme = "quarkos-dark"\n' > "${TH}/home/.config/btop/btop.conf"
 printf '[theme]\nname = "quarkos-light"\n' > "${TH}/home/.config/atuin/config.toml"
-sw --init
+sw init
 H="${TH}/home/.config"
 check "switch: the theme link names the dark folder of the theme in use" [ "$(readlink "${H}/quarkos/theme")" = "${TH}/share/themes/signal/dark" ]
 check "switch: Alacritty has a file link of its own" [ "$(readlink "${H}/quarkos/alacritty-theme.toml")" = "${TH}/share/themes/signal/dark/alacritty.toml" ]
@@ -524,10 +524,14 @@ check "switch: so is the btop one" grep -qx 'color_theme = "quarkos"' "${H}/btop
 check "switch: and the Atuin one" grep -qx 'name = "quarkos"' "${H}/atuin/config.toml"
 check "switch: the mode is written for the prompt" [ "$(cat "${TH}/run/theme_switcher.mode")" = "dark" ]
 check "switch: with the theme in the stamp" [ "$(cat "${TH}/run/theme_switcher.stamp")" = "signal-dark" ]
-QUARKOS_TEST_SCHEME=default sw --init
+QUARKOS_TEST_SCHEME=default sw init
 check "switch: the light scheme moves the link to the light folder" [ "$(readlink "${H}/quarkos/theme")" = "${TH}/share/themes/signal/light" ]
-check "switch: a user's own Helix theme is not touched" bash -c 'printf "theme = \"mine\"\n" > "'"${H}"'/helix/config.toml"; QUARKOS_ETC="'"${TH}"'/etc" QUARKOS_SHARE="'"${TH}"'/share" QUARKOS_RUN_DIR="'"${TH}"'/run" HOME="'"${TH}"'/home" PATH="'"${TH}"'/bin:$PATH" "'"${SF}"'/usr/bin/quarkos-theme-switch" --init; grep -qx "theme = \"mine\"" "'"${H}"'/helix/config.toml"'
-check "switch: the old name of the update command is kept and says why" has "$(sw --update-themes)" "nothing to copy"
+check "switch: a user's own Helix theme is not touched" bash -c 'printf "theme = \"mine\"\n" > "'"${H}"'/helix/config.toml"; QUARKOS_ETC="'"${TH}"'/etc" QUARKOS_SHARE="'"${TH}"'/share" QUARKOS_RUN_DIR="'"${TH}"'/run" HOME="'"${TH}"'/home" PATH="'"${TH}"'/bin:$PATH" "'"${SF}"'/usr/bin/quarkos-theme" init; grep -qx "theme = \"mine\"" "'"${H}"'/helix/config.toml"'
+check "switch: the old name of the update command is kept and says why" has "$(sw update-themes)" "nothing to copy"
+rm -f "${H}/quarkos/theme"; th quarkos-theme-switch --init
+check "switch: the old command name still works (--init)" [ -L "${H}/quarkos/theme" ]
+check "switch: --variant says which variant is in use" [ "$(QUARKOS_TEST_SCHEME=default sw --variant)" = "light" ]
+check "switch: --variant with a wrong word is refused" has "$(sw --variant blue 2>&1)" "usage"
 
 # quarkos-view: the window is Brave in app mode on the viewer page; a fake browser records what it
 # was given
