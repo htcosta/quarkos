@@ -242,7 +242,10 @@ func TestWholeFlow(t *testing.T) {
 	m = key(t, m, " ") // NetBird
 	m = key(t, m, "enter")
 	want(t, m, "Brave extensions")
-	want(t, m, "1Password CLI")
+	want(t, m, "[ ] 1Password ")
+	if strings.Contains(screen(m), "1Password CLI") {
+		t.Fatalf("the extension question names the extension, not the CLI:\n%s", screen(m))
+	}
 	if strings.Contains(screen(m), "NetBird") {
 		t.Fatal("only the password managers are asked about an extension")
 	}
