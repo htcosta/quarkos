@@ -1,3 +1,5 @@
 {
-  "DefaultBrowserSettingEnabled": false
+  "DefaultBrowserSettingEnabled": false,
+  "DownloadDirectory": "${user_home}/inbox",
+  "PromptForDownloadLocation": false
 }

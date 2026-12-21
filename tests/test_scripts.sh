@@ -529,5 +529,59 @@ check "switch: the light scheme moves the link to the light folder" [ "$(readlin
 check "switch: a user's own Helix theme is not touched" bash -c 'printf "theme = \"mine\"\n" > "'"${H}"'/helix/config.toml"; QUARKOS_ETC="'"${TH}"'/etc" QUARKOS_SHARE="'"${TH}"'/share" QUARKOS_RUN_DIR="'"${TH}"'/run" HOME="'"${TH}"'/home" PATH="'"${TH}"'/bin:$PATH" "'"${SF}"'/usr/bin/quarkos-theme-switch" --init; grep -qx "theme = \"mine\"" "'"${H}"'/helix/config.toml"'
 check "switch: the old name of the update command is kept and says why" has "$(sw --update-themes)" "nothing to copy"
 
+# quarkos-view: the window is Brave in app mode on the viewer page; a fake browser records what it
+# was given
+V="${T}/view"
+mkdir -p "${V}/home/inbox" "${V}/home/data" "${V}/home/.cache/BraveSoftware" "${V}/bin"
+cat > "${V}/bin/browser" << 'X'
+#!/bin/sh
+printf '%s\n' "$@" > "${QUARKOS_TEST_ARGS}"
+for a in "$@"; do case "$a" in --user-data-dir=*) cp "${a#--user-data-dir=}/Local State" "${QUARKOS_TEST_ARGS}.state"; echo "${a#--user-data-dir=}" > "${QUARKOS_TEST_ARGS}.profile" ;; esac; done
+ls -A "${HOME}/inbox" > "${QUARKOS_TEST_ARGS}.inbox"
+X
+chmod +x "${V}/bin/browser"
+for n in a.png b.jpg c.pdf d.txt "e f%g#.png"; do : > "${V}/home/inbox/${n}"; done
+touch -d '2019-01-01' "${V}/home/inbox/e f%g#.png"
+touch -d '2020-01-01' "${V}/home/inbox/a.png"
+touch -d '2021-01-01' "${V}/home/inbox/b.jpg"
+touch -d '2022-01-01' "${V}/home/inbox/c.pdf"
+: > "${V}/home/data/out.mp4"
+view() { # view ARGS... -> runs quarkos-view with the fake browser (its arguments land in ${V}/args)
+    rm -f "${V}/args"*
+    HOME="${V}/home" QUARKOS_VIEW_BROWSER="${V}/bin/browser" QUARKOS_VIEWER="${SF}/usr/share/quarkos/viewer" QUARKOS_TEST_ARGS="${V}/args" \
+        bash "${SF}/usr/bin/quarkos-view" "$@" 2>&1
+}
+viewed() { grep -- '^--app=' "${V}/args" 2> /dev/null; }
+out="$(view)"
+check "view: no argument shows ~/inbox, the viewable files only" [ "$(viewed | grep -o 'f=' | wc -l)" = 4 ]
+check "view: newest first" has "$(viewed)" "f=file://${V}/home/inbox/c.pdf&f=file://${V}/home/inbox/b.jpg&f=file://${V}/home/inbox/a.png&f=file://${V}/home/inbox/e%2520f%2525g%2523.png"
+check "view: a name with a space, a % and a # is encoded twice" has "$(viewed)" "e%2520f%2525g%2523.png"
+check "view: the page is the viewer page of the image" has "$(viewed)" "--app=file://${SF}/usr/share/quarkos/viewer/index.html#i=0"
+check "view: the window is an app window with its own profile, no extensions and no network" \
+    has "$(cat "${V}/args")" "--disable-extensions"
+check "view: no network for the viewer" has "$(cat "${V}/args")" "--proxy-server=http://127.0.0.1:9"
+check "view: the new profile has accepted Brave Origin's free edition" has "$(cat "${V}/args.state")" '"free_tier_accepted":true'
+check "view: the profile is deleted when the window closes" [ ! -e "$(cat "${V}/args.profile")" ]
+out="$(view "${V}/home/inbox/b.jpg")"
+check "view: a file of ~/inbox starts at that file, the others of the folder follow" has "$(viewed)" "index.html#i=1&"
+out="$(view "${V}/home/data/out.mp4")"
+check "view: a file outside ~/inbox is copied into ~/inbox while it is shown" has "$(cat "${V}/args.inbox" 2> /dev/null)" ".viewing-"
+check "view: the copy of a file from elsewhere is what the window gets" has "$(viewed)" "/inbox/.viewing-"
+check "view: ... and it is removed when the window closes" [ -z "$(find "${V}/home/inbox" -maxdepth 1 -name '.viewing-*')" ]
+check "view: a file that is not an image, video or PDF is refused" has "$(view "${V}/home/inbox/d.txt")" "not an image, a video or a PDF"
+# with SELinux on and no browser named, the binary runs in the viewer domain (a fake runcon and a
+# fake selinuxenabled)
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "${QUARKOS_TEST_ARGS}.runcon"\n' > "${V}/bin/runcon"
+printf '#!/bin/sh\nexit 0\n' > "${V}/bin/selinuxenabled"
+printf '#!/bin/sh\n' > "${V}/bin/brave"
+chmod +x "${V}/bin/runcon" "${V}/bin/selinuxenabled" "${V}/bin/brave"
+rm -f "${V}/args"*
+HOME="${V}/home" PATH="${V}/bin:${PATH}" QUARKOS_VIEW_BRAVE="${V}/bin/brave" QUARKOS_VIEWER="${SF}/usr/share/quarkos/viewer" QUARKOS_TEST_ARGS="${V}/args" \
+    bash "${SF}/usr/bin/quarkos-view" "${V}/home/inbox/a.png" > /dev/null 2>&1
+check "view: with SELinux on it runs the browser in quarkos_viewer_t" has "$(tr '\n' ' ' < "${V}/args.runcon")" "-t quarkos_viewer_t -- ${V}/bin/brave --app="
+mkdir -p "${V}/home/empty"
+check "view: a folder with nothing to show says so" has "$(view "${V}/home/empty")" "nothing to show"
+check "view: a missing file says so" has "$(view "${V}/home/nope.png")" "no such file"
+
 echo "${passes} passed, ${fails} failed"
 [ "${fails}" = 0 ]

@@ -1,23 +1,24 @@
 ---
 title: "Files, trash and the home folder"
-description: "The home folder layout (downloads and data), and rm moving files to a trash instead of deleting them."
+description: "The home folder layout (inbox and data), and rm moving files to a trash instead of deleting them."
 ---
 
 ## The home folder
 
-A home folder follows one rule: `downloads` for what arrives and `data` for what you keep. Nothing in the system creates the usual desktop folders (Desktop, Documents, Music, Pictures, Videos, Templates, Public). One layout means the screenshot tool, the browser and your own scripts agree on where things are, with no choice to make.
+A home folder follows one rule: `inbox` for what arrives and `data` for what you keep. Nothing in the system creates the usual desktop folders (Desktop, Documents, Music, Pictures, Videos, Templates, Public). One layout means the screenshot tool, the browser and your own scripts agree on where things are, with no choice to make.
 
 ```text
 ~/
-├── downloads/
+├── inbox/
 │   └── screenshots/
 └── data/
 ```
 
-- A new account gets the layout from `/etc/skel`. `~/.config/user-dirs.dirs` says where `XDG_DOWNLOAD_DIR` (`~/downloads`) and `XDG_DOCUMENTS_DIR` (`~/data`) are; every other directory is "not set".
+- A new account gets the layout from `/etc/skel`. `~/.config/user-dirs.dirs` says where `XDG_DOWNLOAD_DIR` (`~/inbox`) and `XDG_DOCUMENTS_DIR` (`~/data`) are; every other directory is "not set".
 - `xdg-user-dirs` is switched off: `/etc/xdg/user-dirs.conf` has `enabled=False`, and the sway session does not call `xdg-user-dirs-update`.
-- Screenshots are saved to `~/downloads/screenshots`.
-- **Brave may use only `~/downloads` and its own profile.** It runs in its own SELinux domain (see [SELinux](/security/selinux/)). Files you want to upload go into `~/downloads`.
+- Screenshots are saved to `~/inbox/screenshots`.
+- **Nothing runs from `~/inbox`.** A program or a script made executable there fails with "Permission denied" (an SELinux rule, [SELinux](/security/selinux/#nothing-runs-from-inbox)); copy it out first. `sh file.sh` still works.
+- **Brave may use only `~/inbox` and its own profile.** It runs in its own SELinux domain (see [SELinux](/security/selinux/)). Files you want to upload go into `~/inbox`.
 - The files you get from `/etc/skel` are yours from then on: the system never rewrites them. The colours of the desktop and the terminal are not among them: they are links into the image ([Look](/use/look/)).
 
 ### Dot files you may see
@@ -32,7 +33,33 @@ quarkos-home status     # what differs from the layout
 quarkos-home apply      # move to the layout
 ```
 
-`apply` replaces `~/.config/user-dirs.dirs` with the one from `/etc/skel` (the old one is kept as `user-dirs.dirs.bak`), renames `~/Downloads` to `~/downloads` (merged when both exist) and moves `~/Pictures/Screenshots` into `~/downloads/screenshots`. The old folders are removed only when they are empty; a folder with files in it is left alone and listed, so you move the files to `~/data` yourself.
+`apply` replaces `~/.config/user-dirs.dirs` with the one from `/etc/skel` (the old one is kept as `user-dirs.dirs.bak`), renames `~/downloads` and `~/Downloads`, the folders of earlier layouts, to `~/inbox` (merged when both exist) and moves `~/Pictures/Screenshots` into `~/inbox/screenshots`. The old folders are removed only when they are empty; a folder with files in it is left alone and listed, so you move the files to `~/data` yourself.
+
+## Viewing images, videos and PDFs
+
+`quarkos-view` (the `view` of the shell) shows images, videos, audio and PDFs in a small window in the middle of the screen, one file after the other. There is no program to name: it is the same engine as the browser, set up for this one job, and it is what "open" means for these files everywhere (`/etc/xdg/mimeapps.list`).
+
+```bash
+view                  # everything viewable in ~/inbox, newest first
+view photo.png        # that file; the other files of its folder follow with the arrow keys
+view a.pdf b.mp4      # exactly these
+view ~/inbox/trip     # the files of a folder
+```
+
+| Key | What it does |
+|---|---|
+| <kbd>→</kbd> <kbd>l</kbd> / <kbd>←</kbd> <kbd>h</kbd> | next file / previous file |
+| <kbd>Home</kbd> <kbd>End</kbd> | first file, last file |
+| <kbd>Space</kbd> | play or pause a video |
+| <kbd>Shift</kbd> <kbd>→</kbd> / <kbd>←</kbd> | seek 5 seconds in a video |
+| <kbd>f</kbd> | full screen |
+| <kbd>Esc</kbd> <kbd>q</kbd> | close |
+
+A click on a picture shows it at its real size and back; the arrows at the edges of the window do what the keys do. A PDF has its own controls: click in it to scroll and turn its pages with the arrow keys, and click outside it (or use the arrows at the edge of the window) to go to the next file.
+
+- **Nothing of your own is touched.** The window uses a profile that is made for it and deleted when it closes: no extensions, no sync, no history, no saved settings. It has **no network at all**: it runs in its own SELinux domain, `quarkos_viewer_t`, which cannot create a network socket, so a PDF or an SVG that asks for a remote picture gets nothing, and `~/inbox` is read only for it ([SELinux](/security/selinux/#the-viewer)).
+- **The browser can only read `~/inbox`** ([SELinux](/security/selinux/)). A file from anywhere else is copied into `~/inbox/.viewing-…` while the window is open and the copy is deleted when it closes; a big video takes a moment to copy. A file that is already in `~/inbox` is shown where it is.
+- **Formats.** PNG, JPEG, GIF, WebP, AVIF, BMP, SVG and ICO; MP4, M4V, WebM, MKV, MOV and OGV; MP3, FLAC, Ogg, Opus, M4A, WAV and AAC; PDF. Whatever Brave cannot play (a codec it lacks) shows an error in the window.
 
 ## The trash
 

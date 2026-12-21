@@ -92,7 +92,9 @@ See [SELinux](/security/selinux/) for what each module does.
 | F1 | `setsebool -P deny_ptrace=on`: nobody can ptrace another process, not even root | `gdb -p` and `strace -p` as root fail; `strace cmd` as the same user works |
 | F2 | `quarkos-sockets.cil`: no AF_ALG, CAN, XDP or MCTP sockets, except AF_ALG for `bluetooth_t` and `iwd_t` | none on a desktop |
 | F3 | `quarkos-userns.cil`: `unconfined_t` and `unconfined_service_t` cannot create user namespaces. Brave, the container runtime and containers can | `bwrap`, `unshare`, headless Chromium and Electron apps fail with "Permission denied" |
-| F4 | `quarkos.te`, `quarkos-brave.cil`: Brave runs in `brave_t` and cannot read keys or ordinary files in your home folder, nor plant persistence | files to upload must be in `~/downloads` |
+| F4 | `quarkos.te`, `quarkos-brave.cil`: Brave runs in `brave_t` and cannot read keys or ordinary files in your home folder, nor plant persistence | files to upload must be in `~/inbox` |
+| F5 | `quarkos-inbox.cil`: no domain can execute, enter or map as code a file labelled `quarkos_inbox_t` (everything in `~/inbox`) | a downloaded program or a script with `chmod +x` does not start from there; copy it out first. `sh file.sh` still works |
+| F6 | `quarkos.te`, `quarkos-viewer.cil`: `quarkos-view` runs the browser in `quarkos_viewer_t`: the denials of Brave, no network sockets, `~/inbox` read only, no camera | none: the viewer needs none of it |
 
 ## G. Services and attack surface
 

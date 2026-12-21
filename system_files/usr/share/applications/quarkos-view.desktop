@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Viewer
+Comment=Images, videos and PDFs in a small window (quarkos-view)
+Exec=quarkos-view %F
+Terminal=false
+NoDisplay=true
+Categories=Graphics;Viewer;
+MimeType=image/png;image/jpeg;image/gif;image/webp;image/avif;image/bmp;image/svg+xml;image/x-icon;image/apng;video/mp4;video/x-m4v;video/webm;video/x-matroska;video/quicktime;video/ogg;audio/mpeg;audio/flac;audio/ogg;audio/opus;audio/mp4;audio/x-wav;audio/aac;application/pdf;

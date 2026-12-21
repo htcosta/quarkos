@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# quarkos-view [FILE|FOLDER ...]: shows images, videos and PDFs in a small window, one after the
+# other (left and right arrow, Escape closes). Nothing to name: it shows ~/inbox, newest first.
+#
+#   quarkos-view                 everything viewable in ~/inbox
+#   quarkos-view photo.png       that file, and the others of its folder to go through, when it is
+#                                in ~/inbox
+#   quarkos-view a.pdf b.mp4     exactly these files
+#   quarkos-view ~/inbox/trip    the files of a folder
+#
+# The window is Brave in app mode (no tabs, no address bar), floating and centred by sway, with a
+# profile that exists only for this window (no extensions, no sync) and is deleted when the window
+# closes. It runs in its own SELinux domain, quarkos_viewer_t: no network at all, ~/inbox read only.
+# That domain can read ~/inbox and nothing else of the home folder (see the documentation), so a
+# file from anywhere else is copied into ~/inbox/.viewing-XXXXXX first and the copy is deleted when
+# the window closes.
+set -euo pipefail
+
+inbox="${HOME}/inbox"
+page="${QUARKOS_VIEWER:-/usr/share/quarkos/viewer}/index.html"
+browser="${QUARKOS_VIEW_BROWSER:-/usr/bin/brave-origin-stable}"
+brave="${QUARKOS_VIEW_BRAVE:-/opt/brave.com/brave-origin/brave}"
+# the names the viewer page knows, in lower case (the page has the same lists)
+viewable='\.(png|jpe?g|gif|webp|avif|bmp|svg|ico|apng|mp4|m4v|webm|mkv|mov|ogv|mp3|flac|ogg|oga|opus|m4a|wav|aac|pdf)$'
+
+die() { echo "quarkos-view: $*" >&2; exit 1; }
+
+# percent-encodes every byte but the ones in the safe set ($2 is the extra safe characters)
+enc() {
+    local LC_ALL=C s="$1" out="" c i
+    for ((i = 0; i < ${#s}; i++)); do
+        c="${s:i:1}"
+        case "${c}" in
+            [a-zA-Z0-9._~/-]) out+="${c}" ;;
+            [:]) if [ -n "${2:-}" ]; then out+="${c}"; else out+="%3A"; fi ;;
+            *) out+="$(printf '%%%02X' "'${c}")" ;;
+        esac
+    done
+    printf '%s' "${out}"
+}
+
+case "${1:-}" in
+    -h | --help)
+        sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
+        exit 0
+        ;;
+esac
+
+# With SELinux on, the browser binary runs in the viewer domain (quarkos_viewer_t: no network,
+# ~/inbox read only, see the documentation); the launcher script of the image is not an entry point
+# of that domain, so the binary is started itself with the setting the launcher gives it
+launcher=("${browser}")
+if [ -z "${QUARKOS_VIEW_BROWSER:-}" ] && command -v runcon > /dev/null 2>&1 && selinuxenabled 2> /dev/null; then
+    [ -x "${brave}" ] || die "no browser at ${brave}"
+    launcher=(runcon -t quarkos_viewer_t -- "${brave}")
+    export CHROME_VERSION_EXTRA=stable
+else
+    [ -x "${browser}" ] || die "no browser at ${browser}"
+fi
+[ -f "${page}" ] || die "no viewer page at ${page}"
+mkdir -p "${inbox}"
+
+# the files to show, one path per line, newest first inside a folder
+list_folder() {
+    find "$1" -maxdepth 1 -type f -printf '%T@ %p\n' 2> /dev/null | sort -rn | cut -d' ' -f2- \
+        | grep -i -E "${viewable}" || true
+}
+
+paths=()
+start=""
+if [ "$#" -eq 0 ]; then
+    mapfile -t paths < <(list_folder "${inbox}")
+else
+    for a in "$@"; do
+        [ -e "${a}" ] || die "no such file: ${a}"
+        a=$(realpath -- "${a}")
+        if [ -d "${a}" ]; then
+            mapfile -t more < <(list_folder "${a}")
+            paths+=("${more[@]}")
+        else
+            grep -q -i -E "${viewable}" <<< "${a}" || die "not an image, a video or a PDF: ${a}"
+            paths+=("${a}")
+        fi
+    done
+    # one file of ~/inbox: its folder's files to go through, that file first
+    if [ "$#" -eq 1 ] && [ "${#paths[@]}" -gt 0 ] && [ -f "${paths[0]}" ]; then
+        case "${paths[0]}" in
+            "${inbox}"/*)
+                start="${paths[0]}"
+                mapfile -t paths < <(list_folder "$(dirname "${start}")")
+                ;;
+        esac
+    fi
+fi
+[ "${#paths[@]}" -gt 0 ] || die "nothing to show (images, videos and PDFs only)"
+
+work=""
+profile=$(mktemp -d "${HOME}/.cache/BraveSoftware/viewer.XXXXXX" 2> /dev/null) \
+    || { mkdir -p "${HOME}/.cache/BraveSoftware" && profile=$(mktemp -d "${HOME}/.cache/BraveSoftware/viewer.XXXXXX"); }
+cleanup() { rm -rf "${profile}" "${work}"; }
+trap cleanup EXIT
+# Brave Origin asks a new profile to accept the free edition before it shows anything; this profile
+# is new every time, so the answer is already in it
+printf '{"brave":{"origin":{"free_tier_accepted":true}}}' > "${profile}/Local State"
+
+# a file outside ~/inbox is copied in: the browser may not read it where it is
+args=()
+i=0
+first=0
+n=0
+for p in "${paths[@]}"; do
+    case "${p}" in
+        "${inbox}"/*) shown="${p}" ;;
+        *)
+            if [ -z "${work}" ]; then
+                work=$(mktemp -d "${inbox}/.viewing-XXXXXX")
+            fi
+            n=$((n + 1))
+            mkdir -p "${work}/${n}"
+            cp --reflink=auto -- "${p}" "${work}/${n}/"
+            shown="${work}/${n}/$(basename "${p}")"
+            ;;
+    esac
+    [ "${p}" = "${start}" ] && first=${i}
+    # the path becomes a URL, and the URL a value of the page's address: encoded twice, so that a
+    # name with a space, a % or a # reaches the page whole
+    args+=("f=$(enc "file://$(enc "${shown}")" colon)")
+    i=$((i + 1))
+done
+url="file://${page}#i=${first}"
+for a in "${args[@]}"; do url="${url}&${a}"; done
+
+export GSETTINGS_BACKEND=memory
+"${launcher[@]}" \
+    --app="${url}" \
+    --user-data-dir="${profile}" \
+    --no-first-run --no-default-browser-check \
+    --disable-extensions --disable-sync --disable-background-networking --disable-component-update \
+    --disable-features=Translate,MediaRouter,OptimizationHints \
+    --proxy-server="http://127.0.0.1:9" \
+    > /dev/null 2>&1

@@ -39,7 +39,7 @@ mkdir -p "${HOME}/.config/sway/config.d"
 ls "${HOME}"/.config/sway/config.d/*.conf > /dev/null 2>&1 \
     || printf '# Your own sway settings go here, read after /etc/sway/config. Example: output eDP-1 scale 1.75\n' > "${HOME}/.config/sway/config.d/00-local.conf"
 
-# (no xdg-user-dirs-update here: the home folder has "downloads" and "data" only, see
+# (no xdg-user-dirs-update here: the home folder has "inbox" and "data" only, see
 # /etc/xdg/user-dirs.conf)
 /usr/bin/quarkos-theme-switch --init || true
 exec sway "$@"

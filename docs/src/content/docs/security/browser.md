@@ -8,7 +8,7 @@ Brave reads managed policies from `/etc/brave/policies/managed/*.json`. The fold
 | File | What it holds |
 |---|---|
 | `10-quarkos-theme.json` | the force-installed theme extension of the theme in use, dark or light (swapped by `quarkos-theme-switch` and `quarkos-theme set`) |
-| `20-quarkos-defaults.json` | no "make Brave the default browser" prompt (it would run `xdg-settings`, which the confined browser may not do) |
+| `20-quarkos-defaults.json` | no "make Brave the default browser" prompt (it would run `xdg-settings`, which the confined browser may not do); every download goes to `~/inbox`, without a "where to save" question (`DownloadDirectory`, `PromptForDownloadLocation`) |
 | `30-quarkos-privacy.json` | the privacy and safety policies below |
 | `50-quarkos-extensions.json` | **not in the image**: written by `quarkos-recipes` when you choose the official Brave extension of the 1Password, Bitwarden or Proton Pass recipe, with one `ExtensionInstallForcelist` for all the extensions you chose (the Chrome Web Store, within seconds of the next start). The file does not exist until you choose one, and it is removed with the last one: `run0 quarkos-recipes extension NAME off`. A force-installed extension cannot be removed from inside Brave. See [Recipes](/use/recipes/#the-brave-extension-of-a-password-manager) |
 

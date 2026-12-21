@@ -1,8 +1,8 @@
 #!/bin/bash
-# quarkos-screenshot area|screen|window: saves a PNG to ~/downloads/screenshots, copies it to the
+# quarkos-screenshot area|screen|window: saves a PNG to ~/inbox/screenshots, copies it to the
 # clipboard, notifies.
 set -euo pipefail
-dir="$(xdg-user-dir DOWNLOAD 2>/dev/null || echo "${HOME}/downloads")/screenshots"
+dir="$(xdg-user-dir DOWNLOAD 2>/dev/null || echo "${HOME}/inbox")/screenshots"
 mkdir -p "${dir}"
 file="${dir}/$(date +%F_%H-%M-%S).png"
 case "${1:-area}" in

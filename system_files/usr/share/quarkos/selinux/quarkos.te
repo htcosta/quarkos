@@ -35,17 +35,31 @@ domain_auto_trans(unconfined_t, brave_exec_t, brave_t)
 #   brave_home_t         ~/.config/BraveSoftware, ~/.cache/BraveSoftware (profile, cache) and
 #     ~/.local/share/pki (the certificate store Chromium keeps there): created with this label when
 #     Brave makes the folder
-#   quarkos_downloads_t  ~/downloads (and ~/downloads/screenshots): what Brave saves to and uploads
+#   quarkos_inbox_t  ~/inbox (and ~/inbox/screenshots): what Brave saves to and uploads
 #     from
 type brave_home_t;
 userdom_user_home_content(brave_home_t)
-type quarkos_downloads_t;
-userdom_user_home_content(quarkos_downloads_t)
+type quarkos_inbox_t;
+userdom_user_home_content(quarkos_inbox_t)
 filetrans_pattern(brave_t, config_home_t, brave_home_t, dir, "BraveSoftware")
 filetrans_pattern(brave_t, cache_home_t, brave_home_t, dir, "BraveSoftware")
 filetrans_pattern(brave_t, data_home_t, brave_home_t, dir, "pki")
-# the user's own programs get the right label when they create ~/downloads
-filetrans_pattern(unconfined_t, user_home_dir_t, quarkos_downloads_t, dir, "downloads")
+# the user's own programs get the right label when they create ~/inbox
+filetrans_pattern(unconfined_t, user_home_dir_t, quarkos_inbox_t, dir, "inbox")
+
+# The viewer domain, quarkos_viewer_t: the same browser binary in app mode for quarkos-view, with
+# the rules of brave_t and less (quarkos-viewer.cil takes the network and the writes to ~/inbox
+# away).
+# Nothing enters it by itself: quarkos-view starts the binary with `runcon -t quarkos_viewer_t`.
+# The viewer has no reason to be anything but a picture-showing program, and it is the program that
+# opens the files you trust the least.
+type quarkos_viewer_t;
+domain_type(quarkos_viewer_t)
+domain_entry_file(quarkos_viewer_t, brave_exec_t)
+role unconfined_r types quarkos_viewer_t;
+unconfined_domain(quarkos_viewer_t)
+typeattribute quarkos_viewer_t nsswitch_domain, syslog_client_type, userdom_home_reader_type, netlabel_peer_type;
+domain_trans(unconfined_t, brave_exec_t, quarkos_viewer_t)
 
 # iwd: the Wi-Fi daemon NetworkManager drives (docs/src/content/docs/security/network.md).
 # Fedora's policy has no domain for it, so without

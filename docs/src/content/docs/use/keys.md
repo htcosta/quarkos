@@ -46,7 +46,7 @@ description: "The sway and Alacritty key bindings of quarkos, grouped by what th
 
 ## Screenshots and media keys
 
-Screenshots go to `~/downloads/screenshots` and onto the clipboard, with a notification.
+Screenshots go to `~/inbox/screenshots` and onto the clipboard, with a notification.
 
 | Keys | Action |
 |---|---|

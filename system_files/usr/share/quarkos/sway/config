@@ -147,7 +147,7 @@ workspace 9 output eDP-1 LVDS-1 DP-1 DP-2 DP-3 HDMI-A-1 HDMI-A-2 HDMI-A-3 VGA-1
 bindsym $mod+Shift+c reload
 bindsym $mod+Shift+l exec alacritty --class quarkos-session -o window.opacity=1 -e quarkos-control session
 
-### Screenshots (saved to ~/downloads/screenshots and copied to the clipboard)
+### Screenshots (saved to ~/inbox/screenshots and copied to the clipboard)
 bindsym Print exec quarkos-screenshot area
 bindsym Shift+Print exec quarkos-screenshot screen
 bindsym $mod+Print exec quarkos-screenshot window
@@ -167,6 +167,8 @@ for_window [app_id="quarkos-filechooser"] floating enable, resize set width 900 
 for_window [app_id="quarkos-auth"] floating enable, resize set width 720 px height 260 px, move position center
 for_window [app_id="quarkos-prompt"] floating enable, resize set width 640 px height 190 px, move position center
 for_window [app_id="quarkos-session"] floating enable, resize set width 640 px height 330 px, move position center
+# the viewer window (quarkos-view): Brave names an app window after the page it shows
+for_window [app_id="^brave-__usr_share_quarkos_viewer_index\.html-Default$"] floating enable, resize set width 80 ppt height 85 ppt, move position center
 for_window [app_id="quarkos-control"] floating enable, resize set width 88 ppt height 88 ppt, move position center
 
 ### Startup
