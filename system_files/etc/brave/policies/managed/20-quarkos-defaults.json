@@ -1,5 +1,17 @@
 {
   "DefaultBrowserSettingEnabled": false,
   "DownloadDirectory": "${user_home}/inbox",
-  "PromptForDownloadLocation": false
+  "PromptForDownloadLocation": false,
+  "NewTabPageLocation": "https://search.brave.com/",
+  "HomepageLocation": "https://search.brave.com/",
+  "HomepageIsNewTabPage": false,
+  "RestoreOnStartup": 4,
+  "RestoreOnStartupURLs": [
+    "https://search.brave.com/"
+  ],
+  "DefaultSearchProviderEnabled": true,
+  "DefaultSearchProviderName": "Brave",
+  "DefaultSearchProviderKeyword": "brave",
+  "DefaultSearchProviderSearchURL": "https://search.brave.com/search?q={searchTerms}",
+  "DefaultSearchProviderSuggestURL": "https://search.brave.com/api/suggest?q={searchTerms}"
 }

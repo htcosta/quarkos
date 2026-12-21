@@ -73,6 +73,7 @@ case "${1:-list}" in
         ;;
     _link) # the part that needs root, only called by "set"
         [ "$(id -u)" -eq 0 ] || { echo "quarkos-wallpaper: _link is internal" >&2; exit 1; }
+        umask 022 # run0's session has 027 (login.defs); the login screen reads these files
         name=${2:?}
         valid_name "$name" || exit 1
         names | grep -qx -- "$name" || exit 1
@@ -81,6 +82,7 @@ case "${1:-list}" in
         ;;
     _relink) # after a change of theme: the same wallpaper in the colours of the new theme
         [ "$(id -u)" -eq 0 ] || { echo "quarkos-wallpaper: _relink is internal" >&2; exit 1; }
+        umask 022
         link_wallpaper > /dev/null
         ;;
     -h | --help | help)

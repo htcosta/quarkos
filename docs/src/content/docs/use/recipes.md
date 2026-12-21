@@ -14,7 +14,7 @@ Everything else is one of two kinds: the **command-line tools** that every machi
 
 ## Everyday use
 
-Installing, updating and removing change the system, so they need root: `run0`. Looking does not.
+Installing, updating and removing change the system, so they need root: `run0`. Looking does not. What a recipe stores under `/var/lib/quarkos/recipes` is readable by everyone (the tool sets its own umask, because the one of a `run0` session is 027): the bar reads the state of your VPN client from there, and you run its command from there.
 
 ```bash
 quarkos-recipes list                       # the recipes, what is installed, the newest release, how each is checked
@@ -34,9 +34,9 @@ The commands (`op`, `bw`, `pass-cli`, `netbird`, `tailscale`, `twingate`) are on
 | `1password-cli` | `op account add`, or a service account token in `OP_SERVICE_ACCOUNT_TOKEN` |
 | `bitwarden-cli` | `bw login`, then `export BW_SESSION="$(bw unlock --raw)"` |
 | `proton-pass-cli` | `pass-cli login` |
-| `netbird` | `netbird up` (it prints the login link) |
+| `netbird` | `run0 netbird up` (it prints the login link) |
 | `tailscale` | `run0 tailscale up` (it prints the login link) |
-| `twingate` | `twingate setup` (the service exits until the account is set up) |
+| `twingate` | `run0 twingate setup` (the service exits until the account is set up) |
 
 ## Where each one comes from, and what is checked
 

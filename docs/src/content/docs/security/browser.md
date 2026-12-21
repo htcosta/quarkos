@@ -8,7 +8,7 @@ Brave reads managed policies from `/etc/brave/policies/managed/*.json`. The fold
 | File | What it holds |
 |---|---|
 | `10-quarkos-theme.json` | the force-installed theme extension of the theme in use, dark or light (swapped by `quarkos-theme --variant` and `quarkos-theme set`) |
-| `20-quarkos-defaults.json` | no "make Brave the default browser" prompt (it would run `xdg-settings`, which the confined browser may not do); every download goes to `~/inbox`, without a "where to save" question (`DownloadDirectory`, `PromptForDownloadLocation`) |
+| `20-quarkos-defaults.json` | no "make Brave the default browser" prompt (it would run `xdg-settings`, which the confined browser may not do); every download goes to `~/inbox`, without a "where to save" question (`DownloadDirectory`, `PromptForDownloadLocation`); **Brave Search** is the search engine, the page of a new tab and the page Brave starts on (`NewTabPageLocation`, `RestoreOnStartup` with `RestoreOnStartupURLs`, `DefaultSearchProvider*`), so there are no widgets, news or background photos |
 | `30-quarkos-privacy.json` | the privacy and safety policies below |
 | `50-quarkos-extensions.json` | **not in the image**: written by `quarkos-recipes` when you choose the official Brave extension of the 1Password, Bitwarden or Proton Pass recipe, with one `ExtensionInstallForcelist` for all the extensions you chose (the Chrome Web Store, within seconds of the next start). The file does not exist until you choose one, and it is removed with the last one: `run0 quarkos-recipes extension NAME off`. A force-installed extension cannot be removed from inside Brave. See [Recipes](/use/recipes/#the-brave-extension-of-a-password-manager) |
 
@@ -44,6 +44,10 @@ Video calls work in the browser, so the policy sets none of these. `quarkos-audi
 | `SSLErrorOverrideAllowed` = off | removes the click-through for certificate errors, which internal hosts with their own certificate authority need |
 
 Brave Origin, the build quarkos ships, leaves out Rewards, the wallet, the AI assistant, the VPN, News, Talk, Tor and the stats ping, so the Brave-specific policies for those would do nothing.
+
+## The first start
+
+Brave Origin shows a page of its own on the first start ("Thanks for installing Brave Origin ... Proceed with Origin for free on Linux"). A new account does not see it: `/etc/skel` carries a `~/.config/BraveSoftware/Brave-Origin/Local State` that says the free tier is accepted (`brave.origin.free_tier_accepted`), which is what the button does. An account that was made before this file existed clicks the button once. Brave starts on Brave Search, and so does every new tab, by the policies above.
 
 ## Add your own
 

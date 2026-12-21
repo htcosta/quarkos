@@ -913,14 +913,14 @@ def probe_netbird(binpath):
     except ValueError:
         return "stopped", "daemon not answering"
     return {"Connected": ("connected", "connected"), "Connecting": ("connecting", "connecting"),
-            "Idle": ("disconnected", "not connected"), "NeedsLogin": ("attention", "needs login (netbird up)"),
+            "Idle": ("disconnected", "not connected"), "NeedsLogin": ("attention", "needs login (run0 netbird up)"),
             "LoginFailed": ("attention", "login failed"), "SessionExpired": ("attention", "session expired, log in again")
             }.get(s, ("disconnected", s or "unknown"))
 
 
 def probe_twingate(binpath):
     if not os.path.exists("/run/twingate/auth.sock"):
-        return "disconnected", "not running or not set up (twingate setup)"
+        return "disconnected", "not running or not set up (run0 twingate setup)"
     rc, out = run_out([binpath, "status"])
     word = out.strip().split("\n")[0].strip().lower() if out.strip() else ""
     if word == "online":
@@ -1114,6 +1114,10 @@ def cmd_verify(a):
 
 
 def main():
+    # run0 opens a login session with the umask of login.defs (027): the folders and the state of a
+    # recipe would be unreadable to you, so the bar could not see the VPN client and the command
+    # could not be run. What is stored here is meant to be read by everyone.
+    os.umask(0o022)
     ap = argparse.ArgumentParser(prog="quarkos-recipes", description="software outside the image, from small recipes")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("list").set_defaults(fn=cmd_list)

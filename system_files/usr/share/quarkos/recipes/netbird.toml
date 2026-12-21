@@ -4,7 +4,7 @@
 name = "netbird"
 title = "NetBird"
 short = "NB"
-after_install = "run: netbird up   (it prints the login link)"
+after_install = "run: run0 netbird up   (it prints the login link)"
 purge = ["/var/lib/netbird", "/etc/netbird", "/var/log/netbird", "/etc/sysconfig/netbird"]
 
 [source]

@@ -68,6 +68,23 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(subprocess.run([link], capture_output=True, text=True).stdout.strip(), "one")
         self.assertFalse(os.path.exists(os.path.join(self.m.ROOT, "demo", "unit")), "a command has no unit")
 
+    def test_what_run0_installs_is_readable_by_the_user(self):
+        # run0 opens a login session with umask 027: the folder and state of a recipe were then
+        # unreadable to the user, so the bar saw no VPN client and the command said "permission
+        # denied"
+        old = os.umask(0o027)
+        argv = sys.argv
+        try:
+            sys.argv = ["quarkos-recipes", "install", "demo"]
+            with self.assertRaises(SystemExit):
+                self.m.main()
+        finally:
+            sys.argv = argv
+            os.umask(old)
+        for rel in ("demo", os.path.join("demo", "state.json"), "bin"):
+            mode = os.stat(os.path.join(self.m.ROOT, rel)).st_mode
+            self.assertTrue(mode & 0o005, f"{rel} must be readable by others (mode {oct(mode)})")
+
     def test_verify_notices_a_changed_file_and_a_clean_install_passes(self):
         self.m.cmd_install(Args(name="demo"))
         self.assertEqual(self.m.cmd_verify(Args()), 0)

@@ -203,11 +203,12 @@ for t in ("dark", "light"):
     write(f"{t}/helix.toml", helix_theme(t))
 
 # starship: the palette entry `iris` of the shared base is the accent of the theme (the name is kept
-# so the base file does not change), one file per mode
+# so the base file does not change): colour 16 of the 256 table, which Alacritty sets to the accent
+# (see gen-sway.py), so what is already printed follows a change of theme; one file per mode
 base = open(os.path.join(HERE, "starship.base.toml")).read()
 assert "@IRIS@" in base
 for t in ("dark", "light"):
-    write(f"{t}/starship.toml", base.replace("@IRIS@", v(t, "accent")))
+    write(f"{t}/starship.toml", base.replace("@IRIS@", "16"))
 
 # SVG assets: the wordmark is the word in the text colour and a square in the accent colour
 WP = W["wordmark_path"]; x0, y0, x1, y1 = W["bbox"]
@@ -383,12 +384,16 @@ for t in ("dark", "light"):
         f"header:{A('text-muted')}", f"border:{A('line-strong')}", "gutter:-1", f"query:{A('text')}", f"label:{A('text-muted')}"])
     write(f"{t}/fzf.opts", f"--color={colors} --prompt='> ' --pointer='>' --marker='+'\n")
 
-# eza (EZA_COLORS, applied per mode by /etc/quarkos/zshrc; no icons: eza shows none unless asked)
-def rgb(h):
-    h = h.lstrip("#")
-    return "38;2;%d;%d;%d" % (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+# eza (EZA_COLORS, applied per mode by /etc/quarkos/zshrc; no icons: eza shows none unless asked).
+# The colours are the terminal's own, by number, never a hex value: Alacritty then paints the text
+# already on the screen again when the theme changes (a 24-bit colour keeps what it had when
+# printed). The 16 colours are the ANSI ones of the theme; the three that are not ANSI colours are
+# slots of the 256 table that the Alacritty file of the theme sets: 16 the accent, 17 the second
+# accent, 18 the strong line (see gen-sway.py).
+SGR = {"accent": "38;5;16", "accent-2": "38;5;17", "line-strong": "38;5;18", "text": "39", "text-muted": "90",
+       "success": "32", "warning": "33", "error": "31", "ansi-cyan": "36"}
 for t in ("dark", "light"):
-    A = lambda k: rgb(v(t, k))
+    A = lambda k: SGR[k]
     k = {
         "di": "1;" + A("accent"),            # directories: the accent, bold
         "ex": A("success"),                  # executables

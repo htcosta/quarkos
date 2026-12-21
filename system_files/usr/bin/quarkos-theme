@@ -60,7 +60,9 @@ DESIGN="${QUARKOS_DESIGN:-$QUARKOS_SHARE/design}"
 die() { echo "quarkos-theme: $*" >&2; exit 1; }
 
 as_root() {
-  # run the internal step of this script as root (run0 asks for the password)
+  # run the internal step of this script as root (run0 asks for the password). The step sets its
+  # own umask: run0 opens a login session whose umask is 027 (login.defs), and the files of the
+  # theme must stay readable by the login screen and by you.
   if [ "$(id -u)" -eq 0 ]; then "$0" "$@"; else run0 --background= "$0" "$@"; fi
 }
 
@@ -362,6 +364,7 @@ case "${1:-list}" in
     ;;
   _set) # the part that needs root: the setting, the wallpaper links, the boot menu, Brave
     [ "$(id -u)" -eq 0 ] || die "_set is internal"
+    umask 022
     name=${2:?}
     valid_name "$name" && theme_dir "$name" > /dev/null || exit 1
     conf_set theme "$name"
@@ -371,12 +374,14 @@ case "${1:-list}" in
     ;;
   _login)
     [ "$(id -u)" -eq 0 ] || die "_login is internal"
+    umask 022
     case "${2:-}" in dark | light) ;; *) exit 1 ;; esac
     conf_set login "$2"
     [ -x /usr/libexec/quarkos/quarkos-grub-theme ] && /usr/libexec/quarkos/quarkos-grub-theme || true
     ;;
   _add)
     [ "$(id -u)" -eq 0 ] || die "_add is internal"
+    umask 022
     file=${2:?}
     name=$(theme_file_name "$file")
     valid_name "$name" || exit 1
@@ -405,6 +410,7 @@ case "${1:-list}" in
     ;;
   _remove)
     [ "$(id -u)" -eq 0 ] || die "_remove is internal"
+    umask 022
     name=${2:?}
     valid_name "$name" && ! shipped "$name" && [ -d "$QUARKOS_ETC/themes/$name" ] || exit 1
     rm -rf "${QUARKOS_ETC:?}/themes/$name"
