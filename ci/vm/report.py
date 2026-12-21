@@ -34,7 +34,7 @@ def dns_routing(text):
     return got
 
 
-def build_metrics(image, sections, boot, idle_memory=None, session=None):
+def build_metrics(image, sections, boot, idle_memory=None, session=None, soak=None):
     """the machine as numbers. `boot` holds the times the harness measured itself; `sections` is what the guest printed"""
     s = sections
     free = re.search(r"^Mem:\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)", s.get("memory", ""), re.M)
@@ -74,6 +74,7 @@ def build_metrics(image, sections, boot, idle_memory=None, session=None):
                     "permissive_denials": len(re.findall(r"permissive=1", s.get("selinux-denials", "")))},
         "secureboot": {"enabled": bool(sb) and sb[-1] == 1, "lockdown": lockdown.group(1) if lockdown else ""},
         "session": session,
+        "soak": soak,
         "luks": {"devices": len(re.findall(r"^-- /dev/", s.get("storage", ""), re.M)),
                  "keyslots": len(re.findall(r"^\s+\d+: luks2", s.get("storage", ""), re.M)),
                  "tpm2_token": "systemd-tpm2" in s.get("storage", "")},
@@ -107,6 +108,8 @@ def verdict(metrics):
             failures.append(f"DNS routing: {what}, and it was answered by '{got}'")
     for text in (metrics.get("session") or {}).get("failures", []):
         failures.append("session: " + text)
+    for text in (metrics.get("soak") or {}).get("failures", []):
+        failures.append("soak: " + text)
     unlock = boot.get("unlock")
     if unlock in ("passphrase", "tpm", "tpm-pin") and not metrics["luks"]["devices"]:
         failures.append("the installed system has no encrypted (LUKS) volume")
@@ -179,6 +182,40 @@ def session_section(session):
     return lines
 
 
+def soak_section(soak):
+    """the soak: what was done, how long, what the machine did, and the numbers to read"""
+    if not soak:
+        return []
+    f, l = soak.get("first") or {}, soak.get("last") or {}
+    mb = lambda kb: "?" if kb is None else f"{kb / 1024:.0f}"
+    lines = ["### The soak", "",
+             f"The session, used at random for **{soak['minutes']} of {soak['wanted_minutes']} minutes** (seed `{soak['seed']}`: the same "
+             "seed gives the same actions). The keys are those of the image's sway config, in the order that a random generator picks; "
+             "every minute the health of the machine was sampled, every five a screenshot was taken.", "",
+             "| what | value |", "|---|---|",
+             f"| actions | {', '.join(f'{k} {v}' for k, v in sorted((soak.get('actions') or {}).items())) or 'none'} (errors of the test: {soak.get('action_errors', 0)}) |",
+             f"| samples / locks and unlocks / most windows at once | {soak.get('samples', 0)} / {soak.get('locks', 0)} / {soak.get('windows_max', 0)} |",
+             f"| memory available at the start / at the end / the lowest | {mb(f.get('mem_avail_kb'))} MB / {mb(l.get('mem_avail_kb'))} MB / {mb(soak.get('mem_avail_min_kb'))} MB |",
+             f"| sway memory at the start / at the end | {mb(f.get('rss_sway_kb'))} MB / {mb(l.get('rss_sway_kb'))} MB |",
+             f"| open files of sway | {f.get('fds_sway', '?')} / {l.get('fds_sway', '?')} |",
+             f"| processes | {f.get('procs', '?')} / {l.get('procs', '?')} |",
+             f"| errors in the journal | {f.get('journal_errors', '?')} / {l.get('journal_errors', '?')} |", ""]
+    if soak.get("failures"):
+        lines += ["**What stopped it:**", ""] + [f"- {x}" for x in soak["failures"]] + [""]
+    if soak.get("notes"):
+        lines += ["**To look at:**", ""] + [f"- {x}" for x in soak["notes"]] + [""]
+    if soak.get("series"):
+        lines += ["<details><summary>the machine every 15 minutes</summary>", "", "| minute | memory free MB | sway MB | browser MB | terminals MB | windows | load |", "|---|---|---|---|---|---|---|"]
+        for x in soak["series"]:
+            lines.append(f"| {int((x.get('t') or 0) // 60)} | {mb(x.get('mem_avail_kb'))} | {mb(x.get('rss_sway_kb'))} | "
+                         f"{mb(x.get('rss_brave_kb'))} | {mb(x.get('rss_terminals_kb'))} | {x.get('windows')} | {x.get('load1')} |")
+        lines += ["", "</details>", ""]
+    if soak.get("journal_errors_text", "").strip():
+        lines += ["<details><summary>the errors in the journal of the whole boot, counted</summary>", "", "```", soak["journal_errors_text"].strip()[:3500], "```", "", "</details>", ""]
+    lines += ["The whole series (`soak/timeseries.jsonl`), the log of every action (`soak/actions.log`) and a screenshot every five minutes (`soak/shots/`) are in the artifact.", ""]
+    return lines
+
+
 def render_report(metrics, failures, notes, files, details=None):
     boot, an, mem = metrics["boot"], metrics["analyze"], metrics["memory"]
     verdict_line = "**PASS**" if not failures else "**FAIL**: " + "; ".join(failures)
@@ -215,7 +252,7 @@ def render_report(metrics, failures, notes, files, details=None):
     known = [f"`{u}`: {why}" for u, why in EXPECTED_UNITS.items() if u in metrics["units"]["not_clean"]]
     if known:
         lines += ["### Known and meant", ""] + [f"- {k}" for k in known] + [""]
-    lines += session_section(metrics.get("session"))
+    lines += session_section(metrics.get("session")) + soak_section(metrics.get("soak"))
     for title, body in (details or {}).items():
         if body.strip():
             lines += [f"<details><summary>{title}</summary>", "", "```", body.strip()[:4000], "```", "", "</details>", ""]

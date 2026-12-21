@@ -44,8 +44,13 @@ def qcodes(combo):
 
 
 def parse_config(text):
-    """the variables ('set $x y') and the key bindings with an 'exec' of a sway config, outside the modes. Returns the
-    list of {combo, command, flags, keys}; commands have their variables replaced"""
+    """the key bindings with an 'exec' of a sway config, outside the modes: {combo, command, flags, keys}, with the
+    variables replaced and the 'exec' left out of the command"""
+    return [b for b in parse_all(text) if b["exec"]]
+
+
+def parse_all(text):
+    """every key binding of a sway config outside the modes, with an exec or not: {combo, command, flags, keys, exec}"""
     variables, bindings, depth = {}, [], 0
     for raw in text.splitlines():
         line = raw.strip()
@@ -60,14 +65,17 @@ def parse_config(text):
         if m:
             variables[m.group(1)] = m.group(2).strip()
             continue
-        m = re.match(r"bindsym\s+((?:--\S+\s+)*)(\S+)\s+exec\s+(.*)$", line)
+        m = re.match(r"bindsym\s+((?:--\S+\s+)*)(\S+)\s+(.*)$", line)
         if not m:
             continue
         flags = m.group(1).split()
-        combo, command = m.group(2), re.sub(r"^--no-startup-id\s+", "", m.group(3).strip())
+        combo, command = m.group(2), m.group(3).strip()
+        is_exec = command.startswith("exec ")
+        if is_exec:
+            command = re.sub(r"^--no-startup-id\s+", "", command[5:].strip())
         for name in sorted(variables, key=len, reverse=True):  # $left before $le...
             combo, command = combo.replace(name, variables[name]), command.replace(name, variables[name])
-        bindings.append({"combo": combo, "command": command, "flags": flags, "keys": qcodes(combo)})
+        bindings.append({"combo": combo, "command": command, "flags": flags, "keys": qcodes(combo), "exec": is_exec})
     return bindings
 
 
@@ -101,6 +109,14 @@ def classify(binding):
     return "press", "pressed, not judged"
 
 
+# the punctuation that a command or an address needs: the keys of a US keyboard
+PUNCTUATION = {":": ["shift", "semicolon"], "/": ["slash"], ",": ["comma"], ".": ["dot"], "=": ["equal"],
+               "~": ["shift", "grave_accent"], ";": ["semicolon"], "$": ["shift", "4"], "|": ["shift", "backslash"],
+               "<": ["shift", "comma"], ">": ["shift", "dot"], "'": ["apostrophe"], '"': ["shift", "apostrophe"],
+               "&": ["shift", "7"], "#": ["shift", "3"], "*": ["shift", "8"], "(": ["shift", "9"], ")": ["shift", "0"],
+               "+": ["shift", "equal"], "?": ["shift", "slash"], "!": ["shift", "1"], "%": ["shift", "5"]}
+
+
 def type_text(qmp, text, delay=0.12):
     """text on the keyboard of the machine, one key at a time (letters, digits, - and _ are what the test uses)"""
     for ch in text:
@@ -112,6 +128,8 @@ def type_text(qmp, text, delay=0.12):
             keys = ["minus"]
         elif ch == " ":
             keys = ["spc"]
+        elif ch in PUNCTUATION:
+            keys = PUNCTUATION[ch]
         elif ch == "\n":
             keys = ["ret"]
         elif ch.isalnum() and ch.isascii():
@@ -306,8 +324,25 @@ class Session:
         return rc == 0
 
 
-def run(vm, guest, out, user, password, config_path="/usr/share/quarkos/sway/config"):
-    """the whole session test; returns what the report needs. It never raises: what went wrong is in the result"""
+def stay_on_this_image(guest):
+    """The machine checks for a newer image 3 minutes after the start and stages it (documented in
+    docs use/updates: quarkos-os-status.timer). A staged image is the one that the next boot uses, and it
+    is the image that the machine follows, not the one under test. The test stops the check, so a long
+    session ends on the image that was tested. The update path is tested on its own."""
+    guest.run("systemctl stop quarkos-os-status.timer quarkos-os-status.service 2>&1 || true", 30)
+
+
+def reused_browser(command, windows):
+    """A single-instance program that is already open does not make a new window: the new start hands
+    over to the one that runs ('Opening in existing browser session') and the window that exists is the
+    answer. True when that is what happened"""
+    prog = program_of(command)
+    return prog in ("brave-origin", "brave") and any("brave" in (w.get("app_id") or "").lower() for w in windows or [])
+
+
+def run(vm, guest, out, user, password, config_path="/usr/share/quarkos/sway/config", after=None):
+    """the whole session test; returns what the report needs. It never raises: what went wrong is in the result.
+    after(session, config text) is called when the keys are done and the session is still there (the soak)"""
     s = Session(vm, guest, out, user, password)
     result = {"user": user, "steps": s.steps, "failures": s.failures, "bindings": []}
     try:
@@ -318,6 +353,7 @@ def run(vm, guest, out, user, password, config_path="/usr/share/quarkos/sway/con
             s.fail(f"no key bindings with an exec were found in {config_path}")
         if not s.log_in():
             return result
+        stay_on_this_image(guest)
         s.basics()
         # the lock comes last: it takes the keyboard
         order = {"window": 0, "press": 1, "screenshot": 2, "skip": 3, "lock": 4}
@@ -331,6 +367,8 @@ def run(vm, guest, out, user, password, config_path="/usr/share/quarkos/sway/con
             if not s.alive():
                 s.fail(f"sway ended after {b['combo']} ({b['command']})")
                 break
+        if after and s.alive():
+            result["after"] = after(s, config)
         rc, mem = guest.run("free -m", 15)
         result["memory"] = mem
         rc, errs = guest.run(f"journalctl _UID={s.uid} -b -p err --no-pager --quiet | cut -c1-200 | tail -15", 30)

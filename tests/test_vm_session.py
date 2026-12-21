@@ -39,7 +39,22 @@ class Keys(unittest.TestCase):
 
     def test_a_character_that_cannot_be_typed_is_an_error(self):
         with self.assertRaises(ValueError):
-            session.type_text(FakeQmp(), "pass word!", delay=0)
+            session.type_text(FakeQmp(), "pass word\x01", delay=0)
+
+    def test_what_a_command_and_an_address_need_can_be_typed(self):
+        q = FakeQmp()
+        session.type_text(q, "ps -e | wc -l", delay=0)
+        self.assertIn(["shift", "backslash"], q.sent)
+        q = FakeQmp()
+        session.type_text(q, "data:text/html,<h1>soak 7</h1>", delay=0)
+        for keys in (["shift", "comma"], ["shift", "dot"], ["shift", "semicolon"], ["slash"]):
+            self.assertIn(keys, q.sent)
+
+    def test_every_command_and_page_of_the_soak_can_be_typed(self):
+        import soak
+        q = FakeQmp()
+        for text in soak.TERMINAL_COMMANDS + [p.format(n=7) for p in soak.PAGES]:
+            session.type_text(q, text, delay=0)
 
     def test_a_urlsafe_secret_can_always_be_typed(self):
         import secrets
@@ -164,6 +179,20 @@ class Pages(unittest.TestCase):
     def test_the_summary_asks_for_the_name_of_the_disk(self):
         keys = walk.match(self.rules, screen("Summary"))[1]
         self.assertEqual(keys[0], ("type", "vda"))
+
+
+class Reuse(unittest.TestCase):
+    def test_a_browser_that_is_open_takes_the_second_start_and_makes_no_window(self):
+        open_ = [{"id": 5, "app_id": "brave-origin", "name": "x", "pid": 9}]
+        self.assertTrue(session.reused_browser("brave-origin", open_))
+
+    def test_no_browser_open_means_a_window_must_come(self):
+        self.assertFalse(session.reused_browser("brave-origin", []))
+        self.assertFalse(session.reused_browser("brave-origin", None))
+        self.assertFalse(session.reused_browser("brave-origin", [{"id": 1, "app_id": "kitty", "pid": 2}]))
+
+    def test_a_terminal_is_never_taken_for_a_reused_instance(self):
+        self.assertFalse(session.reused_browser("kitty", [{"id": 5, "app_id": "brave-origin", "pid": 9}]))
 
 
 class SessionReport(unittest.TestCase):
