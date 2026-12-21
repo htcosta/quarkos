@@ -676,6 +676,12 @@ if [ "$STATIC" != 1 ] && [ "$(getenforce 2>/dev/null)" = Enforcing ]; then
 try: socket.socket(socket.AF_ALG, socket.SOCK_SEQPACKET, 0); sys.exit(1)
 except OSError: sys.exit(0)' && ok "AF_ALG sockets are refused" || fail "an AF_ALG socket can be opened"
   fi
+  # the home folders get their labels: the rules are matched against the /home form of a path
+  if command -v matchpathcon >/dev/null 2>&1; then
+    [[ "$(matchpathcon -n /var/home/someone/inbox 2>/dev/null)" == *quarkos_inbox_t* && "$(matchpathcon -n /var/home/someone/.ssh 2>/dev/null)" == *ssh_home_t* ]] \
+      && ok "SELinux: a home folder's ~/inbox and ~/.ssh get their labels (quarkos_inbox_t, ssh_home_t)" \
+      || fail "SELinux: the file contexts give no label to ~/inbox or ~/.ssh in a home folder (every home is default_t)"
+  fi
   # a program copied into ~/inbox (the folder gives the copy its label) must not run from there
   if [ "$(id -u)" != 0 ] && [ -d "$HOME/inbox" ] && grep -q 'unconfined_t' /proc/self/attr/current 2>/dev/null; then
     probe=$(mktemp "$HOME/inbox/.quarkos-audit.XXXXXX" 2>/dev/null) && cp /usr/bin/true "$probe" && chmod +x "$probe"
