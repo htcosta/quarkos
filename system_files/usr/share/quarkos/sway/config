@@ -161,15 +161,17 @@ bindsym --locked XF86MonBrightnessUp exec quarkos-osd brightness up
 bindsym --locked XF86MonBrightnessDown exec quarkos-osd brightness down
 
 ### Window rules: dialogs float
-for_window [window_role="pop-up"] floating enable
-for_window [window_role="dialog"] floating enable
-for_window [app_id="quarkos-filechooser"] floating enable, resize set width 900 px height 600 px, move position center
-for_window [app_id="quarkos-auth"] floating enable, resize set width 720 px height 260 px, move position center
-for_window [app_id="quarkos-prompt"] floating enable, resize set width 640 px height 190 px, move position center
-for_window [app_id="quarkos-session"] floating enable, resize set width 640 px height 330 px, move position center
+# A window that a rule makes floating has no border unless the rule gives it one (checked: the
+# control center had none), so each rule names it.
+for_window [window_role="pop-up"] floating enable, border pixel 1
+for_window [window_role="dialog"] floating enable, border pixel 1
+for_window [app_id="quarkos-filechooser"] floating enable, border pixel 1, resize set width 900 px height 600 px, move position center
+for_window [app_id="quarkos-auth"] floating enable, border pixel 1, resize set width 720 px height 260 px, move position center
+for_window [app_id="quarkos-prompt"] floating enable, border pixel 1, resize set width 640 px height 190 px, move position center
+for_window [app_id="quarkos-session"] floating enable, border pixel 1, resize set width 640 px height 330 px, move position center
 # the viewer window (quarkos-view): Brave names an app window after the page it shows
-for_window [app_id="^brave-__usr_share_quarkos_viewer_index\.html-Default$"] floating enable, resize set width 80 ppt height 85 ppt, move position center
-for_window [app_id="quarkos-control"] floating enable, resize set width 88 ppt height 88 ppt, move position center
+for_window [app_id="^brave-__usr_share_quarkos_viewer_index\.html-Default$"] floating enable, border pixel 1, resize set width 80 ppt height 85 ppt, move position center
+for_window [app_id="quarkos-control"] floating enable, border pixel 1, resize set width 88 ppt height 88 ppt, move position center
 
 ### Startup
 # The session environment goes to D-Bus and the systemd user manager first, then sway-session.target
