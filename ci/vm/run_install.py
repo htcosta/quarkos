@@ -130,6 +130,33 @@ def install_section(facts, unlock):
     return "\n".join(lines)
 
 
+def dump_boot(disk, out, label):
+    """What is on the boot partition of the disk (the loader entries, the GRUB configuration and its
+    environment), read from the file of the disk on the host, with the machine stopped. For whoever
+    reads a boot that went wrong; it never fails the test"""
+    folder = os.path.join(out, "boot-partition", label)
+    os.makedirs(folder, exist_ok=True)
+    mnt = tempfile.mkdtemp(prefix="vb")
+    loop = subprocess.run(["sudo", "losetup", "-fP", "--show", "-r", disk], capture_output=True, text=True).stdout.strip()
+    if not loop:
+        return
+    try:
+        # the second partition of the layout that the installer makes is /boot
+        if subprocess.run(["sudo", "mount", "-o", "ro", f"{loop}p2", mnt], capture_output=True).returncode != 0:
+            return
+        listing = subprocess.run(["sudo", "ls", "-laR", mnt], capture_output=True, text=True).stdout
+        write(os.path.join(folder, "listing.txt"), listing[:20000])
+        for rel in ("loader/entries", "loader.0/entries", "loader.1/entries", "grub2/grub.cfg", "grub2/grubenv", "grub2/user.cfg", "grub2/bootuuid.cfg"):
+            src = os.path.join(mnt, rel)
+            subprocess.run(["sudo", "bash", "-c", f"if [ -d '{src}' ]; then cp -rL '{src}' '{folder}/'; elif [ -f '{src}' ]; then mkdir -p '{folder}/{os.path.dirname(rel)}'; cp '{src}' '{folder}/{rel}'; fi"],
+                           capture_output=True)
+        subprocess.run(["sudo", "chown", "-R", f"{os.getuid()}:{os.getgid()}", folder], capture_output=True)
+        subprocess.run(["sudo", "umount", mnt], capture_output=True)
+    finally:
+        subprocess.run(["sudo", "losetup", "-d", loop], capture_output=True)
+        shutil.rmtree(mnt, ignore_errors=True)
+
+
 def refusal_report(args, out, facts):
     """a TPM way on a machine without Secure Boot: the installer has to say no, and say why"""
     path = os.path.join(out, "install-output.txt")
@@ -191,6 +218,14 @@ def secure_boot_off_check(args, state, out, passphrase, pin):
             pass  # the check has its answer; the machine is stopped below
     except Exception:
         result["error"] = traceback.format_exc().strip().splitlines()[-1]
+        try:  # what the machine shows and what QEMU says it is doing, for whoever reads the failure
+            raw = os.path.join(work, "failure.ppm")
+            vm.qmp.screendump(raw)
+            with open(raw, "rb") as fh, open(os.path.join(out, "secure-boot-off-failure.png"), "wb") as png:
+                png.write(vmlib.ppm_to_png(fh.read()))
+            write(os.path.join(out, "secure-boot-off-qemu-status.json"), json.dumps(vm.qmp.execute("query-status")) + "\n")
+        except Exception:
+            pass
     finally:
         vm.stop()
         swtpm.terminate()
@@ -241,6 +276,8 @@ def main(argv):
     ap.add_argument("--code-nosb", default="/usr/share/OVMF/OVMF_CODE_4M.fd", help="firmware without Secure Boot")
     ap.add_argument("--vars-nosb", default="/usr/share/OVMF/OVMF_VARS_4M.fd")
     ap.add_argument("--interactive", action="store_true", help="install through the pages of the interface on the keyboard, not an answers file")
+    ap.add_argument("--soak-minutes", type=int, default=0, help="after the session test, use the session at random for this long")
+    ap.add_argument("--soak-seed", type=int, default=0)
     ap.add_argument("--session", action="store_true", help="after the boot, log in at the greeter and press the keys of the sway config")
     ap.add_argument("--memory", type=int, default=6144)
     ap.add_argument("--cpus", type=int, default=4)
@@ -249,6 +286,7 @@ def main(argv):
     ap.add_argument("--idle", type=int, default=60)
     ap.add_argument("--workdir", default=None, help="where the TPM state and the firmware variables are kept between the two runs")
     args = ap.parse_args(argv)
+    args.session = args.session or args.soak_minutes > 0  # a soak is a session that goes on
     out = os.path.abspath(args.out)
     os.makedirs(out, exist_ok=True)
     state = args.workdir or tempfile.mkdtemp(prefix="vs")
@@ -268,6 +306,7 @@ def main(argv):
     pin = pin.replace("-", "").replace("_", "")[:8] + "7"
     try:
         facts, _ = install(args, out, (passphrase, pin, password))
+        dump_boot(args.disk, out, "after-install")
         if uses_tpm and args.secure_boot == "off":
             return refusal_report(args, out, facts)
         if not facts["ok"]:
@@ -280,12 +319,14 @@ def main(argv):
             swtpm.terminate()
             swtpm.wait(10)
             swtpm, args.tpm_socket = vmlib.start_swtpm(os.path.join(state, "tpm"))
+        dump_boot(args.disk, out, "after-first-boot")
         how = ("Phase 2: the installer ISO booted with Secure Boot on, installed with `quarkos-install --answers` (disk unlock: "
                f"**{args.unlock}**, {'a virtual TPM' if args.tpm_socket else 'no TPM'}), then the installed disk booted without the ISO.")
         rc = run_boot.main(["--disk", args.disk, "--out", out, "--code", args.code, "--vars", args.vars, "--keep-vars",
                             "--image", args.image, "--memory", "6144" if args.session else "4096", "--cpus", "4" if args.session else "2",
                             "--idle", str(args.idle),
                             *(["--session-user", "tester", "--session-password", password] if args.session else []),
+                            *(["--soak-minutes", str(args.soak_minutes), "--soak-seed", str(args.soak_seed)] if args.soak_minutes else []),
                             "--unlock", args.unlock, "--secret", pin if args.unlock == "tpm-pin" else (facts.get("recovery_key") or passphrase),
                             *(["--tpm-socket", args.tpm_socket] if args.tpm_socket else []), "--how", how])
         page = os.path.join(out, "report.md")
@@ -296,7 +337,9 @@ def main(argv):
             swtpm.terminate()
             swtpm.wait(10)
             swtpm = None
+            dump_boot(args.disk, out, "before-secure-boot-off-check")
             check = secure_boot_off_check(args, state, out, passphrase, pin)
+            dump_boot(args.disk, out, "after-secure-boot-off-check")
             extra = sb_off_section(check)
             if not check["refused"] or not check["fallback_works"]:
                 rc = 1

@@ -39,6 +39,8 @@ def main(argv):
     ap.add_argument("--keep-vars", action="store_true", help="use --vars as it is (the firmware state of an earlier run), not a copy")
     ap.add_argument("--session-user", default="", help="log in at the greeter as this user and press the keys of the sway config")
     ap.add_argument("--session-password", default="")
+    ap.add_argument("--soak-minutes", type=int, default=0, help="after the session test, use the session at random for this long")
+    ap.add_argument("--soak-seed", type=int, default=0)
     ap.add_argument("--how", default="", help="the sentence that says how this machine was made, for the report")
     ap.add_argument("--memory", type=int, default=4096)
     ap.add_argument("--cpus", type=int, default=2)
@@ -56,7 +58,7 @@ def main(argv):
         varsfile = os.path.join(work, "vars.fd")
         shutil.copy(args.vars, varsfile)
     vm = vmlib.Vm(args.disk, work, args.code, varsfile, args.memory, args.cpus, args.tpm_socket)
-    session_result = None
+    session_result, soak_result = None, None
     boot, sections, idle_memory, raw_collect, error = {"idle_s": args.idle, "how": args.how, "unlock": args.unlock}, {}, None, "", None
     poller = None
     try:
@@ -93,7 +95,12 @@ def main(argv):
         rc, sections["dnsrouting"] = guest.run("bash /tmp/dns-check.sh 2>&1", 120)
         if args.session_user:
             import session
-            session_result = session.run(vm, guest, out, args.session_user, args.session_password)
+            after = None
+            if args.soak_minutes:
+                import soak
+                after = lambda s, config: soak.run(s, config, args.soak_minutes, args.soak_seed, out)  # noqa: E731
+            session_result = session.run(vm, guest, out, args.session_user, args.session_password, after=after)
+            soak_result = session_result.pop("after", None)
         time.sleep(args.idle)
         rc, idle_memory = guest.run("free -m", 30)
         t = time.monotonic()
@@ -126,7 +133,7 @@ def main(argv):
     os.makedirs(os.path.join(out, "sections"), exist_ok=True)
     for name, body in sections.items():
         write(os.path.join(out, "sections", name + ".txt"), body + "\n")
-    metrics = report.build_metrics(args.image, sections, boot, idle_memory, session_result)
+    metrics = report.build_metrics(args.image, sections, boot, idle_memory, session_result, soak_result)
     failures = report.verdict(metrics)
     if error:
         failures.append("the test itself stopped: " + error.strip().splitlines()[-1])
