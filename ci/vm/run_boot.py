@@ -41,6 +41,7 @@ def main(argv):
     ap.add_argument("--session-password", default="")
     ap.add_argument("--soak-minutes", type=int, default=0, help="after the session test, use the session at random for this long")
     ap.add_argument("--soak-seed", type=int, default=0)
+    ap.add_argument("--update-checks", default="", help="an unsigned image of the quarkos repository: ask the installed system to update to it, to another registry and to stable")
     ap.add_argument("--how", default="", help="the sentence that says how this machine was made, for the report")
     ap.add_argument("--memory", type=int, default=4096)
     ap.add_argument("--cpus", type=int, default=2)
@@ -93,6 +94,12 @@ def main(argv):
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "dns-routing-check.sh"), "rb") as fh:
             guest.put("/tmp/dns-check.sh", fh.read())
         rc, sections["dnsrouting"] = guest.run("bash /tmp/dns-check.sh 2>&1", 120)
+        if args.update_checks:
+            # what the installed system lets update it: it stages the signed stable image at the end
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "update-checks.sh"), "rb") as fh:
+                guest.put("/tmp/update-checks.sh", fh.read())
+            rc, text = guest.run(f"bash /tmp/update-checks.sh {args.update_checks} 2>&1", 2700)
+            sections["updates"] = text + f"\nexpected_stable={report.registry_digest('ghcr.io/htcosta/quarkos', 'stable') or ''}\n"
         if args.session_user:
             import session
             after = None

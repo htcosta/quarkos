@@ -34,6 +34,24 @@ def dns_routing(text):
     return got
 
 
+def registry_digest(repository, tag):
+    """the digest that a tag of a public ghcr.io repository has now, or None: asked of the registry like a client does"""
+    import json
+    import urllib.request
+    name = repository.removeprefix("ghcr.io/")
+    try:
+        with urllib.request.urlopen(f"https://ghcr.io/token?scope=repository:{name}:pull", timeout=20) as r:
+            token = json.load(r)["token"]
+        req = urllib.request.Request(f"https://ghcr.io/v2/{name}/manifests/{tag}", method="HEAD", headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, "
+                      "application/vnd.docker.distribution.manifest.v2+json, application/vnd.docker.distribution.manifest.list.v2+json"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.headers.get("Docker-Content-Digest")
+    except Exception:
+        return None
+
+
 def build_metrics(image, sections, boot, idle_memory=None, session=None, soak=None):
     """the machine as numbers. `boot` holds the times the harness measured itself; `sections` is what the guest printed"""
     s = sections
@@ -75,6 +93,7 @@ def build_metrics(image, sections, boot, idle_memory=None, session=None, soak=No
         "secureboot": {"enabled": bool(sb) and sb[-1] == 1, "lockdown": lockdown.group(1) if lockdown else ""},
         "session": session,
         "soak": soak,
+        "updates": dns_routing(s.get("updates", "")),
         "luks": {"devices": len(re.findall(r"^-- /dev/", s.get("storage", ""), re.M)),
                  "keyslots": len(re.findall(r"^\s+\d+: luks2", s.get("storage", ""), re.M)),
                  "tpm2_token": "systemd-tpm2" in s.get("storage", "")},
@@ -97,6 +116,14 @@ def verdict(metrics):
         failures.append(f"greetd, the login screen, is {metrics['greetd']['state'] or 'not there'}")
     if boot.get("system_state") not in ("running", "degraded"):
         failures.append(f"systemd never settled: {boot.get('system_state')!r}")
+    up = metrics.get("updates") or {}
+    if up.get("unsigned_candidate") == "ok":
+        failures.append("update policy: the installed system accepted an unsigned image of the quarkos repository")
+    if up.get("other_registry") == "ok":
+        failures.append("update policy: the installed system accepted an image of another registry")
+    if up.get("stable") == "policy":
+        failures.append("update policy: the key in this image does not verify the signature of the image that machines follow "
+                        "(stable); a change of key needs a release that carries both keys first")
     dns = metrics.get("dns") or {}
     if dns.get("error"):
         failures.append("the DNS routing check could not run: " + dns["error"])
@@ -141,6 +168,14 @@ def anomalies(metrics):
         out.append("systemd says degraded")
     if metrics["boot"].get("greeter_visible_s") is None:
         out.append("no frame of the screen settled into the login screen")
+    up = metrics.get("updates") or {}
+    for key, what in (("unsigned_candidate", "an unsigned image"), ("other_registry", "an image of another registry")):
+        if up.get(key, "policy") not in ("policy", "ok"):
+            out.append(f"update policy: asked to update to {what}, the answer was not the policy: {up[key]}")
+    if up.get("stable", "ok") not in ("ok", "policy"):
+        out.append(f"update policy: the signed stable image was not staged: {up['stable']}")
+    elif up.get("stable") == "ok" and up.get("expected_stable") and up.get("stable_staged") not in (None, "none", up["expected_stable"]):
+        out.append(f"update policy: what was staged ({up['stable_staged']}) is not what stable is now ({up['expected_stable']})")
     dns = metrics["dns"]
     if dns.get("ordinary_name") == "failed":
         out.append("the DNS routing check could not resolve an ordinary name (are the DoT servers reachable from here?)")
@@ -216,6 +251,25 @@ def soak_section(soak):
     return lines
 
 
+def updates_section(up):
+    """what the installed system's policy let in when it was asked to update"""
+    if not up or not any(k in up for k in ("unsigned_candidate", "other_registry", "stable")):
+        return []
+    word = {"ok": "accepted and staged", "policy": "rejected by the policy", "network": "not reached (the registry could not be contacted)"}
+    rows = [("an unsigned image of the quarkos repository", "unsigned_candidate", "rejected by the policy"),
+            ("an image of another registry (quay.io)", "other_registry", "rejected by the policy"),
+            ("the signed `stable` image, the one that machines follow", "stable", "accepted and staged")]
+    lines = ["### Updating the installed system", "",
+             "`bootc switch` asked on the booted machine, with the policy that the image ships (reject everything, accept "
+             "`ghcr.io/htcosta/quarkos` only when signed with the quarkos key).", "", "| asked to update to | answer | wanted |", "|---|---|---|"]
+    for title, key, wanted in rows:
+        got = up.get(key, "not asked")
+        lines.append(f"| {title} | {word.get(got, got)} | {wanted} |")
+    if up.get("stable_staged") not in (None, "none"):
+        lines += ["", f"Staged after that: `{up['stable_staged']}`; `stable` is `{up.get('expected_stable') or 'unknown'}`."]
+    return lines + [""]
+
+
 def render_report(metrics, failures, notes, files, details=None):
     boot, an, mem = metrics["boot"], metrics["analyze"], metrics["memory"]
     verdict_line = "**PASS**" if not failures else "**FAIL**: " + "; ".join(failures)
@@ -252,7 +306,7 @@ def render_report(metrics, failures, notes, files, details=None):
     known = [f"`{u}`: {why}" for u, why in EXPECTED_UNITS.items() if u in metrics["units"]["not_clean"]]
     if known:
         lines += ["### Known and meant", ""] + [f"- {k}" for k in known] + [""]
-    lines += session_section(metrics.get("session")) + soak_section(metrics.get("soak"))
+    lines += session_section(metrics.get("session")) + soak_section(metrics.get("soak")) + updates_section(metrics.get("updates"))
     for title, body in (details or {}).items():
         if body.strip():
             lines += [f"<details><summary>{title}</summary>", "", "```", body.strip()[:4000], "```", "", "</details>", ""]
