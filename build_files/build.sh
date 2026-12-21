@@ -295,23 +295,20 @@ dnf5 install -y --setopt=install_weak_deps=False selinux-policy-devel make
 mkdir -p /tmp/quarkos-policy && cp /usr/share/quarkos/selinux/* /tmp/quarkos-policy/
 make -C /tmp/quarkos-policy -f /usr/share/selinux/devel/Makefile quarkos.pp
 # The rules for the home folders (file_contexts.homedirs, HOME_DIR in the policy sources) are
-# written by semodule for the home root of /etc/default/useradd, /var/home on this base. Fedora's
+# written by libsemanage for the home root of /etc/default/useradd, /var/home on this base. Fedora's
 # file_contexts.subs_dist makes /var/home an alias of /home, and a path is turned into its /home
 # form BEFORE the rules are matched, so rules written for /var/home match nothing: every home
 # folder is default_t, and neither Brave's confinement nor the rule for ~/inbox has any effect.
-# Writing the rules for /home matches both spellings.
-useradd_home=$(sed -n 's/^HOME=//p' /etc/default/useradd)
+# Writing the rules for /home matches both spellings. The setting stays for good (/home is the
+# link to /var/home here, so a folder made there lands in the right place): every later change of
+# the policy store (setsebool -P below, semanage, a policy update) writes the rules again, and
+# with the old value the labels would be lost again; a build that put it back after loading the
+# modules shipped exactly that.
 if grep -q '^/var/home[[:space:]]\+/home' /etc/selinux/targeted/contexts/files/file_contexts.subs_dist; then
     sed -i 's#^HOME=.*#HOME=/home#' /etc/default/useradd
 fi
 semodule -i /tmp/quarkos-policy/quarkos.pp /tmp/quarkos-policy/quarkos-sockets.cil /tmp/quarkos-policy/quarkos-userns.cil /tmp/quarkos-policy/quarkos-brave.cil /tmp/quarkos-policy/quarkos-inbox.cil /tmp/quarkos-policy/quarkos-viewer.cil
 [ "$(semodule -l | grep -c '^quarkos')" = 6 ]
-sed -i "s#^HOME=.*#HOME=${useradd_home}#" /etc/default/useradd
-# the labels a home folder gets, either spelling of the path: the build stops when they are wrong
-[[ "$(matchpathcon -n /var/home/someone/inbox)" == *quarkos_inbox_t* ]]
-[[ "$(matchpathcon -n /home/someone/.ssh)" == *ssh_home_t* ]]
-[[ "$(matchpathcon -n /var/home/someone/.config/BraveSoftware)" == *brave_home_t* ]]
-[[ "$(matchpathcon -n /var/home/someone/data/x)" == *user_home_t* ]]
 rm -rf /tmp/quarkos-policy
 rpm -qa --qf '%{NAME}\n' | sort > /tmp/selinux-after.txt
 # shellcheck disable=SC2046
@@ -669,6 +666,12 @@ rm -rf /var/lib/authselect
 # - F1: nothing may ptrace another process, not even root (container processes included); the
 #   SELinux boolean is stored in the policy store
 setsebool -P deny_ptrace=on
+# the labels a home folder gets, either spelling of the path, after the LAST change of the policy
+# store: the build stops when they are wrong
+[[ "$(matchpathcon -n /var/home/someone/inbox)" == *quarkos_inbox_t* ]]
+[[ "$(matchpathcon -n /home/someone/.ssh)" == *ssh_home_t* ]]
+[[ "$(matchpathcon -n /var/home/someone/.config/BraveSoftware)" == *brave_home_t* ]]
+[[ "$(matchpathcon -n /var/home/someone/data/x)" == *user_home_t* ]]
 # - J3: firmware metadata (LVFS) is refreshed by a timer; the bootc auto-apply-and-reboot timer is
 #   masked above, updates are applied when you reboot
 systemctl enable fwupd-refresh.timer
