@@ -5,7 +5,7 @@
 name = "twingate"
 title = "Twingate"
 short = "TG"
-after_install = "run: twingate setup   (then the bar shows TG; the service exits until the account is set up)"
+after_install = "run: twingate setup   (the service exits until the account is set up)"
 purge = ["/var/lib/twingate", "/etc/twingate"]
 
 [source]

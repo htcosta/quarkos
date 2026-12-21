@@ -694,6 +694,24 @@ def ask_extension(r):
         return False
 
 
+def print_next(r):
+    """the next step after an install: the command in bold, what it does dimmed, and for a VPN client
+    where its state shows (colours only on a terminal, and not when NO_COLOR is set)"""
+    hint = r.get("after_install")
+    if not hint:
+        return
+    color = sys.stdout.isatty() and "NO_COLOR" not in os.environ
+    bold, dim, head, off = ("\033[1m", "\033[2m", "\033[1;32m", "\033[0m") if color else ("", "", "", "")
+    hint = re.sub(r"^run:\s*", "", hint)
+    cmd, _, note = hint.partition("   (")
+    note = note.rstrip(")")
+    print(f"\n{head}next{off}  {bold}{cmd.strip()}{off}")
+    if note:
+        print(f"      {dim}{note}{off}")
+    if r.get("status", {}).get("driver"):
+        print(f"      {dim}once it is connected, the shield in the top bar counts it{off}")
+
+
 def cmd_install(a):
     need_root()
     r = recipe_for(a.name)
@@ -724,9 +742,7 @@ def cmd_install(a):
     print(f"installed {a.name} {version}\n  checked: {how}")
     if st.get("extension"):
         print(f"  the Brave extension is installed by policy ({os.path.join(ETC, BRAVE_POLICY)})")
-    hint = r.get("after_install")
-    if hint:
-        print(f"next: {hint}")
+    print_next(r)
 
 
 def cmd_extension(a):

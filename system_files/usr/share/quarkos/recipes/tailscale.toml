@@ -13,7 +13,7 @@
 name = "tailscale"
 title = "Tailscale"
 short = "TS"
-after_install = "run: run0 tailscale up   (it prints the login link; the bar shows TS once the service runs)"
+after_install = "run: run0 tailscale up   (it prints the login link)"
 purge = ["/var/lib/tailscale", "/var/cache/tailscale", "/etc/default/tailscaled"]
 
 [source]
