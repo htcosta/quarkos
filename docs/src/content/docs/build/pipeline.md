@@ -22,10 +22,10 @@ Inside a stage, each tool runs as a gate (a failure fails the stage) or as a rep
 | Trigger | What happens |
 |---|---|
 | pull request | the quick stages, `tools` and `build`. The build pushes nothing, and no scan, audit or release runs |
-| push to `main` | everything up to the audit, with a candidate image `sha-<commit>` pushed. Nothing is released |
-| Monday, 04:17 UTC | the same as a push to `main`: `main` is built and tested on the current Fedora packages, so a release can be cut when it is green |
-| a tag `YYYYMMDD.N` | the same, with that version in the image, and then the release stage and the iso stage |
-| manual (`workflow_dispatch`) | the same as a push to `main` |
+| push to `main` | everything up to the audit and the virtual machine tests (`vmtest`, `vminstall`), with a candidate image `sha-<commit>` pushed. Nothing is released, and the three-hour soak does not run |
+| Monday, 04:17 UTC | the same as a push to `main`, and the soak: `main` is built and tested on the current Fedora packages, so a release can be cut when it is green |
+| a tag `YYYYMMDD.N` | the same, with that version in the image and the soak, and then the release stage and the iso stage |
+| manual (`workflow_dispatch`) | the same as a push to `main`, and the soak, for as many minutes as the input `soak_minutes` says (180 by default) |
 
 The quick stages run at once, and `build` waits for all of them and for `tools`, so a lint error does not cost a build.
 
@@ -46,6 +46,7 @@ The quick stages run at once, and `build` waits for all of them and for `tools`,
 | `audit` | `quarkos-audit --static` run on the pushed image, not on the one that was built | any FAIL |
 | `vmtest` | on `main` and on tags: the pushed candidate installed to a disk with `bootc`, booted in QEMU with KVM and Secure Boot on, measured and photographed ([Testing](/build/testing/#the-same-test-in-the-pipeline)) | no shell on the serial console, greetd not active, systemd not settling, a FAIL of `quarkos-audit`. The release waits for it |
 | `vminstall` | on `main` and on tags, six times: an installer ISO built from the candidate, installed with `quarkos-install` in a virtual machine (each way of unlocking the disk, with and without Secure Boot, and once through the pages of the interface on the keyboard), the installed disk booted and measured, and in one of the five a user session: the login at the greeter and the keys of the sway config ([Testing](/build/testing/#the-installer-in-the-pipeline)) | the install failing, no shell, greetd not active, a FAIL of `quarkos-audit`, no LUKS volume or no TPM token where one was asked, a TPM that releases the key with Secure Boot off, a TPM way that the installer does not refuse without Secure Boot, a session that does not start, a launcher without a window, a lock that does not unlock, an interface page that refuses an answer, a recovery key that does not unlock. The release waits for it |
+| `vmsoak` | on a release tag, on the Monday build and by hand: the TPM case of `vminstall`, logged in, and the session used at random for three hours (a seed makes the order; `soak_minutes` of the manual run shortens it), sampled every minute and photographed every five ([Testing](/build/testing/#the-soak-in-the-pipeline)) | sway, waybar, mako or greetd gone, a kernel BUG or OOM kill, a unit that failed, memory almost gone, a coredump of the session, a lock that does not unlock. The release waits for it |
 | `posture` | cnspec on the repository's own settings (branch protection, secret scanning, workflow permissions) | nothing: it is a report |
 | `release` | see below | no signing key; a signature that does not verify; a tag that is not on `main`; a version that already exists |
 | `pages` | on `main` only: publishes the documentation site that the docs job built to GitHub Pages, at <https://quarkos.org>. It waits for the docs job alone, so a failing image build does not hold the documentation back | a failed deployment |
@@ -88,7 +89,7 @@ mise run release -- --push    # cuts the tag YYYYMMDD.N on main and pushes it
 
 The script refuses unless you are on `main`, with nothing uncommitted and at the same commit as `origin/main`. Pushing the tag starts the pipeline on it. Check first that the pipeline of that commit on `main` is green: the tag builds the commit again, on the packages of that moment.
 
-The image is built with that version, tested, scanned, audited, booted in a virtual machine and installed from the installer ISO in virtual machines. Then the `release` stage:
+The image is built with that version, tested, scanned, audited, booted in a virtual machine and installed from the installer ISO in virtual machines, and used at random for three hours. Then the `release` stage:
 
 1. signs the candidate with cosign and verifies the signature the way a machine does;
 2. attaches the SBOM as a signed CycloneDX attestation;
