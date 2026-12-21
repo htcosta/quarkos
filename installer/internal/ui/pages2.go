@@ -519,7 +519,7 @@ func (p *softwarePage) startExtensions(m *model) bool {
 	var items []Choice
 	for _, n := range p.pick.values() {
 		if r, ok := answers.FindRecipe(n); ok && r.Extension {
-			items = append(items, Choice{Value: n, Label: r.Title, Desc: "install its official extension in Brave"})
+			items = append(items, Choice{Value: n, Label: strings.TrimSuffix(r.Title, " CLI"), Desc: "install its official extension in Brave"})
 		}
 	}
 	if len(items) == 0 {

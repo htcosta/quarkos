@@ -1,3 +1,4 @@
-# Tools that put the ISO together (build-iso.sh): squashfs, FAT images without mounting, xorriso.
+# Tools that put the ISO together (build-iso.sh): squashfs, FAT images without mounting, xorriso, and
+# rsvg-convert (the wordmark of the boot menu is drawn from its SVG).
 FROM quay.io/fedora/fedora:45
-RUN dnf -y install --setopt=install_weak_deps=False xorriso squashfs-tools mtools dosfstools isomd5sum && dnf clean all
+RUN dnf -y install --setopt=install_weak_deps=False xorriso squashfs-tools mtools dosfstools isomd5sum librsvg2-tools && dnf clean all

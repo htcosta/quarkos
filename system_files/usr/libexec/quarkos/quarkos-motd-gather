@@ -42,6 +42,30 @@ etc_watched="$(num "$(sed -n 's/^watched=//p' "${ETC_DRIFT}" 2> /dev/null | head
 [ -r "${ETC_DRIFT}" ] && etc_known=yes || etc_known=no
 os_version="$(kv version)"
 
+# On a home that has no state yet (the first login) write what is already known at once: the rest
+# (mise asks the network, the scans take minutes) used to be waited for, and the first terminals
+# of a new system showed no status for five minutes or more. The complete file replaces this one.
+if [ ! -s "${STATE_FILE}" ]; then
+    {
+        echo "timestamp=$(date -u +%FT%TZ)"
+        echo "disk_used=${disk_used}"
+        echo "disk_total=${disk_total}"
+        echo "disk_percent=${disk_percent}"
+        echo "os_name=${os_name}"
+        echo "os_version=${os_version}"
+        echo "os_update=${os_update}"
+        echo "os_checked=${os_checked}"
+        echo "rpm_installed=${rpm_installed}"
+        echo "etc_known=${etc_known}"
+        echo "etc_changed=${etc_changed}"
+        echo "etc_watched=${etc_watched}"
+        command -v grype > /dev/null && echo "grype_available=pending"
+        command -v betterleaks > /dev/null && echo "secrets_available=pending"
+    } > "${TMP_STATE}"
+    chmod 600 "${TMP_STATE}"
+    cp -f "${TMP_STATE}" "${STATE_FILE}.new" && mv -f "${STATE_FILE}.new" "${STATE_FILE}"
+fi
+
 mise_installed=0 mise_outdated=0 mise_missing=0
 if command -v mise > /dev/null; then
     cd "${HOME}" || true  # mise scopes its answers to the current directory's config
