@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # quarkos-theme-switch: the old name of what quarkos-theme does now (it is one command: the theme
-# and its dark or light variant). Kept so that a key binding or a script of yours that still calls it
-# works:
+# and its dark or light variant). Kept so that a key binding or a script of yours that still
+# calls it works:
 #   quarkos-theme-switch            quarkos-theme --variant toggle
 #   quarkos-theme-switch --init     quarkos-theme init
 #   quarkos-theme-switch --apply    quarkos-theme apply
