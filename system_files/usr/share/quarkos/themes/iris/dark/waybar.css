@@ -19,6 +19,8 @@
 @define-color error rgba(205, 148, 143, 1.00);
 @define-color info rgba(141, 173, 215, 1.00);
 @define-color button_text rgba(159, 161, 167, 1.00);
+@define-color warning_soft rgba(34, 32, 18, 1.00);
+@define-color error_soft rgba(42, 27, 25, 1.00);
 @define-color button rgba(22, 23, 26, 0.86);
 
 * {
@@ -102,7 +104,8 @@ window#waybar {
 /* the one VPN button (quarkos-recipes status --bar): a shield and how many of the VPN clients that are
    installed are connected. All connected: the accent colour; some: the normal text; none: muted; one
    needs a login: the warning tone; a service that is not running: the error tone. Only the last two
-   leave the accent and neutral colours, because they ask for something. */
+   leave the accent and neutral colours, because they ask for something: they are a chip, the text
+   on the soft fill of its tone (the tone as plain text was muddy on the tan button of a light bar). */
 #custom-vpn.all {
     color: @accent;
 }
@@ -114,9 +117,11 @@ window#waybar {
 }
 #custom-vpn.attention {
     color: @warning;
+    background: @warning_soft;
 }
 #custom-vpn.stopped {
     color: @error;
+    background: @error_soft;
 }
 #battery.warning {
     color: @warning;
