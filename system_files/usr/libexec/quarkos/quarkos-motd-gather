@@ -203,8 +203,8 @@ fi
 # leaves the machine), so keys that belong in ~/.ssh are excluded (secrets-exclude.txt, globs) and
 # more can be added in ~/.config/quarkos/motd-secrets-exclude. betterleaks has no --exclude option,
 # only a config file, so the globs are turned into path regexes in a temporary config that extends
-# the default rules (the prefilter). --redact keeps the secret values out of the report; only the file, the rule and
-# the line are stored.
+# the default rules (the prefilter). --redact keeps the secret values out of the report; only the
+# file, the rule and the line are stored.
 # the globs of the exclude files (** and *) as a regex that matches a path anywhere in it
 glob_to_regex() {
     local g="$1"

@@ -24,8 +24,8 @@
 #                                  with: quarkos-theme set NAME
 #   quarkos-theme remove NAME      removes a theme you added
 #   quarkos-theme path [NAME]      the folder of a theme
-#   quarkos-theme init             make the per-user parts match GNOME's current scheme and the theme
-#                                  in use (run at login by quarkos-sway-session)
+#   quarkos-theme init             make the per-user parts match GNOME's current scheme and the
+#                                  theme in use (run at login by quarkos-sway-session)
 #   quarkos-theme apply            the same, and reload what is running (set calls it)
 #   quarkos-theme brave            make Brave's theme match the current variant (asks for the
 #                                  administrator password)
@@ -37,8 +37,8 @@
 # part of the image (it is in the initramfs) and keeps the look the image was built with.
 #
 # How it works: one link, ~/.config/quarkos/theme, points at the folder of the variant of the theme
-# in use (/usr/share/quarkos/themes/NAME/VARIANT, or /etc/quarkos/themes/NAME/VARIANT for a theme you
-# added). That folder holds a file for each program (sway-colors.conf, waybar.css, mako.conf,
+# in use (/usr/share/quarkos/themes/NAME/VARIANT, or /etc/quarkos/themes/NAME/VARIANT for a theme
+# you added). That folder holds a file for each program (sway-colors.conf, waybar.css, mako.conf,
 # gtklock.css, alacritty.toml, sofka-skin.toml, btop.theme, helix.toml, atuin.toml, starship.toml,
 # fzf.opts, eza.colors, colors.env), and the programs read them through the link; Helix, btop, Atuin
 # and sofka find theirs through a link in their own config folder. So a change of variant or of
