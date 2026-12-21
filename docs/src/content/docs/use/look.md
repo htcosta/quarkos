@@ -24,7 +24,6 @@ The switch keeps one link, `~/.config/quarkos/theme`, pointing at the folder of 
 | the wallpaper | sway shows `/etc/quarkos/background/dark.png` or `light.png`, the dark and the light picture of the same wallpaper, so the picture changes with the mode |
 | Alacritty | `~/.config/quarkos/alacritty-theme.toml` is a link to the colour file, and every open Alacritty window reads it again by itself, live |
 | Helix, btop, Atuin | their theme is named `quarkos` and is a link in their own config folder; a running `hx` and btop are told to reload |
-| Yazi | `~/.config/yazi/theme.toml` is a link to the colour file of the theme (a `theme.toml` of your own there is left alone); Yazi reads it when it starts |
 | sofka (the Kubernetes interface) | `~/.config/sofka/conf.d/10-quarkos-skin.toml` is a link to the skin of the theme; a running sofka reads it with `:reload`. Your own `config.toml` wins over the skin |
 | starship prompt, fzf, eza, the status box, `quarkos-control` | read the files of the theme and the mode before each prompt or each start |
 

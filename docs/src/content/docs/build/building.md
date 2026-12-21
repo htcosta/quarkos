@@ -13,7 +13,7 @@ The Fedora release is chosen in the `FROM` line. It is not pinned by digest: the
 |---|---|
 | `system_files/` | every file the image carries, at the path it has on the system |
 | `control/` | the source of `quarkos-control` (Go), built during the image build |
-| `tools-out/` | the six command-line tools fetched and verified by the `tools` stage, and `tools.lock.json` ([Command-line tools](/build/tools/)) |
+| `tools-out/` | the five command-line tools fetched and verified by the `tools` stage, and `tools.lock.json` ([Command-line tools](/build/tools/)) |
 | `IMAGE_VERSION` | the build argument that becomes `IMAGE_VERSION` and `BUILD_ID` in `/usr/lib/os-release`: `YYYYMMDD.N` for a release, `dev-<commit>` otherwise |
 
 `tools-out/` is not in git. Without it the build stops at the first `COPY`, so run the `tools` stage before a local build.
@@ -41,7 +41,7 @@ In this order:
 
 ## What the build does not do
 
-- It does not take anything unchecked where a check exists: Fedora packages and the Brave and mise packages are checked by rpm against their keys, the six tools by the `tools` stage, the font by a fixed SHA-256, the Go modules by `go.sum`. The VPN clients and the password manager command lines are not in the image: [recipes](/use/recipes/) check them on the machine.
+- It does not take anything unchecked where a check exists: Fedora packages and the Brave and mise packages are checked by rpm against their keys, the five tools by the `tools` stage, the font by a fixed SHA-256, the Go modules by `go.sum`. The VPN clients and the password manager command lines are not in the image: [recipes](/use/recipes/) check them on the machine.
 - It does not leave a compiler, `make` or a Go toolchain in the image. Nothing in the image builds from source.
 - It does not run `build_files/optional/hardened-malloc.sh`: the script is kept, but `build.sh` never calls it.
 - It does not sign or publish. A pipeline run builds, scans and audits a candidate image; signing and the `stable` tag happen only when a release is cut ([Pipeline](/build/pipeline/)).

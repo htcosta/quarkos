@@ -34,24 +34,6 @@ quarkos-home apply      # move to the layout
 
 `apply` replaces `~/.config/user-dirs.dirs` with the one from `/etc/skel` (the old one is kept as `user-dirs.dirs.bak`), renames `~/Downloads` to `~/downloads` (merged when both exist) and moves `~/Pictures/Screenshots` into `~/downloads/screenshots`. The old folders are removed only when they are empty; a folder with files in it is left alone and listed, so you move the files to `~/data` yourself.
 
-## Browsing files: Yazi
-
-`y` opens **Yazi**, the file manager of the terminal, and leaves you in the folder you were in when you quit it (`q`; `Q` quits and stays where you started). It has **two columns**: the current folder on the left and, on the right, what is under the cursor: the preview of a file or the content of a folder. The parent folder is one key away (`h` or the left arrow goes up, `l` or the right arrow goes in), so you move through the tree like a trail of columns.
-
-| Key | What it does |
-|---|---|
-| `j` `k`, arrows | move |
-| `h` `l`, arrows | up one folder, into a folder or open a file |
-| `Space`, `v` | select a file, select a range |
-| `y` `x` `p` | copy, cut, paste |
-| `d` `D` | `d` moves to the desktop trash (`~/.local/share/Trash`, not the `~/.trash` that `rm` uses) and `D` deletes for good; both ask first |
-| `a` `r` | new file or folder (end the name with `/`), rename |
-| `/` `f` | search, filter |
-| `~` | all the keys |
-| `q` | quit |
-
-The colours are the theme's and follow the dark and light switch; the borders, the selection and the dialogs are square like the rest. The layout is in `~/.config/yazi/yazi.toml`, copied from `/etc/skel` when the account was made: `ratio = [1, 4, 3]` there brings back Yazi's three columns, with the parent folder (an account that already exists gets the file with `cp -rn /etc/skel/. ~`). Images are not previewed: Alacritty cannot show pictures in the terminal. Yazi comes from its developer and is checked at build time ([Command-line tools](/build/tools/)).
-
 ## The trash
 
 In zsh, `rm` is an alias for **`trash-it`** (`alias rm="trash-it"` in `/etc/quarkos/zsh-aliases.zsh`), for your account and for root. Nothing is deleted: it is moved to a trash folder, with a note of where it came from, so a mistake costs nothing.

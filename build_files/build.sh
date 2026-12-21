@@ -327,7 +327,7 @@ cp -a --no-preserve=ownership /ctx/tools_rootfs/usr/. /usr/
 install -Dm 0644 /ctx/tools_rootfs/tools.lock.json /usr/share/quarkos/tools.lock.json
 # every program must run here (static builds, or the libraries of this Fedora; the loop also covers
 # the packages installed above), and Helix must find its runtime folder
-for tool in grype betterleaks atuin age age-keygen fzf fd rg eza lazygit btop starship restic yazi ya; do
+for tool in grype betterleaks atuin age age-keygen fzf fd rg eza lazygit btop starship restic; do
     "${tool}" --version > /dev/null 2>&1 || "${tool}" version > /dev/null 2>&1 || { echo "${tool} does not run" >&2; exit 1; }
 done
 case "$(hx --health 2>&1)" in *'/usr/lib64/helix/runtime'*) ;; *) echo "Helix does not find its runtime folder" >&2; exit 1 ;; esac

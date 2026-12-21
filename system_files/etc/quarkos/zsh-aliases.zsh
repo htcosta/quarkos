@@ -63,15 +63,6 @@ alias ls="eza --group-directories-first -l"
 alias lsa="eza --group-directories-first -la"
 alias ll="ls"
 alias grep="grep --color=auto"
-# y: the file manager (Yazi), which leaves you in the folder you were in when you quit it
-y() {
-    local tmp cwd
-    tmp="$(mktemp -t yazi-cwd.XXXXXX)"
-    command yazi "$@" --cwd-file="$tmp"
-    cwd="$(< "$tmp")"
-    [ -n "$cwd" ] && [ "$cwd" != "$PWD" ] && builtin cd -- "$cwd"
-    rm -f -- "$tmp"
-}
 alias p="pwd"
 alias ip="ip -c"
 alias hg="history | grep"

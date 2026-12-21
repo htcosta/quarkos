@@ -261,30 +261,6 @@ class Layout(unittest.TestCase):
             self.assertTrue(os.path.exists(f"{out}/usr/lib64/t/runtime/g/a.so"))
             self.assertEqual(os.stat(f"{out}/usr/share/licenses/t/LICENSE").st_mode & 0o777, 0o644)
 
-    def test_a_patch_is_applied_after_the_download_was_checked(self):
-        arc = tar_gz({"p/tool": (b"aa\xe2\x95\xadbb", 0o755)})
-        t = {"name": "t", "install": [{"from": "p/tool", "to": "usr/bin/tool", "patch": [
-            {"find": "e295ad", "replace": "e2948c", "count": 1, "why": "square"}]}]}
-        with tempfile.TemporaryDirectory() as out:
-            done = ft.install(t, ft.members(arc, "t.tar.gz"), out, None)
-            self.assertEqual(open(f"{out}/usr/bin/tool", "rb").read(), b"aa\xe2\x94\x8cbb")
-            self.assertIn("patched: square", done[0])
-
-    def test_a_patch_that_finds_the_bytes_a_different_number_of_times_stops_the_build(self):
-        for data in (b"no match here", b"\xe2\x95\xad and \xe2\x95\xad"):
-            arc = tar_gz({"p/tool": (data, 0o755)})
-            t = {"name": "t", "install": [{"from": "p/tool", "to": "usr/bin/tool", "patch": [
-                {"find": "e295ad", "replace": "e2948c", "count": 1, "why": "square"}]}]}
-            with tempfile.TemporaryDirectory() as out, self.assertRaises(SystemExit):
-                ft.install(t, ft.members(arc, "t.tar.gz"), out, None)
-
-    def test_a_patch_may_not_change_the_size_of_the_file(self):
-        arc = tar_gz({"p/tool": (b"abc", 0o755)})
-        t = {"name": "t", "install": [{"from": "p/tool", "to": "usr/bin/tool", "patch": [
-            {"find": "61", "replace": "6162", "why": "x"}]}]}
-        with tempfile.TemporaryDirectory() as out, self.assertRaises(SystemExit):
-            ft.install(t, ft.members(arc, "t.tar.gz"), out, None)
-
     def test_zip_and_bz2_members(self):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as zf:
@@ -295,7 +271,7 @@ class Layout(unittest.TestCase):
 
     def test_every_description_is_complete(self):
         tools = ft.load_tools([])
-        self.assertEqual(len(tools), 6)
+        self.assertEqual(len(tools), 5)
         for t in tools:
             self.assertIn(t["check"], ("sigstore", "pgp", "checksums", "sha256-file", "github-digest"), t["name"])
             self.assertTrue(any(i.get("to", "").startswith(("usr/bin/", "usr/lib64/")) for i in t["install"]), t["name"] + " installs no program")

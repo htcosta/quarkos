@@ -8,7 +8,7 @@ The image carries command-line tools from three sources, chosen by one rule: a t
 | Source | Tools | Updated |
 |---|---|---|
 | Fedora packages | atuin, btop, eza, fd, fzf, Helix (with `helix-parsers`), lazygit, ripgrep | with the image, like any package; installed by `build_files/build.sh` |
-| Their developers' GitHub releases | grype, betterleaks, age, starship, restic, Yazi | on every build, to the newest release |
+| Their developers' GitHub releases | grype, betterleaks, age, starship, restic | on every build, to the newest release |
 | Their vendors' RPM repositories | mise (and Brave, the browser) | with the image |
 
 grype and betterleaks are security scanners, where a stale copy means stale detection. Developer tools you install yourself come from mise ([Developer tools](/security/developer-tools/)).
@@ -24,22 +24,17 @@ Each tool has a description file, `build_files/tools/<name>.toml`: the project, 
 | starship | prompt | the project's `.sha256` file, and GitHub's recorded SHA-256 |
 | restic | backups | a PGP signature of the release's `SHA256SUMS` list, made by the project's release key (pinned by its fingerprint, which restic's documentation states), and GitHub's recorded SHA-256 |
 | age | encryption | GitHub's recorded SHA-256 only: the project publishes nothing else |
-| Yazi | file manager (`yazi`, and `ya`, its helper) | GitHub's recorded SHA-256 only: the project publishes no checksum file and no signature. The binary is patched after the check, see below |
 
 "GitHub's recorded SHA-256" is the `sha256:...` that GitHub stores and shows next to every release file. It catches a file changed after it was uploaded. It cannot catch a compromised release, which only a signature from the project can. For age nothing better exists. age publishes a transparency-log proof that is not checked.
 
 The checks a description file can name, strongest first: `sigstore` (the release's checksum list is signed by the project's own release workflow), `pgp` (a detached PGP signature of the checksum list, or of the file; needs `gpg` in the stage), `checksums` or `sha256-file` (a list or a `.sha256` file of the same release, not signed) and `github-digest` (GitHub's record only). For `pgp` the description names the signature file, the key file in `build_files/tools/keys/` and the fingerprint of the key. Both must match: the signature has to verify with that key and the key must be the one pinned, so replacing the key file alone is not enough. Take the fingerprint from the project's own documentation, not from the key file. The signature file must hold detached signatures and nothing else: `gpg --verify SIG FILE` checks FILE only against a detached signature, and given a signed message it checks the message, warns that the file was not verified and still succeeds, so a text that the project's key signed once could otherwise pass for the signature of any file. The key is a file name in `build_files/tools/keys/`, never a path.
 
-### The patch of Yazi
-
-Yazi draws the border of every dialog (the file picker, the question, the input line, the help, the task list) with rounded corners that are fixed in its source: no setting changes them, and quarkos is square everywhere. After the download has been checked, `fetch-tools.py` replaces the four corner characters of the rounded set in the binary, which sit next to the square ones in its text, with the square ones (`patch` in `build_files/tools/yazi.toml`). The replacement has the same size and must find the bytes exactly once: if a new release changes them, the build stops and the patch is looked at. Nothing else of the program is changed.
-
 ### How it works
 
 1. The `tools` stage runs `build_files/fetch-tools.py`. It takes the newest release of each project (GitHub's "latest", never a pre-release), downloads the file, verifies it, and lays the files out in their place in `tools-out/`. A failed check stops the stage and so the build. Nothing unverified is used.
 2. The `Containerfile` mounts `tools-out/`, and `build.sh` copies it into `/usr`, then checks that every program starts and that Helix finds its runtime folder.
-3. `/usr/share/quarkos/tools.lock.json` in the image records, for every tool, the version, the URL, the SHA-256 and how it was checked. It lists the six tools from their developers. The same file is an artifact of the pipeline run.
-4. `quarkos-audit` checks that all programs are there, that the eight Fedora packages and the two vendor packages are installed, that the six others are not packages (two copies would hide which one runs), and that the lock file lists the six.
+3. `/usr/share/quarkos/tools.lock.json` in the image records, for every tool, the version, the URL, the SHA-256 and how it was checked. It lists the five tools from their developers. The same file is an artifact of the pipeline run.
+4. `quarkos-audit` checks that all programs are there, that the eight Fedora packages and the two vendor packages are installed, that the five others are not packages (two copies would hide which one runs), and that the lock file lists the five.
 
 Because the newest release is taken at build time, the tools move with the image. Nothing is edited by hand to update a tool, and a build made on a later day can carry newer tools.
 
@@ -52,7 +47,7 @@ Because the newest release is taken at build time, the tools move with the image
 | licences | `/usr/share/licenses/<name>/` |
 | btop and Helix themes | not in the package folders: each theme has its own (`/usr/share/quarkos/themes/NAME/MODE/btop.theme` and `helix.toml`), and `quarkos-theme-switch` links them into `~/.config/btop/themes` and `~/.config/helix/themes` as the theme named `quarkos` |
 
-The six tools have no man pages: the image carries none. Only `age`, `age-keygen` and `age-inspect` are installed from age, not its plugins.
+The five tools have no man pages: the image carries none. Only `age`, `age-keygen` and `age-inspect` are installed from age, not its plugins.
 
 ## Vendor repositories
 

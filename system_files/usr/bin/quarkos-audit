@@ -490,11 +490,11 @@ fi
 # (build_files/tools); the VPN clients and the password manager CLIs are recipes, checked in the
 # section above
 tools_missing=""
-for t in grype betterleaks restic atuin age age-keygen fzf fd rg eza lazygit btop starship hx yazi ya; do [ -x "$ROOT/usr/bin/$t" ] || tools_missing="$tools_missing $t"; done
-[ -z "$tools_missing" ] && ok "the command-line tools (grype, betterleaks, restic, atuin, age, fzf, fd, ripgrep, eza, lazygit, btop, Helix, Yazi, starship) are in the image" || fail "command-line tools missing:$tools_missing"
+for t in grype betterleaks restic atuin age age-keygen fzf fd rg eza lazygit btop starship hx; do [ -x "$ROOT/usr/bin/$t" ] || tools_missing="$tools_missing $t"; done
+[ -z "$tools_missing" ] && ok "the command-line tools (grype, betterleaks, restic, atuin, age, fzf, fd, ripgrep, eza, lazygit, btop, Helix, starship) are in the image" || fail "command-line tools missing:$tools_missing"
 [ -d "$ROOT/usr/lib64/helix/runtime/grammars" ] && [ -s "$ROOT/usr/share/quarkos/themes/iris/dark/btop.theme" ] && [ -s "$ROOT/usr/share/quarkos/themes/iris/dark/helix.toml" ] && ok "Helix has its runtime folder (grammars, queries) and every theme has its Helix and btop colours" || fail "Helix has no runtime folder (no syntax highlighting), or a theme has no Helix or btop colours"
 tools_lock="$ROOT/usr/share/quarkos/tools.lock.json"
-[ -s "$tools_lock" ] && [ "$(grep -c '"sha256"' "$tools_lock")" -eq 6 ] && ok "tools.lock.json lists the 6 tools from their developers with their versions and SHA-256" || fail "tools.lock.json is missing or does not list 6 tools"
+[ -s "$tools_lock" ] && [ "$(grep -c '"sha256"' "$tools_lock")" -eq 5 ] && ok "tools.lock.json lists the 5 tools from their developers with their versions and SHA-256" || fail "tools.lock.json is missing or does not list 5 tools"
 tools_rpm=""
 for t in grype betterleaks age starship restic yq; do rpm --root "${ROOT:-/}" -q "$t" > /dev/null 2>&1 && tools_rpm="$tools_rpm $t"; done
 [ -z "$tools_rpm" ] && ok "none of the tools that come from their developers is also a Fedora package (two copies would hide which one runs)" || fail "Fedora packages of tools that come from their developers:$tools_rpm"
