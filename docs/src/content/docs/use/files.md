@@ -35,6 +35,32 @@ quarkos-home apply      # move to the layout
 
 `apply` replaces `~/.config/user-dirs.dirs` with the one from `/etc/skel` (the old one is kept as `user-dirs.dirs.bak`), renames `~/downloads` and `~/Downloads`, the folders of earlier layouts, to `~/inbox` (merged when both exist) and moves `~/Pictures/Screenshots` into `~/inbox/screenshots`. The old folders are removed only when they are empty; a folder with files in it is left alone and listed, so you move the files to `~/data` yourself.
 
+## Viewing images, videos and PDFs
+
+`quarkos-view` (the `view` of the shell) shows images, videos, audio and PDFs in a small window in the middle of the screen, one file after the other. There is no program to name: it is the same engine as the browser, set up for this one job, and it is what "open" means for these files everywhere (`/etc/xdg/mimeapps.list`).
+
+```bash
+view                  # everything viewable in ~/inbox, newest first
+view photo.png        # that file; the other files of its folder follow with the arrow keys
+view a.pdf b.mp4      # exactly these
+view ~/inbox/trip     # the files of a folder
+```
+
+| Key | What it does |
+|---|---|
+| <kbd>→</kbd> <kbd>l</kbd> / <kbd>←</kbd> <kbd>h</kbd> | next file / previous file |
+| <kbd>Home</kbd> <kbd>End</kbd> | first file, last file |
+| <kbd>Space</kbd> | play or pause a video |
+| <kbd>Shift</kbd> <kbd>→</kbd> / <kbd>←</kbd> | seek 5 seconds in a video |
+| <kbd>f</kbd> | full screen |
+| <kbd>Esc</kbd> <kbd>q</kbd> | close |
+
+A click on a picture shows it at its real size and back; the arrows at the edges of the window do what the keys do. A PDF has its own controls: click in it to scroll and turn its pages with the arrow keys, and click outside it (or use the arrows at the edge of the window) to go to the next file.
+
+- **Nothing of your own is touched.** The window uses a profile that is made for it and deleted when it closes: no extensions, no sync, no history, no saved settings, and no network at all (the pages of a PDF or an SVG cannot fetch anything).
+- **The browser can only read `~/inbox`** ([SELinux](/security/selinux/)). A file from anywhere else is copied into `~/inbox/.viewing-…` while the window is open and the copy is deleted when it closes; a big video takes a moment to copy. A file that is already in `~/inbox` is shown where it is.
+- **Formats.** PNG, JPEG, GIF, WebP, AVIF, BMP, SVG and ICO; MP4, M4V, WebM, MKV, MOV and OGV; MP3, FLAC, Ogg, Opus, M4A, WAV and AAC; PDF. Whatever Brave cannot play (a codec it lacks) shows an error in the window.
+
 ## The trash
 
 In zsh, `rm` is an alias for **`trash-it`** (`alias rm="trash-it"` in `/etc/quarkos/zsh-aliases.zsh`), for your account and for root. Nothing is deleted: it is moved to a trash folder, with a note of where it came from, so a mistake costs nothing.

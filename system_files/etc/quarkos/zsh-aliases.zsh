@@ -13,6 +13,7 @@
 # shows as a box in the kitty tab
 export SYSTEMD_ADJUST_TERMINAL_TITLE=0
 alias sudo="run0"
+alias view="quarkos-view"
 # run0 paints the terminal background red and puts an emoji in front of the prompt while a root
 # shell is open. The font has no glyph for that emoji, and the red rows are hard to read:
 # --background= (empty) leaves the colours alone. The prompt of a root shell says it with a red

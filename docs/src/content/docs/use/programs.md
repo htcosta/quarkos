@@ -14,6 +14,7 @@ The package list is short on purpose: anything not named here is not in the imag
 | Editor, files | Helix, eza (the `ls` of the shell, in the theme colours, no icons), lazygit |
 | Root shell | `run0 -i` (or `sudo -i`, the alias) opens zsh with the same prompt as your account; the user name `root` shows in red. Helix has the quarkos theme for root too (`/root/.config/helix`, copied from `/etc/skel` once) |
 | Browser | Brave Origin, confined by [SELinux](/security/selinux/) to `~/inbox` and its own profile. It is the default browser system-wide (`/etc/xdg/mimeapps.list`); its "make me the default browser" prompt is switched off by policy, because that action writes `~/.config/mimeapps.list`, which the confined browser may not do |
+| Viewer | `view` (`quarkos-view`) shows images, videos and PDFs in a small window, one file after the other with the arrow keys. It is the Brave engine in app mode with a profile that is deleted when the window closes and no network; there is no separate viewer program in the image ([Files](/use/files/#viewing-images-videos-and-pdfs)) |
 | Network | NetworkManager (with iwd for Wi-Fi), nftables, systemd-resolved (DNS over TLS), chrony (NTS). VPN clients NetBird and Twingate, with a bar entry each (`netbird up`, `twingate setup` to log in) |
 | Hardware | PipeWire and WirePlumber, bluez, bolt, fwupd, brightnessctl; [`quarkos-control`](/use/control/) drives them |
 | Security | USBGuard, SELinux (enforcing), YubiKey tools (`pcscd`, `ykman`), grype and betterleaks scans, restic and age |
