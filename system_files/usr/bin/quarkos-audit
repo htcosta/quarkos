@@ -645,14 +645,14 @@ else
   [ -f /etc/usbguard/rules.d/10-present-devices.conf ] && ok "first-boot device rules exist" || fail "/etc/usbguard/rules.d/10-present-devices.conf is missing"
 fi
 
-section "SELinux (F2 F3)"
-for f in quarkos.te quarkos.fc quarkos-sockets.cil quarkos-userns.cil quarkos-brave.cil; do
+section "SELinux (F2 F3 F4 F5)"
+for f in quarkos.te quarkos.fc quarkos-sockets.cil quarkos-userns.cil quarkos-brave.cil quarkos-downloads.cil; do
   [ -f "$ROOT/usr/share/quarkos/selinux/$f" ] && ok "policy source $f" || fail "missing /usr/share/quarkos/selinux/$f"
 done
 if [ ! -x "$ROOT/etc/selinux/targeted/active/modules" ] && [ "$(id -u)" != 0 ]; then
   skip "installed policy modules: the folder is readable by root only (run: run0 quarkos-audit)"
 else
-  for m in quarkos quarkos-sockets quarkos-userns quarkos-brave; do
+  for m in quarkos quarkos-sockets quarkos-userns quarkos-brave quarkos-downloads; do
     [ -d "$ROOT/etc/selinux/targeted/active/modules/400/$m" ] && ok "policy module $m is installed" || fail "policy module $m is not installed"
   done
 fi
@@ -671,6 +671,14 @@ if [ "$STATIC" != 1 ] && [ "$(getenforce 2>/dev/null)" = Enforcing ]; then
     python3 -c 'import socket,sys
 try: socket.socket(socket.AF_ALG, socket.SOCK_SEQPACKET, 0); sys.exit(1)
 except OSError: sys.exit(0)' && ok "AF_ALG sockets are refused" || fail "an AF_ALG socket can be opened"
+  fi
+  # a program copied into ~/downloads (the folder gives the copy its label) must not run from there
+  if [ "$(id -u)" != 0 ] && [ -d "$HOME/downloads" ] && grep -q 'unconfined_t' /proc/self/attr/current 2>/dev/null; then
+    probe=$(mktemp "$HOME/downloads/.quarkos-audit.XXXXXX" 2>/dev/null) && cp /usr/bin/true "$probe" && chmod +x "$probe"
+    if [ -n "${probe:-}" ] && [ -f "$probe" ]; then
+      "$probe" 2>/dev/null && fail "a program in ~/downloads can be executed" || ok "nothing is executed from ~/downloads"
+      rm -f "$probe"
+    fi
   fi
   ls -Z /opt/brave.com/brave-origin/brave 2>/dev/null | grep -q brave_exec_t && ok "the Brave binary has the brave_exec_t label" || fail "the Brave binary is not labelled brave_exec_t"
 elif [ "$STATIC" != 1 ]; then skip "SELinux is not enforcing: the live checks are skipped"

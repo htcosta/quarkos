@@ -1,9 +1,9 @@
 ---
 title: "SELinux"
-description: "SELinux is enforcing, with four policy modules of the image, Brave in a confined domain and the Wi-Fi daemon in its own domain."
+description: "SELinux is enforcing, with five policy modules of the image, Brave in a confined domain, no program run from the downloads folder and the Wi-Fi daemon in its own domain."
 ---
 
-SELinux runs in enforcing mode with Fedora's targeted policy. The image adds four modules, compiled at build time from `/usr/share/quarkos/selinux/` (the sources stay in the image) and loaded with `semodule`. The compiler packages (`selinux-policy-devel` and `make`) are removed again in the same build step. The boolean `deny_ptrace` is on: nobody can ptrace another process, not even root (item F1).
+SELinux runs in enforcing mode with Fedora's targeted policy. The image adds five modules, compiled at build time from `/usr/share/quarkos/selinux/` (the sources stay in the image) and loaded with `semodule`. The compiler packages (`selinux-policy-devel` and `make`) are removed again in the same build step. The boolean `deny_ptrace` is on: nobody can ptrace another process, not even root (item F1).
 
 | Module | What it does |
 |---|---|
@@ -11,6 +11,7 @@ SELinux runs in enforcing mode with Fedora's targeted policy. The image adds fou
 | `quarkos-sockets` | No program can create AF_ALG (the kernel crypto API), CAN, XDP or MCTP sockets. The Bluetooth daemon and `iwd` keep AF_ALG, because BlueZ and iwd do their cryptography through it. These families are built into the Fedora kernel, so a module blacklist cannot remove them; this policy is the only lever. |
 | `quarkos-userns` | Programs in the `unconfined_t` and `unconfined_service_t` domains cannot create user namespaces. Brave, the container runtime and containers can. |
 | `quarkos-brave` | What `brave_t` may **not** do. |
+| `quarkos-downloads` | No program can execute a file in `~/downloads`, run it or load it as code. See below. |
 
 The `quarkos` module also holds these rules:
 
@@ -18,6 +19,15 @@ The `quarkos` module also holds these rules:
 - **Updates that bring new types.** `unconfined_service_t` (the domain of a unit that runs `bootc`) and `initrc_t` (a shell started by a unit) get `capability2 mac_admin`. An update writes the labels of the new image while the running policy is still the old one, and a type the old policy does not know can only be written with `mac_admin`; without it the update fails with `fsetxattr(security.selinux): Invalid argument`. It only concerns labels the policy does not define, and both domains are unconfined anyway.
 - **`chronyc` through `run0`.** `run0` starts a command in `unconfined_t`, which Fedora's policy does not let enter `chronyc_exec_t`, and `chronyd_t` may not answer it. Two rules let `run0 chronyc tracking` work.
 - **power-profiles-daemon** may read `/etc/passwd`, which it needs to look the user up.
+
+## Nothing runs from `~/downloads`
+
+`~/downloads` is where files from the outside land: what Brave saves and whatever else you put there. Its files carry their own label, `quarkos_downloads_t`, and `quarkos-downloads` takes away the permission to execute that label from every domain, yours (`unconfined_t`), root's `run0` and Brave included. A downloaded binary, or a script you made executable with `chmod +x`, fails with "Permission denied" when you start it from there. A shared library is refused too (a library is loaded as code). It does the job of a `noexec` mount without a separate partition: a mount option needs a mount point of its own, and the home folder is one file system.
+
+- **Reading, writing, deleting, moving are unchanged.** Brave, viewers and editors work as before.
+- **A script is not stopped when you run it through its interpreter:** `sh file.sh` and `python3 file.py` only read the file. The rule stops programs, not text you feed to an interpreter.
+- **To run something you downloaded, copy it out first.** `cp ~/downloads/tool ~/.local/bin/` gives the copy the label of the folder it lands in, and from there it runs. Moving it with `mv` inside the same file system keeps the old label: use `cp`, or relabel with `restorecon`.
+- **The rule is tied to the folder's label.** A folder you make with another name is not covered, and neither is a file somewhere else.
 
 ## What Brave cannot do
 
@@ -42,4 +52,4 @@ A program of yours that needs a user namespace (`bwrap`, `unshare`, headless Chr
 
 Some programs ask for one and carry on without it. The lock screen and the wallpaper program load images through Glycin, which tries to decode them inside a `bwrap` sandbox, is refused, and decodes without one (about two denials per start). The journal carries a "Glycin running without sandbox" warning for each, and there is no setting that silences it. `quarkos-control` lists these denials as **expected** and leaves them out of the "not reviewed" count: they are the policy working. It does the same for AF_ALG socket denials.
 
-`quarkos-audit` checks that the four modules are installed, that none of the image's domains is permissive, and, on a running system, that a user namespace and an AF_ALG socket are refused for your own programs.
+`quarkos-audit` checks that the five modules are installed, that none of the image's domains is permissive, and, on a running system, that a user namespace and an AF_ALG socket are refused for your own programs.

@@ -17,6 +17,7 @@ A home folder follows one rule: `downloads` for what arrives and `data` for what
 - A new account gets the layout from `/etc/skel`. `~/.config/user-dirs.dirs` says where `XDG_DOWNLOAD_DIR` (`~/downloads`) and `XDG_DOCUMENTS_DIR` (`~/data`) are; every other directory is "not set".
 - `xdg-user-dirs` is switched off: `/etc/xdg/user-dirs.conf` has `enabled=False`, and the sway session does not call `xdg-user-dirs-update`.
 - Screenshots are saved to `~/downloads/screenshots`.
+- **Nothing runs from `~/downloads`.** A program or a script made executable there fails with "Permission denied" (an SELinux rule, [SELinux](/security/selinux/#nothing-runs-from-downloads)); copy it out first. `sh file.sh` still works.
 - **Brave may use only `~/downloads` and its own profile.** It runs in its own SELinux domain (see [SELinux](/security/selinux/)). Files you want to upload go into `~/downloads`.
 - The files you get from `/etc/skel` are yours from then on: the system never rewrites them, except theme files on request, see [Look](/use/look/#updating-the-theme-files-you-copied).
 

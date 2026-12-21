@@ -93,6 +93,7 @@ See [SELinux](/security/selinux/) for what each module does.
 | F2 | `quarkos-sockets.cil`: no AF_ALG, CAN, XDP or MCTP sockets, except AF_ALG for `bluetooth_t` and `iwd_t` | none on a desktop |
 | F3 | `quarkos-userns.cil`: `unconfined_t` and `unconfined_service_t` cannot create user namespaces. Brave, the container runtime and containers can | `bwrap`, `unshare`, headless Chromium and Electron apps fail with "Permission denied" |
 | F4 | `quarkos.te`, `quarkos-brave.cil`: Brave runs in `brave_t` and cannot read keys or ordinary files in your home folder, nor plant persistence | files to upload must be in `~/downloads` |
+| F5 | `quarkos-downloads.cil`: no domain can execute, enter or map as code a file labelled `quarkos_downloads_t` (everything in `~/downloads`) | a downloaded program or a script with `chmod +x` does not start from there; copy it out first. `sh file.sh` still works |
 
 ## G. Services and attack surface
 

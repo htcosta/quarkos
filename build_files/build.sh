@@ -299,18 +299,18 @@ ln -sfn twingate-classic /usr/bin/twingate
 # quarkos-usbguard-init.service.
 dnf5 install -y --setopt=install_weak_deps=False usbguard usbguard-selinux
 
-# quarkos SELinux policy (docs/src/content/docs/security/hardening.md F2 F3 F4): quarkos.pp
+# quarkos SELinux policy (docs/src/content/docs/security/hardening.md F2 F3 F4 F5): quarkos.pp
 # (the Brave domain and the labels of its folders, source in /usr/share/quarkos/selinux, compiled
-# here with selinux-policy-devel) and three CIL modules (no AF_ALG/CAN/XDP/MCTP sockets; no user
+# here with selinux-policy-devel) and four CIL modules (no AF_ALG/CAN/XDP/MCTP sockets; no user
 # namespaces for the user's own programs and unconfined services; what the Brave domain may not
-# touch in the home folder).
+# touch in the home folder; nothing executed from ~/downloads).
 # The development packages are removed again.
 rpm -qa --qf '%{NAME}\n' | sort > /tmp/selinux-before.txt
 dnf5 install -y --setopt=install_weak_deps=False selinux-policy-devel make
 mkdir -p /tmp/quarkos-policy && cp /usr/share/quarkos/selinux/* /tmp/quarkos-policy/
 make -C /tmp/quarkos-policy -f /usr/share/selinux/devel/Makefile quarkos.pp
-semodule -i /tmp/quarkos-policy/quarkos.pp /tmp/quarkos-policy/quarkos-sockets.cil /tmp/quarkos-policy/quarkos-userns.cil /tmp/quarkos-policy/quarkos-brave.cil
-[ "$(semodule -l | grep -c '^quarkos')" = 4 ]
+semodule -i /tmp/quarkos-policy/quarkos.pp /tmp/quarkos-policy/quarkos-sockets.cil /tmp/quarkos-policy/quarkos-userns.cil /tmp/quarkos-policy/quarkos-brave.cil /tmp/quarkos-policy/quarkos-downloads.cil
+[ "$(semodule -l | grep -c '^quarkos')" = 5 ]
 rm -rf /tmp/quarkos-policy
 rpm -qa --qf '%{NAME}\n' | sort > /tmp/selinux-after.txt
 # shellcheck disable=SC2046
