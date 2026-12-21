@@ -451,6 +451,16 @@ check "view: a file outside ~/inbox is copied into ~/inbox while it is shown" ha
 check "view: the copy of a file from elsewhere is what the window gets" has "$(viewed)" "/inbox/.viewing-"
 check "view: ... and it is removed when the window closes" [ -z "$(find "${V}/home/inbox" -maxdepth 1 -name '.viewing-*')" ]
 check "view: a file that is not an image, video or PDF is refused" has "$(view "${V}/home/inbox/d.txt")" "not an image, a video or a PDF"
+# with SELinux on and no browser named, the binary runs in the viewer domain (a fake runcon and a
+# fake selinuxenabled)
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "${QUARKOS_TEST_ARGS}.runcon"\n' > "${V}/bin/runcon"
+printf '#!/bin/sh\nexit 0\n' > "${V}/bin/selinuxenabled"
+printf '#!/bin/sh\n' > "${V}/bin/brave"
+chmod +x "${V}/bin/runcon" "${V}/bin/selinuxenabled" "${V}/bin/brave"
+rm -f "${V}/args"*
+HOME="${V}/home" PATH="${V}/bin:${PATH}" QUARKOS_VIEW_BRAVE="${V}/bin/brave" QUARKOS_VIEWER="${SF}/usr/share/quarkos/viewer" QUARKOS_TEST_ARGS="${V}/args" \
+    bash "${SF}/usr/bin/quarkos-view" "${V}/home/inbox/a.png" > /dev/null 2>&1
+check "view: with SELinux on it runs the browser in quarkos_viewer_t" has "$(tr '\n' ' ' < "${V}/args.runcon")" "-t quarkos_viewer_t -- ${V}/bin/brave --app="
 mkdir -p "${V}/home/empty"
 check "view: a folder with nothing to show says so" has "$(view "${V}/home/empty")" "nothing to show"
 check "view: a missing file says so" has "$(view "${V}/home/nope.png")" "no such file"

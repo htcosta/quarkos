@@ -57,7 +57,7 @@ view ~/inbox/trip     # the files of a folder
 
 A click on a picture shows it at its real size and back; the arrows at the edges of the window do what the keys do. A PDF has its own controls: click in it to scroll and turn its pages with the arrow keys, and click outside it (or use the arrows at the edge of the window) to go to the next file.
 
-- **Nothing of your own is touched.** The window uses a profile that is made for it and deleted when it closes: no extensions, no sync, no history, no saved settings, and no network at all (the pages of a PDF or an SVG cannot fetch anything).
+- **Nothing of your own is touched.** The window uses a profile that is made for it and deleted when it closes: no extensions, no sync, no history, no saved settings. It has **no network at all**: it runs in its own SELinux domain, `quarkos_viewer_t`, which cannot create a network socket, so a PDF or an SVG that asks for a remote picture gets nothing, and `~/inbox` is read only for it ([SELinux](/security/selinux/#the-viewer)).
 - **The browser can only read `~/inbox`** ([SELinux](/security/selinux/)). A file from anywhere else is copied into `~/inbox/.viewing-…` while the window is open and the copy is deleted when it closes; a big video takes a moment to copy. A file that is already in `~/inbox` is shown where it is.
 - **Formats.** PNG, JPEG, GIF, WebP, AVIF, BMP, SVG and ICO; MP4, M4V, WebM, MKV, MOV and OGV; MP3, FLAC, Ogg, Opus, M4A, WAV and AAC; PDF. Whatever Brave cannot play (a codec it lacks) shows an error in the window.
 

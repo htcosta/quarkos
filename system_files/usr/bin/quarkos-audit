@@ -649,14 +649,14 @@ else
   [ -f /etc/usbguard/rules.d/10-present-devices.conf ] && ok "first-boot device rules exist" || fail "/etc/usbguard/rules.d/10-present-devices.conf is missing"
 fi
 
-section "SELinux (F2 F3 F4 F5)"
-for f in quarkos.te quarkos.fc quarkos-sockets.cil quarkos-userns.cil quarkos-brave.cil quarkos-inbox.cil; do
+section "SELinux (F2 F3 F4 F5 F6)"
+for f in quarkos.te quarkos.fc quarkos-sockets.cil quarkos-userns.cil quarkos-brave.cil quarkos-inbox.cil quarkos-viewer.cil; do
   [ -f "$ROOT/usr/share/quarkos/selinux/$f" ] && ok "policy source $f" || fail "missing /usr/share/quarkos/selinux/$f"
 done
 if [ ! -x "$ROOT/etc/selinux/targeted/active/modules" ] && [ "$(id -u)" != 0 ]; then
   skip "installed policy modules: the folder is readable by root only (run: run0 quarkos-audit)"
 else
-  for m in quarkos quarkos-sockets quarkos-userns quarkos-brave quarkos-inbox; do
+  for m in quarkos quarkos-sockets quarkos-userns quarkos-brave quarkos-inbox quarkos-viewer; do
     [ -d "$ROOT/etc/selinux/targeted/active/modules/400/$m" ] && ok "policy module $m is installed" || fail "policy module $m is not installed"
   done
 fi
@@ -684,6 +684,8 @@ except OSError: sys.exit(0)' && ok "AF_ALG sockets are refused" || fail "an AF_A
       rm -f "$probe"
     fi
   fi
+  # the viewer domain exists and is what quarkos-view starts (a real start would open a window)
+  grep -q 'quarkos_viewer_t' "$ROOT/usr/bin/quarkos-view" 2>/dev/null && ok "quarkos-view runs the browser in quarkos_viewer_t" || fail "quarkos-view does not use quarkos_viewer_t"
   ls -Z /opt/brave.com/brave-origin/brave 2>/dev/null | grep -q brave_exec_t && ok "the Brave binary has the brave_exec_t label" || fail "the Brave binary is not labelled brave_exec_t"
 elif [ "$STATIC" != 1 ]; then skip "SELinux is not enforcing: the live checks are skipped"
 fi
