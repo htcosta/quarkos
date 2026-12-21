@@ -30,7 +30,7 @@ Your own `~/.config/mise/config.toml` can override any of these lines; a project
 | `mise.lock` (and `locks/` once a Python or npm tool is added) | `quarkos-mise lock` | exact versions, checksums, download URLs and how each was verified; `locks/` holds the pinned dependency graphs of the npm and Python tools |
 | `provenance.toml` | you | the policy: the minimum verification each tool must have |
 
-A new account gets all three from `/etc/skel`, with a lock for the **six starting tools**: `kubectl`, `sofka`, `fnox`, `talosctl`, `openbao` and `yq`. `mise install` works at once.
+A new account gets all three from `/etc/skel`, with a lock for the **four starting tools**: `kubectl`, `sofka`, `fnox` and `yq`. `mise install` works at once.
 
 ## What is global and what belongs to a project
 
@@ -52,7 +52,7 @@ mise records, for each locked tool, how its download was verified. `quarkos-mise
 
 | Level | Meaning | Starting tools |
 |---|---|---|
-| **signed** | a signature or attestation that mise verified (cosign, minisign, SLSA, GitHub attestations, or a release manifest that the publisher signed, through packslip) | `sofka` (GitHub attestation), `fnox` (packslip), `talosctl` and `openbao` (cosign) |
+| **signed** | a signature or attestation that mise verified (cosign, minisign, SLSA, GitHub attestations, or a release manifest that the publisher signed, through packslip) | `sofka` (GitHub attestation), `fnox` (packslip) |
 | **checksum** | a SHA-256 in the lock, from the release or computed when it was locked | `kubectl` |
 | **none** | no check on the download itself; the ecosystem's own dependency graph is pinned by hash | none of the starting tools (`ansible`, `gopls` and the npm language servers are of this kind, in a project) |
 
@@ -63,7 +63,7 @@ The default of the shipped policy is **signed**. Every tool that is weaker has a
 "kubectl" = { min = "checksum", why = "dl.k8s.io publishes SHA-256 hashes, mise did not record the signature" }
 ```
 
-One of the six starting tools (`kubectl`) is not signed. Remove its entry from `provenance.toml` to refuse it.
+One of the four starting tools (`kubectl`) is not signed. Remove its entry from `provenance.toml` to refuse it.
 
 ## Day to day
 

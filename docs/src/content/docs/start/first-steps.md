@@ -9,7 +9,7 @@ Log in at the greeter. `Super+Space` opens Alacritty with zsh and the starship p
 
 ## Install your tools
 
-The tool list is `~/.config/mise/config.toml`, copied from `/etc/skel` when your account was made. It holds kubectl, sofka, fnox, talosctl and openbao. One command installs exactly what the lock file next to it holds:
+The tool list is `~/.config/mise/config.toml`, copied from `/etc/skel` when your account was made. It holds kubectl, sofka, fnox and yq. One command installs exactly what the lock file next to it holds:
 
 ```bash
 mise install

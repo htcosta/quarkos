@@ -39,6 +39,4 @@
 kubectl = "latest"
 sofka = "latest"
 fnox = "latest"
-talosctl = "latest"
-openbao = "latest"
 yq = "latest"
