@@ -16,5 +16,6 @@ gate grype-evidence bash -c 'python3 tests/test_grype_evidence.py > /dev/null'
 gate vm-lib bash -c 'python3 tests/test_vm_lib.py > /dev/null'
 gate vm-session bash -c 'python3 tests/test_vm_session.py > /dev/null'
 gate vm-update bash -c 'python3 tests/test_vm_update.py > /dev/null'
+gate changes bash -c 'python3 tests/test_changes.py > /dev/null'
 gate vm-soak bash -c 'python3 tests/test_vm_soak.py > /dev/null'
 finish
