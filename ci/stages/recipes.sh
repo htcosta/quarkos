@@ -9,7 +9,7 @@
 # ci-out/recipes-failed.md, which the workflow turns into an issue.
 #   ci/run.sh recipes
 # apk: python3 gpg gpg-agent gpgv rpm
-# tools: gh
+# tools: gh grype
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
 share="$PWD/system_files/usr/share/quarkos"
@@ -35,4 +35,20 @@ for file in "$share"/recipes/*.toml; do
   name=$(basename "$file" .toml)
   gate "$name" one "$name"
 done
+# The software that was installed is not in the image, so the image scan never sees it: grype reads
+# what the recipes put in the scratch folder, and the report names the Critical and High findings
+# that have a fix, for each recipe. A report: the vendor ships the program, so what can be done is
+# to update the recipe (quarkos recipes update fetches the newest release) or tell the vendor.
+export GRYPE_DB_CACHE_DIR="${GRYPE_DB_CACHE_DIR:-$HOME/.cache/grype}"
+scan() {
+  local names=() file
+  for file in "$share"/recipes/*.toml; do names+=("$(basename "$file" .toml)"); done
+  grype "dir:$QUARKOS_RECIPES_ROOT" -o "json=$CI_OUT/recipes-grype.json" -q
+  python3 ci/policy/recipes-summary.py "$CI_OUT/recipes-grype.json" "$QUARKOS_RECIPES_ROOT" "${names[@]}" > "$CI_OUT/recipes-scan.md"
+  cat "$CI_OUT/recipes-scan.md"
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    { printf '\n### Known vulnerabilities in the installed software\n\n'; cat "$CI_OUT/recipes-scan.md"; } >> "$GITHUB_STEP_SUMMARY"
+  fi
+}
+report vulnerabilities scan
 finish
