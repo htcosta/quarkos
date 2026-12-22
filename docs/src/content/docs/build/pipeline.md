@@ -29,10 +29,47 @@ Inside a stage, each tool runs as a gate (a failure fails the stage) or as a rep
 
 The quick stages run at once, and `build` waits for all of them and for `tools`, so a lint error does not cost a build.
 
+**A change of documentation alone does not build anything.** The first job, `changes` (`ci/changes.sh`), looks at the files of a push or a pull request. When every one of them is a page or a picture of the documentation (`docs/src/content/`, `docs/public/`) or a top-level `*.md` file, the jobs that need the image or the program tests (`sast`, `deps`, `test-go`, `test-scripts`, `tools`, `build` and everything after it, `posture`) are skipped, and `lint`, `secrets` and `docs` still run, so the links, the spelling and the page of accepted findings are still checked, and `pages` still publishes the site. A job that a condition skips counts as passed for the required checks, so such a pull request can be merged. The documentation site's own files (`docs/package.json`, the lock file, the configuration and the components) are not content: a change of them runs everything, because `deps` reads the lock file. A tag, the Monday run and a manual run always run everything, and the script answers "everything" whenever it cannot tell (no base commit, a forced push, an empty list), because a mistake there must only ever run too much. `tests/test_changes.py` tests it with real temporary git repositories.
+
+## The flow
+
+```text
+ changes   is it only documentation content?  (yes: only lint, secrets, docs and pages run)
+    |
+    |   in parallel, a few minutes
+    v
+ lint  secrets  sast  deps  test-go  test-scripts  tools          docs ------> pages   (main only)
+    \______________________  ___________________________/
+                           \/
+                         build      the image, pushed as ghcr.io/htcosta/quarkos:sha-<commit>
+                           |        (a pull request builds it and pushes nothing)
+                           |
+    in parallel, on the pushed image (not on a pull request)
+    ____________________________________________________________________
+    |        |        |            |              |                     |
+  scan     audit   vmtest      vminstall x6     vmupdate             vmsoak
+ (CVEs)  (quarkos- (boot, DNS, (installer ISO,  (upgrade, reboot,   (3 hours at random:
+          audit)    update      TPM, keyboard,   rollback, refuses   tags, Monday,
+                    policy)     session, lock)   bad signatures)     manual only)
+    |________|________|____________|______________|_____________________|
+                           |
+                           |   a tag only
+                           v
+                        release     waits for the approval of the environment `release`,
+                           |        then signs the image with the quarkos key and publishes it
+                           v
+                          iso       the installer ISO from the released image, signed too
+
+ posture   a report on the settings of the repository itself, on main, tags and Monday
+```
+
+A pull request stops after `build`: the stages that need a pushed image run on `main` after the merge. A release is a tag on a commit of `main`, and it runs the whole graph again with the version in the image.
+
 ## The stages
 
 | Stage | What it checks | What fails it |
 |---|---|---|
+| `changes` | whether the change is only the content of the documentation ([When it runs](#when-it-runs)) | nothing: when it cannot tell it says everything |
 | `lint` | hadolint (Containerfile), shellcheck, actionlint, zizmor (workflow security, high findings), yamllint, taplo (TOML), typos (spelling), gofmt, the comment rules of AGENTS.md (`ci/policy/comment-style.py`: at most 100 columns, no banners), and the repository rules: every workflow container is the Wolfi image pinned in `ci/wolfi-image`, no other container image is used, and the container policy is valid JSON | any of these. Only reported: shfmt, golangci-lint, ruff, shellcheck on programs without a `.sh` name, zizmor's lower findings |
 | `secrets` | betterleaks over the git history and the files, and xgrep's secret rules over every commit | a secret of medium or high confidence. Low confidence is only reported |
 | `sast` | xgrep's built-in rules, no account and no upload | a finding of level error. A false positive gets an inline `# nosemgrep: <rule>` on its line, with the reason in a comment above it: xgrep ignores the marker when text follows the rule name |
