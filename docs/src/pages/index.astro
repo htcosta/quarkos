@@ -70,7 +70,10 @@ const features = [
 
       <section class="section" aria-labelledby="c">
         <h2 id="c">One control center</h2>
-        <p class="sub"><code>quarkos-control</code> is a terminal program for everything a computer needs to look at and change. The dashboard shows CPU, memory, disk, network, firewall, updates, security, SELinux, logs and backups on one screen. Open a tile to change Wi-Fi, Bluetooth, sound, displays, power or the firewall, and press <kbd>:</kbd> to jump to any section.</p>
+        <div class="paper">
+          <p><code>quarkos-control</code> is a terminal program for everything a computer needs to look at and change. The dashboard shows CPU, memory, disk, network, firewall, updates, security, SELinux, logs and backups on one screen.</p>
+          <p>Open a tile to change Wi-Fi, Bluetooth, sound, displays, power or the firewall, and press <kbd>:</kbd> to jump to any section.</p>
+        </div>
         <figure class="shot">
           <img class="on-dark" src="/shots/control-dark.png" width="1280" height="782" alt="The quarkos-control dashboard in the dark theme: tiles for CPU, memory, disk, power, Wi-Fi, traffic, firewall, updates, security, SELinux, logs, backup and devices" loading="lazy" />
           <img class="on-light" src="/shots/control-light.png" width="1280" height="782" alt="The quarkos-control dashboard in the light theme" loading="lazy" />
@@ -79,7 +82,10 @@ const features = [
 
       <section class="section" aria-labelledby="v">
         <h2 id="v">Every setting is audited</h2>
-        <p class="sub">Each setting the image promises has a check in <code>quarkos check audit</code>. The audit runs at the end of every image build, so a missing setting fails the build instead of shipping. On a running system it checks what is actually in effect: kernel arguments, sysctls, units, the firewall, DNS, SELinux and the provenance of your tools.</p>
+        <div class="paper">
+          <p>Each setting the image promises has a check in <code>quarkos check audit</code>. The audit runs at the end of every image build, so a missing setting fails the build instead of shipping.</p>
+          <p>On a running system it checks what is actually in effect: kernel arguments, sysctls, units, the firewall, DNS, SELinux and the provenance of your tools.</p>
+        </div>
         <figure class="shot">
           <img class="on-dark" src="/shots/audit-dark.png" width="880" height="638" alt="The output of quarkos check audit --all in the dark theme: sections for kernel arguments, kernel settings, blocked kernel modules, the firewall, DNS over TLS, accounts, SELinux and privilege, each check marked ok, and the summary 312 passed, 0 skipped, 0 failed" loading="lazy" />
           <img class="on-light" src="/shots/audit-light.png" width="880" height="638" alt="The output of quarkos check audit --all in the light theme" loading="lazy" />
@@ -100,7 +106,10 @@ const features = [
 
       <section class="section" aria-labelledby="d">
         <h2 id="d">A small desktop</h2>
-        <p class="sub">The desktop is sway with a bar, notifications and Alacritty terminals, with no launcher and no panels to configure. Every colour comes from the one palette that also colours this page, in a dark and a light theme.</p>
+        <div class="paper">
+          <p>The desktop is sway with a bar, notifications and Alacritty terminals, with no launcher and no panels to configure.</p>
+          <p>Every colour comes from the one palette that also colours this page, in a dark and a light theme.</p>
+        </div>
         <figure class="shot">
           <img class="on-dark" src="/shots/desktop-dark.png" width="1280" height="800" alt="The quarkos desktop in the dark theme: Helix beside a file listing and btop in tiled Alacritty windows, and a bar with three named workspaces and the clock" loading="lazy" />
           <img class="on-light" src="/shots/desktop-light.png" width="1280" height="800" alt="The quarkos desktop in the light theme" loading="lazy" />
@@ -108,10 +117,23 @@ const features = [
       </section>
     </main>
 
+    <section class="credits" aria-labelledby="cr">
+      <h2 id="cr">Built on the work of others</h2>
+      <p class="sub">quarkos is a selection and a configuration. Everything that does the work was written by other people, and every program keeps its own licence.</p>
+      <dl>
+        <div><dt>The base</dt><dd>Fedora, the Linux kernel, bootc and ostree, systemd, SELinux, GRUB, Plymouth, dracut, Mesa, NetworkManager, iwd, nftables, chrony, PipeWire, WirePlumber, BlueZ, USBGuard, fwupd, Podman, QEMU and KVM</dd></div>
+        <div><dt>The desktop</dt><dd>sway, swaybg, swayidle, waybar, mako, gtklock, greetd, cage, grim, slurp, wl-clipboard, Alacritty, Brave</dd></div>
+        <div><dt>The shell and its tools</dt><dd>zsh, Helix, starship, atuin, fzf, ripgrep, fd, jq, eza, btop, lazygit, mise</dd></div>
+        <div><dt>Security and backup</dt><dd>grype, betterleaks, restic, age, fnox, YubiKey tools</dd></div>
+        <div><dt>The programs of quarkos</dt><dd>Go, Bubble Tea, Bubbles and Lip Gloss from Charm</dd></div>
+        <div><dt>This page and the documentation</dt><dd>Astro, Starlight, Pagefind, the fonts Inter, JetBrains Mono, Nerd Fonts and Liberation, and a little WebGL</dd></div>
+      </dl>
+    </section>
+
     <footer class="foot">
       <img class="on-dark" src="/wordmark-sand.svg" alt="quarkos" height="16" />
       <img class="on-light" src="/wordmark-ink.svg" alt="quarkos" height="16" />
-      <span>Built with Astro.</span>
+      <span>quarkos is open source under the MIT licence.</span>
     </footer>
 
     <script is:inline>
