@@ -1,4 +1,4 @@
-; quarkos SELinux additions (docs/src/content/docs/security/hardening.md F6): what the viewer domain (quarkos_viewer_t, see quarkos.te) may NOT do on top of what brave_t may not do (quarkos-brave.cil gives both the same denials). quarkos-view runs the browser in this domain to show images, videos and PDFs, which are the files you trust the least.
+; quarkos SELinux additions (docs/src/content/docs/security/hardening.md F6): what the viewer domain (quarkos_viewer_t, see quarkos.te) may NOT do on top of what brave_t may not do (quarkos-brave.cil gives both the same denials). quarkos view runs the browser in this domain to show images, videos and PDFs, which are the files you trust the least.
 ;
 ; 1. No network: it cannot create a TCP, UDP, raw or packet socket, so a PDF, an SVG or a video cannot fetch, phone home or send anything, whatever the file asks for. Unix sockets (the Wayland display, PipeWire, its own processes) and the routing netlink socket Chromium reads the network state from stay.
 (deny quarkos_viewer_t self (tcp_socket (all)))

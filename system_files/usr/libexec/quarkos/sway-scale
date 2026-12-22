@@ -1,5 +1,5 @@
 #!/bin/bash
-# quarkos-sway-scale: picks a starting scale for the laptop panel at login, because sway does not
+# sway-scale: picks a starting scale for the laptop panel at login, because sway does not
 # scale by itself. A heuristic on the panel's pixel width only (the physical size is not known
 # here): 2800 px or wider (a 2880x1800 panel) gets 2, 2000 px or wider gets 1.5, anything
 # else is left alone. External monitors are never touched. Change it any time with `swaymsg output

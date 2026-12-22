@@ -18,7 +18,7 @@ set $down j
 set $up k
 set $right l
 set $term alacritty
-set $lock quarkos-lock
+set $lock quarkos lock
 
 font pango:Inter 10
 # No X server: every app here (Alacritty, Brave, the greeter) speaks Wayland, and the Xwayland
@@ -125,7 +125,7 @@ bindsym $mod+Shift+bracketright move container to workspace next
 bindsym $mod+Tab workspace back_and_forth
 # Super+Shift+r names the workspace you are on ("3: mail"). The number stays in front, so
 # Super+3 above (workspace number 3) still finds it, and waybar shows the whole name.
-bindsym $mod+Shift+r exec quarkos-workspace-rename
+bindsym $mod+Shift+r exec quarkos workspace
 
 # With an external screen, it is the main one: workspaces 1 to 5 live on it and 6 to 9 on the laptop
 # panel. With no external screen the panel has 1 to 9.
@@ -148,17 +148,17 @@ bindsym $mod+Shift+c reload
 bindsym $mod+Shift+l exec alacritty --class quarkos-session -o window.opacity=1 -e quarkos-control session
 
 ### Screenshots (saved to ~/inbox/screenshots and copied to the clipboard)
-bindsym Print exec quarkos-screenshot area
-bindsym Shift+Print exec quarkos-screenshot screen
-bindsym $mod+Print exec quarkos-screenshot window
+bindsym Print exec quarkos screenshot area
+bindsym Shift+Print exec quarkos screenshot screen
+bindsym $mod+Print exec quarkos screenshot window
 
 ### Media keys
-bindsym --locked XF86AudioRaiseVolume exec quarkos-osd volume up
-bindsym --locked XF86AudioLowerVolume exec quarkos-osd volume down
-bindsym --locked XF86AudioMute exec quarkos-osd volume mute
-bindsym --locked XF86AudioMicMute exec quarkos-osd mic mute
-bindsym --locked XF86MonBrightnessUp exec quarkos-osd brightness up
-bindsym --locked XF86MonBrightnessDown exec quarkos-osd brightness down
+bindsym --locked XF86AudioRaiseVolume exec /usr/libexec/quarkos/osd volume up
+bindsym --locked XF86AudioLowerVolume exec /usr/libexec/quarkos/osd volume down
+bindsym --locked XF86AudioMute exec /usr/libexec/quarkos/osd volume mute
+bindsym --locked XF86AudioMicMute exec /usr/libexec/quarkos/osd mic mute
+bindsym --locked XF86MonBrightnessUp exec /usr/libexec/quarkos/osd brightness up
+bindsym --locked XF86MonBrightnessDown exec /usr/libexec/quarkos/osd brightness down
 
 ### Window rules: dialogs float
 # A window that a rule makes floating has no border unless the rule gives it one (checked: the
@@ -169,7 +169,7 @@ for_window [app_id="quarkos-filechooser"] floating enable, border pixel 1, resiz
 for_window [app_id="quarkos-auth"] floating enable, border pixel 1, resize set width 720 px height 260 px, move position center
 for_window [app_id="quarkos-prompt"] floating enable, border pixel 1, resize set width 640 px height 190 px, move position center
 for_window [app_id="quarkos-session"] floating enable, border pixel 1, resize set width 640 px height 330 px, move position center
-# the viewer window (quarkos-view): Brave names an app window after the page it shows
+# the viewer window (quarkos view): Brave names an app window after the page it shows
 for_window [app_id="^brave-__usr_share_quarkos_viewer_index\.html-Default$"] floating enable, border pixel 1, resize set width 80 ppt height 85 ppt, move position center
 for_window [app_id="quarkos-control"] floating enable, border pixel 1, resize set width 88 ppt height 88 ppt, move position center
 
@@ -179,16 +179,16 @@ for_window [app_id="quarkos-control"] floating enable, border pixel 1, resize se
 # xdg-desktop-portal requires: without it the portals (file chooser, screen sharing) do not start at
 # all.
 exec sh -c 'dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; exec systemctl --user start sway-session.target'
-exec quarkos-sway-scale
+exec /usr/libexec/quarkos/sway-scale
 exec waybar --config /usr/share/quarkos/sway/waybar-config.jsonc --style $HOME/.config/quarkos/theme/waybar.css
 exec mako --config $HOME/.config/quarkos/theme/mako.conf
-exec quarkos-idle
+exec /usr/libexec/quarkos/idle
 # Puts back the power profile and sound devices quarkos-control remembers, once the audio and power
 # daemons are up. (Screens are applied by sway itself from
 # ~/.config/sway/config.d/50-quarkos-outputs.conf, written by quarkos-control.)
 exec sh -c 'sleep 8; exec quarkos-control apply'
 
 # Local overrides: ~/.config/sway/config.d/*.conf (outputs, extra keys, ...) are read last.
-# quarkos-sway-session creates the folder with a placeholder file, because sway reports a glob that
+# sway-session creates the folder with a placeholder file, because sway reports a glob that
 # matches nothing as a config error.
 include $HOME/.config/sway/config.d/*.conf

@@ -1,4 +1,4 @@
-/* The viewer of quarkos-view: the file on a dark ground, the name and the position at the bottom,
+/* The viewer of quarkos view: the file on a dark ground, the name and the position at the bottom,
    two arrows at the edges. Dark in both modes on purpose (like every media viewer). */
 :root {
   --ground: #0C0D12;

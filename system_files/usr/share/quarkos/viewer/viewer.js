@@ -1,4 +1,4 @@
-// The viewer of quarkos-view. The window is opened as
+// The viewer of quarkos view. The window is opened as
 //   index.html#i=N&f=URL&f=URL...
 // (f: the file: URLs to show, i: the one to start with). Left and right go to the previous and the
 // next file, Home and End to the first and the last, Escape or q close the window, f is full

@@ -24,7 +24,7 @@ The scans (secrets, vulnerabilities) run at most once a day, niced, in the backg
 
 | Notification | Program | Runs |
 |---|---|---|
-| keys | `quarkos-osd` | when you press a key |
+| keys | `/usr/libexec/quarkos/osd` | when you press a key |
 | battery | `quarkos-battery-notify` | user timer, every 2 minutes, only on battery |
 | secrets, vulnerabilities, disk | `quarkos-health-notify` | after each run of `quarkos-motd-gather` (15 seconds after login and four times a day) |
 | Wi-Fi | `quarkos-wifi-notify` | user service waiting on `nmcli monitor`, no polling |

@@ -1,5 +1,5 @@
 #!/bin/bash
-# quarkos-idle: the session's swayidle (started from the sway config). It locks the screen, switches
+# idle: the session's swayidle (started from the sway config). It locks the screen, switches
 # the display off and, if asked to, suspends, after the times in ~/.config/quarkos/idle.conf
 # (written by quarkos-control, Power; seconds, 0 means never), with one set of times on battery and
 # one on mains power. Without the file: lock after 5 minutes, display off after 10, never suspend,
@@ -16,7 +16,8 @@
 # new times when either changed.
 set -u
 CONF="${XDG_CONFIG_HOME:-${HOME}/.config}/quarkos/idle.conf"
-LOCK="quarkos-lock"
+LOCK="quarkos lock"
+SELF="$(readlink -f "$0")" # swayidle calls this program again for dim and undim
 # (the tests point this at a fake folder)
 POWER_SUPPLY="${QUARKOS_POWER_SUPPLY:-/sys/class/power_supply}"
 POLL="${QUARKOS_IDLE_POLL:-5}"
@@ -86,7 +87,7 @@ start_swayidle() {
     # -w (wait for the command to end) is an option of swayidle itself and has to come before the
     # first timeout: after a timeout swayidle reads it as a command
     local args=(-w)
-    [ "${dim}" -gt 0 ] && args+=(timeout "${dim}" 'quarkos-idle dim' resume 'quarkos-idle undim')
+    [ "${dim}" -gt 0 ] && args+=(timeout "${dim}" "${SELF} dim" resume "${SELF} undim")
     [ "${lock}" -gt 0 ] && args+=(timeout "${lock}" "${LOCK}")
     if [ "${display}" -gt 0 ] && ! systemd-detect-virt --vm --quiet; then
         args+=(timeout "${display}" 'swaymsg "output * power off"' resume 'swaymsg "output * power on"')

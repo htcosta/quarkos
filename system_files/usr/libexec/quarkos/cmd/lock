@@ -1,12 +1,22 @@
-#!/bin/sh
-# quarkos-lock: locks the screen (gtklock, the session lock of the sway session): one square card
+#!/bin/bash
+# quarkos lock: locks the screen (gtklock, the session lock of the sway session): one square card
 # over the wallpaper with the user name, the password field, the time and the date, in the colours
 # of the current dark or light theme (~/.config/quarkos/theme/gtklock.css, a link that
 # quarkos theme points at the theme in use). The wallpaper is the one quarkos theme wallpaper
-# chose, the same as on the desktop and the login screen. Used by Super+Ctrl+l, by quarkos-idle and
-# before suspend.
+# chose, the same as on the desktop and the login screen. Used by Super+Ctrl+l, by the idle program
+# and before suspend.
 # --daemonize returns once the screen IS locked (gtklock's parent waits for that), which swayidle's
 # -w relies on.
+# shellcheck source=/dev/null
+. "${QUARKOS_SHARE:-/usr/share/quarkos}/ui.sh"
+case "${1:-}" in
+    -h | --help | help)
+        ui_title "quarkos lock" "lock the screen"
+        ui_usage "quarkos lock"
+        printf 'The password of your account unlocks it. Programs keep running.\n'
+        exit 0
+        ;;
+esac
 css="${XDG_CONFIG_HOME:-$HOME/.config}/quarkos/theme/gtklock.css"
 [ -r "$css" ] || css=/usr/share/quarkos/themes/iris/dark/gtklock.css
 # The layout is static XML, so the user name goes in here (a user name is letters, digits, "_", "-"

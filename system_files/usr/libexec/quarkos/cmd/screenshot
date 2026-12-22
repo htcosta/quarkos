@@ -1,0 +1,31 @@
+#!/bin/bash
+# quarkos screenshot [area|screen|window]: saves a PNG to ~/inbox/screenshots, copies it to the
+# clipboard, notifies.
+set -euo pipefail
+# shellcheck source=/dev/null
+. "${QUARKOS_SHARE:-/usr/share/quarkos}/ui.sh"
+usage() {
+    ui_title "quarkos screenshot" "a picture of the screen"
+    ui_usage "quarkos screenshot [area|screen|window]"
+    ui_section modes
+    UI_ROW_W=8
+    ui_row area "drag a rectangle (Print), the default"
+    ui_row screen "the whole screen (Shift+Print)"
+    ui_row window "the focused window (Super+Print)"
+    printf '\nIt is saved to ~/inbox/screenshots and copied to the clipboard.\n'
+}
+case "${1:-area}" in
+    -h | --help | help) usage; exit 0 ;;
+    area | screen | window) ;;
+    *) ui_error "quarkos screenshot has no mode '$1'" "quarkos screenshot --help"; exit 2 ;;
+esac
+dir="$(xdg-user-dir DOWNLOAD 2>/dev/null || echo "${HOME}/inbox")/screenshots"
+mkdir -p "${dir}"
+file="${dir}/$(date +%F_%H-%M-%S).png"
+case "${1:-area}" in
+    area) grim -g "$(slurp -b '#13110e99' -c '#8e9aff' -w 2)" "${file}" ;;
+    window) grim -g "$(swaymsg -t get_tree | jq -r '.. | select(.focused? == true) | .rect | "\(.x),\(.y) \(.width)x\(.height)"')" "${file}" ;;
+    screen) grim "${file}" ;;
+esac
+wl-copy < "${file}"
+notify-send -a quarkos "Screenshot saved" "${file}" || true

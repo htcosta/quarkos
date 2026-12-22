@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Viewer
-Comment=Images, videos and PDFs in a small window (quarkos-view)
-Exec=quarkos-view %F
+Comment=Images, videos and PDFs in a small window (quarkos view)
+Exec=quarkos view %F
 Terminal=false
 NoDisplay=true
 Categories=Graphics;Viewer;

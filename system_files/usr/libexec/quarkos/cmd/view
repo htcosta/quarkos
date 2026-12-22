@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# quarkos-view [FILE|FOLDER ...]: shows images, videos and PDFs in a small window, one after the
+# quarkos view [FILE|FOLDER ...]: shows images, videos and PDFs in a small window, one after the
 # other (left and right arrow, Escape closes). Nothing to name: it shows ~/inbox, newest first.
 #
-#   quarkos-view                 everything viewable in ~/inbox
-#   quarkos-view photo.png       that file, and the others of its folder to go through, when it is
+#   quarkos view                 everything viewable in ~/inbox
+#   quarkos view photo.png       that file, and the others of its folder to go through, when it is
 #                                in ~/inbox
-#   quarkos-view a.pdf b.mp4     exactly these files
-#   quarkos-view ~/inbox/trip    the files of a folder
+#   quarkos view a.pdf b.mp4     exactly these files
+#   quarkos view ~/inbox/trip    the files of a folder
 #
 # The window is Brave in app mode (no tabs, no address bar), floating and centred by sway, with a
 # profile that exists only for this window (no extensions, no sync) and is deleted when the window
@@ -15,6 +15,8 @@
 # file from anywhere else is copied into ~/inbox/.viewing-XXXXXX first and the copy is deleted when
 # the window closes.
 set -euo pipefail
+# shellcheck source=/dev/null
+. "${QUARKOS_SHARE:-/usr/share/quarkos}/ui.sh"
 
 inbox="${HOME}/inbox"
 page="${QUARKOS_VIEWER:-/usr/share/quarkos/viewer}/index.html"
@@ -23,7 +25,7 @@ brave="${QUARKOS_VIEW_BRAVE:-/opt/brave.com/brave-origin/brave}"
 # the names the viewer page knows, in lower case (the page has the same lists)
 viewable='\.(png|jpe?g|gif|webp|avif|bmp|svg|ico|apng|mp4|m4v|webm|mkv|mov|ogv|mp3|flac|ogg|oga|opus|m4a|wav|aac|pdf)$'
 
-die() { echo "quarkos-view: $*" >&2; exit 1; }
+die() { ui_error "$*"; exit 1; }
 
 # percent-encodes every byte but the ones in the safe set ($2 is the extra safe characters)
 enc() {
@@ -41,7 +43,15 @@ enc() {
 
 case "${1:-}" in
     -h | --help)
-        sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
+        ui_title "quarkos view" "images, videos and PDFs in a small window"
+        ui_usage "quarkos view [FILE|FOLDER...]"
+        ui_section "what it shows"
+        UI_ROW_W=14
+        ui_row "(nothing)" "everything viewable in ~/inbox, newest first"
+        ui_row "photo.png" "that file, and the others of its folder to go through"
+        ui_row "a.pdf b.mp4" "exactly these files"
+        ui_row "~/inbox/trip" "the files of a folder"
+        printf '\nLeft and right arrow go from one file to the next, Escape closes.\n'
         exit 0
         ;;
 esac

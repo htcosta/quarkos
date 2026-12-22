@@ -49,6 +49,8 @@ Brave Origin, the build quarkos ships, leaves out Rewards, the wallet, the AI as
 
 Brave Origin shows a page of its own on the first start ("Thanks for installing Brave Origin ... Proceed with Origin for free on Linux"). A new account does not see it: `/etc/skel` carries a `~/.config/BraveSoftware/Brave-Origin/Local State` that says the free tier is accepted (`brave.origin.free_tier_accepted`), which is what the button does. An account that was made before this file existed clicks the button once. Brave starts on Brave Search, and so does every new tab, by the policies above.
 
+A new account also skips Brave's welcome tour: `/etc/skel` carries an empty `First Run` file in the same folder, which is how Brave knows it has run before. The same folder has a `Default/Bookmarks` file with one bookmark in the bookmarks bar, **quarkos docs** (`https://quarkos.org/start/what-is-quarkos/`), yours to keep or delete. The bar itself starts hidden, by a *recommended* policy (`/etc/brave/policies/recommended/20-quarkos-defaults.json`, `BookmarkBarEnabled: false`): a recommended policy is a default, not a rule, so **Ctrl+Shift+B** shows the bar and Brave remembers your choice. An account made before these files existed sees the tour once and has no bookmark; add the bookmark by hand or copy the files from `/etc/skel`.
+
 ## Add your own
 
 A file of your own in the same folder, for example `90-local.json` (the folder belongs to root, so write it with `run0`), is read with the others (a syntax error drops that whole file, so check it with `jq . file.json`). Two common ones:

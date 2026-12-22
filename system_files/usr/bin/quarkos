@@ -9,6 +9,8 @@
 #   quarkos check ...     audit: the hardening, etc: what changed in /etc
 #   quarkos system ...    dns, disk (the TPM unlock), home (the layout of your home folder)
 #   quarkos control       the settings program
+#   quarkos lock | screenshot | view | workspace   the desktop: lock the screen, a picture of it,
+#                         images and PDFs in a small window, a name for the workspace
 #
 # QUARKOS_CMD_DIR is the folder of the programs (the tests set it).
 set -euo pipefail
@@ -16,19 +18,23 @@ share=${QUARKOS_SHARE:-/usr/share/quarkos}
 # shellcheck source=/dev/null
 . "$share/ui.sh"
 cmd=${QUARKOS_CMD_DIR:-/usr/libexec/quarkos/cmd}
-UI_ROW_W=9
+UI_ROW_W=11
 
 top_help() {
   ui_title quarkos "one command for the machine"
   ui_usage "quarkos AREA [VERB] [ARGUMENTS]"
   ui_section areas
   ui_row theme "theme, dark or light, wallpaper"
-  ui_row recipes "VPN clients and password managers, not in the image"
+  ui_row recipes "software that is not in the image"
   ui_row tools "your developer tools (mise) and their policy"
   ui_row status "the state of the machine at a glance"
   ui_row check "audit the hardening, what changed in /etc"
   ui_row system "dns, the TPM disk unlock, your home layout"
   ui_row control "the settings program"
+  ui_row lock "lock the screen"
+  ui_row screenshot "a picture of the screen, area or window"
+  ui_row view "images, videos and PDFs in a small window"
+  ui_row workspace "name the focused sway workspace"
   printf '\n'
   ui_section examples
   ui_example "quarkos theme set signal --variant dark"
@@ -86,6 +92,10 @@ case "$area" in
   recipes) run recipes "$@" ;;
   tools) run tools "$@" ;;
   status) run status "$@" ;;
+  lock) run lock "$@" ;;
+  screenshot) run screenshot "$@" ;;
+  view) run view "$@" ;;
+  workspace) run workspace "$@" ;;
   control) exec quarkos-control "$@" ;;
   check)
     verb=${1:-}

@@ -20,7 +20,7 @@ The installer asks for the layout once and applies it in all three places where 
 |---|---|
 | the passphrase prompt | the kernel argument `vconsole.keymap=<layout>` (the initramfs carries all console keymaps) |
 | the text consoles | `/etc/vconsole.conf` |
-| the greeter and the sway session | `/etc/quarkos/keyboard.conf` with `XKB_DEFAULT_LAYOUT`, `XKB_DEFAULT_VARIANT` and `XKB_DEFAULT_OPTIONS`, read by `quarkos-greeter-session` and `quarkos-sway-session` |
+| the greeter and the sway session | `/etc/quarkos/keyboard.conf` with `XKB_DEFAULT_LAYOUT`, `XKB_DEFAULT_VARIANT` and `XKB_DEFAULT_OPTIONS`, read by `quarkos-greeter-session` and `/usr/libexec/quarkos/sway-session` |
 
 To change it later, edit the two files and change the kernel argument, because the passphrase prompt only follows the argument:
 
@@ -32,7 +32,7 @@ The command stages a new deployment and takes effect at the next boot. `--append
 
 ## The greeter
 
-greetd starts on the first virtual terminal as the unprivileged `greetd` user and runs `quarkos-greeter` inside **cage**, a Wayland compositor that shows one program and nothing else. The greeter is a small GTK program: one square box with the wordmark, a user name field and a password field (each an underlined line, not a box), a line kept free for the message, and the time and the date. It wears the theme you chose, dark or light like your last change of variant ([Look](/use/look/#the-login-screen-and-the-lock-screen)), and it shows the wallpaper chosen with [`quarkos theme wallpaper`](/use/look/), the dark or the light picture to match. It talks to greetd over its socket and, when the login succeeds, asks greetd to start `quarkos-sway-session`.
+greetd starts on the first virtual terminal as the unprivileged `greetd` user and runs `quarkos-greeter` inside **cage**, a Wayland compositor that shows one program and nothing else. The greeter is a small GTK program: one square box with the wordmark, a user name field and a password field (each an underlined line, not a box), a line kept free for the message, and the time and the date. It wears the theme you chose, dark or light like your last change of variant ([Look](/use/look/#the-login-screen-and-the-lock-screen)), and it shows the wallpaper chosen with [`quarkos theme wallpaper`](/use/look/), the dark or the light picture to match. It talks to greetd over its socket and, when the login succeeds, asks greetd to start `/usr/libexec/quarkos/sway-session`.
 
 - It remembers no user name by default. `remember_user = true` in `/etc/greetd/greeter.conf` fills in the last name (kept in `/var/lib/greetd/last-user`) and puts the cursor in the password field.
 - It is styled by the `greeter.css` of the theme in use and the variant of the last change (`/usr/share/quarkos/themes/NAME/MODE/greeter.css`, chosen by `quarkos-greeter-session` from `/etc/quarkos/theme.conf`), and scales with the panel width, because cage does not scale its clients.
@@ -40,14 +40,14 @@ greetd starts on the first virtual terminal as the unprivileged `greetd` user an
 
 ## The session
 
-`quarkos-sway-session` is a short script. It clears the screen so nothing from the greeter shows between the two compositors, and sends everything that follows to the journal (`journalctl -t quarkos-session`). Then it:
+`/usr/libexec/quarkos/sway-session` is a short script. It clears the screen so nothing from the greeter shows between the two compositors, and sends everything that follows to the journal (`journalctl -t quarkos-session`). Then it:
 
 1. exports the Wayland environment (`XDG_SESSION_TYPE=wayland`, `MOZ_ENABLE_WAYLAND`, `QT_QPA_PLATFORM`, `ELECTRON_OZONE_PLATFORM_HINT` and so on) and the keyboard layout;
 2. makes sure `~/.config/sway/config.d/` has a file, because sway counts an include glob with no match as a config error;
 3. runs `quarkos theme init`, which points the per-user theme links at the folder of the theme of the machine and the mode that matches the current colour scheme;
 4. starts sway with `/etc/sway/config`.
 
-sway then starts the `sway-session.target` user target, which brings up the desktop portals (file chooser, screen sharing), then waybar, mako, `quarkos-sway-scale` (the starting scale for the panel) and `quarkos-idle`. Eight seconds later `quarkos-control apply` puts back the power profile and sound devices you chose.
+sway then starts the `sway-session.target` user target, which brings up the desktop portals (file chooser, screen sharing), then waybar, mako, `/usr/libexec/quarkos/sway-scale` (the starting scale for the panel) and `/usr/libexec/quarkos/idle`. Eight seconds later `quarkos-control apply` puts back the power profile and sound devices you chose.
 
 A `~/.config/sway/config` of your own replaces the system configuration entirely. To add to it instead, put files in `~/.config/sway/config.d/`, which the system configuration reads last.
 

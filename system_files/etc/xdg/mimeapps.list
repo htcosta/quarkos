@@ -8,7 +8,7 @@ x-scheme-handler/about=brave-origin.desktop
 x-scheme-handler/unknown=brave-origin.desktop
 text/html=brave-origin.desktop
 application/xhtml+xml=brave-origin.desktop
-# Images, videos, audio and PDFs open in the viewer (quarkos-view): a small window in the Brave
+# Images, videos, audio and PDFs open in the viewer (quarkos view): a small window in the Brave
 # engine, one file after the other with the arrow keys.
 image/png=quarkos-view.desktop
 image/jpeg=quarkos-view.desktop

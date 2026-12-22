@@ -32,7 +32,7 @@ OUT = os.environ.get("QUARKOS_OUT") or os.path.join(SF, "usr/share/quarkos/theme
 # where the files are when Brave reads them: the image's folder, or the folder a machine builds a
 # theme in
 FINAL = os.environ.get("QUARKOS_OUT") or f"/usr/share/quarkos/themes/{g.NAME}"
-VERSION = "1.2.0" if SYSTEM else time.strftime("%Y.%m%d.%H%M")
+VERSION = "1.3.0" if SYSTEM else time.strftime("%Y.%m%d.%H%M")
 
 
 def openssl(*args, data=None):
@@ -84,7 +84,7 @@ def build(scheme):
     v = lambda k: g.val(scheme, k)
     colors = {
         # tab strip and everything behind the tabs; the active tab, toolbar and bookmarks bar are
-        # the "window" ground, the address field is raised
+        # the "window" ground
         "frame": rgb(v("canvas")), "frame_inactive": rgb(v("canvas")),
         "toolbar": rgb(v("window")),
         "tab_text": rgb(v("text")),
@@ -92,7 +92,12 @@ def build(scheme):
         "bookmark_text": rgb(v("text")),
         "toolbar_button_icon": rgb(v("text")),
         "button_background": rgb(v("window")),
-        "omnibox_background": rgb(v("raised")), "omnibox_text": rgb(v("text")),
+        # the address field, and the box it grows into while you type. Brave draws the idle field
+        # as the toolbar mixed a little toward the text colour (measured: about 11 % in the dark
+        # looks, 13 % in the light ones) and the open box in this colour, so it has to be the same
+        # mix or the open box is a pale slab around a tan field
+        "omnibox_background": rgb(g.mix(v("text"), v("window"), 0.106 if scheme == "dark" else 0.13)),
+        "omnibox_text": rgb(v("text")),
         # the new tab page (when its background picture is off)
         "ntp_background": rgb(v("canvas")), "ntp_text": rgb(v("text")), "ntp_link": rgb(v("accent")), "ntp_section": rgb(v("window")),
     }

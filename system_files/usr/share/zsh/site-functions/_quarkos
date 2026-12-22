@@ -1,14 +1,18 @@
-#compdef quarkos
+#compdef quarkos q
 # Completion of quarkos: the areas, then the verbs of the area.
 local -a areas
 areas=(
   'theme:theme, dark or light, wallpaper'
-  'recipes:VPN clients and password managers, not in the image'
+  'recipes:software that is not in the image'
   'tools:your developer tools (mise) and their policy'
   'status:the state of the machine at a glance'
   'check:audit the hardening, what changed in /etc'
   'system:dns, the TPM disk unlock, your home layout'
   'control:the settings program'
+  'lock:lock the screen'
+  'screenshot:a picture of the screen'
+  'view:images, videos and PDFs in a small window'
+  'workspace:name the focused sway workspace'
 )
 if (( CURRENT == 2 )); then
   _describe -t areas area areas
@@ -21,5 +25,7 @@ case $words[2] in
   tools) verbs=(lock audit policy) ;;
   check) verbs=(audit etc) ;;
   system) verbs=(dns disk home) ;;
+  screenshot) verbs=(area screen window) ;;
+  view) _files; return ;;
 esac
 (( CURRENT == 3 )) && _describe -t verbs verb verbs

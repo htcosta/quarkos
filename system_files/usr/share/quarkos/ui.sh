@@ -3,8 +3,10 @@
 # commands use ui.py, which prints the same things in the same way.
 #
 #   ui_title TEXT [RIGHT]         the first line: the name in the accent, a note at the right
-#   ui_head NAME SUB RIGHT [KIND]  a title with a muted word after the name and a state at the
-#                                 right, coloured good, warn or bad (quarkos status)
+#   ui_head NAME SUB RIGHT [KIND [WIDTH]]  the top of a box: a rule, a title with a muted word
+#                                 after the name and a state at the right (coloured good, warn or
+#                                 bad), a rule. WIDTH is the width of the box (quarkos status)
+#   ui_rule [WIDTH]               a rule of the box, to close it
 #   ui_ok LABEL [DETAIL]          a step that worked           (green tick)
 #   ui_warn LABEL [DETAIL]        works, but look at it         (yellow !)
 #   ui_fail LABEL [DETAIL]        a step that failed            (red cross)
@@ -26,16 +28,17 @@
 # are plain letters. QUARKOS_UI_COLOR=1 forces colour (the tests use it).
 
 ui_init() {
-    UI_C_RESET='' UI_C_GOOD='' UI_C_WARN='' UI_C_BAD='' UI_C_MUTE='' UI_C_ACC='' UI_C_BOLD=''
+    UI_C_RESET='' UI_C_GOOD='' UI_C_WARN='' UI_C_BAD='' UI_C_MUTE='' UI_C_ACC='' UI_C_BOLD='' UI_C_RULE=''
     if [ "${QUARKOS_UI_COLOR:-}" = 1 ] || { [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; }; then
         UI_C_RESET=$'\033[0m' UI_C_GOOD=$'\033[32m' UI_C_WARN=$'\033[33m' UI_C_BAD=$'\033[31m'
         UI_C_MUTE=$'\033[90m' UI_C_ACC=$'\033[1;38;5;16m' UI_C_BOLD=$'\033[1m'
+        UI_C_RULE=$'\033[38;5;18m'
     fi
     case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}:${TERM:-}" in
-        *UTF-8* | *utf8* | *UTF8*) UI_G_OK='✓' UI_G_WARN='!' UI_G_BAD='✗' UI_G_NOTE='·' ;;
-        *) UI_G_OK=ok UI_G_WARN='!' UI_G_BAD=x UI_G_NOTE='-' ;;
+        *UTF-8* | *utf8* | *UTF8*) UI_G_OK='✓' UI_G_WARN='!' UI_G_BAD='✗' UI_G_NOTE='·' UI_G_RULE='─' ;;
+        *) UI_G_OK=ok UI_G_WARN='!' UI_G_BAD=x UI_G_NOTE='-' UI_G_RULE='-' ;;
     esac
-    case "${TERM:-}" in linux) UI_G_OK=ok UI_G_WARN='!' UI_G_BAD=x UI_G_NOTE='-' ;; esac
+    case "${TERM:-}" in linux) UI_G_OK=ok UI_G_WARN='!' UI_G_BAD=x UI_G_NOTE='-' UI_G_RULE='-' UI_C_RULE=$UI_C_MUTE ;; esac
     UI_LABEL_W=${UI_LABEL_W:-13}
     UI_NEXT_OPEN=
 }
@@ -60,15 +63,26 @@ ui_title() {
     fi
 }
 
-# ui_head NAME SUB RIGHT [good|warn|bad]: the title of a command that shows a state, such as
-# "quarkos  status" with "needs attention" at the right edge
+# ui_rule [WIDTH]: a rule across the box (44 cells, or the terminal when it is narrower)
+ui_rule() {
+    local w=${1:-44} line
+    [ "$w" -le "$(ui_cols)" ] || w=$(ui_cols)
+    printf -v line '%*s' "$w" ''
+    printf '%s%s%s\n' "$UI_C_RULE" "${line// /$UI_G_RULE}" "$UI_C_RESET"
+}
+
+# ui_head NAME SUB RIGHT [good|warn|bad [WIDTH]]: the top of a box that shows a state, such as
+# "quarkos  status" with "needs attention" at the right edge of the box, between two rules
 ui_head() {
-    local c=$UI_C_MUTE n pad
+    local c=$UI_C_MUTE n pad w=${5:-44}
     case "${4:-}" in good) c=$UI_C_GOOD ;; warn) c=$UI_C_WARN ;; bad) c=$UI_C_BAD ;; esac
-    n=$(($(ui_cols) - ${#1} - ${#2} - ${#3} - 4))
+    [ "$w" -le "$(ui_cols)" ] || w=$(ui_cols)
+    n=$((w - ${#1} - ${#2} - ${#3} - 4))
     [ "$n" -gt 1 ] || n=2
     pad=$(printf '%*s' "$n" '')
-    printf '%s%s%s  %s%s%s%s%s%s%s\n\n' "$UI_C_ACC" "$1" "$UI_C_RESET" "$UI_C_MUTE" "$2" "$UI_C_RESET" "$pad" "$c" "$3" "$UI_C_RESET"
+    ui_rule "$w"
+    printf ' %s%s%s  %s%s%s%s%s%s%s \n' "$UI_C_ACC" "$1" "$UI_C_RESET" "$UI_C_MUTE" "$2" "$UI_C_RESET" "$pad" "$c" "$3" "$UI_C_RESET"
+    ui_rule "$w"
 }
 
 # ui_line COLOUR GLYPH LABEL DETAIL

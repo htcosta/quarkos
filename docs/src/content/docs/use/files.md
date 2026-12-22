@@ -51,7 +51,7 @@ Both verbs work on your own home folder and never ask for the administrator. `ap
 
 ## Viewing images, videos and PDFs
 
-`quarkos-view` (the `view` of the shell) shows images, videos, audio and PDFs in a small window in the middle of the screen, one file after the other. There is no program to name: it is the same engine as the browser, set up for this one job, and it is what "open" means for these files everywhere (`/etc/xdg/mimeapps.list`).
+`quarkos view` (the `view` of the shell) shows images, videos, audio and PDFs in a small window in the middle of the screen, one file after the other. There is no program to name: it is the same engine as the browser, set up for this one job, and it is what "open" means for these files everywhere (`/etc/xdg/mimeapps.list`).
 
 ```bash
 view                  # everything viewable in ~/inbox, newest first

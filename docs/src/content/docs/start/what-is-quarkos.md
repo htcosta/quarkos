@@ -43,7 +43,7 @@ If you want to choose your own tools, quarkos is the wrong base. That is a fair 
 | Unlock the disk | [`systemd-cryptsetup`](/security/disk-unlock/): a passphrase, the TPM and a PIN, or the TPM alone | clevis, key files on `/boot`, FIDO2 unlock |
 | Start the session | `greetd` with `quarkos-greeter` | GNOME, GDM, any other display manager |
 | Desktop | `sway` | any other compositor or desktop environment |
-| Lock the screen | `gtklock`, started by `quarkos-lock` | a second locker |
+| Lock the screen | `gtklock`, started by `quarkos lock` | a second locker |
 | Bar and notifications | `waybar` and `mako` | other bars and notification daemons |
 | Start a program | the terminal, and Super+Return for the browser | a program launcher |
 | Terminal | `alacritty`; sway tiles, stacks and tabs the windows | GNOME Terminal, tmux |
@@ -64,7 +64,7 @@ If you want to choose your own tools, quarkos is the wrong base. That is a fair 
 | Containers and VMs | `podman`; QEMU/KVM without libvirt | a second container engine |
 | Developer tools | [`mise`](/security/developer-tools/), per user, from a lock file | tools installed into the system |
 | Backup | `restic` to S3, driven from `quarkos-control` | a backup application |
-| Screenshots | `quarkos-screenshot` (grim and slurp) | a screenshot application |
+| Screenshots | `quarkos screenshot` (grim and slurp) | a screenshot application |
 | Clipboard | the last thing you copied, nothing else | a clipboard history that records passwords |
 | Settings and monitoring | [`quarkos-control`](/use/control/) (`qctl`) | a settings application for each subsystem |
 | Check the hardening | `quarkos check audit`, run in the image build and on your machine | a checklist you follow by hand |

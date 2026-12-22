@@ -2,7 +2,7 @@
 // (its own button with the percentage only; waybar hides it on a computer without a battery and the others close up) and the control center button. The bar sits 6 px below the top edge and has no background (the wallpaper shows
 // through) and the workspace numbers and the control center button are square buttons. Text labels, except the one gear glyph of the control center button (the
 // Nerd Font in the font stack draws it).
-// A workspace is its number, or "3: mail" once quarkos-workspace-rename named it: {value} is the whole
+// A workspace is its number, or "3: mail" once quarkos workspace named it: {value} is the whole
 // name ({name} would drop the number).
 // Right side: one VPN button when a VPN client is installed with quarkos recipes: a shield and how many
 // of the clients are connected, in the colour of the state (its tooltip names each client); a click

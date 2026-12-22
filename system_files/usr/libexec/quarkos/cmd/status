@@ -5,7 +5,9 @@
 # It only reads and formats the state that quarkos-motd-gather collected
 # (~/.local/state/quarkos/motd) on its timer, so it is instant; nothing is scanned here. Counts
 # only, with a pointer to the file for details.
-#   quarkos status           the box; without a state file it says so and how to make one
+#   quarkos status           the box: a title with the state of the machine between two rules, a row
+#     for each thing, a rule; as wide as its longest row (at least 44 cells, at most the terminal).
+#     Without a state file it says so and how to make one
 #   quarkos status --quiet   the same, but nothing at all when there is no state file yet (the
 #     shell start uses it: a new home has none for the first minute)
 # QUARKOS_MOTD_STATE overrides the state file and QUARKOS_TRASH_STAT the trash's counters (used by
@@ -51,7 +53,9 @@ done < "${STATE_FILE}"
 get() { echo "${data[$1]:-0}"; }
 num() { [ "$1" -gt 0 ] 2> /dev/null; }
 
+# the rows wrap at 64 cells on a wide terminal, so that the box stays a box and not a bar across it
 cols="$(ui_cols)"
+[ "${cols}" -le 64 ] || cols=64
 UI_LABEL_W=8
 G_OK="${UI_C_GOOD}${UI_G_OK}${UI_C_RESET}" G_WARN="${UI_C_WARN}${UI_G_WARN}${UI_C_RESET}"
 G_BAD="${UI_C_BAD}${UI_G_BAD}${UI_C_RESET}" G_NOTE="${UI_C_MUTE}${UI_G_NOTE}${UI_C_RESET}"
@@ -137,7 +141,11 @@ if num "${grype_critical}" || num "${secrets}" || num "${etc_watched}"; then
     state_kind=bad state_text="needs attention"
 fi
 
-ui_head quarkos status "${state_text}" "${state_kind}"
+# the box: the rows are written to a file first, so that its width is the longest of them (at least
+# 44 cells, at most the terminal) and no row runs out past the rules
+body_file="$(mktemp)"
+trap 'rm -f "${body_file}"' EXIT
+exec 4>&1 > "${body_file}"
 
 # disk
 if [ "${disk_percent%\%}" -ge 90 ] 2> /dev/null; then
@@ -221,3 +229,14 @@ if [ -n "$(awk '/^\[(grype|secrets)_incidents\]$/{f=1; next} /^\[/{f=0} f && NF'
     row details "$(mute "${STATE_FILE/#"${HOME}"/\~}")"
 fi
 row checked "$(mute "${rel}")"
+
+exec 1>&4
+width=44
+while IFS= read -r line; do
+    plain="${line//$'\033'\[*([0-9;])m/}"
+    [ $((${#plain} + 1)) -le "${width}" ] || width=$((${#plain} + 1))
+done < "${body_file}"
+[ $((${#state_text} + 14)) -le "${width}" ] || width=$((${#state_text} + 14))
+ui_head quarkos status "${state_text}" "${state_kind}" "${width}"
+cat "${body_file}"
+ui_rule "${width}"

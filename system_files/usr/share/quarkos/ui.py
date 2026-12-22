@@ -3,7 +3,8 @@
     import sys; sys.path.insert(0, os.environ.get("QUARKOS_SHARE", "/usr/share/quarkos")); import ui
 
     ui.title("Recipes", "1 of 6 installed")      ui.ok("downloaded", "netbird 0.85.2")
-    ui.head("quarkos", "status", "needs attention", "warn")   a title with a state at the right
+    ui.head("quarkos", "status", "needs attention", "warn")   the top of a box: a title and a state
+    ui.rule()                                                 a rule to close the box
     ui.warn(...) ui.fail(...) ui.note(...)        ui.kv("disk", "8.0G of 99G")
     ui.next("quarkos recipes login netbird", "opens the login link")
     ui.error("netbird is not installed", "quarkos recipes install netbird")
@@ -35,7 +36,8 @@ def _unicode():
     return any(x in loc for x in ("UTF-8", "utf8", "UTF8"))
 
 
-GLYPHS = {"ok": "✓", "warn": "!", "bad": "✗", "note": "·"} if _unicode() else {"ok": "ok", "warn": "!", "bad": "x", "note": "-"}
+GLYPHS = ({"ok": "✓", "warn": "!", "bad": "✗", "note": "·", "rule": "─"} if _unicode()
+          else {"ok": "ok", "warn": "!", "bad": "x", "note": "-", "rule": "-"})
 LABEL_W = 13
 _next_open = False
 
@@ -43,8 +45,9 @@ _next_open = False
 def _c(stream):
     if _color(stream):
         return {"reset": "\033[0m", "good": "\033[32m", "warn": "\033[33m", "bad": "\033[31m", "mute": "\033[90m",
-                "acc": "\033[1;38;5;16m", "bold": "\033[1m"}
-    return dict.fromkeys(("reset", "good", "warn", "bad", "mute", "acc", "bold"), "")
+                "acc": "\033[1;38;5;16m", "bold": "\033[1m",
+                "rule": "\033[90m" if os.environ.get("TERM") == "linux" else "\033[38;5;18m"}
+    return dict.fromkeys(("reset", "good", "warn", "bad", "mute", "acc", "bold", "rule"), "")
 
 
 def cols():
@@ -60,11 +63,22 @@ def title(text, right=""):
         print(f"{c['acc']}{text}{c['reset']}\n")
 
 
-def head(name, sub, right, kind=""):
-    """a title with a muted word after the name and a state at the right: kind is good, warn or bad"""
+def rule(width=44):
+    """a rule across the box (44 cells, or the terminal when it is narrower)"""
     c = _c(sys.stdout)
-    pad = max(2, cols() - len(name) - len(sub) - len(right) - 4)
-    print(f"{c['acc']}{name}{c['reset']}  {c['mute']}{sub}{c['reset']}{' ' * pad}{c.get({'good': 'good', 'warn': 'warn', 'bad': 'bad'}.get(kind, ''), c['mute'])}{right}{c['reset']}\n")
+    print(f"{c['rule']}{GLYPHS['rule'] * min(width, cols())}{c['reset']}")
+
+
+def head(name, sub, right, kind="", width=44):
+    """the top of a box that shows a state: a rule, the title with a muted word after the name and the
+    state at the right (kind is good, warn or bad), a rule"""
+    c = _c(sys.stdout)
+    width = min(width, cols())
+    pad = max(2, width - len(name) - len(sub) - len(right) - 4)
+    rule(width)
+    print(f" {c['acc']}{name}{c['reset']}  {c['mute']}{sub}{c['reset']}{' ' * pad}"
+          f"{c.get({'good': 'good', 'warn': 'warn', 'bad': 'bad'}.get(kind, ''), c['mute'])}{right}{c['reset']} ")
+    rule(width)
 
 
 def _line(color, glyph, label, detail=""):

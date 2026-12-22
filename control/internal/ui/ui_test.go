@@ -11,6 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"quarkos/control/internal/backend"
 )
@@ -168,6 +169,17 @@ func TestParseHints(t *testing.T) {
 	hs := parseHints("↑↓ select  ·  enter connect to it  ·  r rescan")
 	if len(hs) != 3 || hs[1].key != "enter" || hs[1].text != "connect to it" {
 		t.Fatalf("%+v", hs)
+	}
+}
+
+func TestArrowsAreSpacedApart(t *testing.T) {
+	for in, want := range map[string]string{"←↑↓→": "← ↑ ↓ →", "↑↓": "↑ ↓", "←→": "← →", "↑": "↑", "enter": "enter", "tab": "tab"} {
+		if got := spaceArrows(in); got != want {
+			t.Errorf("spaceArrows(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := ansi.Strip(hint{"←↑↓→", "tile"}.render()); got != "← ↑ ↓ → tile" {
+		t.Errorf("render: %q", got)
 	}
 }
 

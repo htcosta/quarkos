@@ -1,5 +1,5 @@
 # quarkos: the user folders of this system. "$HOME/" means "not set": there is no Desktop, Music, Pictures, Videos, Templates or Public folder.
-# inbox: what arrives from the outside, Brave saves here, screenshots go to inbox/screenshots (quarkos-screenshot). data: your own files (Documents in the sense of XDG).
+# inbox: what arrives from the outside, Brave saves here, screenshots go to inbox/screenshots (quarkos screenshot). data: your own files (Documents in the sense of XDG).
 XDG_DESKTOP_DIR="$HOME/"
 XDG_DOWNLOAD_DIR="$HOME/inbox"
 XDG_TEMPLATES_DIR="$HOME/"

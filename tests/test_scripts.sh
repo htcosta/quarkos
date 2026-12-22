@@ -5,6 +5,8 @@
 set -u
 cd "$(dirname "$0")/.." || exit 1
 SF="$PWD/system_files"
+# the programs source ui.sh from the share folder of the image
+export QUARKOS_SHARE="${SF}/usr/share/quarkos"
 T="$(mktemp -d)"
 trap 'rm -rf "${T}"' EXIT
 fails=0 passes=0
@@ -16,7 +18,7 @@ check() { # check NAME CONDITION-COMMAND...
 has() { case "$1" in *"$2"*) return 0 ;; esac; return 1; }
 hasnt() { ! has "$1" "$2"; }
 
-# quarkos-idle: the swayidle arguments, on mains power and on battery
+# idle: the swayidle arguments, on mains power and on battery
 mkdir -p "${T}/bin"
 cat > "${T}/bin/swayidle" << 'X'
 #!/bin/sh
@@ -36,7 +38,7 @@ idle_args() { # idle_args mains|battery [idle.conf text] -> the arguments swayid
     [ -n "${2:-}" ] && printf '%s\n' "$2" > "${cfg}/quarkos/idle.conf"
     rm -f "${T}/args"
     QUARKOS_TEST_ARGS="${T}/args" QUARKOS_POWER_SUPPLY="${d}" QUARKOS_IDLE_POLL=1 XDG_CONFIG_HOME="${cfg}" XDG_RUNTIME_DIR="${T}" PATH="${T}/bin:${PATH}" \
-        timeout 10 bash "${SF}/usr/bin/quarkos-idle" > /dev/null 2>&1
+        timeout 10 bash "${SF}/usr/libexec/quarkos/idle" > /dev/null 2>&1
     tr '\n' ' ' < "${T}/args"
 }
 first_arg() { set -- $1; echo "$1"; }
@@ -45,15 +47,15 @@ mains="$(idle_args mains)"
 batt="$(idle_args battery)"
 check "idle: swayidle starts with -w (after a timeout it is read as a command and swayidle refuses to start)" [ "$(first_arg "${mains}")" = "-w" ]
 check "idle: -w first on battery too" [ "$(first_arg "${batt}")" = "-w" ]
-check "idle: mains power is recognised (a bash \$(< file 2> /dev/null) is always empty)" hasnt "${mains}" "quarkos-idle dim"
+check "idle: mains power is recognised (a bash \$(< file 2> /dev/null) is always empty)" hasnt "${mains}" "idle dim"
 check "idle: no dimming on mains power by default" hasnt "${mains}" "timeout 30 "
-check "idle: dim after 30 seconds on battery" has "${batt}" "timeout 30 quarkos-idle dim resume quarkos-idle undim"
-check "idle: lock after 300 seconds" has "${mains}" "timeout 300 quarkos-lock"
-check "idle: lock before sleep" has "${batt}" "before-sleep quarkos-lock"
-check "idle: dim=0 switches dimming off on battery" hasnt "$(idle_args battery 'dim_battery=0')" "quarkos-idle dim"
-check "idle: dim time from the file" has "$(idle_args battery 'dim_battery=45')" "timeout 45 quarkos-idle dim"
-check "idle: dimming can be switched on for mains power" has "$(idle_args mains 'dim_ac=20')" "timeout 20 quarkos-idle dim"
-check "idle: the lock time of mains power is used on mains" has "$(idle_args mains $'lock_ac=900\nlock_battery=60')" "timeout 900 quarkos-lock"
+check "idle: dim after 30 seconds on battery" has "${batt}" "timeout 30 ${SF}/usr/libexec/quarkos/idle dim resume ${SF}/usr/libexec/quarkos/idle undim"
+check "idle: lock after 300 seconds" has "${mains}" "timeout 300 quarkos lock"
+check "idle: lock before sleep" has "${batt}" "before-sleep quarkos lock"
+check "idle: dim=0 switches dimming off on battery" hasnt "$(idle_args battery 'dim_battery=0')" "idle dim"
+check "idle: dim time from the file" has "$(idle_args battery 'dim_battery=45')" "timeout 45 ${SF}/usr/libexec/quarkos/idle dim"
+check "idle: dimming can be switched on for mains power" has "$(idle_args mains 'dim_ac=20')" "timeout 20 ${SF}/usr/libexec/quarkos/idle dim"
+check "idle: the lock time of mains power is used on mains" has "$(idle_args mains $'lock_ac=900\nlock_battery=60')" "timeout 900 quarkos lock"
 check "idle: -w stays first when the lock is switched off" [ "$(first_arg "$(idle_args battery 'lock_battery=0')")" = "-w" ]
 
 # dim / undim with a fake brightnessctl
@@ -63,7 +65,7 @@ F="${QUARKOS_TEST_BRIGHT}"
 case "$1" in get) cat "$F" ;; max) echo 3000 ;; set) echo "$2" > "$F" ;; esac
 X
 chmod +x "${T}/bin/brightnessctl"
-idle_do() { PATH="${T}/bin:${PATH}" QUARKOS_TEST_BRIGHT="${T}/bright" XDG_RUNTIME_DIR="${T}" bash "${SF}/usr/bin/quarkos-idle" "$1"; }
+idle_do() { PATH="${T}/bin:${PATH}" QUARKOS_TEST_BRIGHT="${T}/bright" XDG_RUNTIME_DIR="${T}" bash "${SF}/usr/libexec/quarkos/idle" "$1"; }
 echo 3000 > "${T}/bright"
 idle_do dim
 check "idle: dim goes to 30 percent" [ "$(cat "${T}/bright")" = 900 ]
@@ -162,7 +164,7 @@ notify false
 check "notify: a notification that failed is tried again later" [ "$(cat "${N}/state/update-notified")" = "sha256:bbb" ]
 
 
-# quarkos-osd: the volume, microphone and brightness keys, with a fake wpctl, brightnessctl and
+# osd: the volume, microphone and brightness keys, with a fake wpctl, brightnessctl and
 # notify-send
 W="${T}/osd"
 mkdir -p "${W}"
@@ -182,7 +184,7 @@ sed -i 's/set-volume) v=\$(cat "\$D\/\$K.vol"); case "\$3"/set-volume) a="${@: -
 printf '#!/bin/bash\necho "intel_backlight,backlight,1500,50%%,3000"\n' > "${W}/brightnessctl"
 printf '#!/bin/bash\nprintf "%%s|" "$@" >> "%s/log"; echo >> "%s/log"\n' "${W}" "${W}" > "${W}/notify"
 chmod +x "${W}/wpctl" "${W}/brightnessctl" "${W}/notify"
-osd() { NOTIFY="${W}/notify" WPCTL="${W}/wpctl" BRIGHTNESSCTL="${W}/brightnessctl" bash "${SF}/usr/bin/quarkos-osd" "$@"; }
+osd() { NOTIFY="${W}/notify" WPCTL="${W}/wpctl" BRIGHTNESSCTL="${W}/brightnessctl" bash "${SF}/usr/libexec/quarkos/osd" "$@"; }
 last() { tail -n1 "${W}/log"; }
 osd volume up
 check "osd: volume up shows the new level with a bar" has "$(last)" "Volume|67%"
@@ -371,7 +373,7 @@ check "flash: the disk of the running system is refused" has "${out}" "holds the
 out="$(flash "x" --iso "${F}/q.iso")"
 check "flash: no device is an error, not a guess" has "${out}" "name the device"
 
-# quarkos-workspace-rename: the name goes after the number, and nothing odd reaches the sway command
+# quarkos workspace: the name goes after the number, and nothing odd reaches the sway command
 # (a fake swaymsg that lists one focused workspace and records the commands)
 RW="${T}/rename"
 mkdir -p "${RW}/bin"
@@ -387,7 +389,7 @@ rn() { # rn CURRENT-NAME NEW-NAME: prints the commands that were sent to sway
     printf '[{"num":3,"name":"%s","focused":true},{"num":1,"name":"1","focused":false}]\n' "$1" > "${RW}/ws.json"
     : > "${RW}/calls"
     QUARKOS_TEST_WS="${RW}/ws.json" QUARKOS_TEST_CALLS="${RW}/calls" PATH="${RW}/bin:${PATH}" \
-        "${SF}/usr/bin/quarkos-workspace-rename" "$2" > /dev/null 2>&1
+        "${SF}/usr/libexec/quarkos/cmd/workspace" "$2" > /dev/null 2>&1
     cat "${RW}/calls"
 }
 check "workspace-rename: the number stays in front" [ "$(rn 3 mail)" = 'rename workspace to "3: mail"' ]
@@ -398,8 +400,8 @@ check "workspace-rename: quotes, semicolons and commas are dropped" [ "$(rn 3 'a
 check "workspace-rename: spaces around the name are cut" [ "$(rn 3 '   x   ')" = 'rename workspace to "3: x"' ]
 check "workspace-rename: a name is cut to 24 characters" [ "$(rn 3 abcdefghijklmnopqrstuvwxyz0123)" = 'rename workspace to "3: abcdefghijklmnopqrstuvwx"' ]
 printf '' > "${RW}/ws.json"
-check "workspace-rename: no sway session is an error" bash -c '! QUARKOS_TEST_WS='"${RW}"'/ws.json PATH="'"${RW}"'/bin:${PATH}" "'"${SF}"'/usr/bin/quarkos-workspace-rename" x'
-check "sway config: Super+Shift+r renames the workspace" grep -q 'bindsym $mod+Shift+r exec quarkos-workspace-rename' "${SF}/usr/share/quarkos/sway/config"
+check "workspace-rename: no sway session is an error" bash -c '! QUARKOS_TEST_WS='"${RW}"'/ws.json PATH="'"${RW}"'/bin:${PATH}" "'"${SF}"'/usr/libexec/quarkos/cmd/workspace" x'
+check "sway config: Super+Shift+r renames the workspace" grep -q 'bindsym $mod+Shift+r exec quarkos workspace' "${SF}/usr/share/quarkos/sway/config"
 check "sway config: Super+3 goes by number, so a named workspace is still found" grep -q 'bindsym $mod+3 workspace number 3' "${SF}/usr/share/quarkos/sway/config"
 check "sway config: the rename window floats" grep -q 'app_id="quarkos-prompt"] floating enable' "${SF}/usr/share/quarkos/sway/config"
 
@@ -692,7 +694,7 @@ check "switch: init makes the link again" [ -L "${H}/quarkos/theme" ]
 check "switch: --variant says which variant is in use" [ "$(QUARKOS_TEST_SCHEME=default sw --variant)" = "light" ]
 check "switch: --variant with a wrong word is refused" has "$(sw --variant blue 2>&1)" "usage"
 
-# quarkos-view: the window is Brave in app mode on the viewer page; a fake browser records what it
+# quarkos view: the window is Brave in app mode on the viewer page; a fake browser records what it
 # was given
 V="${T}/view"
 mkdir -p "${V}/home/inbox" "${V}/home/data" "${V}/home/.cache/BraveSoftware" "${V}/bin"
@@ -709,10 +711,10 @@ touch -d '2020-01-01' "${V}/home/inbox/a.png"
 touch -d '2021-01-01' "${V}/home/inbox/b.jpg"
 touch -d '2022-01-01' "${V}/home/inbox/c.pdf"
 : > "${V}/home/data/out.mp4"
-view() { # view ARGS... -> runs quarkos-view with the fake browser (its arguments land in ${V}/args)
+view() { # view ARGS... -> runs quarkos view with the fake browser (its arguments land in ${V}/args)
     rm -f "${V}/args"*
     HOME="${V}/home" QUARKOS_VIEW_BROWSER="${V}/bin/browser" QUARKOS_VIEWER="${SF}/usr/share/quarkos/viewer" QUARKOS_TEST_ARGS="${V}/args" \
-        bash "${SF}/usr/bin/quarkos-view" "$@" 2>&1
+        bash "${SF}/usr/libexec/quarkos/cmd/view" "$@" 2>&1
 }
 viewed() { grep -- '^--app=' "${V}/args" 2> /dev/null; }
 out="$(view)"
@@ -740,7 +742,7 @@ printf '#!/bin/sh\n' > "${V}/bin/brave"
 chmod +x "${V}/bin/runcon" "${V}/bin/selinuxenabled" "${V}/bin/brave"
 rm -f "${V}/args"*
 HOME="${V}/home" PATH="${V}/bin:${PATH}" QUARKOS_VIEW_BRAVE="${V}/bin/brave" QUARKOS_VIEWER="${SF}/usr/share/quarkos/viewer" QUARKOS_TEST_ARGS="${V}/args" \
-    bash "${SF}/usr/bin/quarkos-view" "${V}/home/inbox/a.png" > /dev/null 2>&1
+    bash "${SF}/usr/libexec/quarkos/cmd/view" "${V}/home/inbox/a.png" > /dev/null 2>&1
 check "view: with SELinux on it runs the browser in quarkos_viewer_t" has "$(tr '\n' ' ' < "${V}/args.runcon")" "-t quarkos_viewer_t -- ${V}/bin/brave --app="
 mkdir -p "${V}/home/empty"
 check "view: a folder with nothing to show says so" has "$(view "${V}/home/empty")" "nothing to show"
@@ -955,8 +957,9 @@ motd_utf() { # motd_utf COLUMNS [COLOUR]: with the Unicode glyphs, and colour wh
 }
 longest() { local n=0 l; while IFS= read -r l; do [ "${#l}" -gt "${n}" ] && n="${#l}"; done; echo "${n}"; }
 out="$(motd 64)"
-check "status: the first line is the title, quarkos and status, with the state at the right edge" [ "$(head -n1 <<< "${out}")" = "quarkos  status                                needs attention" ]
-check "status: a blank line follows the title" [ -z "$(sed -n 2p <<< "${out}")" ]
+check "status: the box opens with a rule" [ "$(head -n1 <<< "${out}")" = "$(printf '%*s' 61 '' | tr ' ' -)" ]
+check "status: the title is quarkos and status, with the state at the right edge of the box" [ "$(sed -n 2p <<< "${out}")" = " quarkos  status                             needs attention " ]
+check "status: a rule under the title, and one that closes the box" bash -c '[ "$(sed -n 3p <<< "$1")" = "$(sed -n 1p <<< "$1")" ] && [ "$(tail -n1 <<< "$1")" = "$(sed -n 1p <<< "$1")" ]' _ "${out}"
 check "status: no line is longer than a 64 column terminal" [ "$(longest <<< "${out}")" -le 64 ]
 check "status: the labels are the rows of the canvas" bash -c 'for k in disk image rpm etc tools recipes grype secrets; do grep -q "^ $k " <<< "$1" || exit 1; done' _ "${out}"
 check "status: a row that does not fit goes on to the line under it, under the values" has "${out}" $'quarkos 45 (45.20261209.0)\n          ! update staged: reboot to apply'
@@ -969,20 +972,19 @@ check "status: no arrow" hasnt "${out}" "->"
 check "status: the details row names the state file" has "${out}" "details  ${M}/state"
 check "status: the age of the data" has "${out}" "checked"
 out="$(motd 100)"
-check "status: on a wide terminal the title still ends at the right edge" [ "$(head -n1 <<< "${out}" | wc -c)" = 99 ]
-check "status: and the image state stays on the row of the image" has "${out}" "(45.20261209.0)  ! update staged: reboot to apply"
-check "status: the fixes of the tools row stay on its line" has "${out}" "! 2 not installed  mise install  ! 5 outdated  mise upgrade"
+check "status: on a wide terminal the box stays as wide as its rows, not as the terminal" [ "$(longest <<< "${out}")" -le 64 ]
+check "status: and the rules are as wide as the box" [ "$(head -n1 <<< "${out}" | wc -c)" -le 65 ]
 out="$(motd 44)"
-check "status: on a narrow terminal the title keeps two spaces between its parts" has "$(head -n1 <<< "${out}")" "status  "
+check "status: on a narrow terminal the title keeps two spaces between its parts" has "$(sed -n 2p <<< "${out}")" "status  "
 check "status: and every state goes on a line of its own under the values" has "${out}" $'          ! 5 outdated  mise upgrade'
 out="$(motd 64 good)"
-check "status: nothing to look at is 'all good'" has "$(head -n1 <<< "${out}")" "all good"
+check "status: nothing to look at is 'all good'" has "$(sed -n 2p <<< "${out}")" "all good"
 check "status: and its glyphs are ticks" has "${out}" "ok 0 findings"
 sed -e '/^etc_/d' "${M}/good" > "${M}/etc1"
 { echo etc_known=yes; echo etc_changed=3; echo etc_watched=1; cat "${M}/etc1"; } > "${M}/etc2"
 out="$(motd 64 etc2)"
 check "status: a change of /etc where it matters is red, with the command that shows it" has "${out}" "x 3 changed, 1 where it matters  quarkos check etc"
-check "status: and the box needs attention" has "$(head -n1 <<< "${out}")" "needs attention"
+check "status: and the box needs attention" has "$(sed -n 2p <<< "${out}")" "needs attention"
 check "status: no state file by hand says so, with the command that makes one" has "$(QUARKOS_MOTD_STATE="${M}/none" th status)" "systemctl --user start quarkos-motd.service"
 check "status: and fails" bash -c '! QUARKOS_SHARE="$1/usr/share/quarkos" QUARKOS_MOTD_STATE=/nonexistent bash "$1/usr/libexec/quarkos/cmd/status" > /dev/null 2>&1' _ "${SF}"
 check "status: --quiet prints nothing without a state file" [ -z "$(QUARKOS_MOTD_STATE="${M}/none" th status --quiet)" ]
@@ -1080,6 +1082,32 @@ check "audit: with colour forced the failure is the terminal's red" has "${out}"
 check "audit: --root asks for root once, in a unit that has a name, and runs the audit again" bash -c '
     QUARKOS_TEST_RUN0="$1/run0.log" QUARKOS_TEST_ROOTBIN="$1/bin" PATH="$1/user:$1/bin:$PATH" LC_ALL=C QUARKOS_SHARE="$2/usr/share/quarkos" QUARKOS_ROOT="$3" \
         bash "$2/usr/libexec/quarkos/cmd/audit" --root --static --plain > /dev/null 2>&1; grep -q -- "--unit=quarkos-run-audit --background= .*cmd/audit --root --static --plain" "$1/run0.log"' _ "${TH}" "${SF}" "${AU}/root"
+
+# the Brave starting point of a new account (a profile made from /etc/skel)
+BS="${SF}/etc/skel/.config/BraveSoftware/Brave-Origin"
+check "brave: a new profile has a First Run file, so Brave shows no welcome tour" [ -e "${BS}/First Run" ]
+check "brave: the bookmarks file is valid and has the quarkos docs in the bar" python3 -c '
+import json, sys
+b = json.load(open(sys.argv[1]))
+bar = b["roots"]["bookmark_bar"]["children"]
+assert [x["url"] for x in bar] == ["https://quarkos.org/start/what-is-quarkos/"], bar
+assert len({x["guid"] for x in bar} | {r["guid"] for r in b["roots"].values()}) == 4
+' "${BS}/Default/Bookmarks"
+check "brave: the bookmarks bar is hidden by a recommended policy, so Ctrl+Shift+B still works" python3 -c '
+import json, sys
+assert json.load(open(sys.argv[1])) == {"BookmarkBarEnabled": False}
+' "${SF}/etc/brave/policies/recommended/20-quarkos-defaults.json"
+check "brave: the open address box is the toolbar mixed toward the text, like the idle field" python3 - "${SF}" << 'X'
+import json, sys, zipfile, glob
+for crx in glob.glob(sys.argv[1] + "/usr/share/quarkos/themes/*/*/brave.crx"):
+    data = open(crx, "rb").read()
+    z = zipfile.ZipFile(__import__("io").BytesIO(data[data.index(b"PK\x03\x04"):]))
+    c = json.loads(z.read("manifest.json"))["theme"]["colors"]
+    # the toolbar mixed a little toward the text colour: between the two, nearer the toolbar
+    for o, t, x in zip(c["omnibox_background"], c["toolbar"], c["tab_text"]):
+        assert min(t, x) <= o <= max(t, x) and abs(o - t) < abs(o - x) and o != t, (crx, c)
+X
+check "build: q is a link to quarkos, next to qctl" grep -q '^ln -s quarkos /usr/bin/q$' "${SF}/../build_files/build.sh"
 
 echo "${passes} passed, ${fails} failed"
 [ "${fails}" = 0 ]

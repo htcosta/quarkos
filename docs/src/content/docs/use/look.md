@@ -159,4 +159,4 @@ One square box: the wordmark (the word in the text colour and a square in the ac
 
 ## The lock screen
 
-The same box with the time in place of the wordmark: the user name, the password field, the message line, the time and the date. It follows the dark or light theme of your session (`~/.config/quarkos/theme/gtklock.css`), and Enter unlocks. It starts with Super+Ctrl+l, from `quarkos-idle` and before suspend.
+The same box with the time in place of the wordmark: the user name, the password field, the message line, the time and the date. It follows the dark or light theme of your session (`~/.config/quarkos/theme/gtklock.css`), and Enter unlocks. It starts with Super+Ctrl+l, from `/usr/libexec/quarkos/idle` and before suspend.

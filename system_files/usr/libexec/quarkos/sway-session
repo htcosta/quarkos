@@ -1,5 +1,5 @@
 #!/bin/bash
-# quarkos-sway-session: the session command greetd starts after login. Sets the environment a sway
+# sway-session: the session command greetd starts after login. Sets the environment a sway
 # session needs, points the per-user theme links at the current dark/light variant
 # (quarkos theme init, which also keeps the Atuin theme in step), and runs sway.
 # Nothing of this session may be written to the console: between the greeter closing and sway taking

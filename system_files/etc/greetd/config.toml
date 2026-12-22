@@ -5,7 +5,7 @@
 # to the console it stayed in the tty buffer and flashed on screen for a second after login. Styled
 # by the greeter.css of the theme in use (quarkos-greeter-session picks it). After a successful
 # login greetd starts
-# /usr/bin/quarkos-sway-session, the command the greeter asks it to run.
+# /usr/libexec/quarkos/sway-session, the command the greeter asks it to run.
 [terminal]
 vt = 1
 

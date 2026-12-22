@@ -391,6 +391,7 @@ rm -rf "${CONTROL_BUILD}"
 unset GOCACHE GOMODCACHE GOPATH GOTOOLCHAIN GOFLAGS CGO_ENABLED
 /usr/bin/quarkos-control --version
 ln -s quarkos-control /usr/bin/qctl
+ln -s quarkos /usr/bin/q
 
 # quarkos look: the wallpapers are drawn and rendered from SVG here (sway's swaybg and the gtklock
 # CSS read PNG).
@@ -704,7 +705,7 @@ rm -f /usr/share/dbus-1/system-services/org.freedesktop.home1.service
 chmod 0600 /etc/usbguard/rules.d/*.conf
 # - the home folder has "inbox" and "data" only: nothing creates the XDG folders
 #   (system_files/etc/xdg/user-dirs.conf, the user service is masked in etc/systemd/user,
-#   the autostart entry of the package is removed, quarkos-sway-session does not call
+#   the autostart entry of the package is removed, sway-session does not call
 #   xdg-user-dirs-update)
 rm -f /etc/xdg/autostart/xdg-user-dirs.desktop
 # - no bash dot files for a new account: every account's shell is zsh (/etc/quarkos/zshrc, the

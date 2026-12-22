@@ -32,13 +32,13 @@ The `quarkos` module also holds these rules:
 
 ## The viewer
 
-`quarkos-view` ([Files](/use/files/#viewing-images-videos-and-pdfs)) shows the files you trust the least: what arrived from the outside. It runs the same browser binary in its own domain, `quarkos_viewer_t`, which `runcon` enters; nothing enters it by itself. The viewer gets every denial of Brave (no keys, no ordinary files of the home folder, no persistence) and three more:
+`quarkos view` ([Files](/use/files/#viewing-images-videos-and-pdfs)) shows the files you trust the least: what arrived from the outside. It runs the same browser binary in its own domain, `quarkos_viewer_t`, which `runcon` enters; nothing enters it by itself. The viewer gets every denial of Brave (no keys, no ordinary files of the home folder, no persistence) and three more:
 
 - **No network.** It cannot create a TCP, UDP, raw or packet socket. A PDF, an SVG or a video that asks for a remote picture, a font or a script gets nothing, and nothing can be sent out. The unix sockets (Wayland, PipeWire, its own processes) work.
 - **`~/inbox` is read only.** It cannot change, replace, delete or add a file there.
 - **No camera.** Sound stays.
 
-`quarkos-view` also points the browser at a proxy that does not exist and deletes the profile when the window closes. The SELinux rule is the lock that does not depend on those flags: a file that took over the renderer still has no way out.
+`quarkos view` also points the browser at a proxy that does not exist and deletes the profile when the window closes. The SELinux rule is the lock that does not depend on those flags: a file that took over the renderer still has no way out.
 
 ## What Brave cannot do
 

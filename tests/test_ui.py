@@ -33,6 +33,7 @@ SAME = [
     ('ui_title Recipes "1 of 6 installed"', 'ui.title("Recipes", "1 of 6 installed")'),
     ('ui_head quarkos status "needs attention" warn', 'ui.head("quarkos", "status", "needs attention", "warn")'),
     ('ui_head quarkos status "all good"', 'ui.head("quarkos", "status", "all good")'),
+    ('ui_head quarkos status "needs attention" warn 52; ui_rule 52', 'ui.head("quarkos", "status", "needs attention", "warn", 52); ui.rule(52)'),
     ('ui_ok downloaded "netbird 0.85.2"', 'ui.ok("downloaded", "netbird 0.85.2")'),
     ('ui_warn "login screen" "stays light"', 'ui.warn("login screen", "stays light")'),
     ('ui_fail "service" "not running"', 'ui.fail("service", "not running")'),
@@ -121,7 +122,8 @@ class Look(unittest.TestCase):
 class FrontDoor(unittest.TestCase):
     def run_q(self, *args):
         with tempfile.TemporaryDirectory() as d:
-            for n in ("theme", "wallpaper", "recipes", "tools", "status", "audit", "etc", "dns", "disk", "home"):
+            for n in ("theme", "wallpaper", "recipes", "tools", "status", "audit", "etc", "dns", "disk", "home", "lock",
+                      "screenshot", "view", "workspace"):
                 p = os.path.join(d, n)
                 with open(p, "w") as fh:
                     fh.write(f'#!/bin/sh\necho "{n}: $*"\n')
@@ -141,6 +143,10 @@ class FrontDoor(unittest.TestCase):
             ("system", "dns", "off"): "dns: off",
             ("system", "disk", "status"): "disk: status",
             ("system", "home", "apply"): "home: apply",
+            ("lock",): "lock: ",
+            ("screenshot", "window"): "screenshot: window",
+            ("view", "a.png", "b.pdf"): "view: a.png b.pdf",
+            ("workspace", "mail"): "workspace: mail",
         }
         for args, want in table.items():
             r = self.run_q(*args)
@@ -148,7 +154,8 @@ class FrontDoor(unittest.TestCase):
 
     def test_help_lists_the_areas_and_an_unknown_one_is_refused(self):
         r = self.run_q("--help")
-        for area in ("theme", "recipes", "tools", "status", "check", "system", "control"):
+        for area in ("theme", "recipes", "tools", "status", "check", "system", "control", "lock", "screenshot", "view",
+                     "workspace"):
             self.assertIn(area, r.stdout)
         self.assertEqual(self.run_q().stdout, r.stdout)
         r = self.run_q("nosuch")
@@ -162,6 +169,32 @@ class FrontDoor(unittest.TestCase):
         for args in (("--help",), ("check",), ("system",)):
             for line in self.run_q(*args).stdout.splitlines():
                 self.assertLessEqual(len(line), 64, line)
+
+
+class DesktopPrograms(unittest.TestCase):
+    """the programs behind quarkos lock, screenshot, view and workspace use the same look"""
+
+    def run_cmd(self, name, *args):
+        prog = os.path.join(SF, "usr", "libexec", "quarkos", "cmd", name)
+        return subprocess.run(["bash", prog, *args], capture_output=True, text=True, env=env(QUARKOS_UI_COLOR="0"))
+
+    def test_each_has_a_help_in_the_shared_look(self):
+        for name in ("lock", "screenshot", "view", "workspace"):
+            r = self.run_cmd(name, "--help")
+            self.assertEqual(r.returncode, 0, name)
+            self.assertTrue(r.stdout.startswith(f"quarkos {name}"), r.stdout)
+            self.assertIn("usage  quarkos " + name, r.stdout)
+            for line in r.stdout.splitlines():
+                self.assertLessEqual(len(line), 78, line)
+
+    def test_a_mode_it_does_not_know_is_a_usage_error_with_its_fix(self):
+        r = self.run_cmd("screenshot", "nosuch")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("quarkos screenshot has no mode 'nosuch'", r.stderr)
+        self.assertIn("fix   quarkos screenshot --help", r.stderr)
+
+    def test_the_helper_programs_are_not_in_the_path(self):
+        self.assertEqual(sorted(os.listdir(os.path.join(SF, "usr", "bin"))), ["quarkos", "trash-it"])
 
 
 if __name__ == "__main__":

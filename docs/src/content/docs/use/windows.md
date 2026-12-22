@@ -39,7 +39,7 @@ A new window opens next to the focused one and takes half of its space. **Super+
 <img class="shot on-dark" src="/shots/workspace-rename-dark.png" width="1280" height="800" alt="The rename window over the desktop in the dark theme: Name for workspace 1, and the field 1: code" loading="lazy" />
 <img class="shot on-light" src="/shots/workspace-rename-light.png" width="1280" height="800" alt="The rename window in the light theme" loading="lazy" />
 
-The workspace is then called `3: mail`, and the bar shows all of that. **The number stays in front, so the keys do not change**: **Super+3** still goes to it, because the key asks for the workspace *number* 3. For a script, `quarkos-workspace-rename mail` does the same without a question, and `quarkos-workspace-rename ""` takes the name away.
+The workspace is then called `3: mail`, and the bar shows all of that. **The number stays in front, so the keys do not change**: **Super+3** still goes to it, because the key asks for the workspace *number* 3. For a script, `quarkos workspace mail` does the same without a question, and `quarkos workspace ""` takes the name away.
 
 Things to know:
 

@@ -65,7 +65,7 @@ quarkos keeps headsets in the stereo mode (`/etc/wireplumber/wireplumber.conf.d/
 
 ## Everything on the screen is too small or too big
 
-At login `quarkos-sway-scale` picks the scale from the panel's pixel width: 2 for 2800 px or more, 1.5 for 2000 px or more, otherwise it is left alone. External monitors are never touched. Change the scale of a screen in the Displays section of [quarkos-control](/use/control/) (<kbd>s</kbd>). To make a setting of your own stick, put an `output` line in a file in `~/.config/sway/config.d/`, for example `output eDP-1 scale 1.75`; the automatic scale then stays out of the way.
+At login `/usr/libexec/quarkos/sway-scale` picks the scale from the panel's pixel width: 2 for 2800 px or more, 1.5 for 2000 px or more, otherwise it is left alone. External monitors are never touched. Change the scale of a screen in the Displays section of [quarkos-control](/use/control/) (<kbd>s</kbd>). To make a setting of your own stick, put an `output` line in a file in `~/.config/sway/config.d/`, for example `output eDP-1 scale 1.75`; the automatic scale then stays out of the way.
 
 ## `sudo: command not found`
 
