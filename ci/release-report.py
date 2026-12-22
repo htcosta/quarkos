@@ -262,7 +262,8 @@ def main(argv):
     if not base:
         c["machine"] += "\n\nNo earlier release has attached its numbers yet, so nothing is compared."
     text = render(c)
-    with open(argv[1], "w", encoding="utf-8") as fh:
+    # the path of the page is given by the release-report job itself
+    with open(argv[1], "w", encoding="utf-8") as fh:  # nosemgrep: python-path-traversal
         fh.write(text)
     print(text)
     return 0
