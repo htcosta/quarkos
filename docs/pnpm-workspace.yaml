@@ -7,5 +7,12 @@ onlyBuiltDependencies:
 # nested selectors). Only the docs build uses it: astro asks svgo, which asks css-select and
 # css-what 7. Version 8 has the same functions and needs Node 20.19 or newer. Drop this when svgo
 # and css-select ask for css-what 8.1.0 or newer themselves.
+#
+# domutils 3.2.2 has five advisories (GHSA-42h4-gpjh-8xhf is rated 7.5; the others 5.3), fixed in
+# 4.1.0. It comes the same way: astro, svgo, css-select 6, domutils 3. css-select 7.0.0 is the
+# release that asks for domutils 4, and svgo gives css-select its own adapter for its tree, so
+# the docs build does not depend on the two being a pair that svgo tested. Drop this when svgo
+# asks for css-select 7 or newer itself.
 overrides:
   css-what: 8.1.0
+  css-select: 7.0.0

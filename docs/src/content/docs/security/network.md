@@ -64,13 +64,15 @@ nmcli connection modify <name> ipv4.dns-search '~example.internal'
 
 ## VPN clients and DNS
 
-NetBird and Twingate set DNS on their own interface, and not through NetworkManager. `quarkos-dns` lists every link that has DNS servers of its own, the names that each claims, and flags the one that claims every name (the routing domain `~.`).
+The VPN clients (NetBird, Twingate and Tailscale) are not in the image: `quarkos recipes install NAME` installs one from its vendor ([Recipes](/use/recipes/)). Each sets DNS on its own interface, and not through NetworkManager. `quarkos dns` lists every link that has DNS servers of its own, the names that each claims, and flags the one that claims every name (the routing domain `~.`).
 
-- **A client that keeps to its own domains** (NetBird without a primary nameserver group) gets those names and nothing else; everything else goes to the DoT servers as before.
-- **A client that claims every name** (`~.` and the default route) takes over **all** lookups, and they do not go over TLS: the virtual machine test confirms that resolved gives it every name. This is the choice of whoever configures the VPN. NetBird does it only when its administrator marks a nameserver group as primary, and it sets `DNSOverTLS=no` on its link; its own source says that the names it does not handle are then forwarded to the DNS servers of the machine's other default-route links, which is the network's server, in plain DNS (`client/internal/dns/systemd_linux.go` in `netbirdio/netbird`).
-- **Twingate** is not open source. Its client talks to `systemd-resolved` over D-Bus (it sets the default route and the DNS servers of its link); which names it claims depends on the resources of its network, and has not been checked on a connected client: it is the open part of [issue 12](https://github.com/htcosta/quarkos/issues/12).
+- **A client that keeps to its own domains** gets those names and nothing else; everything else goes to the DoT servers as before. This is the default of NetBird (without a primary nameserver group) and of Tailscale (MagicDNS and split DNS: the tailnet domain and the split-DNS suffixes).
+- **A client that claims every name** (`~.` and the default route) takes over **all** lookups, and they do not go over TLS: the virtual machine test confirms that resolved gives it every name. This is the choice of whoever administers the VPN, never the default. NetBird does it when its administrator marks a nameserver group as primary, and Tailscale when the tailnet administrator turns on "Override DNS servers" (a user can opt out with `tailscale set --accept-dns=false`). Both set `DNSOverTLS=no` on their link, and NetBird's own source says that the names it does not handle are then forwarded to the DNS servers of the machine's other default-route links, which is the network's server, in plain DNS.
+- **Twingate** is not open source. Its client talks to `systemd-resolved` over D-Bus (it sets the default route and the DNS servers of its link); which names it claims depends on the resources of its network, and has not been checked on a connected client: it is the open part of [issue 12](https://github.com/htcosta/quarkos/issues/12), as is Tailscale on a connected client.
 
-To see it on a machine with a VPN connected: `quarkos-dns`, and `resolvectl query <name>` after `resolvectl flush-caches`.
+NetBird and Tailscale were read in their source (`client/internal/dns/systemd_linux.go` in `netbirdio/netbird`; `net/dns/manager.go` and `resolved.go` in `tailscale/tailscale`).
+
+To see it on a machine with a VPN connected: `quarkos dns`, and `resolvectl query <name>` after `resolvectl flush-caches`.
 
 :::note
 Cloudflare's `1.1.1.3` blocks malware and adult content. The installer and `quarkos-control` also offer Cloudflare without filtering (`1.1.1.1`), Quad9 alone and servers of your own; they write the choice to `/etc/systemd/resolved.conf.d/91-quarkos-servers.conf`. To use Cloudflare's malware-only servers (`1.1.1.2`, `1.0.0.2`), write the same kind of drop-in yourself, with a file name that sorts after `20-quarkos-dot.conf`.

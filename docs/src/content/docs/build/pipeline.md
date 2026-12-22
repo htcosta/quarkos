@@ -29,10 +29,47 @@ Inside a stage, each tool runs as a gate (a failure fails the stage) or as a rep
 
 The quick stages run at once, and `build` waits for all of them and for `tools`, so a lint error does not cost a build.
 
+**A change of documentation alone does not build anything.** The first job, `changes` (`ci/changes.sh`), looks at the files of a push or a pull request. When every one of them is a page or a picture of the documentation (`docs/src/content/`, `docs/public/`) or a top-level `*.md` file, the jobs that need the image or the program tests (`sast`, `deps`, `test-go`, `test-scripts`, `tools`, `build` and everything after it, `posture`) are skipped, and `lint`, `secrets` and `docs` still run, so the links, the spelling and the page of accepted findings are still checked, and `pages` still publishes the site. A job that a condition skips counts as passed for the required checks, so such a pull request can be merged. The documentation site's own files (`docs/package.json`, the lock file, the configuration and the components) are not content: a change of them runs everything, because `deps` reads the lock file. A tag, the Monday run and a manual run always run everything, and the script answers "everything" whenever it cannot tell (no base commit, a forced push, an empty list), because a mistake there must only ever run too much. `tests/test_changes.py` tests it with real temporary git repositories.
+
+## The flow
+
+```text
+ changes   is it only documentation content?  (yes: only lint, secrets, docs and pages run)
+    |
+    |   in parallel, a few minutes
+    v
+ lint  secrets  sast  deps  test-go  test-scripts  tools          docs ------> pages   (main only)
+    \______________________  ___________________________/
+                           \/
+                         build      the image, pushed as ghcr.io/htcosta/quarkos:sha-<commit>
+                           |        (a pull request builds it and pushes nothing)
+                           |
+    in parallel, on the pushed image (not on a pull request)
+    ____________________________________________________________________
+    |        |        |            |              |                     |
+  scan     audit   vmtest      vminstall x6     vmupdate             vmsoak
+ (CVEs)  (quarkos- (boot, DNS, (installer ISO,  (upgrade, reboot,   (3 hours at random:
+          audit)    update      TPM, keyboard,   rollback, refuses   tags, Monday,
+                    policy)     session, lock)   bad signatures)     manual only)
+    |________|________|____________|______________|_____________________|
+                           |
+                           |   a tag only
+                           v
+                        release     waits for the approval of the environment `release`,
+                           |        then signs the image with the quarkos key and publishes it
+                           v
+                          iso       the installer ISO from the released image, signed too
+
+ gate      after all of the above, on every run: one verdict, the check to require
+```
+
+A pull request stops after `build`: the stages that need a pushed image run on `main` after the merge. A release is a tag on a commit of `main`, and it runs the whole graph again with the version in the image.
+
 ## The stages
 
 | Stage | What it checks | What fails it |
 |---|---|---|
+| `changes` | whether the change is only the content of the documentation ([When it runs](#when-it-runs)) | nothing: when it cannot tell it says everything |
 | `lint` | hadolint (Containerfile), shellcheck, actionlint, zizmor (workflow security, high findings), yamllint, taplo (TOML), typos (spelling), gofmt, the comment rules of AGENTS.md (`ci/policy/comment-style.py`: at most 100 columns, no banners), and the repository rules: every workflow container is the Wolfi image pinned in `ci/wolfi-image`, no other container image is used, and the container policy is valid JSON | any of these. Only reported: shfmt, golangci-lint, ruff, shellcheck on programs without a `.sh` name, zizmor's lower findings |
 | `secrets` | betterleaks over the git history and the files, and xgrep's secret rules over every commit | a secret of medium or high confidence. Low confidence is only reported |
 | `sast` | xgrep's built-in rules, no account and no upload | a finding of level error. A false positive gets an inline `# nosemgrep: <rule>` on its line, with the reason in a comment above it: xgrep ignores the marker when text follows the rule name |
@@ -48,10 +85,10 @@ The quick stages run at once, and `build` waits for all of them and for `tools`,
 | `vminstall` | on `main` and on tags, six times: an installer ISO built from the candidate, installed with `quarkos-install` in a virtual machine (each way of unlocking the disk, with and without Secure Boot, and once through the pages of the interface on the keyboard), the installed disk booted and measured, and in one of the five a user session: the login at the greeter and the keys of the sway config ([Testing](/build/testing/#the-installer-in-the-pipeline)) | the install failing, no shell, greetd not active, a FAIL of `quarkos check audit`, no LUKS volume or no TPM token where one was asked, a TPM that releases the key with Secure Boot off, a TPM way that the installer does not refuse without Secure Boot, a session that does not start, a launcher without a window, a lock that does not unlock, an interface page that refuses an answer, a recovery key that does not unlock. The release waits for it |
 | `vmupdate` | on `main` and on tags: a machine installed from a test image follows a tag of a registry on the runner; the tag is moved to an unsigned image and to one signed with another key (both must be rejected by the policy), then to a signed one (it is staged), the machine reboots into it and rolls back ([Testing](/build/testing/#the-upgrade-in-the-pipeline)) | an upgrade that the policy accepts when it should not, a signed one that it rejects, a reboot that does not end in the upgraded image, a rollback that does not return. The release waits for it |
 | `vmsoak` | on a release tag, on the Monday build and by hand: the TPM case of `vminstall`, logged in, and the session used at random for three hours (a seed makes the order; `soak_minutes` of the manual run shortens it), sampled every minute and photographed every five ([Testing](/build/testing/#the-soak-in-the-pipeline)) | sway, waybar, mako or greetd gone, a kernel BUG or OOM kill, a unit that failed, memory almost gone, a coredump of the session, a lock that does not unlock. The release waits for it |
-| `posture` | cnspec on the repository's own settings (branch protection, secret scanning, workflow permissions) | nothing: it is a report |
 | `release` | see below | no signing key; a signature that does not verify; a tag that is not on `main`; a version that already exists |
 | `pages` | on `main` only: publishes the documentation site that the docs job built to GitHub Pages, at <https://quarkos.org>. It waits for the docs job alone, so a failing image build does not hold the documentation back | a failed deployment |
 | `iso` | on a release only: the installer ISO is built from the image that was just released and published as `ghcr.io/htcosta/quarkos-installer` ([The installer](/build/installer/)) | a signature that does not verify; a failed build; no signing key |
+| `gate` | on every run, last: reads the result of every job (`ci/gate.py`) and says whether the ones that had to succeed in this kind of run did. A job that a condition skips counts as passed for a required check, so without this a `build` skipped because `deps` failed looks green. For a pull request that is `changes`, `lint`, `secrets`, `docs` and, unless the change is documentation content, `sast`, `deps`, `test-go`, `test-scripts`, `tools` and `build`; a push adds `scan`, `audit`, `vmtest`, `vminstall` and `vmupdate`; a tag, the Monday run and a manual run add `vmsoak`. `pages`, `release` and `iso` are not in it | a required job that failed, was cancelled or was skipped; a job that was not required but failed |
 
 Output goes to the job summary, to annotations on the file and line a tool names, to the Security tab (xgrep's SAST and secret findings and grype's image findings, one category each), and to the artifacts of the run (`ci-out-<stage>`: logs, SBOMs, SARIF and JSON reports; kept 30 days).
 
@@ -125,9 +162,9 @@ A machine that skips step 3 and updates straight to an image signed with the new
 
 ## Rules for main
 
-Changes reach `main` through a pull request. The ruleset `protect-main` requires one, requires `lint`, `secrets`, `sast`, `test-go`, `test-scripts`, `docs`, `tools`, `build` and `review` (the dependency review) to pass on it, forbids deleting `main` and rewriting its history, and has no bypass: the owner is bound as well. A pull request is merged by rebase or by merge commit, so the commits stay as they were written. Dependabot's pull requests go through the same rules.
+Changes reach `main` through a pull request. The ruleset `protect-main` requires one, requires `gate` and `review` (the dependency review) to pass on it (`gate` is the verdict on every other job, so a new job never needs a change to the ruleset, and a required job that was skipped by mistake fails it), forbids deleting `main` and rewriting its history, and has no bypass: the owner is bound as well. A pull request is merged by rebase or by merge commit, so the commits stay as they were written. Dependabot's pull requests go through the same rules.
 
-The pipeline on a pull request does not run `audit`, `scan` and `posture`, which need a pushed image; they run on `main` after the merge. `deps` runs on the pull request but is not required, and `scan` is not either: they turn red when a vulnerability is published for something already in the repository or in Fedora, and `main` would then refuse every pull request, the fix included, until someone else's package is updated.
+The pipeline on a pull request does not run `audit`, `scan` and the virtual machine stages, which need a pushed image; they run on `main` after the merge. `deps` runs on the pull request and the gate requires it, as `build` has always waited for it. A vulnerability published for something already in the repository (the Go modules, the docs' lock file) turns it red on every branch until the lock file is updated, and that update is a pull request like any other, which passes because it makes `deps` green. A vulnerability that has no fix yet would hold every pull request: it needs a decision (an exception in `ci/stages/deps.sh`), there is none today. `scan` is not on a pull request at all, because it needs the pushed image, and it turns red when a vulnerability is published for something in Fedora: `main` would then refuse every pull request, the fix included, until someone else's package is updated.
 
 A direct push to `main` is refused, even of a commit whose checks passed on another branch. This was tried on 2026-12-20: GitHub counts the checks of a push and of a pull request for such a rule, and not those of a run started by hand.
 
@@ -151,6 +188,8 @@ All containers are Wolfi (`cgr.dev/chainguard/wolfi-base`, pinned by digest in `
 | Workflow | When | What it does |
 |---|---|---|
 | `base-watch` | daily | asks Fedora's release system (Bodhi) whether a release newer than the one in the `Containerfile` is out, and opens an issue when it is. A release counts only when Bodhi says it is current: `fedora-bootc:46` is built daily from the development branch long before Fedora 46 is released, and does not count. A new build of the same base starts nothing: a release takes the base that is current when it is cut |
+| `posture` | daily | cnspec on the settings of the repository itself (branch protection, secret scanning, who can push, workflow permissions), `ci/stages/posture.sh`. It reads GitHub and not the code, so it is not part of the pipeline: a setting that changes shows up the next day. A report: nothing fails |
+| `recipes-watch` | Fridays | installs every recipe of the image (`quarkos recipes install`, as a test with no root and no systemd; `ci/stages/recipes.sh`) with the checks the recipe says (the vendor's signature or checksum), verifies the files, and runs the program once. The software of the recipes comes from the vendors' own servers and is not in the image, so a vendor that renames a file, rotates a signing key or moves a repository breaks the install without any image build showing it. Friday leaves the weekend before the Monday release to fix a recipe. One issue lists the recipes that fail, and the first run in which all install closes it |
 | `tools-watch` | weekly | lists the pipeline tools in `mise.toml` that have a newer version, in one issue. cosign is left out on purpose. It does not look at the command-line tools of the image, which are fetched at their newest release on every build |
 | Dependabot | weekly, with a 7-day cooldown | Go modules of `control/` and `installer/`, the docs' npm packages and the GitHub actions, grouped |
 | `dependency-review` | pull requests | refuses a change that brings in a dependency with a known high or critical vulnerability |
