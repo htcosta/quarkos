@@ -44,7 +44,8 @@ h3 { margin: 0 0 0.5rem; font-size: 1.1rem; letter-spacing: -0.015em; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; margin-top: 1.6rem; }
 .grid.three { grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); margin-top: 0; }
 .feat { list-style: none; margin: 1.8rem 0 0; padding: 0; border-top: 1px solid var(--q-line); }
-.feat li { display: grid; grid-template-columns: 3.2rem 1fr auto; align-items: center; gap: 1rem; padding: 1.35rem 0.2rem; border-bottom: 1px solid var(--q-line); transition: padding 0.2s, background 0.2s; }
+.feat li { display: grid; grid-template-columns: 3.2rem 1fr auto; align-items: start; gap: 1rem; padding: 1.35rem 0.2rem; border-bottom: 1px solid var(--q-line); transition: padding 0.2s, background 0.2s; }
+.feat .ft p { margin: 0.35rem 0 0; color: var(--q-text-muted); font-size: 0.95rem; line-height: 1.55; }
 .feat .num { font: 500 0.85rem/1 var(--q-font-mono); color: var(--q-accent); letter-spacing: 0.04em; }
 .feat h3 { margin: 0; font-size: 1.35rem; font-weight: 650; line-height: 1.15; letter-spacing: -0.03em; transition: color 0.2s; }
 .feat .fi { color: var(--q-text-muted); transition: color 0.2s, transform 0.2s; }
