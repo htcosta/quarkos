@@ -44,21 +44,19 @@ h3 { margin: 0 0 0.5rem; font-size: 1.1rem; letter-spacing: -0.015em; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; margin-top: 1.6rem; }
 .grid.three { grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); margin-top: 0; }
 .feat { list-style: none; margin: 1.8rem 0 0; padding: 0; border-top: 1px solid var(--q-line); }
-.feat li { display: grid; grid-template-columns: 3.2rem 1fr auto; align-items: start; gap: 1rem; padding: 1.35rem 0.2rem; border-bottom: 1px solid var(--q-line); transition: padding 0.2s, background 0.2s; }
+.feat li { display: grid; grid-template-columns: 2.2rem 1fr; align-items: start; gap: 1rem; padding: 1.35rem 0.2rem; border-bottom: 1px solid var(--q-line); transition: padding 0.2s, background 0.2s; }
 .feat .ft p { margin: 0.35rem 0 0; color: var(--q-text-muted); font-size: 0.95rem; line-height: 1.55; }
-.feat .num { font: 500 0.85rem/1 var(--q-font-mono); color: var(--q-accent); letter-spacing: 0.04em; }
 .feat h3 { margin: 0; font-size: 1.35rem; font-weight: 650; line-height: 1.15; letter-spacing: -0.03em; transition: color 0.2s; }
-.feat .fi { color: var(--q-text-muted); transition: color 0.2s, transform 0.2s; }
+.feat .fi { color: var(--q-accent); margin-top: 0.1rem; transition: transform 0.2s; }
 .feat li:hover { padding-left: 0.9rem; background: linear-gradient(90deg, var(--q-accent-surface), transparent 70%); }
-.feat li:hover h3, .feat li:hover .fi { color: var(--q-accent); }
-.feat li:hover .fi { transform: translateX(-0.4rem); }
+.feat li:hover h3 { color: var(--q-accent); }
 @media (min-width: 56rem) {
   .feat { display: grid; grid-template-columns: 1fr 1fr; column-gap: 3rem; }
   .feat li { padding: 1rem 0.2rem; }
   .feat h3 { font-size: 1.15rem; }
   .feat .fi { width: 24px; height: 24px; }
 }
-@media (max-width: 40rem) { .feat li { grid-template-columns: 2.4rem 1fr auto; } .feat .fi { width: 24px; height: 24px; } }
+@media (max-width: 40rem) { .feat li { grid-template-columns: 2rem 1fr; } .feat .fi { width: 24px; height: 24px; } }
 .plain { margin: 0; padding-left: 1.1rem; color: var(--q-text-muted); font-size: 0.95rem; }
 .plain li { margin: 0.35rem 0; }
 

@@ -58,11 +58,10 @@ const features = [
       <section class="section" aria-labelledby="f">
         <h2 id="f">What it is</h2>
         <ol class="feat">
-          {features.map((f, i) => (
+          {features.map((f) => (
             <li>
-              <span class="num">{String(i + 1).padStart(2, '0')}</span>
-              <div class="ft"><h3>{f.title}</h3><p set:html={f.text} /></div>
               <svg class="fi" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={f.icon} />
+              <div class="ft"><h3>{f.title}</h3><p set:html={f.text} /></div>
             </li>
           ))}
         </ol>
