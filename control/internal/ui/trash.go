@@ -3,7 +3,6 @@ package ui
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -83,17 +82,11 @@ func (t *trashTab) tick() tea.Cmd {
 }
 
 // unlock asks for the administrator and reads root's report from the file that the elevated command
-// writes.
+// leaves in /run (only root can write there, so the file cannot be a link that you planted).
 func (t *trashTab) unlock() tea.Cmd {
-	dir := os.Getenv("XDG_RUNTIME_DIR")
-	if dir == "" {
-		dir = os.TempDir()
-	}
-	out := filepath.Join(dir, fmt.Sprintf("quarkos-control-root-trash-%d", os.Getpid()))
-	_ = os.Remove(out)
-	c := backend.RootTrashCommand(out, os.Getuid())
+	out := backend.RootTrashReportPath(os.Getuid())
+	c := backend.RootTrashCommand(os.Getuid())
 	return tea.ExecProcess(c, func(err error) tea.Msg {
-		defer os.Remove(out)
 		if err != nil {
 			return tsLoadMsg{true, backend.Trash{}, fmt.Errorf("not unlocked: %v", err)}
 		}
