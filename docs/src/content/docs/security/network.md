@@ -72,7 +72,7 @@ The VPN clients (NetBird, Twingate and Tailscale) are not in the image: `quarkos
 
 NetBird and Tailscale were read in their source (`client/internal/dns/systemd_linux.go` in `netbirdio/netbird`; `net/dns/manager.go` and `resolved.go` in `tailscale/tailscale`).
 
-To see it on a machine with a VPN connected: `quarkos dns`, and `resolvectl query <name>` after `resolvectl flush-caches`.
+To see it on a machine with a VPN connected: `quarkos system dns`, and `resolvectl query <name>` after `resolvectl flush-caches`.
 
 :::note
 Cloudflare's `1.1.1.3` blocks malware and adult content. The installer and `quarkos-control` also offer Cloudflare without filtering (`1.1.1.1`), Quad9 alone and servers of your own; they write the choice to `/etc/systemd/resolved.conf.d/91-quarkos-servers.conf`. To use Cloudflare's malware-only servers (`1.1.1.2`, `1.0.0.2`), write the same kind of drop-in yourself, with a file name that sorts after `20-quarkos-dot.conf`.
