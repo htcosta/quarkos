@@ -31,9 +31,10 @@ def write(path, text):
         fh.write(text)
 
 
-def answers_file(unlock, passphrase, pin, password):
-    """what a person would answer, in the answers file of quarkos-install (installer/internal/answers)"""
-    lines = ['[disk]', 'device = "/dev/vda"', "",
+def answers_file(unlock, passphrase, pin, password, target=""):
+    """what a person would answer, in the answers file of quarkos-install (installer/internal/answers).
+    target is the image that the installed system follows for updates (empty: the one of the release)"""
+    lines = (['[image]', f'target = "{target}"', ""] if target else []) + ['[disk]', 'device = "/dev/vda"', "",
              "[encryption]", f'passphrase = "{passphrase}"', f'unlock = "{unlock if unlock != "none" else "passphrase"}"',
              "recovery_key = false"]
     if unlock == "tpm-pin":
@@ -77,7 +78,7 @@ def install(args, out, secrets_):
             rc2, log = guest.run("cat /run/quarkos-install.log", 60)
             write(os.path.join(out, "install.log"), log + "\n")
         else:
-            guest.put("/root/answers.toml", answers_file(args.unlock, *secrets_).encode())
+            guest.put("/root/answers.toml", answers_file(args.unlock, *secrets_, getattr(args, "image_target", "")).encode())
             rc, check = guest.run("quarkos-install check /root/answers.toml", 60)
             facts["check"] = check
             if rc != 0:
