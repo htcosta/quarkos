@@ -171,7 +171,7 @@ The VPN clients (the recipes with a `[status]`) share one button in the bar: a s
 | one needs attention: log in again, session expired, or (Tailscale) waiting for the admin to approve the machine | warning sign | connected of installed | yellow |
 | a service is not running: `run0 systemctl status <name>.service` shows why | crossed | connected of installed | red |
 
-When a newer release of a client is available the tooltip says so. Commands without a service (`op`, `bw`, `pass-cli`) are not counted.
+The button keeps the background of the other buttons in every state; the shield and the count carry the colour. When a newer release of a client is available the tooltip says so. Commands without a service (`op`, `bw`, `pass-cli`) are not counted.
 
 ## Where things live
 

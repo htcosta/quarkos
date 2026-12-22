@@ -118,10 +118,10 @@ window#waybar {
     color: @text;
 }
 /* the one VPN button (quarkos recipes status --bar): a shield and how many of the VPN clients that are
-   installed are connected. All connected: the accent colour; some: the normal text; none: muted; one
-   needs a login: the warning tone; a service that is not running: the error tone. Only the last two
-   leave the accent and neutral colours, because they ask for something: they are a chip, the text
-   on the soft fill of its tone (the tone as plain text was muddy on the tan button of a light bar). */
+   installed are connected. It has the same background as every other button; only the shield and the
+   count take the colour of the state, and the shield changes shape too. All connected: the accent
+   colour; some: the normal text; none: muted; one needs a login: the warning tone; a service that is
+   not running: the error tone. */
 #custom-vpn.all {
     color: @accent;
 }
@@ -133,11 +133,9 @@ window#waybar {
 }
 #custom-vpn.attention {
     color: @warning;
-    background: @warning_soft;
 }
 #custom-vpn.stopped {
     color: @error;
-    background: @error_soft;
 }
 #battery.warning {
     color: @warning;
