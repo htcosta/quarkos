@@ -1,0 +1,54 @@
+# Does every recipe still install? The software that is not in the image (the VPN clients and the
+# password manager CLIs) comes from the vendors' own servers, so a vendor that renames a file,
+# rotates a signing key or moves a repository breaks `quarkos recipes install` on every machine,
+# and no image build shows it. Every Friday this installs each recipe (ci/stages/recipes.sh), with
+# the checks of the recipe (signature or checksum), so a break is known before the Monday release
+# and the weekend is there to fix it. One issue, which GitHub mails to you, lists the recipes that
+# fail; it is closed by the first run in which all of them install.
+name: recipes-watch
+
+on:
+  schedule:
+    - cron: '13 6 * * 5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    name: recipes-watch
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+    container: cgr.dev/chainguard/wolfi-base@sha256:349d1adbd25aa286f696c7b98fecf82e61949dffb6bc10f408958125ef678464
+    steps:
+      - run: apk add --no-cache bash git ca-certificates-bundle libstdc++ libatomic
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - id: recipes
+        env:
+          # the GitHub API allows 60 requests an hour without a token, to all of an address
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        uses: ./.github/actions/stage
+        with:
+          stage: recipes
+      - name: One issue with the recipes that do not install
+        if: ${{ always() && github.ref == 'refs/heads/main' && (steps.recipes.outcome == 'success' || steps.recipes.outcome == 'failure') }}
+        env:
+          MISE_DATA_DIR: /opt/mise
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OUTCOME: ${{ steps.recipes.outcome }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Recipes that do not install"
+          n=$(mise exec gh -- gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ "$OUTCOME" = failure ] && [ -s ci-out/recipes-failed.md ]; then
+            intro="These recipes did not install as a machine installs them (run: $RUN). Look at the log of the recipe there. A vendor has probably changed a file name, a signing key or a repository: the recipe is in system_files/usr/share/quarkos/recipes/."
+            body="$(printf '%s\n\n' "$intro"; cat ci-out/recipes-failed.md)"
+            if [ -n "$n" ]; then mise exec gh -- gh issue edit "$n" --repo "$GITHUB_REPOSITORY" --body "$body"; else mise exec gh -- gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"; fi
+          elif [ "$OUTCOME" = success ] && [ -n "$n" ]; then
+            mise exec gh -- gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "Every recipe installs again ($RUN)."
+          fi

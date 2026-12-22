@@ -227,4 +227,5 @@ The tables:
 - A fresh install has none of these until you choose them in the installer or run `quarkos recipes install`, which needs a network. Wi-Fi works without it.
 - You own updating them; `list`, the status box and the notification tell you when one is behind.
 - The 1Password CLI is installed without the desktop-app integration (the package's setgid group is not set up, the image has no setgid file): sign in with `op account add` or a service account token.
-- The vendors can release when they like: unlike the image, a recipe's release is not tested by quarkos.
+- The vendors can release when they like. quarkos tests every recipe each Friday, before the Monday release: it installs them all, with the checks above, on a clean machine, verifies the files and runs the program once (the `recipes-watch` workflow, [Pipeline](/build/pipeline/#workflows-that-watch)). That finds a vendor that renamed a file or changed a key. It does not test that a new release of the program works.
+- Some recipes ask the GitHub API for the newest release. Without a token GitHub allows 60 of those an hour to one address, so behind a shared one (an office, a hotspot) an install can fail with `HTTP Error 403: rate limit exceeded`: wait, or try on another network. If `GITHUB_TOKEN` is set, the command sends it to `api.github.com` and to no other host.
