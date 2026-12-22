@@ -72,6 +72,29 @@ ignore:
       name: github.com/pion/stun/v3
       version: v3.1.0   # fixed in 3.1.5
 
+# NetBird 0.85.2: GHSA-6gx8-r37x-4vw8 (Critical), grpc-gateway 2.26.3. The advisory (published
+# 2026-08-28, fixed in 2.29.0) is about ServeMux.ServeHTTP honouring an X-HTTP-Method-Override
+# header, which can get around method-based access rules that a proxy or a WAF in front of a
+# grpc-gateway HTTP server enforces. The function is linked in /usr/bin/netbird (checked on the
+# binary of the 0.85.2 package: runtime.(*ServeMux).ServeHTTP and NewServeMux are among its
+# symbols) and NetBird does build such a server: the JSON gateway of its daemon
+# (client/cmd/service_json_gateway.go). It does not apply here, for three reasons that were read in
+# NetBird's source at v0.85.2. The gateway is off unless the daemon is started with
+# --enable-json-socket (default false), and the unit of the image
+# (usr/lib/systemd/system/netbird.service) does not pass it. When it is on, it listens on a unix
+# socket (/var/run/netbird-http.sock; TCP is deprecated) with nothing in front of it, so there is
+# no proxy or WAF whose rules a method override could get around. And a request is authorised for
+# the RPC that it calls, by the identity of the connecting process that the daemon reads from the
+# socket, never by the HTTP method. NetBird main (checked on 2026-12-22) still requires
+# grpc-gateway 2.26.3, so no fixed NetBird exists. Review: the scan lists this line as stale once
+# NetBird ships 2.29.0 or later, if the unit of the image ever passes --enable-json-socket, and no
+# later than 2027-01-15.
+  - vulnerability: GHSA-6gx8-r37x-4vw8
+    package:
+      location: /usr/bin/netbird
+      name: github.com/grpc-ecosystem/grpc-gateway/v2
+      version: v2.26.3   # fixed in 2.29.0
+
 # NetBird 0.85.2: gopacket and cilium/ebpf are linked in only through go-rosenpass (Rosenpass, the
 # post-quantum key exchange), which runs only with --enable-rosenpass. That flag is off by default
 # and NetBird has marked it deprecated. Review: the scan lists these lines as stale once NetBird
