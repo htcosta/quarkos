@@ -53,7 +53,10 @@ The quick stages run at once, and `build` waits for all of them and for `tools`,
                     policy)     session, lock)   bad signatures)     manual only)
     |________|________|____________|______________|_____________________|
                            |
-                           |   a tag only
+                           |   release-report: a tag, Monday, a manual run; below it: a tag only
+                           v
+                    release-report  the page to read: verdict, changes, numbers beside the last release's
+                           |
                            v
                         release     waits for the approval of the environment `release`,
                            |        then signs the image with the quarkos key and publishes it
@@ -85,6 +88,7 @@ A pull request stops after `build`: the stages that need a pushed image run on `
 | `vminstall` | on `main` and on tags, six times: an installer ISO built from the candidate, installed with `quarkos-install` in a virtual machine (each way of unlocking the disk, with and without Secure Boot, and once through the pages of the interface on the keyboard), the installed disk booted and measured, and in one of the five a user session: the login at the greeter and the keys of the sway config ([Testing](/build/testing/#the-installer-in-the-pipeline)) | the install failing, no shell, greetd not active, a FAIL of `quarkos check audit`, no LUKS volume or no TPM token where one was asked, a TPM that releases the key with Secure Boot off, a TPM way that the installer does not refuse without Secure Boot, a session that does not start, a launcher without a window, a lock that does not unlock, an interface page that refuses an answer, a recovery key that does not unlock. The release waits for it |
 | `vmupdate` | on `main` and on tags: a machine installed from a test image follows a tag of a registry on the runner; the tag is moved to an unsigned image and to one signed with another key (both must be rejected by the policy), then to a signed one (it is staged), the machine reboots into it and rolls back ([Testing](/build/testing/#the-upgrade-in-the-pipeline)) | an upgrade that the policy accepts when it should not, a signed one that it rejects, a reboot that does not end in the upgraded image, a rollback that does not return. The release waits for it |
 | `vmsoak` | on a release tag, on the Monday build and by hand: the TPM case of `vminstall`, logged in, and the session used at random for three hours (a seed makes the order; `soak_minutes` of the manual run shortens it), sampled every minute and photographed every five ([Testing](/build/testing/#the-soak-in-the-pipeline)) | sway, waybar, mako or greetd gone, a kernel BUG or OOM kill, a unit that failed, memory almost gone, a coredump of the session, a lock that does not unlock. The release waits for it |
+| `release-report` | on a tag, the Monday run and a manual run, after every test (also a failed one) and before `release`: the page to read before approving ([Cutting a release](#cutting-a-release)), `ci/release-report.py` | nothing: a part that cannot be made says so in the page |
 | `release` | see below | no signing key; a signature that does not verify; a tag that is not on `main`; a version that already exists |
 | `pages` | not a job of the pipeline but its own workflow (`pages.yml`): on every push to `main` that changes `docs/` or `design/`, it builds the site with the same `docs` stage (build and link check) and publishes it to GitHub Pages, at <https://quarkos.org>. It has its own queue, so it never waits for the pipeline, whose runs on `main` take an hour (the weekly soak, three): a deployment that is queued is replaced by a newer one, because each publishes the whole site of its commit, and one that is running is never cancelled | the `docs` stage; a failed deployment |
 | `iso` | on a release only: the installer ISO is built from the image that was just released and published as `ghcr.io/htcosta/quarkos-installer` ([The installer](/build/installer/)) | a signature that does not verify; a failed build; no signing key |
@@ -127,7 +131,19 @@ mise run release -- --push    # cuts the tag YYYYMMDD.N on main and pushes it
 
 The script refuses unless you are on `main`, with nothing uncommitted and at the same commit as `origin/main`. Pushing the tag starts the pipeline on it. Check first that the pipeline of that commit on `main` is green: the tag builds the commit again, on the packages of that moment.
 
-The image is built with that version, tested, scanned, audited, booted in a virtual machine, installed from the installer ISO in virtual machines, upgraded and rolled back, and used at random for three hours. Then the `release` stage:
+The image is built with that version, tested, scanned, audited, booted in a virtual machine, installed from the installer ISO in virtual machines, upgraded and rolled back, and used at random for three hours. Then the `release-report` job writes **the page to read before you approve**, and the `release` stage waits for your approval of the environment `release`. The page is at the top of the run's summary (and kept for 90 days as the artifact `release-report`):
+
+- **the verdict**, with the same rules as the gate: READY, or NOT READY and the jobs that did not succeed (the page also comes out when a test failed, so it says why);
+- **what you approve**: the version, the commit, the image digest, what `stable` points to now, and what the approval does;
+- **the changes** since the previous release: the commits, and how many files changed in which part of the repository;
+- **the jobs** with their results and times, and **the image scan**: the findings after the accepted ones;
+- **the machine**: the numbers of the boot test (time to the login screen and to a shell, memory, packages, `/usr`, listening ports, setuid files, SELinux denials, failed units, unexpected journal errors), each beside the previous release's, marked better or worse;
+- **the soak**: minutes, actions, memory at the start, the end and the lowest, what stopped it and what to look at;
+- **the recipes**: the result and the date of the last Friday test.
+
+A part that cannot be made says so, and never fails the job: the report must not be what stops a release. It is made on a tag, on the Monday run and on a manual run too, so a Monday shows how a release would look. The release page keeps the report as the file `release-report.md`, and the boot test's numbers as `vmtest-metrics.json`, which the next report compares with (the first release has nothing to compare with).
+
+Then the `release` stage:
 
 1. signs the candidate with cosign and verifies the signature the way a machine does;
 2. attaches the SBOM as a signed CycloneDX attestation;
