@@ -1135,7 +1135,7 @@ aur() { # the audit of that tree, plain
 }
 aur > "${AR}/out-good"
 check "audit: the real kernel arguments pass, all promised ones are in the list" grep -q "OK    all 17 promised arguments are in the list" "${AR}/out-good"
-check "audit: the real sysctl settings pass, all promised ones are in the list" grep -q "OK    all 24 promised settings are in the list" "${AR}/out-good"
+check "audit: the real sysctl settings pass, all promised ones are in the list" grep -q "OK    all 34 promised settings are in the list" "${AR}/out-good"
 check "audit: SELinux set to enforcing and targeted passes" bash -c 'grep -q "OK    SELinux is set to enforcing" "$1" && grep -q "OK    the SELinux policy is targeted" "$1"' _ "${AR}/out-good"
 sed -i '/lockdown=integrity/d' "${AR}/usr/lib/bootc/kargs.d/20-quarkos-hardening.toml"
 sed -i '/kernel.io_uring_disabled/d' "${AR}/usr/lib/sysctl.d/55-quarkos-hardening.conf"

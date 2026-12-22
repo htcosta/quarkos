@@ -30,11 +30,11 @@ The file system options `rootflags=compress=zstd:1,noatime` are in `30-quarkos-s
 
 ## B. Kernel settings (sysctl)
 
-`/usr/lib/sysctl.d/55-quarkos-hardening.conf` holds 24 settings and loads after Fedora's own, so these win.
+`/usr/lib/sysctl.d/55-quarkos-hardening.conf` holds 34 settings and loads after Fedora's own, so these win.
 
 | ID | Item | Cost or effect |
 |---|---|---|
-| B1 | Not applied: the network stack set (`rp_filter=1`, no ICMP redirects, no source routing, `log_martians`, `arp_ignore`, `arp_filter`, `drop_gratuitous_arp`, `bpf_jit_harden=2`, `net.mptcp.enabled=0`). `rp_filter` can break the return path of VPN clients (NetBird, Twingate, Tailscale; recipes, not part of the image) | none |
+| B1 | The part of the network stack set that cannot break a VPN: no ICMP redirects accepted or sent (IPv4 and IPv6; the firewall already drops them, this is the second line), `rp_filter=2` (loose) for all interfaces, `log_martians=1`, `bpf_jit_harden=2`. **Not applied:** strict `rp_filter=1`, source routing, `arp_ignore`, `arp_filter`, `drop_gratuitous_arp`, `net.mptcp.enabled=0`: `rp_filter=1` can break the return path of VPN clients (NetBird, Twingate, Tailscale; recipes, not part of the image) | none |
 | B2 | `net.ipv4.tcp_timestamps=0`: less fingerprinting, hides uptime | slightly worse TCP under high loss |
 | B3 | Not applied: `icmp_echo_ignore_all`, because the firewall already drops ping | none |
 | B4 | Kernel information leaks closed: `kptr_restrict=2`, `dmesg_restrict=1`, `kernel.printk=3 3 3 3`, `perf_event_paranoid=3`, `unprivileged_bpf_disabled=1`, `kexec_load_disabled=1`, `sysrq=0`, `dev.tty.ldisc_autoload=0`, `vm.unprivileged_userfaultfd=0`, `oops_limit=100`, `warn_limit=100`, `kernel.panic=-1` | unprivileged `perf` stops working. The stock kernel may cap `perf_event_paranoid` at 2, which restricts the same way |
