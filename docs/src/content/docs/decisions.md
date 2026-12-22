@@ -104,6 +104,7 @@ The full list is in [Hardening](/security/hardening/) and the [overview](/securi
 - Is a graphics driver needed in the initramfs where the firmware offers only a low-resolution framebuffer? If so, `amdgpu` is the candidate, and for the whole image.
 - Does a recent NVIDIA card need a Vulkan driver, and is a second GPU powered down when idle?
 - Can a signed unified kernel image with a verified composefs root replace the current boot chain once Fedora signs such images, and which file systems does it need?
+- Is the release key safe from a tag on a commit that is not on `main`? The release stage now refuses such a commit before it uses the key, but the key is still in the job's environment from the start. A tag ruleset on GitHub (only the owner creates `[0-9]*.[0-9]*`, no update or delete) and a second reviewer on the `release` environment would close it; both are settings of the repository, not files.
 
 ### The icon
 
