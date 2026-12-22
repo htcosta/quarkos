@@ -51,6 +51,10 @@ class Pieces(unittest.TestCase):
         self.assertEqual(rr.delta(10.0, 10.0), "10 (was 10, +0.0)")
         self.assertEqual(rr.delta(10.0, None), "10")
         self.assertEqual(rr.delta(None, 3.0), "not measured")
+        self.assertEqual(rr.delta(15.3677, None), "15.4")
+
+    def test_the_severities_always_name_critical_and_high(self):
+        self.assertEqual(rr.severities({"High": 17, "Low": 2, "Unknown": 3}), "Critical 0, High 17, Medium 0, Low 2, Unknown 3")
 
     def test_the_machine_table_reads_the_metrics_and_compares_with_the_earlier_ones(self):
         now = {"boot": {"greeter_visible_s": 17.5, "shell_ready_s": 21.0}, "packages": {"rpm_count": 804}, "disk": {"usr_kb": 3145728},
