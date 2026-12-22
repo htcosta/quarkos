@@ -1,0 +1,59 @@
+# The documentation site, published to GitHub Pages (https://quarkos.org) on every push to main that
+# changes the documentation or the design it is built from. Its own workflow and its own queue: the
+# site needs no image, so it does not wait for the pipeline's runs on main, whose virtual machine
+# jobs take an hour (and the weekly soak three). It builds the site with the same stage as the
+# pipeline's docs job (the build and the check that every internal link resolves), and publishes
+# only if that passes. A deployment that is queued is replaced by a newer one, because each one
+# publishes the whole site of its commit; one that is running is never cancelled.
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'design/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    name: site
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    container: cgr.dev/chainguard/wolfi-base@sha256:349d1adbd25aa286f696c7b98fecf82e61949dffb6bc10f408958125ef678464
+    steps:
+      - run: apk add --no-cache bash git ca-certificates-bundle libstdc++ libatomic
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/stage
+        with:
+          stage: docs
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b  # v4.0.0
+        with:
+          path: docs/dist
+
+  deploy:
+    name: deploy
+    needs: [site]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
