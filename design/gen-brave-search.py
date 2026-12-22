@@ -27,6 +27,8 @@ OUT = os.environ.get("QUARKOS_OUT") or os.path.join(SF, "usr/share/quarkos/theme
 BEGIN = "! quarkos brave search begin (written by quarkos theme, do not edit between the lines)"
 END = "! quarkos brave search end"
 HOST = "search.brave.com"
+RADII = {"--border-radius-full": "6px", "--border-radius-xxl": "8px", "--border-radius-xl": "8px",
+         "--border-radius-l": "6px", "--search-form-radius": "8px"}
 
 
 def tokens(mode):
@@ -96,6 +98,8 @@ def tokens(mode):
 def filters():
     light, dark = tokens("light"), tokens("dark")
     body = "; ".join(f"{k}: light-dark({light[k]}, {dark[k]}) !important" for k in light)
+    # no pills: the round shapes (the search box, the buttons, the chips) get a small radius
+    body += "; " + "; ".join(f"{k}: {v} !important" for k, v in RADII.items())
     # the active tab and the Ask button take the accent too: only
     # the links carry it otherwise, and iris would not look different from Brave's own blue
     return "\n".join([
@@ -106,6 +110,12 @@ def filters():
         f"{HOST}##.tab-item.active a:style(color: var(--color-text-interactive) !important; border-radius: 0 !important; "
         "box-shadow: inset 0 -2px 0 var(--color-text-interactive) !important)",
         f"{HOST}##.ask-button:style(color: var(--color-text-interactive) !important)",
+        f"{HOST}###searchform:style(border-radius: 8px !important)",
+        f"{HOST}##.home-quick-nav a:style(border-radius: 6px !important)",
+        # text only: no site icons next to the results and no picture cards
+        f"{HOST}##.favicon-wrapper:style(display: none !important)",
+        f"{HOST}##.enrichment-card-image-wrapper:style(display: none !important)",
+        f"{HOST}##.thumbnail:style(display: none !important)",
         END,
         "",
     ])
