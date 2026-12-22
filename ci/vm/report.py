@@ -8,12 +8,10 @@ SCHEMA = 1
 
 # What is known and meant. Narrow on purpose: a unit or an error that is not here is reported.
 EXPECTED_UNITS = {
-    "twingate.service": "idles until `twingate setup`: it exits, and systemd restarts it every 30 s (twingate.service.d)",
     "dev-disk-by\\x2ddesignator-esp.device": "a tentative device unit that nothing waits for: the installer does not mount the ESP "
                                             "on the installed system, and bootupd mounts it when it needs it (`bootupctl status` works)",
 }
-EXPECTED_ERRORS = [r"virt/tdx: TDX not supported by the host platform",
-                   r"twingate\.service - Twingate Remote Access Client"]
+EXPECTED_ERRORS = [r"virt/tdx: TDX not supported by the host platform"]
 
 
 def _int(text, default=0):
