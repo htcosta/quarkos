@@ -448,6 +448,42 @@ jobs:
           if-no-files-found: ignore
           retention-days: 90
 
+  # the upgrade of an installed system (ci/stages/vmupdate.sh, ci/vm/run_update.py): a machine that
+  # follows a tag of a registry on the runner is upgraded while the operator moves the tag to an
+  # unsigned image, to an image with another key and to a signed one, then it reboots into it and
+  # rolls back. The images are made from the candidate, the keys are throwaway. No secret is in it.
+  vmupdate:
+    name: vmupdate
+    needs: [build]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Room for the ISO, the virtual machine tools, and KVM for this user
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf swtpm skopeo
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: The upgrade test
+        env:
+          IMAGE_REF: ${{ env.IMAGE }}@${{ needs.build.outputs.digest }}
+        run: bash ci/stages/vmupdate.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: vmupdate-out
+          path: vm-out-update/
+          if-no-files-found: ignore
+          retention-days: 90
+
   posture:
     name: posture
     if: github.event_name != 'pull_request'
@@ -469,7 +505,7 @@ jobs:
 
   release:
     name: release
-    needs: [lint, secrets, sast, deps, test-go, test-scripts, docs, tools, build, scan, audit, vmtest, vminstall, vmsoak]
+    needs: [lint, secrets, sast, deps, test-go, test-scripts, docs, tools, build, scan, audit, vmtest, vminstall, vmsoak, vmupdate]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     # the signing key is a secret of this environment, which only a release tag can reach
