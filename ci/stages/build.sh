@@ -33,10 +33,12 @@ build() {
   base=$(sed -n 's/^FROM \(quay.io\/fedora\/fedora-bootc:[^ ]*\).*/\1/p' Containerfile | head -1)
   base_digest=$(skopeo inspect --format '{{.Digest}}' "docker://$base")
   echo "base $base $base_digest"
+  changes=$(image_changes)
   buildah build --isolation chroot --no-cache \
     --label "org.opencontainers.image.base.name=$base" --label "org.opencontainers.image.base.digest=$base_digest" \
     --label "org.opencontainers.image.revision=$commit" --label "org.opencontainers.image.source=${SOURCE_URL:-}" \
     --label "org.opencontainers.image.title=quarkos" --label "org.opencontainers.image.version=$version" --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    --label "org.quarkos.changes=$changes" \
     --build-arg "IMAGE_VERSION=$version" \
     -t "$IMAGE:candidate" -f Containerfile .
 }

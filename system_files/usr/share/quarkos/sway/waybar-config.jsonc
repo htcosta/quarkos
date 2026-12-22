@@ -46,13 +46,13 @@
     "custom/control": {
         "format": "\uf013",
         "tooltip": false,
-        "on-click": "alacritty --class quarkos-control -e quarkos-control"
+        "on-click": "quarkos control toggle"
     },
     "custom/vpn": {
         "exec": "/usr/bin/quarkos recipes status --bar",
         "return-type": "json",
         "interval": 15,
         "hide-empty-text": true,
-        "on-click": "alacritty --class quarkos-control -e quarkos-control vpn"
+        "on-click": "quarkos control toggle vpn"
     }
 }

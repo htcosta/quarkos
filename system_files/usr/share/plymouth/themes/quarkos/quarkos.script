@@ -6,7 +6,7 @@
 #     frames, each with the wordmark in it)
 #   unlock        the wordmark where it was, a line above a field that says what is asked: "TPM PIN"
 #     or "Disk passphrase" (the rest of what systemd asks is not shown), the field (a line, like the
-#     one of the login screen), one square per typed character and a caret, and a line for a
+#     one of the login screen), one circle per typed character and a caret, and a line for a
 #     refused attempt
 #
 # Colours: the @NAME@ words below are replaced by build_files/render-plymouth.py with the neutral
@@ -64,7 +64,7 @@ fun refresh() {
 }
 Plymouth.SetRefreshFunction(refresh);
 
-# unlock field: a line under the place where the typed squares go, 116 px under the middle of the
+# unlock field: a line under the place where the typed circles go, 116 px under the middle of the
 # wordmark, the question 30 px above it
 box_img = load("entry.png");
 dot_img = load("bullet.png");
@@ -183,7 +183,7 @@ fun display_password(prompt, bullets) {
             dots[local.k].SetOpacity(0);
         }
     }
-    # the caret follows the last square
+    # the caret follows the last circle
     local.n = bullets;
     if (local.n > MAX_DOTS) {
         local.n = MAX_DOTS;

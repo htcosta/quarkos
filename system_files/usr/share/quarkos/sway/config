@@ -56,7 +56,7 @@ bindsym Ctrl+Mod1+Return exec xdg-terminal-exec
 bindsym $mod+Return exec brave-origin
 bindsym $mod+Ctrl+l exec $lock
 bindsym $mod+Shift+t exec quarkos theme --variant toggle
-bindsym $mod+n exec alacritty --class quarkos-control -e quarkos-control
+bindsym $mod+n exec quarkos control toggle
 
 ### Windows
 bindsym $mod+Shift+q kill

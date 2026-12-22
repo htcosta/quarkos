@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -180,6 +181,38 @@ func TestArrowsAreSpacedApart(t *testing.T) {
 	}
 	if got := ansi.Strip(hint{"←↑↓→", "tile"}.render()); got != "← ↑ ↓ → tile" {
 		t.Errorf("render: %q", got)
+	}
+}
+
+func TestUpdatesNotesOpenScrollAndClose(t *testing.T) {
+	var lines []string
+	for i := 0; i < 30; i++ {
+		lines = append(lines, fmt.Sprintf("- change %02d", i))
+	}
+	u := newUpdates()
+	u.haveOS, u.os = true, backend.OSStatus{Update: "staged", StagedVersion: "20261223.1"}
+	u.notes = strings.Join(lines, "\n")
+	if strings.Contains(u.Help(), "n what is new") == false {
+		t.Fatalf("the help does not offer the notes: %q", u.Help())
+	}
+	u.key("n")
+	if !u.showNote || !u.Capturing() {
+		t.Fatal("n should open the notes and capture esc")
+	}
+	first := ansi.Strip(u.imagePanel(70, 12))
+	if !strings.Contains(first, "What is new in 20261223.1") || !strings.Contains(first, "change 00") || strings.Contains(first, "change 29") {
+		t.Fatalf("the first screenful is wrong:\n%s", first)
+	}
+	for i := 0; i < 100; i++ {
+		u.key("down")
+	}
+	last := ansi.Strip(u.imagePanel(70, 12))
+	if !strings.Contains(last, "change 29") || strings.Contains(last, "change 00") {
+		t.Fatalf("scrolling to the end is wrong:\n%s", last)
+	}
+	u.key("esc")
+	if u.showNote || u.Capturing() {
+		t.Fatal("esc should close the notes")
 	}
 }
 

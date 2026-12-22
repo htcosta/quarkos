@@ -8,7 +8,7 @@
 #   quarkos status        the state of the machine at a glance
 #   quarkos check ...     audit: the hardening, etc: what changed in /etc
 #   quarkos system ...    dns, disk (the TPM unlock), home (the layout of your home folder)
-#   quarkos control       the settings program
+#   quarkos control       the settings program (control toggle: opens it, or closes it when open)
 #   quarkos lock | screenshot | view | workspace   the desktop: lock the screen, a picture of it,
 #                         images and PDFs in a small window, a name for the workspace
 #
@@ -96,7 +96,16 @@ case "$area" in
   screenshot) run screenshot "$@" ;;
   view) run view "$@" ;;
   workspace) run workspace "$@" ;;
-  control) exec quarkos-control "$@" ;;
+  control)
+    # "toggle [SECTION]": from the bar and Super+n: a second press closes the window that is open
+    # (sway kills the window of the class, and refuses when there is none)
+    if [ "${1:-}" = toggle ]; then
+      shift
+      swaymsg -q '[app_id="quarkos-control"] kill' 2> /dev/null && exit 0
+      exec alacritty --class quarkos-control -e quarkos-control "$@"
+    fi
+    exec quarkos-control "$@"
+    ;;
   check)
     verb=${1:-}
     [ $# -eq 0 ] || shift

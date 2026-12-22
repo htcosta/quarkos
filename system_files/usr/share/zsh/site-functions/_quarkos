@@ -26,6 +26,7 @@ case $words[2] in
   check) verbs=(audit etc) ;;
   system) verbs=(dns disk home) ;;
   screenshot) verbs=(area screen window) ;;
+  control) verbs=(toggle session apply) ;;
   view) _files; return ;;
 esac
 (( CURRENT == 3 )) && _describe -t verbs verb verbs

@@ -171,6 +171,28 @@ class FrontDoor(unittest.TestCase):
                 self.assertLessEqual(len(line), 64, line)
 
 
+class ControlToggle(unittest.TestCase):
+    def toggle(self, window_open, *args):
+        with tempfile.TemporaryDirectory() as d:
+            for name, body in (("swaymsg", f"#!/bin/sh\necho swaymsg \"$@\" >> {d}/log\nexit {0 if window_open else 2}\n"),
+                               ("alacritty", f"#!/bin/sh\necho alacritty \"$@\" >> {d}/log\n")):
+                with open(os.path.join(d, name), "w") as fh:
+                    fh.write(body)
+                os.chmod(os.path.join(d, name), 0o755)
+            subprocess.run([QUARKOS, "control", "toggle", *args], capture_output=True, text=True,
+                           env=env(PATH=d + ":" + os.environ["PATH"]))
+            return open(os.path.join(d, "log")).read()
+
+    def test_a_second_press_closes_the_window(self):
+        log = self.toggle(True)
+        self.assertIn('[app_id="quarkos-control"] kill', log)
+        self.assertNotIn("alacritty", log)
+
+    def test_without_a_window_it_opens_one_on_the_section(self):
+        log = self.toggle(False, "vpn")
+        self.assertIn("alacritty --class quarkos-control -e quarkos-control vpn", log)
+
+
 class DesktopPrograms(unittest.TestCase):
     """the programs behind quarkos lock, screenshot, view and workspace use the same look"""
 

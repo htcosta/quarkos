@@ -32,7 +32,7 @@ OUT = os.environ.get("QUARKOS_OUT") or os.path.join(SF, "usr/share/quarkos/theme
 # where the files are when Brave reads them: the image's folder, or the folder a machine builds a
 # theme in
 FINAL = os.environ.get("QUARKOS_OUT") or f"/usr/share/quarkos/themes/{g.NAME}"
-VERSION = "1.3.0" if SYSTEM else time.strftime("%Y.%m%d.%H%M")
+VERSION = "1.4.0" if SYSTEM else time.strftime("%Y.%m%d.%H%M")
 
 
 def openssl(*args, data=None):
@@ -107,8 +107,8 @@ def build(scheme):
         night = g.mix("#000000", v("canvas"), 0.5)
         colors.update({"frame_incognito": rgb(night), "frame_incognito_inactive": rgb(night)})
     manifest = {
-        "manifest_version": 3, "name": f"quarkos {scheme}", "version": VERSION,
-        "description": f"quarkos {scheme} theme, generated from the design system tokens (design/gen-brave.py)",
+        "manifest_version": 3, "name": f"quarkos {g.NAME} {scheme}", "version": VERSION,
+        "description": f"quarkos {g.NAME} {scheme} theme, generated from the design system tokens (design/gen-brave.py)",
         "key": base64.b64encode(pub_der).decode(),
         "theme": {"colors": colors},
     }

@@ -59,6 +59,20 @@ func ParseOSStatus(s string) OSStatus {
 	return st
 }
 
+// OSNotesFile holds what is new in the image that is staged or available: quarkos-os-status
+// writes it with the same timer (the changes label of that image, one line each) and removes it
+// when there is nothing newer.
+var OSNotesFile = "/var/lib/quarkos/os-notes"
+
+// ReadOSNotes is false when there is no note for a newer image.
+func ReadOSNotes() (string, bool) {
+	b, err := os.ReadFile(OSNotesFile)
+	if err != nil || strings.TrimSpace(string(b)) == "" {
+		return "", false
+	}
+	return string(b), true
+}
+
 // ReadOSStatus is false when the check has never run.
 func ReadOSStatus() (OSStatus, bool) {
 	b, err := os.ReadFile(OSStatusFile)

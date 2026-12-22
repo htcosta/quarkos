@@ -99,10 +99,18 @@ case "$1 $2" in
 esac
 X
 printf '#!/bin/bash\necho "u $(cat "$(dirname "$0")/metered" 2>/dev/null || echo 2)"\n' > "${O}/busctl"
-chmod +x "${O}/bootc" "${O}/busctl"
+# a fake skopeo: records the reference and answers with an image config that has the changes label
+cat > "${O}/skopeo" << 'X'
+#!/bin/bash
+D=$(dirname "$0")
+echo "$*" >> "$D/skopeo.log"
+[ -e "$D/nolabel" ] && { echo '{"config":{"Labels":{"a":"b"}}}'; exit 0; }
+echo '{"config":{"Labels":{"org.quarkos.changes":"- Fix one (abc1234)\n- Fix two (def5678)"}}}'
+X
+chmod +x "${O}/bootc" "${O}/busctl" "${O}/skopeo"
 osrun() { # osrun STATE -> the summary on one line
     echo "$1" > "${O}/state"
-    QUARKOS_OS_STATUS="${O}/out" BOOTC="${O}/bootc" BUSCTL="${O}/busctl" QUARKOS_UPDATES_CONF="${O}/conf" bash "${SF}/usr/libexec/quarkos/quarkos-os-status"
+    QUARKOS_OS_STATUS="${O}/out" QUARKOS_OS_NOTES="${O}/notes" SKOPEO="${O}/skopeo" BOOTC="${O}/bootc" BUSCTL="${O}/busctl" QUARKOS_UPDATES_CONF="${O}/conf" bash "${SF}/usr/libexec/quarkos/quarkos-os-status"
     tr '\n' ' ' < "${O}/out"
 }
 rm -f "${O}/ups" "${O}/conf" "${O}/failup" "${O}/checkrc" "${O}/metered"
@@ -140,6 +148,15 @@ check "os-status: a failed check is unknown, never none" has "${r}" "update=unkn
 rm -f "${O}/checkrc"
 r="$(osrun staged)"
 check "os-status: an image that is already staged is reported" has "${r}" "update=staged"
+check "os-status: what is new is written down, one change per line" [ "$(cat "${O}/notes")" = $'- Fix one (abc1234)\n- Fix two (def5678)' ]
+check "os-status: the notes are read by the digest of the staged image" grep -q 'inspect --config docker://reg/q@sha256:abc' "${O}/skopeo.log"
+check "os-status: the notes are world readable" [ "$(stat -c %a "${O}/notes")" = 644 ]
+r="$(osrun none)"
+check "os-status: no newer image means no notes" [ ! -e "${O}/notes" ]
+touch "${O}/nolabel"
+r="$(osrun staged)"
+check "os-status: an image without the label has no notes" [ ! -e "${O}/notes" ]
+rm -f "${O}/nolabel"
 
 # quarkos-update-notify: one notification per staged image
 N="${T}/nt"

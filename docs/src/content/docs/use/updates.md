@@ -60,6 +60,8 @@ run0 bootc status             # booted, staged and rollback images
 run0 bootc rollback           # make the previous image the next boot
 ```
 
+**What is new in an update.** When an image is staged or available, the Updates section of quarkos-control offers **n**: the changes of that image, one line each (the commit subjects since the previous release, at most 30). The build puts them in the image as the label `org.quarkos.changes`; `quarkos-os-status` reads the label of the waiting image from the registry by its digest (no layers are downloaded) and writes it to `/var/lib/quarkos/os-notes`, which is removed when there is nothing newer. An image that has no label, or a machine that follows an image on its own disk, shows no **n**.
+
 The same actions are in the Updates section of [quarkos-control](/use/control/). The Restart entry of the [session menu](/use/keys/#the-session-menu) also boots into a staged image.
 
 Your home folder and `/etc` are carried over; the image's own files under `/usr` are replaced as a whole. The files you got from `/etc/skel` when your account was made are yours and are never rewritten by an update. The colours of the themes are not among them: they are links into the image and change with it. After a large jump between images the status box tells you when the mise lock file is behind and names the command, see [Troubleshooting](/use/troubleshooting/#after-an-update-the-mise-lock-or-the-home-layout-is-behind).

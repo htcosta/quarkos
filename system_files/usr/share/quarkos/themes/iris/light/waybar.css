@@ -130,10 +130,13 @@ window#waybar {
 #battery.charging {
     color: @accent;
 }
+/* the tooltips are the notifications: the window colour, a one pixel line, square, the text colour,
+   12 px of room */
 tooltip {
-    background: @raised;
+    background: @window;
     border: 1px solid @line_strong;
 }
 tooltip label {
     color: @text;
+    padding: 6px;
 }
