@@ -21,9 +21,8 @@ code, pre { font-family: var(--q-font-mono); }
 #theme:hover { color: var(--q-accent); }
 
 .hero { position: relative; isolation: isolate; border-bottom: 1px solid var(--q-line); overflow: hidden; }
-.hero::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url('/wallpaper-dark.svg') right center / cover no-repeat; opacity: 0.9; }
-:root[data-theme='light'] .hero::before { background-image: url('/wallpaper-light.svg'); }
-.hero::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, var(--q-canvas) 30%, transparent 85%); }
+#veil { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; display: block; }
+.hero::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, var(--q-canvas) 25%, transparent 75%); }
 .hero-inner { max-width: var(--wrap); margin: 0 auto; padding: clamp(4rem, 12vw, 9rem) 1rem clamp(3.5rem, 9vw, 7rem); }
 h1 { margin: 0; max-width: 16ch; font-size: clamp(2.4rem, 6.4vw, 4.6rem); line-height: 1.04; font-weight: 700; letter-spacing: -0.04em; text-wrap: balance; }
 .lead { max-width: 38rem; margin: 1.5rem 0 0; font-size: clamp(1.05rem, 2vw, 1.25rem); color: var(--q-text-muted); }

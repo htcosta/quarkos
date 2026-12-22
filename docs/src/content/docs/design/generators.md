@@ -22,7 +22,7 @@ The design system is code in `design/`. A theme is a small file of colours, `des
 | `gen-brave.py` | builds the dark and the light Brave theme extension and the policies that install them |
 | `gen-brave-search.py` | writes `brave-search.filters` of a theme: the custom filter that gives search.brave.com the colours of the theme (the default theme also writes the starting profile in `/etc/skel`) |
 | `gen-all.py` | runs the four generators above for every theme of `design/themes` (or for the names it is given) |
-| `gen-cli-shots.py` | takes the terminal pictures of the landing page (the status box and the `quarkos-control` dashboard) from the programs' own output, in both themes (`gen-cli-shots.py motd` makes only the status box); it is run by hand and needs a headless Chrome and the terminal font, see the top of the file |
+| `gen-cli-shots.py` | takes the terminal pictures of the landing page (the status box, the audit and the `quarkos-control` dashboard) from the programs' own output, in both themes (`gen-cli-shots.py motd` makes only the status box); the audit picture needs the saved output of `quarkos check audit --all --static` in `AUDIT_ANSI`; it is run by hand and needs a headless Chrome and the terminal font, see the top of the file |
 | the Plymouth theme | not generated: `quarkos.script` is written by hand in `system_files/usr/share/plymouth/themes/quarkos`, and `build_files/render-plymouth.py` draws its pictures at image build time, in the neutral colours of the boot screens |
 
 ## Regenerate

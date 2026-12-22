@@ -9,14 +9,14 @@ sway arranges the windows, so every program gets the same layouts: tiles side by
 
 A new window opens next to the focused one and takes half of its space. **Super+b** and **Super+v** choose how the next window splits the focused one, side by side or one above the other. Move focus with **Super+h j k l** or the arrows, move a window with **Super+Shift** and the same keys, and resize in the resize mode (**Super+r**).
 
-<img class="shot on-dark" src="/shots/desktop-dark.png" width="1280" height="800" alt="Three tiled Alacritty windows in the dark theme: Helix on the left, a file listing and btop on the right, and a bar with the workspaces 1: code, 2: ops and 3: notes" loading="lazy" />
+<img class="shot on-dark" src="/shots/desktop-dark.png" width="1280" height="800" alt="Three tiled Alacritty windows in the dark theme: Helix on the left, in focus, a file listing and btop on the right, a little faded, and a bar with the workspaces 1: code, 2: ops and 3: notes" loading="lazy" />
 <img class="shot on-light" src="/shots/desktop-light.png" width="1280" height="800" alt="The same three tiled windows in the light theme" loading="lazy" />
 
 ## Stacking
 
 **Super+s** puts the windows of the container into a stack: one window is shown, and the title of every other one is a line above it. Move up and down the stack with **Super+j** and **Super+k** (or the arrows). The title is the one the program in the window sets; `alacritty --title NAME` sets one by hand.
 
-<img class="shot on-dark" src="/shots/layout-stacked-dark.png" width="1280" height="800" alt="Three windows in a stack in the dark theme: the titles hx alacritty.toml, btop and ~/src/quarkos in three lines, and the Helix window below them" loading="lazy" />
+<img class="shot on-dark" src="/shots/layout-stacked-dark.png" width="1280" height="800" alt="Three windows in a stack in the dark theme: the titles hx alacritty.toml, btop and ~/src/quarkos in three lines, the selected one filled with the accent colour, and the Helix window below them" loading="lazy" />
 <img class="shot on-light" src="/shots/layout-stacked-light.png" width="1280" height="800" alt="The same stack in the light theme" loading="lazy" />
 
 ## Tabs
@@ -27,7 +27,7 @@ A new window opens next to the focused one and takes half of its space. **Super+
 
 **The focus is the fade.** No window has a coloured border. The window in focus is drawn at full strength and every other window at 60 % opacity, so you see where you are in tiles, stacks and tabs alike. sway has no opacity by focus state of its own: `/usr/libexec/quarkos/sway-focus-fade`, started by the sway config, sets it again at every change of focus. Its title fades with a window, but the tabs and rows that are not shown stay at full strength so the titles of a group stay readable. To change the level, put one number from 0.2 to 1 in `~/.config/quarkos/fade.conf` (`1` switches it off); it is read at the next change of focus.
 
-<img class="shot on-dark" src="/shots/layout-tabbed-dark.png" width="1280" height="800" alt="Three windows as tabs in the dark theme: the tab btop is selected and btop fills the window" loading="lazy" />
+<img class="shot on-dark" src="/shots/layout-tabbed-dark.png" width="1280" height="800" alt="Three windows as tabs in the dark theme: the tab btop is selected, filled with the accent colour, and btop fills the window" loading="lazy" />
 <img class="shot on-light" src="/shots/layout-tabbed-light.png" width="1280" height="800" alt="The same tabs in the light theme" loading="lazy" />
 
 **Super+e** goes back to tiles. The layouts nest: a stack can sit next to a tile, and **Super+a** selects the container that holds the focused window, so a move or a resize then acts on the whole stack. The keys are listed in [Key bindings](/use/keys/#windows).
@@ -40,7 +40,7 @@ A new window opens next to the focused one and takes half of its space. **Super+
 
 **Super+Shift+r** names the workspace you are on. A small window opens in the middle of the screen with the current name filled in: type the name and press Enter. An empty name goes back to the bare number, and Ctrl+C keeps what was there.
 
-<img class="shot on-dark" src="/shots/workspace-rename-dark.png" width="1280" height="800" alt="The rename window over the desktop in the dark theme: Name for workspace 1, and the field 1: code" loading="lazy" />
+<img class="shot on-dark" src="/shots/workspace-rename-dark.png" width="1280" height="800" alt="The rename window over the desktop in the dark theme: the workspace number, a line of help and the field 1: code" loading="lazy" />
 <img class="shot on-light" src="/shots/workspace-rename-light.png" width="1280" height="800" alt="The rename window in the light theme" loading="lazy" />
 
 The workspace is then called `3: mail`, and the bar shows all of that. **The number stays in front, so the keys do not change**: **Super+3** still goes to it, because the key asks for the workspace *number* 3. For a script, `quarkos workspace mail` does the same without a question, and `quarkos workspace ""` takes the name away.

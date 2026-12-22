@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""The terminal pictures on the landing page of the documentation: the status box (quarkos status)
-and the dashboard of quarkos-control, each in the dark and the light theme.
+"""The terminal pictures on the landing page of the documentation: the status box (quarkos status),
+the audit (quarkos check audit) and the dashboard of quarkos-control, each in the dark and the light
+theme.
 
 Both are the programs' own output, not drawings. The status box is the real program run against a
 made-up state file; the dashboard is the real screen drawn by TestRenderDemoDashboard in
@@ -8,13 +9,18 @@ control/internal/ui/demo_test.go with made-up numbers. The colour codes become H
 colours of the iris theme (design/palette.py), in the font of the terminal (JetBrainsMono Nerd Font Mono), and a headless
 Chrome takes the screenshot (2x).
 
-    CHROME=/path/to/chrome-headless-shell FONT_DIR=/dir/with/the/two/ttf python3 design/gen-cli-shots.py [motd] [control]
+    CHROME=/path/to/chrome-headless-shell FONT_DIR=/dir/with/the/two/ttf [AUDIT_ANSI=FILE] \\
+        python3 design/gen-cli-shots.py [motd] [audit] [control]
 
-The names say which pictures to make (all of them without). The accent of the status box is colour 16 of the
+The names say which pictures to make (all of them without). The audit is the real output of
+`quarkos check audit --all --static` in the image (colour forced, 96 columns, a few of its sections), saved
+to the file AUDIT_ANSI, for example with
+`podman run --rm -e QUARKOS_UI_COLOR=1 -e COLUMNS=96 IMAGE quarkos check audit --all --static`; the
+dark and the light picture draw the same text with the colours of their theme. The accent of the status box is colour 16 of the
 256 table, as in the terminal, so it is drawn with the accent of the theme.
 
 FONT_DIR holds JetBrainsMonoNerdFontMono-Regular.ttf and -Bold.ttf. The pictures go to
-docs/public/shots/{motd,control}-{dark,light}.png. Without CHROME only the HTML is written, to $OUT
+docs/public/shots/{motd,audit,control}-{dark,light}.png. Without CHROME only the HTML is written, to $OUT
 (default: the temp directory). Needs go on the PATH for the dashboard.
 """
 import html
@@ -31,6 +37,9 @@ import palette as iris  # noqa: E402
 
 MOTD = os.path.join(ROOT, "system_files/usr/libexec/quarkos/cmd/status")
 OUT_DIR = os.path.join(ROOT, "docs/public/shots")
+AUDIT_COLS, AUDIT_LINES = 96, 2  # the width of the audit picture, the lines kept of each section
+AUDIT_SECTIONS = ["Kernel arguments", "Blocked kernel modules", "Firewall", "DNS over TLS", "SELinux",
+                  "Privilege"]
 MOTD_COLS = 64  # the width the status box is drawn for
 FONT_SIZE, CELL_W, LINE_H = 40 / 3, 8, 18  # 13.33px: a cell is 8px wide, as in the terminal
 STATE = """timestamp={ts}
@@ -80,6 +89,26 @@ def run_motd(mode):
                    QUARKOS_TRASH_STAT=os.path.join(d, "none"))
         env.pop("NO_COLOR", None)
         return subprocess.run(["bash", MOTD], capture_output=True, text=True, check=True, env=env).stdout
+
+
+def run_audit():
+    """a prompt, the command and some sections of the saved output of quarkos check audit: the
+    first lines of the sections of AUDIT_SECTIONS, a line of dots for the rest, and the summary"""
+    path = os.environ.get("AUDIT_ANSI")
+    if not path:
+        sys.exit("AUDIT_ANSI is not set (see the top of this file)")
+    plain = lambda t: re.sub(r"\x1b\[[0-9;]*m", "", t)  # noqa: E731
+    blocks = [b.splitlines() for b in open(path).read().split("\n\n") if b.strip()]
+    keep = [blocks[0]]
+    for want in AUDIT_SECTIONS:
+        sect = [b for b in blocks if plain(b[0]).startswith(want)]
+        if not sect:
+            sys.exit(f"no section {want!r} in {path}")
+        keep.append(sect[0][:AUDIT_LINES + 1])
+    keep.append(["\x1b[90m...\x1b[0m"])
+    keep.append(blocks[-1])
+    prompt = "\x1b[35mquarkos\x1b[0m \x1b[34m~\x1b[0m\n: quarkos check audit --all\n\n"
+    return prompt + "\n\n".join("\n".join(b) for b in keep) + "\n"
 
 
 def run_control(mode, cols, rows):
@@ -146,11 +175,13 @@ def pictures(theme):
               ': <span class="cur"> </span>')
     if "motd" in WANT:
         yield "motd", window(theme, run_motd(theme), MOTD_COLS + 8, prompt)
+    if "audit" in WANT:
+        yield "audit", window(theme, run_audit(), AUDIT_COLS + 8)
     if "control" in WANT:
         yield "control", window(theme, run_control(theme, 154, 41), 154)
 
 
-WANT = sys.argv[1:] or ["motd", "control"]
+WANT = sys.argv[1:] or ["motd", "audit", "control"]
 
 
 def main():
