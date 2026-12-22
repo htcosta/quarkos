@@ -55,7 +55,8 @@ def summarize(report, root, names):
 
 
 def main(argv):
-    with open(argv[1], encoding="utf-8") as fh:
+    # the path is the report that the recipes stage just wrote, given by the stage script itself
+    with open(argv[1], encoding="utf-8") as fh:  # nosemgrep: python-path-traversal
         report = json.load(fh)
     text, actionable = summarize(report, argv[2], argv[3:])
     print(text, end="")
