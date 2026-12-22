@@ -47,20 +47,6 @@ image_version() {
   echo "dev-$(git rev-parse --short=8 HEAD)"
 }
 
-# image_changes: what is new in this build, one commit subject per line ("- subject (hash)"): the
-# commits since the previous release tag, at most 30. It goes into the image as the label
-# org.quarkos.changes, which quarkos-os-status reads from the registry for quarkos-control (Updates,
-# "what is new"). Without tags (a shallow clone) it is the last 30 commits. At most 6000 characters.
-image_changes() {
-  local prev
-  prev=$(git describe --tags --abbrev=0 --match '[0-9]*' 'HEAD^' 2> /dev/null || true)
-  if [ -n "$prev" ]; then
-    git log --no-merges --format='- %s (%h)' -n 30 "$prev..HEAD"
-  else
-    git log --no-merges --format='- %s (%h)' -n 30
-  fi | head -c 6000
-}
-
 _run() {
   local mode=$1 name=$2 rc=0
   shift 2

@@ -92,31 +92,33 @@ case "$1 $2" in
     "upgrade ") [ -e "$D/failup" ] && exit 1; echo staged > "$D/state"; echo up >> "$D/ups"; exit 0 ;;
     "status --json")
         case "$(cat "$D/state")" in
-            staged) echo '{"status":{"booted":{"image":{"image":{"image":"reg/q:1"},"version":"45.1","timestamp":"t"},"cachedUpdate":null},"staged":{"image":{"imageDigest":"sha256:abc","version":"45.2"}}}}' ;;
-            available) echo '{"status":{"booted":{"image":{"image":{"image":"reg/q:1"},"version":"45.1","timestamp":"t"},"cachedUpdate":{"x":1}},"staged":null}}' ;;
+            staged) echo '{"status":{"booted":{"image":{"image":{"image":"reg/q:1"},"version":"45.1","timestamp":"t"},"cachedUpdate":null},"staged":{"image":{"imageDigest":"sha256:abc","version":"20261223.1"}}}}' ;;
+            available) echo '{"status":{"booted":{"image":{"image":{"image":"reg/q:1"},"version":"45.1","timestamp":"t"},"cachedUpdate":{"version":"20261224.0"}},"staged":null}}' ;;
             *) echo '{"status":{"booted":{"image":{"image":{"image":"reg/q:1"},"version":"45.1","timestamp":"t"},"cachedUpdate":null},"staged":null}}' ;;
         esac ;;
 esac
 X
 printf '#!/bin/bash\necho "u $(cat "$(dirname "$0")/metered" 2>/dev/null || echo 2)"\n' > "${O}/busctl"
-# a fake skopeo: records the reference and answers with an image config that has the changes label
-cat > "${O}/skopeo" << 'X'
+# a fake curl: records the address and writes release notes (or fails, or writes an empty file)
+cat > "${O}/curl" << 'X'
 #!/bin/bash
 D=$(dirname "$0")
-echo "$*" >> "$D/skopeo.log"
-[ -e "$D/nolabel" ] && { echo '{"config":{"Labels":{"a":"b"}}}'; exit 0; }
-echo '{"config":{"Labels":{"org.quarkos.changes":"- Fix one (abc1234)\n- Fix two (def5678)"}}}'
+out="" url=""
+while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2 ;; http*) url="$1"; shift ;; *) shift ;; esac; done
+echo "$url" >> "$D/curl.log"
+[ -e "$D/nonotes" ] && exit 22
+printf 'quarkos `x`: image.\n\nDigest: `sha256:abc`\n\nChanges:\n- Fix one (abc1234)\n- Fix two (def5678)\n' > "$out"
 X
-chmod +x "${O}/bootc" "${O}/busctl" "${O}/skopeo"
+chmod +x "${O}/bootc" "${O}/busctl" "${O}/curl"
 osrun() { # osrun STATE -> the summary on one line
     echo "$1" > "${O}/state"
-    QUARKOS_OS_STATUS="${O}/out" QUARKOS_OS_NOTES="${O}/notes" SKOPEO="${O}/skopeo" BOOTC="${O}/bootc" BUSCTL="${O}/busctl" QUARKOS_UPDATES_CONF="${O}/conf" bash "${SF}/usr/libexec/quarkos/quarkos-os-status"
+    QUARKOS_OS_STATUS="${O}/out" QUARKOS_OS_NOTES="${O}/notes" CURL="${O}/curl" QUARKOS_NOTES_BASE="https://example.test/dl" BOOTC="${O}/bootc" BUSCTL="${O}/busctl" QUARKOS_UPDATES_CONF="${O}/conf" bash "${SF}/usr/libexec/quarkos/quarkos-os-status"
     tr '\n' ' ' < "${O}/out"
 }
 rm -f "${O}/ups" "${O}/conf" "${O}/failup" "${O}/checkrc" "${O}/metered"
 r="$(osrun available)"
 check "os-status: a newer image is staged by itself" has "${r}" "update=staged"
-check "os-status: the staged digest and version are recorded" has "${r}" "staged=sha256:abc staged_version=45.2"
+check "os-status: the staged digest and version are recorded" has "${r}" "staged=sha256:abc staged_version=20261223.1"
 check "os-status: bootc upgrade ran once, without --apply" [ "$(wc -l < "${O}/ups")" = 1 ]
 rm -f "${O}/ups"
 r="$(osrun none)"
@@ -148,15 +150,22 @@ check "os-status: a failed check is unknown, never none" has "${r}" "update=unkn
 rm -f "${O}/checkrc"
 r="$(osrun staged)"
 check "os-status: an image that is already staged is reported" has "${r}" "update=staged"
-check "os-status: what is new is written down, one change per line" [ "$(cat "${O}/notes")" = $'- Fix one (abc1234)\n- Fix two (def5678)' ]
-check "os-status: the notes are read by the digest of the staged image" grep -q 'inspect --config docker://reg/q@sha256:abc' "${O}/skopeo.log"
+check "os-status: what is new is the part of the release notes under Changes" bash -c '[ "$(cat "$1/notes")" = "- Fix one (abc1234)"$'"'\n'"'"- Fix two (def5678)" ]' _ "${O}"
+check "os-status: the notes come from the release of the staged version" grep -qx 'https://example.test/dl/20261223.1/release-notes.md' "${O}/curl.log"
 check "os-status: the notes are world readable" [ "$(stat -c %a "${O}/notes")" = 644 ]
+r="$(osrun available)"
+check "os-status: an update that is only available has notes too, by its own version" grep -qx 'https://example.test/dl/20261224.0/release-notes.md' "${O}/curl.log"
 r="$(osrun none)"
 check "os-status: no newer image means no notes" [ ! -e "${O}/notes" ]
-touch "${O}/nolabel"
+touch "${O}/nonotes"
 r="$(osrun staged)"
-check "os-status: an image without the label has no notes" [ ! -e "${O}/notes" ]
-rm -f "${O}/nolabel"
+check "os-status: a release without notes (or no network) has no notes" [ ! -e "${O}/notes" ]
+rm -f "${O}/nonotes"
+sed -i 's/"version":"20261223.1"/"version":"dev-abc12345"/' "${O}/bootc"
+rm -f "${O}/curl.log"
+r="$(osrun staged)"
+check "os-status: a build that is not a release is not looked up" [ ! -e "${O}/curl.log" ]
+sed -i 's/"version":"dev-abc12345"/"version":"20261223.1"/' "${O}/bootc"
 
 # quarkos-update-notify: one notification per staged image
 N="${T}/nt"

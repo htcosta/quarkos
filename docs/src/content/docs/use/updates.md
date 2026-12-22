@@ -60,7 +60,7 @@ run0 bootc status             # booted, staged and rollback images
 run0 bootc rollback           # make the previous image the next boot
 ```
 
-**What is new in an update.** When an image is staged or available, the Updates section of quarkos-control offers **n**: the changes of that image, one line each (the commit subjects since the previous release, at most 30). The build puts them in the image as the label `org.quarkos.changes`; `quarkos-os-status` reads the label of the waiting image from the registry by its digest (no layers are downloaded) and writes it to `/var/lib/quarkos/os-notes`, which is removed when there is nothing newer. An image that has no label, or a machine that follows an image on its own disk, shows no **n**.
+**What is new in an update.** When an image is staged or available, the Updates section of quarkos-control offers **n**: the release notes of that version, scrolled a screen at a time. `quarkos-os-status` downloads `release-notes.md`, the file attached to the GitHub release of that version (`https://github.com/OWNER/REPO/releases/download/VERSION/release-notes.md`, with OWNER/REPO taken from the image `ghcr.io/OWNER/REPO`), and keeps the part under "Changes:" in `/var/lib/quarkos/os-notes`; the file is removed when there is nothing newer. That is one request to github.com per check, with no more than the version in it. Only a version of the form `YYYYMMDD.N` is looked up, so an image that is not a release, an image from another registry and a release without the file show no **n**.
 
 The same actions are in the Updates section of [quarkos-control](/use/control/). The Restart entry of the [session menu](/use/keys/#the-session-menu) also boots into a staged image.
 

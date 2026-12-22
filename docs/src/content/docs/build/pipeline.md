@@ -41,7 +41,7 @@ The quick stages run at once, and `build` waits for all of them and for `tools`,
 | `test-scripts` | `tests/test_scripts.sh`, `tests/test_recipes.py`, `tests/test_tools.py`, `tests/test_fetch_tools.py`, `tests/test_vendor_repos.py`, `tests/test_grype_evidence.py` | a failure |
 | `docs` | every internal link and anchor of the documentation resolves (`tests/test_docs_links.py`; the site build does not check links), the page of accepted scan findings names the findings of `ci/policy/grype.yaml` (`tests/test_known_findings.py`), then `design/gen-theme.py` and the site build | a broken link; a difference between the page and `grype.yaml`; a failure |
 | `tools` | fetches and verifies the newest release of each command-line tool ([Command-line tools](/build/tools/)) and writes `tools-out/` | a failed check |
-| `build` | buildah builds the image with `--no-cache`, the version as a build argument and the label `org.quarkos.changes` (the commit subjects since the previous release, from `image_changes` in `ci/lib.sh`; quarkos-control shows them as "what is new" before you restart). The build runs `quarkos check audit --static` and `bootc container lint`. The base image's digest and the commit go into the image labels. On a push the candidate is pushed as `sha-<commit>` | the build or its audit |
+| `build` | buildah builds the image with `--no-cache` and the version as a build argument. The build runs `quarkos check audit --static` and `bootc container lint`. The base image's digest and the commit go into the image labels. On a push the candidate is pushed as `sha-<commit>` | the build or its audit |
 | `scan` | syft makes the SBOM of the pushed candidate, grype reads it with `ci/policy/grype.yaml`, grant reports the licences | a Critical vulnerability with a fix; a High one with a fix in a Fedora package; the guards of the kernel exceptions (the kernel is not older than 6.7.12, and `smc`, `rose` and `jfs` stay blocked); an accepted Go finding in a program from its developer whose vulnerable function govulncheck finds in that binary (see below). A vulnerability with no fix does not fail it |
 | `audit` | `quarkos check audit --static --plain` run on the pushed image, not on the one that was built | any FAIL |
 | `posture` | cnspec on the repository's own settings (branch protection, secret scanning, workflow permissions) | nothing: it is a report |
@@ -91,7 +91,7 @@ The image is built with that version, tested, scanned and audited. Then the `rel
 1. signs the candidate with cosign and verifies the signature the way a machine does;
 2. attaches the SBOM as a signed CycloneDX attestation;
 3. refuses a commit that is not on `main` and a version that already exists in the registry, and only then sets the tags `<version>` and `stable` on the image and verifies `stable` again;
-4. writes the release notes, and the workflow creates the GitHub release page.
+4. writes the release notes, and the workflow creates the GitHub release page and attaches the notes to it as the file `release-notes.md`, which quarkos-control downloads to show "what is new" before an update is applied.
 
 The tag `stable` therefore never points at an image that was not tested and signed: the release stage checks the signature again before it sets any tag, so a step that failed earlier cannot leave a tag on an unsigned image.
 
