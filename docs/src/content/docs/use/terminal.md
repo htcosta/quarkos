@@ -22,6 +22,7 @@ The settings are in `/etc/alacritty/alacritty.toml`.
 | Scrollback | 100,000 lines |
 | Cursor | a block that does not blink, hollow while the window has no focus |
 | Shell | `/usr/bin/zsh -l` |
+| Bell | zsh does not ring it for the errors of its own line editor (`unsetopt BEEP`), so a bell means that a program asked for you: in sway it turns the tab of a window that is not in focus red ([Windows](/use/windows/)) |
 | `TERM` | `xterm-256color`: the package has no terminfo of its own, and the name Alacritty would use is missing on most hosts you connect to |
 
 The keys are Alacritty's own defaults ([Key bindings](/use/keys/#alacritty)).

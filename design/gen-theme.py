@@ -221,10 +221,22 @@ def wm(t):
 for t in ("dark", "light"):
     write(f"{t}/wordmark.svg", wm(t))
 
-def monogram(bg, fg, rx=0):
-    m = W["mono"]
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {m["S"]} {m["S"]}"><rect width="{m["S"]}" height="{m["S"]}" rx="{rx}" fill="{bg}"/>'
-            f'<path transform="translate({m["tx"]:.2f} {m["ty"]:.2f}) scale({m["s"]:.4f})" fill="{fg}" d="{W["q_path"]}"/></svg>\n')
+def monogram(t, rx=0):
+    """the icon: three particles (a quark), in the accent, the second accent and the text colour, on
+    the ground of the theme; a square tile, as the square of the wordmark"""
+    dots = "".join(f'<circle cx="{x}" cy="{y}" r="17" fill="{v(t, k)}"/>'
+                   for x, y, k in ((64, 38, "accent-solid"), (38, 83, "accent-2"), (90, 83, "text")))
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="quarkos">'
+            f'<rect width="128" height="128" rx="{rx}" fill="{v(t, "canvas")}"/>{dots}</svg>\n')
+
+
+def icon_alt_f(t):
+    """the other icon that was kept (docs/.../decisions.md, Open items): a Q whose tail is the
+    accent square"""
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="quarkos">'
+            f'<rect width="128" height="128" fill="{v(t, "canvas")}"/>'
+            f'<circle cx="60" cy="60" r="34" fill="none" stroke="{v(t, "text")}" stroke-width="14"/>'
+            f'<rect x="74" y="74" width="30" height="30" fill="{v(t, "accent-solid")}"/></svg>\n')
 
 def hexrgb(c): return [int(c[i:i + 2], 16) for i in (1, 3, 5)]
 
@@ -233,7 +245,7 @@ if IS_DEFAULT:
     # menu draw them), in the default theme
     write_sys("usr/share/quarkos/quarkos-wordmark-sand.svg", wm("dark"))
     write_sys("usr/share/quarkos/quarkos-wordmark-ink.svg", wm("light"))
-    write_sys("usr/share/quarkos/quarkos-monogram.svg", monogram(v("dark", "accent-solid"), v("dark", "on-accent")))
+    write_sys("usr/share/quarkos/quarkos-monogram.svg", monogram("dark"))
     # a tiny plain logo svg for the GNOME login screen / old name kept by build.sh
     write_sys("usr/share/quarkos/quarkos-logo.svg", wm("dark"))
 
@@ -262,12 +274,9 @@ if IS_DEFAULT:
     write_docs("src/styles/tokens.json", json.dumps({t: {k: v(t, k) for k in TOKEN_KEYS} for t in ("dark", "light")}, indent=1) + "\n")
     write_docs("public/wordmark-sand.svg", wm("dark"))
     write_docs("public/wordmark-ink.svg", wm("light"))
-    write_docs("public/favicon.svg", monogram(v("dark", "accent-solid"), v("dark", "on-accent")))
-    write_docs("public/monogram.svg", monogram(v("dark", "accent-solid"), v("dark", "on-accent")))
-    # the picture behind the landing page: the default wallpaper of the theme, in both themes
-    import wallpapers  # noqa: E402
-    for t in ("dark", "light"):
-        write_docs(f"public/wallpaper-{t}.svg", wallpapers.wallpaper("haze", t))
+    write_docs("public/favicon.svg", monogram("dark"))
+    write_docs("public/monogram.svg", monogram("dark"))
+    write_docs("public/icon-option-f.svg", icon_alt_f("dark"))
 
     # text console (the fallback under Plymouth). The kernel's text console wears the dark theme,
     # for when Plymouth is not drawing (emergency shell, a failure). `vt.default_{red,grn,blu}` set

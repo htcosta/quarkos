@@ -1163,6 +1163,7 @@ check "build: q is a link to quarkos, next to qctl" grep -q '^ln -s quarkos /usr
 # the sway title bars: tabs and stacks outlined, the title from the shell
 SC="${SF}/usr/share/quarkos/themes/iris/dark/sway-colors.conf"
 check "sway: the title bars are taller, outlined and aligned left" bash -c 'g="$1/usr/share/quarkos/sway/config"; grep -q "^titlebar_padding 12 6" "$g" && grep -q "^titlebar_border_thickness 1" "$g" && grep -q "^title_align left" "$g"' _ "${SF}"
+check "zsh: the line editor does not ring the bell for its own errors" grep -q "^unsetopt BEEP" "${SF}/etc/quarkos/zshrc"
 check "zsh: the title is the folder at the prompt and the command while it runs" bash -c 'z="$1/etc/quarkos/zshrc"; grep -q "precmd_functions+=(_quarkos_title_idle)" "$z" && grep -q "preexec_functions+=(_quarkos_title_run)" "$z"' _ "${SF}"
 
 # sway-focus-fade: the window in focus at full strength, the others at the level, hidden tabs too

@@ -1,5 +1,8 @@
 ---
 // The marketing page. Standalone (not Starlight), but it reads the same generated tokens as the documentation.
+// For now it is a showcase only: it links nowhere into the documentation, which still needs work. The
+// links (Documentation in the bar, the buttons, the "more" links and the closing section) come back
+// when the documentation is ready, as in the git history of this file.
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
 import '../styles/quarkos-tokens.css';
@@ -7,21 +10,12 @@ import '../styles/landing.css';
 
 // Line icons on a 24 grid, drawn with currentColor so the iris accent colours them.
 const features = [
-  { title: 'One image, one repository', icon: '<path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/>' },
-  { title: 'Small on purpose', icon: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>' },
-  { title: 'Hardened by default', icon: '<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8 7.5 9.5 4.3-1.5 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m9 12 2.2 2.2L15.5 10"/>' },
-  { title: 'Verifiable', icon: '<path d="M4 6h10M4 12h10M4 18h10"/><path d="m17 5.5 1.3 1.3L21 4M17 11.5l1.3 1.3L21 10M17 17.5l1.3 1.3L21 16"/>' },
-  { title: 'Tools with provenance', icon: '<circle cx="8" cy="12" r="3"/><path d="M11 12h10M17 12v3M20 12v2"/>' },
-  { title: 'One identity', icon: '<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2s-.6-1.7-.6-2.6c0-.9.7-1.4 1.6-1.4h2.4a3.2 3.2 0 0 0 3.2-3.2C20.6 7 16.8 3 12 3Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.2" r="1"/><circle cx="14.5" cy="7.2" r="1"/>' },
-];
-const auditLines = [
-  { t: 'cmd', v: '$ quarkos check audit --static' },
-  { t: 'h', v: 'Kernel arguments (A)' }, { t: 'ok', v: '17 arguments defined' },
-  { t: 'h', v: 'Blocked kernel modules (C)' }, { t: 'ok', v: '738 modules listed' },
-  { t: 'h', v: 'Masked and disabled units (G)' }, { t: 'ok', v: 'systemd-homed.service masked' }, { t: 'ok', v: 'systemd-coredump.socket masked' },
-  { t: 'h', v: 'Firewall (H1, nftables only)' }, { t: 'ok', v: 'input chain policy is drop' }, { t: 'ok', v: 'nftables.service enabled' },
-  { t: 'gap', v: '...' },
-  { t: 'sum', v: '271 OK, 0 FAIL, 0 SKIP' },
+  { title: 'One image, one repository', text: "The whole system is built from one repository into one image. A machine is replaced by the next image, never changed package by package.", icon: '<path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/>' },
+  { title: 'Small on purpose', text: "What is not named in the package list is not in the image: no package manager, no launcher and no second tool for the same job.", icon: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>' },
+  { title: 'Hardened by default', text: "SELinux is enforcing, incoming traffic is dropped, DNS goes over TLS and unknown USB devices are blocked, with the settings chosen to cost little speed.", icon: '<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8 7.5 9.5 4.3-1.5 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m9 12 2.2 2.2L15.5 10"/>' },
+  { title: 'Verifiable', text: "Every setting the image promises has a check, and <code>quarkos check audit</code> runs them all at the end of every build.", icon: '<path d="M4 6h10M4 12h10M4 18h10"/><path d="m17 5.5 1.3 1.3L21 4M17 11.5l1.3 1.3L21 10M17 17.5l1.3 1.3L21 16"/>' },
+  { title: 'Tools with provenance', text: "A program from outside Fedora is checked against its developer's signature or checksum before it goes into the image.", icon: '<circle cx="8" cy="12" r="3"/><path d="M11 12h10M17 12v3M20 12v2"/>' },
+  { title: 'One identity', text: "One palette, in a dark and a light theme, colours the desktop, the terminal, the lock screen and this page.", icon: '<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2s-.6-1.7-.6-2.6c0-.9.7-1.4 1.6-1.4h2.4a3.2 3.2 0 0 0 3.2-3.2C20.6 7 16.8 3 12 3Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.2" r="1"/><circle cx="14.5" cy="7.2" r="1"/>' },
 ];
 ---
 <!doctype html>
@@ -30,7 +24,7 @@ const auditLines = [
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>quarkos</title>
-    <meta name="description" content="A lean, hardened and opinionated rebuild of Fedora that uses the sway window manager, built for one person's needs." />
+    <meta name="description" content="A lean, hardened and opinionated rebuild of Fedora that uses the sway window manager. It stays small and balances performance with security." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script is:inline>
       try {
@@ -48,31 +42,26 @@ const auditLines = [
         <img class="on-light" src="/wordmark-ink.svg" alt="quarkos" height="22" />
       </a>
       <nav aria-label="Main">
-        <a href="/start/what-is-quarkos/">Documentation</a>
         <button id="theme" type="button" aria-label="Switch between dark and light theme" title="Switch between dark and light theme"><svg class="on-dark" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg><svg class="on-light" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
       </nav>
     </header>
 
     <main id="main">
       <section class="hero">
+        <canvas id="veil" aria-hidden="true"></canvas>
         <div class="hero-inner">
           <h1>A custom Fedora rebuild that focuses on being lean.</h1>
-          <p class="lead">quarkos is a lean, hardened and opinionated rebuild of Fedora that uses the sway window manager. It is built for my needs, so every choice is made, written down in one repository and built into one image.</p>
-          <p class="cta">
-            <a class="btn primary" href="/start/what-is-quarkos/">Read the docs</a>
-            <a class="btn" href="/security/overview/">See the hardening</a>
-          </p>
+          <p class="lead">quarkos is a lean, hardened and opinionated rebuild of Fedora that uses the sway window manager. It stays small on purpose and balances performance with security, so every choice is made, written down in one repository and built into one image.</p>
         </div>
       </section>
 
       <section class="section" aria-labelledby="f">
         <h2 id="f">What it is</h2>
         <ol class="feat">
-          {features.map((f, i) => (
+          {features.map((f) => (
             <li>
-              <span class="num">{String(i + 1).padStart(2, '0')}</span>
-              <h3>{f.title}</h3>
               <svg class="fi" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={f.icon} />
+              <div class="ft"><h3>{f.title}</h3><p set:html={f.text} /></div>
             </li>
           ))}
         </ol>
@@ -80,29 +69,25 @@ const auditLines = [
 
       <section class="section" aria-labelledby="c">
         <h2 id="c">One control center</h2>
-        <p class="sub"><code>quarkos-control</code> is a terminal program for everything a computer needs to look at and change. The dashboard shows CPU, memory, disk, network, firewall, updates, security, SELinux, logs and backups on one screen. Open a tile to change Wi-Fi, Bluetooth, sound, displays, power or the firewall, and press <kbd>:</kbd> to jump to any section.</p>
+        <div class="paper">
+          <p><code>quarkos-control</code> is the control center of quarkos, and it runs in the terminal. Its dashboard puts CPU, memory, disk, power, network, VPN, firewall, updates, security, SELinux, logs and backups on a single screen, so one glance tells you whether anything needs attention.</p>
+          <p>Open a tile to change its settings. Join a Wi-Fi network, pair a Bluetooth device, set the sound, the displays and the power, or add a firewall rule. Press <kbd>:</kbd> to jump to any section by name and <kbd>?</kbd> for the keys. It is part of the image and wears the same colours as the rest of the desktop.</p>
+        </div>
         <figure class="shot">
           <img class="on-dark" src="/shots/control-dark.png" width="1280" height="782" alt="The quarkos-control dashboard in the dark theme: tiles for CPU, memory, disk, power, Wi-Fi, traffic, firewall, updates, security, SELinux, logs, backup and devices" loading="lazy" />
           <img class="on-light" src="/shots/control-light.png" width="1280" height="782" alt="The quarkos-control dashboard in the light theme" loading="lazy" />
         </figure>
-        <p><a class="more" href="/use/control/">What each section does</a></p>
       </section>
 
-      <section class="section split" aria-labelledby="v">
-        <div>
-          <h2 id="v">Every setting is audited</h2>
+      <section class="section" aria-labelledby="v">
+        <h2 id="v">Every setting is audited</h2>
+        <div class="paper">
           <p>Each setting the image promises has a check in <code>quarkos check audit</code>. The audit runs at the end of every image build, so a missing setting fails the build instead of shipping.</p>
           <p>On a running system it checks what is actually in effect: kernel arguments, sysctls, units, the firewall, DNS, SELinux and the provenance of your tools.</p>
-          <p><a class="more" href="/security/overview/">How the layers fit together</a></p>
         </div>
-        <figure class="term" aria-label="Output of quarkos check audit">
-          <pre><code>{auditLines.map((l) => (
-            l.t === 'cmd' ? <span class="l cmd">{l.v}{'\n'}</span>
-            : l.t === 'h' ? <span class="l h">{'\n'}{l.v}{'\n'}</span>
-            : l.t === 'ok' ? <span class="l"><span class="okmark">  OK</span>    {l.v}{'\n'}</span>
-            : l.t === 'gap' ? <span class="l mute">{'\n'}{l.v}{'\n'}</span>
-            : <span class="l sum">{'\n'}{l.v}{'\n'}</span>
-          ))}</code></pre>
+        <figure class="shot">
+          <img class="on-dark" src="/shots/audit-dark.png" width="880" height="638" alt="The output of quarkos check audit --all in the dark theme: sections for kernel arguments, kernel settings, blocked kernel modules, the firewall, DNS over TLS, accounts, SELinux and privilege, each check marked ok, and the summary 312 passed, 0 skipped, 0 failed" loading="lazy" />
+          <img class="on-light" src="/shots/audit-light.png" width="880" height="638" alt="The output of quarkos check audit --all in the light theme" loading="lazy" />
         </figure>
       </section>
 
@@ -113,35 +98,125 @@ const auditLines = [
         </figure>
         <div>
           <h2 id="m">A status box in every shell</h2>
-          <p>Every new terminal starts with a short box: free disk, whether a newer image is available, how many tools are outdated, and the number of vulnerability and secret findings. It reads a file that a timer keeps up to date, so it appears instantly.</p>
-          <p>Green means nothing to do. Yellow or red adds the command that fixes it.</p>
-          <p><a class="more" href="/use/updates/#the-status-box">What the rows mean</a></p>
+          <p>Open a terminal and <code>quarkos status</code> has already told you how the machine is doing: the free disk, whether a newer image is waiting, which tools are outdated and what the last scans found in the way of vulnerabilities and secrets. A timer keeps the numbers fresh in the background, so the box appears at once.</p>
         </div>
       </section>
 
       <section class="section" aria-labelledby="d">
         <h2 id="d">A small desktop</h2>
-        <p class="sub">The desktop is sway with a bar, notifications and Alacritty terminals, with no launcher and no panels to configure. Every colour comes from the one palette that also colours this page, in a dark and a light theme.</p>
+        <div class="paper">
+          <p>The desktop is sway, with a bar on top, notifications and Alacritty terminals, and nothing else to set up. There is no launcher and there are no panels. You open programs from the keyboard, and sway lays the windows out as tiles, stacks or tabs. Workspaces carry names such as code or ops, and the window in focus is drawn at full strength while the others fade a little.</p>
+          <p>Every colour comes from one palette, the same one that colours this page, in a dark and a light theme. <code>quarkos theme</code> switches between them, and the bar, the terminal, the editor, the lock screen and the browser follow together.</p>
+        </div>
         <figure class="shot">
           <img class="on-dark" src="/shots/desktop-dark.png" width="1280" height="800" alt="The quarkos desktop in the dark theme: Helix beside a file listing and btop in tiled Alacritty windows, and a bar with three named workspaces and the clock" loading="lazy" />
           <img class="on-light" src="/shots/desktop-light.png" width="1280" height="800" alt="The quarkos desktop in the light theme" loading="lazy" />
         </figure>
-        <p><a class="more" href="/use/windows/">Tiles, stacks, tabs and named workspaces</a></p>
-        <p><a class="more" href="/design/palette/">The palette and the contrast rule</a></p>
-      </section>
-
-      <section class="section end">
-        <h2>Start with the overview.</h2>
-        <p class="cta"><a class="btn primary" href="/start/what-is-quarkos/">What is quarkos</a><a class="btn" href="/start/install/">Install</a></p>
       </section>
     </main>
 
+    <section class="credits" aria-labelledby="cr">
+      <h2 id="cr">The main tools</h2>
+      <p class="sub">quarkos is a selection and a configuration. These are the programs that do most of the work, and each one was chosen for one job.</p>
+      <dl>
+        <div><dt>Fedora bootc</dt><dd>The base. The whole system is one container image that is replaced as a unit at each update, with no package manager on the running machine.</dd></div>
+        <div><dt>Sway</dt><dd>A tiling Wayland compositor. It does the tiles, stacks, tabs and named workspaces, with waybar for the bar and mako for notifications.</dd></div>
+        <div><dt>Alacritty</dt><dd>One terminal per window and nothing else. Tabs and panes are sway's job, so they work for every program.</dd></div>
+        <div><dt>Zsh, starship and atuin</dt><dd>The shell, its prompt and its searchable history, with fzf, ripgrep, fd and eza for finding and listing.</dd></div>
+        <div><dt>Helix</dt><dd>A modal editor that works without a configuration, with lazygit beside it.</dd></div>
+        <div><dt>Brave</dt><dd>The browser, confined by SELinux to your inbox folder and its own profile.</dd></div>
+        <div><dt>SELinux and USBGuard</dt><dd>SELinux is enforcing, with policy of our own for the browser, the viewer and the inbox. USBGuard blocks every USB device that no rule allows.</dd></div>
+        <div><dt>Grype and betterleaks</dt><dd>They scan every build for known vulnerabilities and leaked secrets, and the build fails on the serious ones. The same scanners then run on your machine and report to the status box.</dd></div>
+        <div><dt>Mise</dt><dd>Your languages and project tools, kept out of the image. They install into your home, pinned in a lock file and checked against a provenance policy.</dd></div>
+        <div class="wide"><dt>Bunk</dt><dd><p>Bunk is the interface for Podman and QEMU with KVM. It manages your containers and your virtual machines, including microVMs, from one place, with a virtual TPM and no libvirt.</p><p>It is also where AI agents work. Each agent gets a sandbox of its own on a microVM, isolated from the rest of the machine.</p></dd></div>
+      </dl>
+    </section>
+
     <footer class="foot">
-      <img class="on-dark" src="/wordmark-sand.svg" alt="quarkos" height="16" />
-      <img class="on-light" src="/wordmark-ink.svg" alt="quarkos" height="16" />
-      <span>Documentation built with Astro and Starlight.</span>
+      <img src="/monogram.svg" alt="quarkos" width="24" height="24" />
+      <span>quarkos is open source under the MIT licence. The software it is built on keeps its own licence.</span>
     </footer>
 
+    <script is:inline>
+      // The veil behind the headline: folded sheets of the two accent colours, drawn by a small WebGL shader at
+      // low resolution. It stands still with reduced motion, pauses off screen and in a hidden tab, and the page
+      // is the plain ground when WebGL is missing.
+      (function () {
+        var cv = document.getElementById('veil');
+        var gl = cv && cv.getContext('webgl', { premultipliedAlpha: true, antialias: false, alpha: true });
+        if (!gl) return;
+        var vs = 'attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }';
+        var fs = [
+          'precision mediump float;',
+          'uniform vec2 res; uniform float t; uniform vec3 c1; uniform vec3 c2; uniform float k;',
+          'float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
+          'float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
+          '  return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }',
+          'float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * n(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }',
+          'void main() {',
+          '  vec2 uv = gl_FragCoord.xy / res; vec2 p = vec2(uv.x * res.x / res.y, uv.y);',
+          '  float w = fbm(p * 1.2 + vec2(t * 0.03, -t * 0.02));',
+          '  float f = fbm(p * 1.6 + vec2(w * 2.2, w * 1.4) + vec2(-t * 0.025, t * 0.03));',
+          '  float ph = p.x * 1.7 + p.y * 0.25 + w * 2.6 + f * 1.8;',
+          '  float body = smoothstep(0.2, 0.7, f) * (0.5 + 0.5 * sin(ph * 2.2 + t * 0.10));',
+          '  float line = pow(1.0 - abs(sin(ph * 2.2 + t * 0.10 + 1.57)), 5.0) * smoothstep(0.2, 0.65, f);',
+          '  float edge = smoothstep(0.25, 0.8, uv.x) * smoothstep(0.0, 0.2, uv.y) * smoothstep(1.02, 0.6, uv.y);',
+          '  vec3 col = mix(c1, c2, 0.4 * smoothstep(0.3, 0.8, w));',
+          '  float a = (body * 0.55 + line * 0.45) * edge * k;',
+          '  gl_FragColor = vec4(col * a, a);',
+          '}'
+        ].join('\n');
+        function sh(type, src) { var o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return o; }
+        var pr = gl.createProgram();
+        gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs));
+        gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs));
+        gl.linkProgram(pr);
+        if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return;
+        gl.useProgram(pr);
+        var buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        var loc = gl.getAttribLocation(pr, 'p');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        var U = function (n) { return gl.getUniformLocation(pr, n); };
+        var uRes = U('res'), uT = U('t'), uC1 = U('c1'), uC2 = U('c2'), uK = U('k');
+        function rgb(v) {
+          var m = /#([0-9a-f]{6})/i.exec(v) || [0, '808080'];
+          return [0, 2, 4].map(function (i) { return parseInt(m[1].substr(i, 2), 16) / 255; });
+        }
+        function colours() {
+          var cs = getComputedStyle(document.documentElement);
+          var light = document.documentElement.dataset.theme === 'light';
+          gl.uniform3fv(uC1, rgb(cs.getPropertyValue(light ? '--q-accent' : '--q-accent-solid')));
+          gl.uniform3fv(uC2, rgb(cs.getPropertyValue(light ? '--q-accent-solid' : '--q-accent-2-solid')));
+          gl.uniform1f(uK, light ? 1.0 : 0.6);
+        }
+        function size() {
+          var s = 0.5, r = cv.getBoundingClientRect();
+          cv.width = Math.max(2, Math.round(r.width * s)); cv.height = Math.max(2, Math.round(r.height * s));
+          gl.viewport(0, 0, cv.width, cv.height);
+          gl.uniform2f(uRes, cv.width, cv.height);
+        }
+        var still = matchMedia('(prefers-reduced-motion: reduce)').matches, t0 = performance.now(), seen = true, raf = 0, last = 0;
+        function draw(now) {
+          raf = 0;
+          gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.uniform1f(uT, still ? 40 : 40 + (now - t0) / 1000);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+        function loop(now) {
+          if (now - last > 33) { last = now; draw(now); }
+          raf = seen && !document.hidden ? requestAnimationFrame(loop) : 0;
+        }
+        function go() { if (still) { draw(performance.now()); } else if (!raf) { raf = requestAnimationFrame(loop); } }
+        colours(); size(); go();
+        addEventListener('resize', function () { size(); go(); });
+        new MutationObserver(function () { colours(); go(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+        new IntersectionObserver(function (e) { seen = e[0].isIntersecting; go(); }).observe(cv);
+        document.addEventListener('visibilitychange', go);
+      })();
+    </script>
     <script is:inline>
       document.getElementById('theme').addEventListener('click', function () {
         var next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';

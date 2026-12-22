@@ -87,6 +87,12 @@ _quarkos_theme_hook() {
 _quarkos_apply_theme
 precmd_functions+=(_quarkos_theme_hook)
 
+# The line editor does not ring the bell for its own errors (a backspace at the start of the line, a
+# completion with no match, the end of the history). A bell in a window that is not in focus turns
+# its tab in sway red, and that has to mean a program asked for you (a build that ended).
+# Programs that ring the bell on purpose still do.
+unsetopt BEEP
+
 # The window title (the tab or the row of the stack in sway): the folder while the prompt waits, the
 # command while it runs. Not on the Linux console, which has no title.
 if [[ $TERM != linux && $TERM != dumb ]]; then

@@ -25,11 +25,11 @@ systemctl status quarkos-docs.service      # journalctl -u quarkos-docs.service
 | Path | What |
 |---|---|
 | `src/content/docs/` | **the documentation** (Markdown and MDX), in two parts: `guide/` (the User guide: what quarkos is, install, using it, security, hardware) and `admin/` (the Admin guide: procedures, verification, building and testing, hardening records, the design system, project history) |
-| `src/pages/index.astro` | the marketing page (standalone, not Starlight) |
+| `src/pages/index.astro` | the marketing page (standalone, not Starlight): a showcase for now, with no links into the documentation, and a WebGL veil behind the headline (no library; it stands still with reduced motion) |
 | `src/styles/quarkos-tokens.css`, `tokens.json` | **generated** from `design/themes/iris.toml` by `python3 design/gen-theme.py`: never edit |
 | `src/styles/theme.css` | which token plays which Starlight role |
 | `src/styles/landing.css` | the marketing page's styles |
-| `src/assets/`, `public/` | wordmark, monogram, favicon, wallpapers (also generated) |
+| `src/assets/`, `public/` | wordmark, monogram, favicon, the screenshots in `public/shots/` |
 | `astro.config.mjs` | the sidebar, the logo, the code-block themes (built from the tokens) |
 
 ## Writing a page

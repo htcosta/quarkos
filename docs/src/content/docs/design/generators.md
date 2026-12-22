@@ -12,7 +12,7 @@ The design system is code in `design/`. A theme is a small file of colours, `des
 | `themes/iris.toml`, `themes/signal.toml` | the two themes of the image: the grounds, the text colours and the accent of each mode. [Your own theme](/use/your-own-theme/) explains the format |
 | `palette.py` | the palette engine: reads a theme file, derives every other colour (the selection, the lines, the second accent, the terminal and status colours, the button colours), fits each text colour to its contrast floor and prints the contrast report (`python3 design/palette.py NAME`) |
 | `earth.py` | the colour maths of the engine (OKLCH and the contrast fit) |
-| `wordmark.json` | the outlined `quarkos` wordmark and the geometry of the `q` monogram |
+| `wordmark.json` | the outlined `quarkos` wordmark |
 | `make-wordmark.py` | outlines the wordmark from Inter SemiBold into `wordmark.json`. It needs fontTools, uharfbuzz and the font, and the result is committed, so it is run by hand and only when the wordmark changes |
 | `wallpapers.py` | the six wallpapers (haze, contours, layers, silk, veil and shock), drawn in the colours of any theme, one SVG for each mode, with no random numbers |
 | `starship.base.toml` | the part of the starship config shared by every theme (`@IRIS@` is replaced by the accent of the theme and mode) |
@@ -22,7 +22,7 @@ The design system is code in `design/`. A theme is a small file of colours, `des
 | `gen-brave.py` | builds the dark and the light Brave theme extension and the policies that install them |
 | `gen-brave-search.py` | writes `brave-search.filters` of a theme: the custom filter that gives search.brave.com the colours of the theme (the default theme also writes the starting profile in `/etc/skel`) |
 | `gen-all.py` | runs the four generators above for every theme of `design/themes` (or for the names it is given) |
-| `gen-cli-shots.py` | takes the terminal pictures of the landing page (the status box and the `quarkos-control` dashboard) from the programs' own output, in both themes (`gen-cli-shots.py motd` makes only the status box); it is run by hand and needs a headless Chrome and the terminal font, see the top of the file |
+| `gen-cli-shots.py` | takes the terminal pictures of the landing page (the status box, the audit and the `quarkos-control` dashboard) from the programs' own output, in both themes (`gen-cli-shots.py motd` makes only the status box); the audit picture needs the saved output of `quarkos check audit --all --static` in `AUDIT_ANSI`; it is run by hand and needs a headless Chrome and the terminal font, see the top of the file |
 | the Plymouth theme | not generated: `quarkos.script` is written by hand in `system_files/usr/share/plymouth/themes/quarkos`, and `build_files/render-plymouth.py` draws its pictures at image build time, in the neutral colours of the boot screens |
 
 ## Regenerate

@@ -63,7 +63,7 @@ func TestRenderDemoDashboard(t *testing.T) {
 		fwPolicy: "drop", fwBase: 9, fwYours: 2,
 		os:     backend.OSStatus{Update: "none", Version: "45.20261218.0", Checked: now.Add(-2 * time.Hour)},
 		haveOS: true,
-		audit:  backend.AuditResult{OK: 271}, haveA: true,
+		audit:  backend.AuditResult{OK: 312}, haveA: true,
 		scan: backend.ScanState{GrypeAvailable: "true"}, haveS: true,
 		journal: true, errs: 0, warns: 3, denials: 0, jobs: 2, lastBack: now.Add(-6 * time.Hour),
 	}, true
