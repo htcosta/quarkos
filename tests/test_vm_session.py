@@ -127,12 +127,12 @@ class RealConfig(unittest.TestCase):
 
 
 STEPS = ("{a} Keyboard\n{b} Disk\n{c} Account\n{d} Encryption\n{e} Computer name\n{f} Time zone\n{g} Network\n"
-         "{h} DNS\n{i} Time\n{j} Summary")
+         "{h} DNS\n{i} Time\n{k} Software\n{j} Summary")
 
 
 def screen(body, done=0):
     """a page as the console shows it: the list of steps on the left, which names every step, and the page"""
-    marks = {k: "[x]" if i < done else "[ ]" for i, k in enumerate("abcdefghij")}
+    marks = {k: "[x]" if i < done else "[ ]" for i, k in enumerate("abcdefghijk")}
     return "quarkos installer   welcome\n" + STEPS.format(**marks).replace("\n", "  |  ") + "\n" + body
 
 
@@ -157,6 +157,16 @@ class Pages(unittest.TestCase):
                    "Your account, Network, How the disk unlocks, DNS and time")
         self.assertEqual(self.name(screen(welcome)), "welcome")
         self.assertEqual(walk.match(self.rules, screen(welcome))[1], ["enter"])
+
+    def test_the_software_page_is_skipped_with_enter_and_is_not_a_word_of_the_steps(self):
+        page = ("All of this is optional and is not part of the system image. It is downloaded from the vendors\n"
+                "Tick nothing to skip. Anything left out can be installed later with: quarkos recipes install NAME\n"
+                "Software   [ ] NetBird   [ ] Tailscale   [ ] Twingate")
+        name, keys = walk.match(self.rules, screen("step 10 of 11\n" + page, 9))
+        self.assertEqual((name, keys), ("software", ["enter"]))
+        # the word of the step in the list on the other pages does not make them the software page
+        self.assertEqual(self.name(screen("step 6 of 11\nTime zone\ntype to filter", 5)), "time zone")
+        self.assertEqual(self.name(screen("step 9 of 11\nTime servers\nCloudflare", 8)), "time servers")
 
     def test_the_list_of_steps_alone_is_no_page(self):
         self.assertIsNone(self.name(screen("")))

@@ -21,6 +21,8 @@ def pages(user, password, passphrase, disk):
         (r"Welcome to quarkos", "welcome", ["enter"]),
         (r"quarkos is installed", "done", []),
         (r"Summary", "summary", [("type", disk), "enter"]),
+        # the optional software (recipes): nothing ticked skips it, as the page says
+        (r"Tick nothing to skip", "software", ["enter"]),
         (r"Time servers", "time servers", ["enter"]),
         (r"DNS protection", "dns protection", ["enter"]),
         (r"DNS servers", "dns servers", ["enter"]),
@@ -53,7 +55,7 @@ def screen_text(guest):
 
 # the list of steps on the left of every page names every step, so its words are on every page:
 # it is taken out before a page is told
-STEPS = re.compile(r"\[[^\]]?\]\s+(?:Keyboard|Disk|Account|Encryption|Computer name|Time zone|Network|DNS|Time|Summary)\b")
+STEPS = re.compile(r"\[[^\]]?\]\s+(?:Keyboard|Disk|Account|Encryption|Computer name|Time zone|Network|DNS|Time|Software|Summary)\b")
 
 
 def match(rules, text):
