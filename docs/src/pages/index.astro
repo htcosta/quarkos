@@ -189,9 +189,9 @@ const features = [
         function colours() {
           var cs = getComputedStyle(document.documentElement);
           var light = document.documentElement.dataset.theme === 'light';
-          gl.uniform3fv(uC1, rgb(cs.getPropertyValue('--q-accent-solid')));
-          gl.uniform3fv(uC2, rgb(cs.getPropertyValue('--q-accent-2-solid')));
-          gl.uniform1f(uK, light ? 0.55 : 0.6);
+          gl.uniform3fv(uC1, rgb(cs.getPropertyValue(light ? '--q-accent' : '--q-accent-solid')));
+          gl.uniform3fv(uC2, rgb(cs.getPropertyValue(light ? '--q-accent-solid' : '--q-accent-2-solid')));
+          gl.uniform1f(uK, light ? 1.0 : 0.6);
         }
         function size() {
           var s = 0.5, r = cv.getBoundingClientRect();
