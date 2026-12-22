@@ -31,7 +31,8 @@ jobs:
       contents: read
     container: cgr.dev/chainguard/wolfi-base@sha256:349d1adbd25aa286f696c7b98fecf82e61949dffb6bc10f408958125ef678464
     steps:
-      - run: apk add --no-cache bash git ca-certificates-bundle libstdc++ libatomic
+      # tar is GNU tar: the pages upload uses options that the BusyBox tar of the image lacks
+      - run: apk add --no-cache bash git ca-certificates-bundle libstdc++ libatomic tar
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
