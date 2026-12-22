@@ -91,4 +91,6 @@ kbd { font: 500 0.85em var(--q-font-mono); padding: 0.05em 0.4em; border: 1px so
 .foot span { max-width: 40rem; }
 @media (min-width: 40rem) { .foot span { text-align: right; } }
 .credits dl .wide { grid-column: 1 / -1; padding-top: 1.4rem; border-top: 1px solid var(--q-line); }
-.credits dl .wide dd { max-width: 52rem; font-size: 1.05rem; }
+.credits dl .wide dd { columns: 2 22rem; column-gap: 3.5rem; font-size: 1.05rem; }
+.credits dl .wide dd p { margin: 0 0 1em; break-inside: avoid; text-wrap: pretty; }
+.credits dl .wide dd p:last-child { margin-bottom: 0; }
