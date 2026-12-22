@@ -80,6 +80,7 @@ h3 { margin: 0 0 0.5rem; font-size: 1.1rem; letter-spacing: -0.015em; }
 .shot { margin: 0; }
 img.shot, .shot img { width: 100%; height: auto; vertical-align: top; border: 1px solid var(--q-line-strong); border-radius: var(--q-radius); }
 .split.rev .shot { order: 2; }
+main code { font-size: 0.88em; padding: 0.12em 0.45em; border: 1px solid var(--q-accent-border); border-radius: 4px; background: var(--q-accent-surface); color: var(--q-accent); white-space: nowrap; }
 kbd { font: 500 0.85em var(--q-font-mono); padding: 0.05em 0.4em; border: 1px solid var(--q-line); border-radius: 3px; background: var(--q-raised); }
 @media (min-width: 56rem) { .split.rev { grid-template-columns: 1.1fr 1fr; } .split.rev .shot { order: 0; } }
 

@@ -71,8 +71,8 @@ const features = [
       <section class="section" aria-labelledby="c">
         <h2 id="c">One control center</h2>
         <div class="paper">
-          <p><code>quarkos-control</code> is the one place to look at and change the machine, and it runs in the terminal. Its dashboard puts CPU, memory, disk, power, network, VPN, firewall, updates, security, SELinux, logs and backups on a single screen, so one glance tells you whether anything needs attention.</p>
-          <p>Open a tile to change what it shows: join a Wi-Fi network or pair a Bluetooth device, set the sound, the displays and the power, or add a firewall rule. Press <kbd>:</kbd> to jump straight to any section by name, and <kbd>?</kbd> to see the keys. It is part of the image and wears the same colours as the rest of the desktop.</p>
+          <p><code>quarkos-control</code> is the control center of quarkos, and it runs in the terminal. Its dashboard puts CPU, memory, disk, power, network, VPN, firewall, updates, security, SELinux, logs and backups on a single screen, so one glance tells you whether anything needs attention.</p>
+          <p>Open a tile to change its settings. Join a Wi-Fi network, pair a Bluetooth device, set the sound, the displays and the power, or add a firewall rule. Press <kbd>:</kbd> to jump to any section by name and <kbd>?</kbd> for the keys. It is part of the image and wears the same colours as the rest of the desktop.</p>
         </div>
         <figure class="shot">
           <img class="on-dark" src="/shots/control-dark.png" width="1280" height="782" alt="The quarkos-control dashboard in the dark theme: tiles for CPU, memory, disk, power, Wi-Fi, traffic, firewall, updates, security, SELinux, logs, backup and devices" loading="lazy" />
@@ -99,8 +99,8 @@ const features = [
         </figure>
         <div>
           <h2 id="m">A status box in every shell</h2>
-          <p>Every new terminal starts with a short box: free disk, whether a newer image is available, how many tools are outdated, and the number of vulnerability and secret findings. It reads a file that a timer keeps up to date, so it appears instantly.</p>
-          <p>Green means nothing to do. Yellow or red adds the command that fixes it.</p>
+          <p>Open a terminal and <code>quarkos status</code> has already told you how the machine is doing: the free disk, whether a newer image is waiting, which tools are outdated and what the last scans found in the way of vulnerabilities and secrets. A timer keeps the numbers fresh in the background, so the box appears at once.</p>
+          <p>A green row needs nothing from you. A yellow or red row names the command that fixes it, such as <code>quarkos recipes update</code>.</p>
         </div>
       </section>
 
