@@ -18,7 +18,6 @@
 #   audit      the image's own audit (quarkos check audit) on the candidate
 #   pages      only on main: the documentation site built by the docs job, published to GitHub Pages
 #     (https://quarkos.org). It waits for the docs job alone, not for the image
-#   posture    the settings of this repository (cnspec); a report
 #   release    only for a version tag (YYYYMMDD.N, cut on main by `mise run release`), only when
 #     everything above passed: signs the image with cosign, attaches the SBOM, THEN sets the tags
 #     <version> and "stable" on it and publishes a GitHub release. A push to main builds and tests
@@ -520,26 +519,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 90
 
-  posture:
-    name: posture
-    needs: [changes]
-    if: ${{ !cancelled() && needs.changes.outputs.image != 'false' && (github.event_name != 'pull_request') }}
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    container: cgr.dev/chainguard/wolfi-base@sha256:349d1adbd25aa286f696c7b98fecf82e61949dffb6bc10f408958125ef678464
-    steps:
-      - run: apk add --no-cache bash git ca-certificates-bundle libstdc++ libatomic
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: ./.github/actions/stage
-        with:
-          stage: posture
-
   release:
     name: release
     needs: [lint, secrets, sast, deps, test-go, test-scripts, docs, tools, build, scan, audit, vmtest, vminstall, vmsoak, vmupdate]
@@ -620,3 +599,29 @@ jobs:
           MISE_DATA_DIR: /opt/mise
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: mise exec gh -- bash ci/adapters/github-release-installer.sh
+
+  # The one verdict on the run, and the one check that has to be required: a job that a condition
+  # skips counts as passed, so a required job that was skipped by mistake (the build, because deps
+  # failed) would look green. ci/gate.py knows which jobs had to succeed in this kind of run
+  # (a pull request, a push, a tag, the weekly run) and fails on any that did not.
+  # It does not wait for release and iso: release waits for an approval, and needs these jobs.
+  gate:
+    name: gate
+    if: ${{ !cancelled() }}
+    needs: [changes, lint, secrets, sast, deps, test-go, test-scripts, docs, tools, build, scan, audit, vmtest, vminstall, vmsoak, vmupdate]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: ci/gate.py
+      - name: Every job that had to succeed did
+        shell: bash  # with pipefail, so the exit status is the gate's and not tee's
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          IMAGE: ${{ needs.changes.outputs.image }}
+        run: printf '%s' "$NEEDS" | python3 -I ci/gate.py "$EVENT" "$REF" "$IMAGE" | tee -a "$GITHUB_STEP_SUMMARY"
