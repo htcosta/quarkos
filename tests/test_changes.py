@@ -89,14 +89,17 @@ class Changes(unittest.TestCase):
         self.r.commit({"docs/src/content/docs/a.md": "1"})
         self.assertEqual(self.r.run(""), "image=true")  # no base
         self.assertEqual(self.r.run(ZERO), "image=true")  # a new branch
-        self.assertEqual(self.r.run("f" * 40), "image=true")  # a commit that is not there (a forced push)
-        self.assertEqual(self.r.run(git(self.r.dir, "rev-parse", "HEAD")), "image=true")  # nothing changed: do not guess
+        # a commit that is not there (a forced push)
+        self.assertEqual(self.r.run("f" * 40), "image=true")
+        # nothing changed: do not guess
+        self.assertEqual(self.r.run(git(self.r.dir, "rev-parse", "HEAD")), "image=true")
 
     def test_a_pull_request_is_measured_from_the_first_parent_of_its_merge_commit(self):
         git(self.r.dir, "checkout", "-q", "-b", "pr")
         self.r.commit({"docs/src/content/docs/a.md": "1"})
         git(self.r.dir, "checkout", "-q", "main")
-        self.r.commit({"build_files/build.sh": "a newer main"})  # something else landed on main meanwhile
+        # something else landed on main meanwhile
+        self.r.commit({"build_files/build.sh": "a newer main"})
         git(self.r.dir, "merge", "-q", "--no-ff", "-m", "merge", "pr")
         self.assertEqual(self.r.run("", event="pull_request"), "image=false")
 
@@ -109,8 +112,8 @@ class Changes(unittest.TestCase):
         self.assertEqual(self.r.run("", event="pull_request"), "image=true")
 
     def test_a_pull_request_without_a_merge_commit_says_everything(self):
-        # a checkout of the head only: HEAD has a parent but it is not a merge, and the diff is still right;
-        # with no parent at all (a first commit) it cannot tell
+        # a checkout of the head only: HEAD has a parent but it is not a merge, and the diff is
+        # still right; with no parent at all (a first commit) it cannot tell
         lonely = Repo()
         git(lonely.dir, "checkout", "-q", "--orphan", "x")
         git(lonely.dir, "rm", "-rf", "-q", ".")
