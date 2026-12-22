@@ -118,22 +118,28 @@ const features = [
     </main>
 
     <section class="credits" aria-labelledby="cr">
-      <h2 id="cr">Built on the work of others</h2>
-      <p class="sub">quarkos is a selection and a configuration. Everything that does the work was written by other people, and every program keeps its own licence.</p>
+      <h2 id="cr">The main tools</h2>
+      <p class="sub">quarkos is a selection and a configuration. These are the programs that do most of the work, and each one was chosen for one job.</p>
       <dl>
-        <div><dt>The base</dt><dd>Fedora, the Linux kernel, systemd, Mesa, Podman, QEMU and KVM, and the rest of what Fedora packages</dd></div>
-        <div><dt>The desktop</dt><dd>sway, swaybg, swayidle, waybar, mako, gtklock, greetd, cage, grim, slurp, wl-clipboard, Alacritty, Brave</dd></div>
-        <div><dt>The shell and its tools</dt><dd>zsh, Helix, starship, atuin, fzf, ripgrep, fd, jq, eza, btop, lazygit, mise</dd></div>
-        <div><dt>Security, updates and backup</dt><dd>bootc and ostree, SELinux, USBGuard, nftables, grype, betterleaks, restic, age, fnox, YubiKey tools</dd></div>
-        <div><dt>The programs of quarkos</dt><dd>Go, Bubble Tea, Bubbles and Lip Gloss from Charm</dd></div>
-        <div><dt>This page and the documentation</dt><dd>Astro, Starlight, Pagefind, the fonts Inter, JetBrains Mono, Nerd Fonts and Liberation, and a little WebGL</dd></div>
+        <div><dt>Fedora bootc</dt><dd>The base. The whole system is one container image that is replaced as a unit at each update, with no package manager on the running machine.</dd></div>
+        <div><dt>sway</dt><dd>A tiling Wayland compositor. It does the tiles, stacks, tabs and named workspaces, with waybar for the bar and mako for notifications.</dd></div>
+        <div><dt>Alacritty</dt><dd>One terminal per window and nothing else. Tabs and panes are sway's job, so they work for every program.</dd></div>
+        <div><dt>zsh, starship and atuin</dt><dd>The shell, its prompt and its searchable history, with fzf, ripgrep, fd and eza for finding and listing.</dd></div>
+        <div><dt>Helix</dt><dd>A modal editor that works without a configuration, with lazygit beside it.</dd></div>
+        <div><dt>Brave</dt><dd>The browser, confined by SELinux to your inbox folder and its own profile.</dd></div>
+        <div><dt>SELinux and USBGuard</dt><dd>SELinux is enforcing, with policy of our own for the browser, the viewer and the inbox. USBGuard blocks every USB device that no rule allows.</dd></div>
+        <div><dt>nftables, resolved and chrony</dt><dd>A firewall that drops incoming traffic, DNS over TLS, and time over NTS.</dd></div>
+        <div><dt>grype and betterleaks</dt><dd>Every build is scanned for known vulnerabilities and leaked secrets, and fails on the serious ones.</dd></div>
+        <div><dt>mise</dt><dd>Languages and project tools per user, pinned in a lock file and checked against a provenance policy.</dd></div>
+        <div><dt>Podman and QEMU</dt><dd>Containers and virtual machines, with KVM and a virtual TPM, and no libvirt.</dd></div>
+        <div><dt>Go and Bubble Tea</dt><dd>The language and the terminal toolkit of quarkos-control and the installer.</dd></div>
       </dl>
     </section>
 
     <footer class="foot">
       <img class="on-dark" src="/wordmark-sand.svg" alt="quarkos" height="16" />
       <img class="on-light" src="/wordmark-ink.svg" alt="quarkos" height="16" />
-      <span>quarkos is open source under the MIT licence.</span>
+      <span>quarkos is open source under the MIT licence. It stands on Fedora, sway, Alacritty, Helix, Brave and many other free software projects, and this page on Astro and Starlight. Each keeps its own licence.</span>
     </footer>
 
     <script is:inline>

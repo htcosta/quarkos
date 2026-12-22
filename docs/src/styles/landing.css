@@ -85,5 +85,7 @@ kbd { font: 500 0.85em var(--q-font-mono); padding: 0.05em 0.4em; border: 1px so
 
 .credits { max-width: var(--wrap); margin: 0 auto; padding: clamp(3rem, 7vw, 5.5rem) 1rem 0; }
 .credits dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1.6rem 3rem; margin: 1.6rem 0 0; }
-.credits dt { margin: 0 0 0.35rem; font: 500 0.8rem/1.4 var(--q-font-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--q-accent); }
-.credits dd { margin: 0; color: var(--q-text-muted); font-size: 0.95rem; line-height: 1.7; }
+.credits dt { margin: 0 0 0.35rem; font-size: 1.05rem; font-weight: 650; letter-spacing: -0.01em; color: var(--q-text); }
+.credits dd { margin: 0; color: var(--q-text-muted); font-size: 0.95rem; line-height: 1.6; }
+.foot span { max-width: 40rem; }
+@media (min-width: 40rem) { .foot span { text-align: right; } }
