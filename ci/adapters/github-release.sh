@@ -7,4 +7,12 @@
 set -eu
 cd "$(dirname "$0")/../.."
 tag=$(cat "${CI_OUT:-ci-out}/release-tag")
-gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --title "quarkos $tag" --notes-file "${CI_OUT:-ci-out}/release-notes.md" "${CI_OUT:-ci-out}/release-notes.md"
+# Also attached when the pipeline made them: the report that was read before the approval, and the
+# numbers of the boot test, which the report of the next release compares with
+assets=("${CI_OUT:-ci-out}/release-notes.md")
+[ -f release-report/release-report.md ] && assets+=(release-report/release-report.md)
+if [ -f vmtest-out/metrics.json ]; then
+  cp vmtest-out/metrics.json "${CI_OUT:-ci-out}/vmtest-metrics.json"
+  assets+=("${CI_OUT:-ci-out}/vmtest-metrics.json")
+fi
+gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --title "quarkos $tag" --notes-file "${CI_OUT:-ci-out}/release-notes.md" "${assets[@]}"
