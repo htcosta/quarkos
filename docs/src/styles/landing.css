@@ -90,3 +90,5 @@ kbd { font: 500 0.85em var(--q-font-mono); padding: 0.05em 0.4em; border: 1px so
 .credits dd { margin: 0; color: var(--q-text-muted); font-size: 0.95rem; line-height: 1.6; }
 .foot span { max-width: 40rem; }
 @media (min-width: 40rem) { .foot span { text-align: right; } }
+.credits dl .wide { grid-column: 1 / -1; padding-top: 1.4rem; border-top: 1px solid var(--q-line); }
+.credits dl .wide dd { max-width: 52rem; font-size: 1.05rem; }
