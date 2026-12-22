@@ -167,7 +167,7 @@ class Shell(unittest.TestCase):
 
 
 SECTIONS = {
-    "units-not-clean": "twingate.service loaded activating auto-restart Twingate Remote Access Client",
+    "units-not-clean": "dev-disk-by\\x2ddesignator-esp.device loaded activating tentative /dev/disk/by-designator/esp",
     "kernel": "6.19.2-300.fc45.x86_64\nBOOT_IMAGE=x rhgb quiet",
     "secureboot": " 6 0 0 0 1\nnone [integrity] confidentiality",
     "selinux": "Enforcing\n0",
@@ -181,8 +181,7 @@ SECTIONS = {
     "ports": "udp UNCONN 0 0 127.0.0.53:53\ntcp LISTEN 0 4096 127.0.0.54:53",
     "suid": "/usr/libexec/quarkos/helper",
     "modules": "loaded-modules: 77",
-    "journal-errors": "errors-this-boot: 2\nwarnings-this-boot: 9\nDec 19 22:03:25 quarkos kernel: virt/tdx: TDX not supported by the host platform\n"
-                      "Dec 19 22:03:32 quarkos systemd[1]: Failed to start twingate.service - Twingate Remote Access Client.",
+    "journal-errors": "errors-this-boot: 1\nwarnings-this-boot: 9\nDec 19 22:03:25 quarkos kernel: virt/tdx: TDX not supported by the host platform",
     "audit": "...\n412 OK, 0 FAIL, 3 SKIP",
 }
 BOOT = {"shell_ready_s": 21.0, "greeter_visible_s": 17.5, "system_state": "running", "system_running_s": 30.0, "shutdown_s": 4.0, "idle_s": 60}
@@ -209,7 +208,7 @@ class Metrics(unittest.TestCase):
         self.assertEqual(report.verdict(self.m), [])
         self.assertEqual(report.anomalies(self.m), [])
         # the unit is shown as known and meant
-        self.assertIn("twingate.service", report.render_report(self.m, [], [], []))
+        self.assertIn("designator-esp.device", report.render_report(self.m, [], [], []))
 
     def test_failures_are_the_certain_ones(self):
         bad = report.build_metrics("x", dict(SECTIONS, greeter="ActiveState=failed", audit="3 OK, 2 FAIL, 0 SKIP"), dict(BOOT, system_state="starting"))
@@ -317,13 +316,13 @@ class Metrics(unittest.TestCase):
             self.assertIn(part, text)
 
     def test_an_error_or_a_unit_that_is_not_expected_is_reported(self):
-        sec = dict(SECTIONS, **{"units-not-clean": "twingate.service loaded activating auto-restart X\nfoo.service loaded failed failed Foo",
+        sec = dict(SECTIONS, **{"units-not-clean": "dev-disk-by\\x2ddesignator-esp.device loaded activating tentative /dev/disk/by-designator/esp\nfoo.service loaded failed failed Foo",
                                "journal-errors": "errors-this-boot: 3\nwarnings-this-boot: 0\nDec 19 22:03:25 quarkos kernel: virt/tdx: TDX not supported by the host platform\n"
                                                  "Dec 19 22:03:40 quarkos sshd[1]: something new broke"})
         text = " | ".join(report.anomalies(report.build_metrics("x", sec, BOOT)))
         self.assertIn("foo.service is not cleanly running", text)
         self.assertIn("something new broke", text)
-        self.assertNotIn("twingate", text)
+        self.assertNotIn("designator-esp", text)
         self.assertNotIn("TDX", text)
 
     def test_the_report_has_the_headline_numbers_and_the_verdict(self):
