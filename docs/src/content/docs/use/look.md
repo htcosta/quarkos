@@ -1,13 +1,13 @@
 ---
 title: "Look"
-description: "The theme of the machine, the dark and light switch, the wallpapers, the look of the login screen and the boot menu, and the commands that change them."
+description: "The theme of the machine, the dark and light switch, the wallpapers, the look of the login screen, the neutral boot screens, and the commands that change them."
 ---
 
-The look of quarkos is one theme in two variants, dark and light, carried through the boot menu, the login, the desktop, the terminal and the editor (see [Identity](/design/identity/)). The image has two themes, **iris** (graphite and cream with a blue-violet accent, the default) and **signal** (the same neutrals with an orange accent), and you can add your own ([Your own theme](/use/your-own-theme/)). Two commands change the look, each for one thing:
+The look of quarkos is one theme in two variants, dark and light, carried through the login, the desktop, the terminal and the editor (see [Identity](/design/identity/)). The boot screens before the login are neutral and the same for every theme. The image has two themes, **iris** (graphite and cream with a blue-violet accent, the default) and **signal** (the same neutrals with an orange accent), and you can add your own ([Your own theme](/use/your-own-theme/)). Two commands change the look, each for one thing:
 
 | Command | What it chooses |
 |---|---|
-| `quarkos theme` | the theme of the machine (iris, signal or one you added), its variant, dark or light (`quarkos theme --variant dark\|light\|toggle`, or Super+Shift+t), and the look of the login screen and the boot menu |
+| `quarkos theme` | the theme of the machine (iris, signal or one you added), its variant, dark or light (`quarkos theme --variant dark\|light\|toggle`, or Super+Shift+t), and the look of the login screen |
 | `quarkos theme wallpaper` | the wallpaper, one of the six drawn in the colours of the theme |
 
 ## Dark and light
@@ -52,7 +52,7 @@ Brave takes its colours from a theme extension, and a theme has a single set of 
 So after the rest of the desktop has switched, the switch asks for **the administrator password** for this one step:
 
 - From a terminal, the command prints one muted line (this changes the system: it asks for the administrator password) and the question is asked right there. From the **Super+Shift+t** key there is no terminal, so a small floating window carries the prompt. Close it (or press Ctrl+C) to skip: Brave then keeps its other theme and nothing else is affected. The password dialog names the unit `quarkos-run-theme`.
-- `quarkos theme brave` makes Brave match the current scheme and asks again. Nothing asks for a password at login. `quarkos theme set` swaps the policy in the same root run as the setting, the wallpaper links and the boot menu, so it asks once.
+- `quarkos theme brave` makes Brave match the current scheme and asks again. Nothing asks for a password at login. `quarkos theme set` swaps the policy in the same root run as the setting, the wallpaper links, so it asks once.
 - What runs as root is `/usr/libexec/quarkos/brave-theme dark|light`: it copies the policy file of the theme in use and the mode over `10-quarkos-theme.json`. It takes no path and no other value. There is no polkit rule that lets it run without the password, and `quarkos check audit` fails if one appears.
 - Brave reads the changed policy at once: the new theme is installed within seconds, with no restart. A policy file that is not world readable is silently ignored, which is why the helper sets mode 0644.
 
@@ -80,7 +80,6 @@ quarkos theme                                           signal
 this changes the system: it asks for the administrator password
 ✓ theme         signal, dark
 ✓ wallpaper     haze, in the colours of signal
-✓ boot menu     updated
 ✓ Brave         theme extension switched
 ✓ terminals     open windows recoloured
 ! login screen  stays light
@@ -89,28 +88,30 @@ next
   quarkos theme login dark    make the login screen dark too
 ```
 
-It writes `/etc/quarkos/theme.conf` as root, links the wallpaper of the new theme, swaps Brave's policy and puts the new boot menu on `/boot`, and applies the theme to the account you are in at once. Other accounts get it at their next login. `/etc` is kept when the image updates, so your choice stays. `list` and `current` print plain lines for scripts (`list` marks the one in use with `*`) and never ask for a password.
+It writes `/etc/quarkos/theme.conf` as root, links the wallpaper of the new theme, swaps Brave's policy, and applies the theme to the account you are in at once. Other accounts get it at their next login. `/etc` is kept when the image updates, so your choice stays. `list` and `current` print plain lines for scripts (`list` marks the one in use with `*`) and never ask for a password.
 
 `/etc/quarkos/theme.conf` is three lines, and the commands above are the way to change them:
 
 | Key | What it is | Changed by |
 |---|---|---|
 | `theme=iris` | the theme of the machine: a folder of `/usr/share/quarkos/themes` or `/etc/quarkos/themes` | `quarkos theme set NAME` |
-| `login=dark` | the look of the login screen and the boot menu, `dark` or `light` | `quarkos theme login dark\|light` |
+| `login=dark` | the look of the login screen, `dark` or `light` | `quarkos theme login dark\|light` |
 | `wallpaper=haze` | the wallpaper; a theme's own default when the line is left out or names a wallpaper the theme does not have | `quarkos theme wallpaper set NAME` |
 
-### The look of the login screen and the boot menu
+### The look of the login screen
 
-The login screen and the boot menu (GRUB) are shown before anyone is logged in, so they cannot follow your desktop's dark and light switch. They have a look of their own, **dark by default**:
+The login screen is shown before anyone is logged in, so it cannot follow your desktop's dark and light switch. It has a look of its own, **dark by default**:
 
 ```bash
-quarkos theme login light     # a light login screen and boot menu (asks for the administrator password)
+quarkos theme login light     # a light login screen (asks for the administrator password)
 quarkos theme login dark      # and back
 ```
 
-The setting is the `login=` line of `/etc/quarkos/theme.conf`. The login screen reads it every time it starts. The boot menu is copied to `/boot` from the theme and this setting at every boot by `quarkos-grub-theme`, and `login` and `set` do that step at once. The lock screen is different: it follows the live dark or light theme of your session.
+The setting is the `login=` line of `/etc/quarkos/theme.conf`. The login screen reads it every time it starts. The lock screen is different: it follows the live dark or light theme of your session.
 
-Plymouth, the boot splash and the disk unlock screen, is the one part that does not follow. It lives in the initramfs, so it keeps the theme and the look the image was built with (iris, dark) until the image is built again. A theme of your own has everything else.
+### The boot screens have no theme
+
+The boot menu (GRUB), the disk unlock screen and the boot splash (Plymouth) are neutral: the dark ground, the wordmark in the text colour, and greys, with no accent. They are the same for iris, signal and a theme you add, and they stay dark when you choose the light look of the login screen. The unlock screen and the splash live in the initramfs, which a running machine cannot change, so they could not follow a theme, and a menu that did would disagree with them. The theme, with its accent, starts at the login screen.
 
 ## Wallpaper
 

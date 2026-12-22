@@ -2,16 +2,16 @@
 # pictures are drawn by build_files/render-plymouth.py;
 # what is on the screen, where, and in which colours is decided here.
 #
-#   boot splash   the wordmark and a line of the accent colour sweeping across a hairline track (36
+#   boot splash   the wordmark and a grey line sweeping across a hairline track (36
 #     frames, each with the wordmark in it)
 #   unlock        the wordmark where it was, a line above a field that says what is asked: "TPM PIN"
 #     or "Disk passphrase" (the rest of what systemd asks is not shown), the field (a line, like the
 #     one of the login screen), one square per typed character and a caret, and a line for a
 #     refused attempt
 #
-# Colours: the @NAME@ words below are replaced by build_files/render-plymouth.py with the colours of
-# the theme of the image (design/palette.py), so the screen is always the same dark or light ground
-# as the boot menu. Every stage puts the wordmark 38.2% from the top.
+# Colours: the @NAME@ words below are replaced by build_files/render-plymouth.py with the neutral
+# colours of the boot screens (/usr/share/quarkos/boot), so the screen is the same ground as the
+# boot menu and for every theme. Every stage puts the wordmark 38.2% from the top.
 
 Window.SetBackgroundTopColor(@CANVAS@);
 Window.SetBackgroundBottomColor(@CANVAS@);

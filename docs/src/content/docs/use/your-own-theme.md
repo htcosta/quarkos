@@ -1,9 +1,9 @@
 ---
 title: "Your own theme"
-description: "Write a theme as one small file of colours, check it, add it and use it: quarkos draws the whole desktop, the login screen, the boot menu, Brave and the wallpapers from it."
+description: "Write a theme as one small file of colours, check it, add it and use it: quarkos draws the whole desktop, the login screen, Brave and the wallpapers from it."
 ---
 
-A theme is one small file. You give it the grounds, the text colours and one accent for the dark and the light variant, and quarkos draws everything else from it: the desktop, the terminal and its programs, the lock and login screens, the boot menu, Brave and the wallpapers. `quarkos theme check` tells you whether the colours are readable before anything is built, and `quarkos theme add` refuses a file that is not. The two themes of the image, **iris** and **signal**, are files like yours ([Palette](/design/palette/) shows them).
+A theme is one small file. You give it the grounds, the text colours and one accent for the dark and the light variant, and quarkos draws everything else from it: the desktop, the terminal and its programs, the lock and login screens, Brave and the wallpapers. `quarkos theme check` tells you whether the colours are readable before anything is built, and `quarkos theme add` refuses a file that is not. The two themes of the image, **iris** and **signal**, are files like yours ([Palette](/design/palette/) shows them).
 
 ```bash
 cp "$(quarkos theme path iris)/theme.toml" mine.toml   # start from a theme of the image
@@ -81,7 +81,7 @@ The same ten keys, plus one optional, in `[dark]` and in `[light]`. Give the dar
 | `text` | the text colour |
 | `text-muted` | secondary text: comments, hints, the inactive workspaces |
 | `line-strong` | borders, and the border of a window that is not focused |
-| `accent-solid` | the accent as a fill: the active workspace, the border of the focused window, the selected entry of the boot menu, the square of the wordmark |
+| `accent-solid` | the accent as a fill: the active workspace, the border of the focused window, the square of the wordmark on the login screen |
 | `accent-text` | the accent as text on the canvas: the prompt and the accent text of the programs |
 | `accent-surface` | the quiet ground behind an active item, a much weaker accent |
 | `accent-border` | the border of that surface |
@@ -140,8 +140,8 @@ Run `quarkos theme check` again after each change. `python3 /usr/share/quarkos/d
 | Command | What it does |
 |---|---|
 | `quarkos theme check FILE` | the check above; no password |
-| `quarkos theme add FILE` | checks the file again (a file that fails never costs a password), asks for the administrator password (itself, once, after one muted line), and builds the theme into `/etc/quarkos/themes/NAME`: every colour file, the GTK theme, the boot menu, the dark and the light Brave theme, the six wallpapers and the wordmark pictures. Adding a theme again replaces it |
-| `quarkos theme set NAME` | uses the theme (asks for the administrator password): the theme of the machine, the wallpaper links, the boot menu and Brave's policy change, and your session at once; other accounts get it at their next login |
+| `quarkos theme add FILE` | checks the file again (a file that fails never costs a password), asks for the administrator password (itself, once, after one muted line), and builds the theme into `/etc/quarkos/themes/NAME`: every colour file, the GTK theme, the dark and the light Brave theme, the six wallpapers and the wordmark pictures. Adding a theme again replaces it |
+| `quarkos theme set NAME` | uses the theme (asks for the administrator password): the theme of the machine, the wallpaper links and Brave's policy change, and your session at once; other accounts get it at their next login |
 | `quarkos theme list` | the themes of the image and the ones you added, the one in use marked with `*` |
 | `quarkos theme remove NAME` | removes a theme you added (asks for the administrator password). A theme of the image cannot be removed, and neither can the theme that is in use |
 | `quarkos theme path [NAME]` | the folder of a theme (the one in use when no name is given) |
@@ -161,13 +161,13 @@ Everything that has colours, and it gets it from your file with the same code th
 
 - the desktop: sway, the bar, the notifications and the GTK file chooser, and the lock screen;
 - the terminal and its programs: Alacritty, the prompt, fzf, eza, Helix, btop, Atuin, sofka, `quarkos-control` and the status box;
-- the login screen and the boot menu, in the look chosen with `quarkos theme login dark|light` ([Look](/use/look/#the-look-of-the-login-screen-and-the-boot-menu)), with the wordmark in your text colour and your accent;
+- the login screen, in the look chosen with `quarkos theme login dark|light` ([Look](/use/look/#the-look-of-the-login-screen)), with the wordmark in your text colour and your accent;
 - Brave: a dark and a light theme extension, signed with a key that is made for the theme and kept in its folder, and swapped together with the dark and light switch ([Browser](/security/browser/));
 - the wallpapers: all six, drawn from your colours (below).
 
 What it does not get:
 
-- **Plymouth**, the boot splash and the disk unlock screen. They live in the initramfs and keep the theme and the look the image was built with (iris, dark) until the image is built again;
+- **the boot screens**, the boot menu, the disk unlock screen and the boot splash. They are neutral and the same for every theme, because the unlock screen and the splash live in the initramfs and cannot follow one ([Look](/use/look/#the-boot-screens-have-no-theme));
 - the logo files of the image, the colours of the text console before the graphical screens (the kernel arguments) and the documentation site, which are the image's and are made from the theme of the image only.
 
 ## The wallpapers are drawn from the theme

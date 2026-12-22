@@ -89,7 +89,7 @@ The root is built from `installer/live/Containerfile`: the kernel, NetworkManage
 
 1. builds `quarkos-install` with Go and puts it in the root;
 2. exports the root and packs it into a zstd squashfs, which the dracut `dmsquash-live` module mounts with an overlay in memory;
-3. copies shim, GRUB and the kernel of the live root, and writes a GRUB menu with two entries, the normal one and one with `nomodeset`. The menu wears the GRUB theme of the installed system (iris, dark): its files are copied next to `grub.cfg` in the EFI image, and the wordmark is drawn from its SVG with `rsvg-convert` (in the tools image). `grub.cfg` points at the theme with `($root)`, the partition GRUB started from, because under Secure Boot neither `$prefix` nor `$cmdpath` names it;
+3. copies shim, GRUB and the kernel of the live root, and writes a GRUB menu with two entries, the normal one and one with `nomodeset`. The menu is the neutral boot menu of the installed system: its files are copied next to `grub.cfg` in the EFI image, and the wordmark is drawn from its SVG with `rsvg-convert` (in the tools image). `grub.cfg` points at the theme with `($root)`, the partition GRUB started from, because under Secure Boot neither `$prefix` nor `$cmdpath` names it;
 4. unpacks the image archive (or takes an OCI folder, which is what the pipeline gives it) into `quarkos-oci/` on the medium;
 5. makes an EFI image and writes the ISO with `xorriso`. The ISO is also a GPT disk, so `dd` to a stick works.
 

@@ -423,12 +423,14 @@ install -m0644 /ctx/design/palette.py /ctx/design/earth.py /ctx/design/wallpaper
 install -m0644 /ctx/design/themes/*.toml /usr/share/quarkos/design/themes/
 install -m0644 /ctx/scripts/wrapcomments.py /usr/share/quarkos/scripts/
 # Every theme of the image: its wallpapers as NAME-dark.png and NAME-light.png (drawn from the
-# colours of the theme, design/wallpapers.py), and the wordmark pictures of the login screen and the
-# boot menu.
+# colours of the theme, design/wallpapers.py), and the wordmark picture of the login screen.
 # quarkos theme wallpaper picks one wallpaper; quarkos theme picks the theme.
 for theme in /usr/share/quarkos/themes/*/; do
     /usr/libexec/quarkos/theme-render "${theme%/}"
 done
+# The boot menu has no theme (the same neutral screens for every theme): its wordmark is drawn once.
+# GRUB draws a picture at its own size, so it is 168 px wide: the left = 50%-84 in its theme.txt.
+rsvg-convert -w 168 /usr/share/quarkos/boot/wordmark.svg -o /usr/share/quarkos/boot/grub/wordmark.png
 # The wallpaper in use: two links in /etc (kept over updates; quarkos theme wallpaper and
 # quarkos theme change them). sway, gtklock and the greeter read only these. The theme and the
 # wallpaper the machine starts with are in /etc/quarkos/theme.conf.
@@ -445,15 +447,10 @@ rsvg-convert -h 96 /usr/share/quarkos/quarkos-wordmark-sand.svg -o /usr/share/qu
 install -Dm0644 /usr/share/quarkos/quarkos-monogram.svg /usr/share/icons/hicolor/scalable/apps/quarkos-logo-icon.svg
 gtk-update-icon-cache -f /usr/share/icons/hicolor > /dev/null 2>&1 || true
 
-# The boot splash and the disk unlock screen are drawn in the theme of the image and the look of the
-# login screen (/etc/quarkos/theme.conf: iris and dark by default). Plymouth lives in the initramfs,
-# so a machine keeps this look until its image is built again.
-THEME=/usr/share/plymouth/themes/quarkos
-(
-    export QUARKOS_ETC=/etc/quarkos QUARKOS_SHARE=/usr/share/quarkos
-    . /usr/share/quarkos/theme-lib.sh
-    python3 /ctx/render-plymouth.py "${THEME}" "$(theme_name)" "$(theme_login_mode)"
-)
+# The boot splash and the disk unlock screen are drawn with the neutral colours of the boot screens
+# (/usr/share/quarkos/boot), not in a theme: Plymouth lives in the initramfs and cannot follow a
+# change of theme, so it is the same for every theme and look.
+python3 /ctx/render-plymouth.py /usr/share/plymouth/themes/quarkos
 
 # quarkos is its own distribution: its identity files are written here, and Fedora's release
 # packages go. ID_LIKE=fedora keeps tools that look for a Fedora-like system working. (Secure Boot

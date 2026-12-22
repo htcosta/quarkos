@@ -80,7 +80,7 @@ A change is checked in three steps:
 
 | Files | Command |
 |---|---|
-| every theme file of every theme: the terminal tools, the boot menu, the desktop, the lock and login screens, GTK, Brave, and the console colours and this site (of iris) | `python3 design/gen-all.py` (`gen-all.py signal` for one theme; the Brave step needs the signing keys, see [Generators](/design/generators/)) |
+| every theme file of every theme: the terminal tools, the desktop, the lock and login screens, GTK, Brave, and the neutral boot screens, the console colours and this site (of iris) | `python3 design/gen-all.py` (`gen-all.py signal` for one theme; the Brave step needs the signing keys, see [Generators](/design/generators/)) |
 | one kind of file of one theme | `QUARKOS_THEME=NAME python3 design/gen-theme.py` (or `gen-sway.py`, `gen-gtk.py`, `gen-brave.py`) |
 | the kernel module blacklist | `python3 scripts/gen-modprobe-blacklist.py <secureblue.conf>`, from secureblue's `modprobe.d/secureblue.conf` |
 | the lock file of the pipeline tools | `mise lock` |

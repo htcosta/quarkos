@@ -5,7 +5,7 @@
 # The theme is one setting of the machine, in /etc/quarkos/theme.conf:
 #   theme=iris         the name of the theme: a folder of /usr/share/quarkos/themes (the ones of the
 #                      image) or of /etc/quarkos/themes (the ones added with quarkos theme add)
-#   login=dark         the look of the login screen and the boot menu: dark or light
+#   login=dark         the look of the login screen: dark or light
 #   wallpaper=haze     the wallpaper, one of the names quarkos theme wallpaper lists
 # The variables below are for trying the scripts in a scratch folder (the tests).
 QUARKOS_ETC=${QUARKOS_ETC:-/etc/quarkos}

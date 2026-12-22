@@ -8,7 +8,7 @@
 # quarkos-grub-theme.service runs it at every boot, so an updated image brings its theme along.
 #
 # What it writes, all under BOOT/grub2: themes/quarkos/ (theme.txt, the selection bar, the wordmark:
-# the files of the theme in use, in the look of the login screen, see quarkos theme) and custom.cfg,
+# the neutral boot menu of the image, the same for every theme) and custom.cfg,
 # the file GRUB's own grub.cfg reads last (bootupd rewrites grub.cfg on every update and never
 # touches custom.cfg). custom.cfg is changed only between the two marker lines; anything else in it
 # stays as it is.
@@ -18,13 +18,8 @@ ROOT=${2:-}
 ROOT=${ROOT%/}
 G=$BOOT/grub2
 MARK=quarkos-grub-theme
-# the theme in use and the look of the login screen and the menu (dark or light), from
-# /etc/quarkos/theme.conf; the theme's folder is in the machine's own or in the image's
-export QUARKOS_ETC=$ROOT/etc/quarkos
-export QUARKOS_SHARE=$ROOT/usr/share/quarkos
-. "$QUARKOS_SHARE/theme-lib.sh" 2> /dev/null || exit 0
-tdir=$(theme_dir "$(theme_name)") || tdir=$(theme_dir iris) || exit 0
-SRC=$tdir/$(theme_login_mode)/grub
+# the boot menu has no theme: its files are the image's own, in /usr/share/quarkos/boot
+SRC=$ROOT/usr/share/quarkos/boot/grub
 
 # nothing to do on a system GRUB was not installed on in the usual way, or an image without a theme
 [ -d "$G" ] && [ -f "$SRC/theme.txt" ] || exit 0

@@ -1,22 +1,23 @@
 #!/usr/bin/env bash
 # quarkos theme: chooses and adds the theme of the whole machine (the colours of the desktop, the
-# terminal and its programs, the lock screen, the login screen, the boot menu and Brave, and the
-# wallpapers drawn in them) and switches between its dark and light variant. /usr/bin/quarkos runs
+# terminal and its programs, the lock screen, the login screen and Brave, and the wallpapers drawn
+# in them) and switches between its dark and light variant. /usr/bin/quarkos runs
 # this program for "quarkos theme"; "quarkos theme wallpaper" is the program next to it (wallpaper).
 # The verbs are in help() below (quarkos theme --help). Super+Shift+t runs
 # quarkos theme --variant toggle.
 #
 # list, current, path and --variant (without a word) print what scripts may read, one plain line
 # each; everything else prints in the look of ui.sh. Only the steps that write system state run as
-# root, through ui_run_root: set (the setting, the wallpaper links, the boot menu and Brave in one
-# run, so one password), login, add and remove run their internal step (_set, _login, _add,
+# root, through ui_run_root: set (the setting, the wallpaper links and Brave in one run, so one
+# password), login, add and remove run their internal step (_set, _login, _add,
 # _remove) that way, and a change of variant asks only for Brave's step.
 #
 # A theme is a small file of colours (design/themes/iris.toml is the model: dark and light grounds,
 # text and one accent). The image has two: iris and signal. Everything else (the terminal colours,
 # the selection, the lines, the second accent) is derived from the file and fitted to the contrast
-# the text needs, so a theme that passes `quarkos theme check` is readable. The Plymouth splash is
-# part of the image (it is in the initramfs) and keeps the look the image was built with.
+# the text needs, so a theme that passes `quarkos theme check` is readable. The boot screens (the
+# boot menu, the disk unlock and the splash) have no theme: they are the same neutral screens for
+# every theme, and the theme starts at the login screen.
 #
 # How it works: one link, ~/.config/quarkos/theme, points at the folder of the variant of the theme
 # in use (/usr/share/quarkos/themes/NAME/VARIANT, or /etc/quarkos/themes/NAME/VARIANT for a theme
@@ -75,7 +76,7 @@ help() {
   ui_row current "the name of the theme in use"
   ui_row "set NAME" "use a theme (--variant dark|light too)"
   ui_row "--variant V" "dark, light or toggle; without V: which"
-  ui_row "login dark|light" "the login screen and the boot menu"
+  ui_row "login dark|light" "the look of the login screen"
   ui_row wallpaper "the picture of every screen"
   ui_row "check FILE" "is a theme file readable? no password"
   ui_row "add FILE" "build a theme of your own"
@@ -319,17 +320,6 @@ login_note() {
   defer_next "quarkos theme login $1" "make the login screen $1 too"
 }
 
-# the boot menu step of the root runs: its files come from the theme in use and the login look
-grub_step() {
-  if [ ! -x "$LIBEXEC/quarkos-grub-theme" ]; then
-    ui_note "boot menu" "not on this machine"
-  elif "$LIBEXEC/quarkos-grub-theme" > /dev/null; then
-    ui_ok "boot menu" "updated"
-  else
-    ui_warn "boot menu" "not updated"
-  fi
-}
-
 # --variant dark|light|toggle
 do_variant() {
   local want="$1" cur new w
@@ -401,7 +391,7 @@ case "${1:-list}" in
     [[ "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null || true)" == "'prefer-dark'" ]] || mode=light
     [ -z "$want" ] || mode=$want
     ui_title "quarkos theme" "$name"
-    # one run as root: the setting, the wallpaper links, the boot menu and Brave (status 3: all but
+    # one run as root: the setting, the wallpaper links and Brave (status 3: all but
     # Brave worked)
     rc=0
     as_root _set "$name" "$mode" || rc=$?
@@ -476,7 +466,7 @@ case "${1:-list}" in
     as_root _remove "$name" || die "the theme was not removed" "quarkos theme remove $name"
     ui_ok removed "$name"
     ;;
-  _set) # the part that needs root: the setting, the wallpaper links, the boot menu, Brave
+  _set) # the part that needs root: the setting, the wallpaper links, Brave
     [ "$(id -u)" -eq 0 ] || die "_set is internal"
     umask 022
     name=${2:?}
@@ -488,7 +478,6 @@ case "${1:-list}" in
     else
       ui_warn wallpaper "none to show"
     fi
-    grub_step
     rc=0
     case "${3:-}" in
       dark | light)
@@ -512,7 +501,6 @@ case "${1:-list}" in
     case "${2:-}" in dark | light) ;; *) exit 1 ;; esac
     conf_set login "$2"
     ui_ok "login screen" "$2"
-    grub_step
     ;;
   _add)
     [ "$(id -u)" -eq 0 ] || die "_add is internal"

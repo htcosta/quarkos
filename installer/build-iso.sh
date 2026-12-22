@@ -63,16 +63,16 @@ fi
 VT=$(grep -o 'vt.default_[a-z]*=[0-9,]*' "$HERE/../system_files/usr/lib/bootc/kargs.d/10-quarkos.toml" | tr '\n' ' ')
 test -n "$VT" || { echo "no console palette in kargs.d/10-quarkos.toml" >&2; exit 1; }
 CMDLINE="root=live:CDLABEL=$LABEL rd.live.image rd.overlay ro quiet loglevel=3 rd.udev.log_level=3 systemd.show_status=false rd.systemd.show_status=false consoleblank=0 enforcing=0 systemd.firstboot=off vconsole.font=latarcyrheb-sun32 $VT"
-# The boot menu wears the look of the installed system's (the iris theme, dark, the same files
+# The boot menu is the one of the installed system (the neutral one, the same files
 # quarkos-grub-theme puts on /boot): the theme sits next to grub.cfg in the EFI partition, the one
 # GRUB started from. ($root is that partition until the search below; under Secure Boot neither
 # $prefix nor $cmdpath names it.) gfxterm, png and the font are built into Fedora's signed GRUB
 # (Secure Boot refuses to load a font file from the medium), so nothing else is needed.
-GRUBTHEME="${GRUBTHEME:-$HERE/../system_files/usr/share/quarkos/themes/iris/dark/grub}"
+GRUBTHEME="${GRUBTHEME:-$HERE/../system_files/usr/share/quarkos/boot/grub}"
 test -f "$GRUBTHEME/theme.txt" || { echo "no GRUB theme in $GRUBTHEME" >&2; exit 1; }
 $SUDO rm -rf "$WORK/efi/EFI/BOOT/themes"
 mkdir -p "$WORK/efi/EFI/BOOT/themes/quarkos" && cp "$GRUBTHEME"/* "$WORK/efi/EFI/BOOT/themes/quarkos/"
-# the wordmark picture is drawn when the image is built (theme-render), so the repository has only
+# the wordmark picture is drawn when the image is built (build.sh), so the repository has only
 # its SVG: draw it the same way (168 px wide)
 if [ ! -f "$WORK/efi/EFI/BOOT/themes/quarkos/wordmark.png" ]; then
   svg="$(dirname "$GRUBTHEME")/wordmark.svg"

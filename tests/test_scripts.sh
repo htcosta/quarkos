@@ -421,12 +421,10 @@ for t in iris signal; do
         done
     done
 done
-# the helpers that run as root, and Brave's policy, in the scratch folder
+# the helper that switches Brave's policy as root, in the scratch folder
 mkdir -p "${TH}/libexec"
-for f in quarkos-grub-theme brave-theme; do
-    printf '#!/bin/sh\necho "%s $*" >> "${QUARKOS_TEST_LOG:-/dev/null}"\n' "${f}" > "${TH}/libexec/${f}"
-    chmod +x "${TH}/libexec/${f}"
-done
+printf '#!/bin/sh\necho "brave-theme $*" >> "${QUARKOS_TEST_LOG:-/dev/null}"\n' > "${TH}/libexec/brave-theme"
+chmod +x "${TH}/libexec/brave-theme"
 printf '#!/bin/sh\necho 0\n' > "${TH}/bin/id"
 printf '#!/bin/sh\ncase "$1" in get) echo "${QUARKOS_TEST_SCHEME:-'"'"'prefer-dark'"'"'}" ;; esac\n' > "${TH}/bin/gsettings"
 chmod +x "${TH}/bin/id" "${TH}/bin/gsettings"
@@ -540,13 +538,13 @@ setout=$(QUARKOS_TEST_LOG="${TH}/log.txt" th theme set iris --variant dark)
 check "theme: set starts with the title" bash -c '[[ "$(head -n1)" == "quarkos theme "*" iris" ]]' <<< "${setout}"
 check "theme: set says the theme and the variant" has "${setout}" "ok theme         iris, dark"
 check "theme: set says the wallpaper that follows" has "${setout}" "ok wallpaper     silk, in the colours of iris"
-check "theme: set says the boot menu was updated" has "${setout}" "ok boot menu     updated"
 check "theme: set says Brave was switched" has "${setout}" "ok Brave         theme extension switched"
 check "theme: set says the terminals follow" has "${setout}" "ok terminals     open windows recoloured"
 check "theme: set says what stays, the login screen" has "${setout}" "! login screen  stays light"
 check "theme: set names the command that changes it" has "${setout}" "quarkos theme login dark"
 check "theme: the next block comes last" bash -c '[ "$(tail -n2 | head -n1)" = "next" ]' <<< "${setout}"
-check "theme: the boot menu helper ran once" [ "$(grep -c '^quarkos-grub-theme' "${TH}/log.txt")" = 1 ]
+check "theme: set leaves the boot menu alone, it has no theme" hasnt "${setout}" "boot menu"
+check "theme: and does not run the boot menu helper" bash -c '! grep -q grub "$1"' _ "${TH}/log.txt"
 check "theme: and Brave's, for the variant that was asked for" grep -qx 'brave-theme dark' "${TH}/log.txt"
 check "theme: no login line when the login screen already matches" hasnt "$(th theme set iris --variant light)" "login screen"
 check "theme: set with a wrong variant is a usage error" has "$(th theme set iris --variant blue)" "usage: quarkos theme set"
@@ -563,7 +561,7 @@ check "theme: in the unit quarkos-run-theme" grep -qF -- '--unit=quarkos-run-the
 check "theme: for the internal step _set" grep -qF -- ' _set iris dark' "${TH}/run0.log"
 check "theme: the muted line is printed once" [ "$(grep -c 'asks for the administrator password' <<< "${setout}")" = 1 ]
 check "theme: Brave was switched in the same run, with no second password" grep -qx 'brave-theme dark' "${TH}/log.txt"
-check "theme: the steps still print as a user" has "${setout}" "ok boot menu     updated"
+check "theme: the steps still print as a user" has "${setout}" "ok theme         iris, dark"
 : > "${TH}/run0.log"
 thu theme list > /dev/null; thu theme current > /dev/null; thu theme path > /dev/null; thu theme --variant > /dev/null
 thu theme set nosuch > /dev/null; thu theme login blue > /dev/null; thu theme remove iris > /dev/null
@@ -571,9 +569,29 @@ check "theme: reading verbs and refused commands never ask for the password" [ !
 thu theme login dark > "${TH}/out.txt"
 check "theme: login runs _login in the same unit" grep -qF -- '--unit=quarkos-run-theme --background= ' "${TH}/run0.log"
 check "theme: login says what changed" has "$(cat "${TH}/out.txt")" "ok login screen  dark"
-check "theme: and the boot menu" has "$(cat "${TH}/out.txt")" "ok boot menu     updated"
+check "theme: login leaves the boot menu alone too" hasnt "$(cat "${TH}/out.txt")" "boot menu"
 th theme set signal > /dev/null
 th theme login light > /dev/null
+
+# The boot menu helper: the same neutral files whatever the theme and the look, written on /boot
+# and not touching what else custom.cfg holds. A scratch /boot and a scratch image root.
+GB="${T}/grub"
+mkdir -p "${GB}/boot/grub2" "${GB}/root/usr/share/quarkos/boot/grub" "${GB}/root/etc/quarkos"
+for f in theme.txt wordmark.png select_w.png; do printf 'boot %s\n' "${f}" > "${GB}/root/usr/share/quarkos/boot/grub/${f}"; done
+printf '# my own line\nset timeout=3\n' > "${GB}/boot/grub2/custom.cfg"
+printf 'theme=signal\nlogin=light\n' > "${GB}/root/etc/quarkos/theme.conf"
+mkdir -p "${GB}/boot/grub2/themes/quarkos"; printf 'old\n' > "${GB}/boot/grub2/themes/quarkos/leftover.png"
+check "grub theme: the helper runs" sh "${SF}/usr/libexec/quarkos/quarkos-grub-theme" "${GB}/boot" "${GB}/root"
+check "grub theme: the files are the neutral ones of the image" grep -qx 'boot theme.txt' "${GB}/boot/grub2/themes/quarkos/theme.txt"
+check "grub theme: a theme and a light look change nothing (signal, light)" [ "$(cat "${GB}/boot/grub2/themes/quarkos/wordmark.png")" = "boot wordmark.png" ]
+check "grub theme: a piece of an older theme is removed" [ ! -e "${GB}/boot/grub2/themes/quarkos/leftover.png" ]
+check "grub theme: custom.cfg keeps the lines that are not ours" grep -qx 'set timeout=3' "${GB}/boot/grub2/custom.cfg"
+check "grub theme: and has the theme block" grep -q 'set theme=\$prefix/themes/quarkos/theme.txt' "${GB}/boot/grub2/custom.cfg"
+cp "${GB}/boot/grub2/custom.cfg" "${GB}/first.cfg"
+printf 'theme=iris\nlogin=dark\n' > "${GB}/root/etc/quarkos/theme.conf"
+sh "${SF}/usr/libexec/quarkos/quarkos-grub-theme" "${GB}/boot" "${GB}/root"
+check "grub theme: a second run, with another theme, changes nothing" cmp -s "${GB}/first.cfg" "${GB}/boot/grub2/custom.cfg"
+check "grub theme: an image without the boot files is left alone" sh -c 'rm -rf "$1/root/usr/share/quarkos/boot" && sh "$2" "$1/boot" "$1/root"' _ "${GB}" "${SF}/usr/libexec/quarkos/quarkos-grub-theme"
 
 # the variant: the same lines, Brave's step last. With no terminal there is no prompt: Brave keeps
 # its other theme and the command says how to change it

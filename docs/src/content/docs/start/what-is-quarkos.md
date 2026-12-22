@@ -16,7 +16,7 @@ If you want to choose your own tools, quarkos is the wrong base. That is a fair 
 ## What you get
 
 - **A tiling desktop without a desktop environment.** [sway](https://swaywm.org) with waybar, mako and a lock screen, started through a login screen of its own. Wayland only, no Xwayland. See [Key bindings](/use/keys/).
-- **One look.** One palette, carried through the boot menu, the login, the desktop, the terminal, the editor and this site, in a dark and a light variant with one switch, and a theme is a small file you can write yourself. See [Look](/use/look/) and [Your own theme](/use/your-own-theme/).
+- **One look.** One palette, carried through the login, the desktop, the terminal, the editor and this site, in a dark and a light variant with one switch, and a theme is a small file you can write yourself. See [Look](/use/look/) and [Your own theme](/use/your-own-theme/).
 - **A hardened base.** An encrypted btrfs disk (LUKS2) that unlocks with a passphrase, the TPM, or the TPM and a PIN; Secure Boot; kernel arguments and sysctls; a module blacklist; no setuid helpers; an nftables firewall; DNS over TLS; authenticated time (NTS); USBGuard; SELinux enforcing with policy modules of its own; and Brave confined in its own SELinux domain. See [Security](/security/overview/).
 - **A control center in the terminal.** `quarkos-control` (Super+n) drives Wi-Fi, Bluetooth, network, VPN clients, firewall, traffic, sound, displays, power, SELinux, logs, updates and backups. See [quarkos-control](/use/control/).
 - **Command-line tools included.** From Fedora: atuin, btop, eza, fd, fzf, helix, lazygit, ripgrep. From their developers, verified at build time: grype, betterleaks, age, starship, restic. See [Programs](/use/programs/).
