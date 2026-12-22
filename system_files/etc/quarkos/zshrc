@@ -86,6 +86,15 @@ _quarkos_theme_hook() {
 }
 _quarkos_apply_theme
 precmd_functions+=(_quarkos_theme_hook)
+
+# The window title (the tab or the row of the stack in sway): the folder while the prompt waits, the
+# command while it runs. Not on the Linux console, which has no title.
+if [[ $TERM != linux && $TERM != dumb ]]; then
+    _quarkos_title_idle() { print -Pn '\e]0;%~\a'; }
+    _quarkos_title_run() { print -rn -- $'\e]0;'"${(V)1[1,40]}"$'\a'; }
+    precmd_functions+=(_quarkos_title_idle)
+    preexec_functions+=(_quarkos_title_run)
+fi
 command -v starship >/dev/null && eval "$(starship init zsh)"
 command -v atuin >/dev/null && eval "$(atuin init zsh)"
 

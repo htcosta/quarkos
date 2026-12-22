@@ -23,6 +23,8 @@ A new window opens next to the focused one and takes half of its space. **Super+
 
 **Super+w** is the same with the titles side by side, like the tabs of a browser. Move between them with **Super+h** and **Super+l** (or the arrows).
 
+**How the titles look.** The title bars are about 30 px high, the title starts at the left, and every tab has a 1 px outline: the focused tab is the accent colour over a dim accent fill, the others a quiet grey line, and a window whose terminal rang the bell turns its tab the soft red of the error tone until you look at it. The terminal sets its own title, so a tab says `~/work/quarkos` while the prompt waits and `nvim ci/lib.sh` while a command runs (the first 40 characters of the command, with control characters shown as `^[`). Only zsh with the quarkos configuration does this; a program that is not a shell, such as Helix on its own, keeps its own title.
+
 <img class="shot on-dark" src="/shots/layout-tabbed-dark.png" width="1280" height="800" alt="Three windows as tabs in the dark theme: the tab btop is selected and btop fills the window" loading="lazy" />
 <img class="shot on-light" src="/shots/layout-tabbed-light.png" width="1280" height="800" alt="The same tabs in the light theme" loading="lazy" />
 

@@ -614,6 +614,10 @@ grep -q '"free_tier_accepted":true' "$ROOT/etc/skel/.config/BraveSoftware/Brave-
 [ -e "$ROOT/etc/skel/.config/BraveSoftware/Brave-Origin/First Run" ] && ok "a new account starts Brave without its welcome tour (the First Run file)" || fail "/etc/skel has no Brave 'First Run' file: a new account would open the welcome tour"
 grep -q 'https://quarkos.org/start/what-is-quarkos/' "$ROOT/etc/skel/.config/BraveSoftware/Brave-Origin/Default/Bookmarks" 2>/dev/null && ok "a new account has the quarkos documentation in its bookmarks" || fail "/etc/skel has no bookmark for the quarkos documentation"
 grep -q '"BookmarkBarEnabled": false' "$ROOT/etc/brave/policies/recommended/20-quarkos-defaults.json" 2>/dev/null && ok "the bookmarks bar starts hidden (Ctrl+Shift+B shows it)" || fail "the bookmarks bar is not hidden by default"
+grep -q 'brave search begin' "$ROOT/etc/skel/.config/BraveSoftware/Brave-Origin/Local State" 2>/dev/null && grep -q '"developer_mode":true' "$ROOT/etc/skel/.config/BraveSoftware/Brave-Origin/Default/Preferences" 2>/dev/null && ok "a new account has the Brave Search colours (custom filters and Developer mode)" || fail "/etc/skel has no Brave Search colours: Local State without the filters, or no Developer mode"
+for t in iris signal; do
+  [ -s "$ROOT/usr/share/quarkos/themes/$t/brave-search.filters" ] && ok "the Brave Search colours of $t are in the image" || fail "themes/$t/brave-search.filters is missing"
+done
 # no extension is installed by the image: a password manager's extension is a choice of the user
 # (a recipe offers it), so no policy force-installs one
 if grep -rqs 'ExtensionInstallForcelist' "$ROOT/etc/brave/policies/managed" 2>/dev/null; then fail "a Brave policy of the image force-installs an extension"; else ok "the image force-installs no Brave extension (the theme is installed by its own policy)"; fi

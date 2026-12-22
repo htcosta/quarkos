@@ -20,7 +20,8 @@ set $right l
 set $term alacritty
 set $lock quarkos lock
 
-font pango:Inter 10
+# Medium weight: sway has one font for everything it draws, which is only the title bars
+font pango:Inter Medium 10
 # No X server: every app here (Alacritty, Brave, the greeter) speaks Wayland, and the Xwayland
 # package is not installed (tested: Brave runs as a native Wayland window). An X11-only app would
 # not start; to run one, add xorg-x11-server-Xwayland to build.sh and change this line to
@@ -31,7 +32,11 @@ xwayland disable
 include $HOME/.config/quarkos/theme/sway-colors.conf
 default_border pixel 1
 default_floating_border pixel 1
-titlebar_padding 6 3
+# Title bars (the tabs and the stack): 12 px each side and 6 above and below make a bar about 30 px
+# high; every tab has a one pixel outline and the title starts at the left
+titlebar_padding 12 6
+titlebar_border_thickness 1
+title_align left
 # The same space around a window whether it is alone or not (no smart_gaps, no smart_borders, no
 # hide_edge_borders: those drop the gaps and the border of a single window).
 gaps inner 8

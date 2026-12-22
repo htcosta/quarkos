@@ -433,6 +433,7 @@ for t in iris signal; do
     mkdir -p "${d}/wallpapers" "${d}/dark/gtk" "${d}/light/gtk"
     printf '{"name": "%s"}\n' "${t}" > "${d}/tokens.json"
     printf 'name = "%s"\nwallpaper = "haze"\n' "${t}" > "${d}/theme.toml"
+    printf '! quarkos brave search begin (written by quarkos theme, do not edit between the lines)\nrule-%s\n! quarkos brave search end\n' "${t}" > "${d}/brave-search.filters"
     for n in haze silk; do : > "${d}/wallpapers/${n}-dark.png"; : > "${d}/wallpapers/${n}-light.png"; done
     for m in dark light; do
         for f in sway-colors.conf waybar.css mako.conf gtklock.css alacritty.toml sofka-skin.toml btop.theme helix.toml atuin.toml starship.toml brave-policy.json; do
@@ -446,7 +447,8 @@ printf '#!/bin/sh\necho "brave-theme $*" >> "${QUARKOS_TEST_LOG:-/dev/null}"\n' 
 chmod +x "${TH}/libexec/brave-theme"
 printf '#!/bin/sh\necho 0\n' > "${TH}/bin/id"
 printf '#!/bin/sh\ncase "$1" in get) echo "${QUARKOS_TEST_SCHEME:-'"'"'prefer-dark'"'"'}" ;; esac\n' > "${TH}/bin/gsettings"
-chmod +x "${TH}/bin/id" "${TH}/bin/gsettings"
+printf '#!/bin/sh\nexit 1\n' > "${TH}/bin/pgrep"
+chmod +x "${TH}/bin/id" "${TH}/bin/gsettings" "${TH}/bin/pgrep"
 th() { # th NAME ARGS...: a program of libexec/quarkos/cmd on the scratch machine, as root
     local s="$1"
     shift
@@ -646,6 +648,29 @@ check "theme: Brave too" has "${ptyout}" "ok Brave         theme extension switc
 check "theme: the login screen is dark now" grep -qx 'login=dark' "${TH}/etc/theme.conf"
 check "theme: after one muted line" [ "$(grep -c 'asks for the administrator password' <<< "${ptyout}")" = 1 ]
 th theme --variant dark > /dev/null
+
+# the Brave Search colours: the block of the theme goes into the custom filters of the profile
+BSD="${TH}/home/.config/BraveSoftware/Brave-Origin"
+mkdir -p "${BSD}"
+printf '{"brave":{"origin":{"free_tier_accepted":true},"ad_block":{"custom_filters":"my own rule\\n"}}}' > "${BSD}/Local State"
+bsf() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["brave"]["ad_block"]["custom_filters"], end="")' "${BSD}/Local State"; }
+th theme set iris > /dev/null
+check "search: the block of the theme is written" has "$(bsf)" "rule-iris"
+check "search: the rule you added is still there" has "$(bsf)" "my own rule"
+check "search: the other keys of Local State are kept" grep -q free_tier_accepted "${BSD}/Local State"
+th theme set signal > /dev/null
+check "search: a theme change replaces the block" has "$(bsf)" "rule-signal"
+check "search: and leaves no second block" [ "$(bsf | grep -c 'brave search begin')" = 1 ]
+check "search: and not the old one" hasnt "$(bsf)" "rule-iris"
+check "search: a second run says nothing changed" has "$(th theme apply)" "already in the colours of signal"
+mkdir -p "${TH}/runbin"
+printf '#!/bin/sh\nexit 0\n' > "${TH}/runbin/pgrep"
+chmod +x "${TH}/runbin/pgrep"
+th theme set iris > /dev/null
+out=$(QTEST_PREPATH="${TH}/runbin:" th theme set signal)
+check "search: a running Brave is left alone" has "$(bsf)" "rule-iris"
+check "search: and the command says when it will follow" has "${out}" "colours follow once Brave is closed"
+th theme set signal > /dev/null
 
 # check, add and remove: a file that is not readable costs no password
 D="${PWD}/design"
@@ -1125,6 +1150,14 @@ for crx in glob.glob(sys.argv[1] + "/usr/share/quarkos/themes/*/*/brave.crx"):
         assert min(t, x) <= o <= max(t, x) and abs(o - t) < abs(o - x) and o != t, (crx, c)
 X
 check "build: q is a link to quarkos, next to qctl" grep -q '^ln -s quarkos /usr/bin/q$' "${SF}/../build_files/build.sh"
+
+# the sway title bars: tabs and stacks outlined, the title from the shell
+SC="${SF}/usr/share/quarkos/themes/iris/dark/sway-colors.conf"
+check "sway: the focused tab is the accent line over the dim accent fill" grep -q '^client.focused  *#ADB8FF #333778 ' "${SC}"
+check "sway: the other tabs have a quiet outline, not the ground" grep -q '^client.unfocused  *#44464A #1F2023 ' "${SC}"
+check "sway: a bell turns the tab the soft error tone" grep -q '^client.urgent  *#CD948F #2A1B19 #CD948F ' "${SC}"
+check "sway: the title bars are taller, outlined and aligned left" bash -c 'g="$1/usr/share/quarkos/sway/config"; grep -q "^titlebar_padding 12 6" "$g" && grep -q "^titlebar_border_thickness 1" "$g" && grep -q "^title_align left" "$g"' _ "${SF}"
+check "zsh: the title is the folder at the prompt and the command while it runs" bash -c 'z="$1/etc/quarkos/zshrc"; grep -q "precmd_functions+=(_quarkos_title_idle)" "$z" && grep -q "preexec_functions+=(_quarkos_title_run)" "$z"' _ "${SF}"
 
 echo "${passes} passed, ${fails} failed"
 [ "${fails}" = 0 ]

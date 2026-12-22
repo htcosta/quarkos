@@ -419,7 +419,7 @@ fi
 # a theme of the user's own with the same code that built the themes of the image.
 install -d /usr/share/quarkos/design/themes /usr/share/quarkos/scripts
 install -m0644 /ctx/design/palette.py /ctx/design/earth.py /ctx/design/wallpapers.py /ctx/design/gen-theme.py \
-    /ctx/design/gen-sway.py /ctx/design/gen-gtk.py /ctx/design/gen-brave.py /ctx/design/wordmark.json \
+    /ctx/design/gen-sway.py /ctx/design/gen-gtk.py /ctx/design/gen-brave.py /ctx/design/gen-brave-search.py /ctx/design/wordmark.json \
     /ctx/design/starship.base.toml /usr/share/quarkos/design/
 install -m0644 /ctx/design/themes/*.toml /usr/share/quarkos/design/themes/
 install -m0644 /ctx/scripts/wrapcomments.py /usr/share/quarkos/scripts/

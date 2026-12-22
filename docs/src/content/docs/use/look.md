@@ -55,6 +55,10 @@ So after the rest of the desktop has switched, the switch asks for **the adminis
 - What runs as root is `/usr/libexec/quarkos/brave-theme dark|light`: it copies the policy file of the theme in use and the mode over `10-quarkos-theme.json`. It takes no path and no other value. There is no polkit rule that lets it run without the password, and `quarkos check audit` fails if one appears.
 - Brave reads the changed policy at once: the new theme is installed within seconds, with no restart. A policy file that is not world readable is silently ignored, which is why the helper sets mode 0644.
 
+### Brave Search
+
+search.brave.com is drawn in the colours of the theme too: the ground, the text and the greys of the look, and the accent of the theme for the links, the active tab, the focus line of the search box and the buttons. It follows the dark or light look of the browser by itself. It is a custom filter of Brave's Shields (a local setting of your profile, not an extension), seeded for a new account and kept by `quarkos theme`: `set`, `apply` and `sync` replace the block between the two `! quarkos brave search` comment lines in the profile, and keep any rule you add outside it. Brave writes its settings when it closes, so with Brave running the command says the colours follow once it is closed (at the latest at the next login). Turning Developer mode off in Shields (Content filters) switches it off. If Brave Search renames its colour variables, the page falls back to its own colours.
+
 ### Updating the theme files you copied
 
 There is nothing to update. Older images copied theme files from `/etc/skel` into your home, and `quarkos theme update-themes` refreshed them. The themes are links into the theme folders now, and they change with the image by themselves. The command only prints that there is nothing to copy.
@@ -146,7 +150,7 @@ To add a wallpaper to the image, add a function to `design/wallpapers.py` (it re
 
 ## The look of each screen
 
-The bar is transparent with square, filled buttons: in the dark theme the buttons are the window colour, in the light theme a tan a step darker than the wallpaper. The active workspace is the one button in the solid accent colour, and the focused window has a 1 px border in the accent colour at 40% (the other windows a quiet grey), so the focus is visible without being loud. The VPN button is the same button in every state: only its shield (which changes shape) and its count change colour. Notifications are the window colour with a hairline.
+The bar is transparent with square, filled buttons: in the dark theme the buttons are the window colour, in the light theme a tan a step darker than the wallpaper. The active workspace is the one button in the solid accent colour, and every window and every tab has a 1 px outline: the focused one in the accent colour over a dim accent fill, the others in a quiet grey line, so the focus is visible without a loud block. The VPN button is the same button in every state: only its shield (which changes shape) and its count change colour. Notifications are the window colour with a hairline.
 
 The lock screen shows the wallpaper too, in both themes: one square box (the terminal's colour in the light theme, the window colour in the dark one) with the user name, a password field, the time and the date.
 
