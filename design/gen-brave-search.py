@@ -7,7 +7,7 @@ Brave Search draws everything from its own colour tokens (CSS variables such as
 --color-page-background). Brave's Shields take custom filters, and one cosmetic filter,
 search.brave.com##:root:style(...), puts our values on the page root. Each value is
 light-dark(LIGHT, DARK), so the page follows the dark or light look of the browser with no help from
-us. The accent (links, the filled buttons, the focus line, the active tab) is the accent of the theme.
+us. The accent (links, the filled buttons, the active tab) is the accent of the theme.
 
 Written to themes/NAME/brave-search.filters between two comment lines, which is how
 `quarkos theme` finds its own block in the filters of a profile and replaces it without touching
@@ -46,9 +46,10 @@ def tokens(mode):
 
     S("--color-page-background --color-schemes-background --color-schemes-surface --color-ntp-background "
       "--color-search-background-sidebar --color-neutral-5 --color-schemes-surface-container-low "
-      "--color-schemes-surface-dim --color-search-background-page --color-search-background-landing-page", canvas)
+      "--color-schemes-surface-dim --color-search-background-page --color-search-background-landing-page "
+      "--color-serp-header-background", canvas)
     S("--color-container-background --color-search-background-container --color-search-background-search-bar "
-      "--color-search-background-enrichment-cards --color-serp-header-background --color-search-fade-solid "
+      "--color-search-background-enrichment-cards --color-search-fade-solid "
       "--color-search-background-ask-input-field --color-schemes-surface-container-lowest "
       "--color-schemes-surface-bright", surface)
     t["--color-search-fade-transparent"] = surface + "00"
@@ -95,7 +96,7 @@ def tokens(mode):
 def filters():
     light, dark = tokens("light"), tokens("dark")
     body = "; ".join(f"{k}: light-dark({light[k]}, {dark[k]}) !important" for k in light)
-    # the active tab, the focus line of the search box and the Ask button take the accent too: only
+    # the active tab and the Ask button take the accent too: only
     # the links carry it otherwise, and iris would not look different from Brave's own blue
     return "\n".join([
         BEGIN,
@@ -104,7 +105,6 @@ def filters():
         f"{HOST}##:root.light:style(color-scheme: light !important)",
         f"{HOST}##.tab-item.active a:style(color: var(--color-text-interactive) !important; border-radius: 0 !important; "
         "box-shadow: inset 0 -2px 0 var(--color-text-interactive) !important)",
-        f"{HOST}###searchform:focus-within:style(box-shadow: 0 0 0 1px var(--color-text-interactive) !important)",
         f"{HOST}##.ask-button:style(color: var(--color-text-interactive) !important)",
         END,
         "",
