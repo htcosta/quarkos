@@ -121,15 +121,15 @@ const features = [
       <p class="sub">quarkos is a selection and a configuration. These are the programs that do most of the work, and each one was chosen for one job.</p>
       <dl>
         <div><dt>Fedora bootc</dt><dd>The base. The whole system is one container image that is replaced as a unit at each update, with no package manager on the running machine.</dd></div>
-        <div><dt>sway</dt><dd>A tiling Wayland compositor. It does the tiles, stacks, tabs and named workspaces, with waybar for the bar and mako for notifications.</dd></div>
+        <div><dt>Sway</dt><dd>A tiling Wayland compositor. It does the tiles, stacks, tabs and named workspaces, with waybar for the bar and mako for notifications.</dd></div>
         <div><dt>Alacritty</dt><dd>One terminal per window and nothing else. Tabs and panes are sway's job, so they work for every program.</dd></div>
-        <div><dt>zsh, starship and atuin</dt><dd>The shell, its prompt and its searchable history, with fzf, ripgrep, fd and eza for finding and listing.</dd></div>
+        <div><dt>Zsh, starship and atuin</dt><dd>The shell, its prompt and its searchable history, with fzf, ripgrep, fd and eza for finding and listing.</dd></div>
         <div><dt>Helix</dt><dd>A modal editor that works without a configuration, with lazygit beside it.</dd></div>
         <div><dt>Brave</dt><dd>The browser, confined by SELinux to your inbox folder and its own profile.</dd></div>
         <div><dt>SELinux and USBGuard</dt><dd>SELinux is enforcing, with policy of our own for the browser, the viewer and the inbox. USBGuard blocks every USB device that no rule allows.</dd></div>
         <div><dt>nftables, resolved and chrony</dt><dd>A firewall that drops incoming traffic, DNS over TLS, and time over NTS.</dd></div>
         <div><dt>grype and betterleaks</dt><dd>They scan every build for known vulnerabilities and leaked secrets, and the build fails on the serious ones. The same scanners then run on your machine and report to the status box.</dd></div>
-        <div><dt>mise</dt><dd>Your languages and project tools, kept out of the image. They install into your home, pinned in a lock file and checked against a provenance policy.</dd></div>
+        <div><dt>Mise</dt><dd>Your languages and project tools, kept out of the image. They install into your home, pinned in a lock file and checked against a provenance policy.</dd></div>
         <div><dt>Podman and QEMU</dt><dd>Containers and virtual machines, with KVM and a virtual TPM, and no libvirt.</dd></div>
         <div><dt>Go and Bubble Tea</dt><dd>The language and the terminal toolkit of quarkos-control and the installer.</dd></div>
       </dl>
