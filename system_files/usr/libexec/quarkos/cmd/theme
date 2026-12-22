@@ -8,9 +8,10 @@
 #
 # list, current, path and --variant (without a word) print what scripts may read, one plain line
 # each; everything else prints in the look of ui.sh. Only the steps that write system state run as
-# root, through ui_run_root: set (the setting, the wallpaper links and Brave in one run, so one
-# password), login, add and remove run their internal step (_set, _login, _add,
-# _remove) that way, and a change of variant asks only for Brave's step.
+# root, through ui_run_root: set (the setting, the wallpaper links, the login screen and Brave in
+# one run, so one password), add and remove run their internal step (_set, _add, _remove) that way,
+# and a change of variant asks only for the login screen and Brave (_variant). The login screen is
+# dark or light like the variant, so there is no setting of its own.
 #
 # A theme is a small file of colours (design/themes/iris.toml is the model: dark and light grounds,
 # text and one accent). The image has two: iris and signal. Everything else (the terminal colours,
@@ -76,14 +77,13 @@ help() {
   ui_row current "the name of the theme in use"
   ui_row "set NAME" "use a theme (--variant dark|light too)"
   ui_row "--variant V" "dark, light or toggle; without V: which"
-  ui_row "login dark|light" "the look of the login screen"
-  ui_row wallpaper "the picture of every screen"
+    ui_row wallpaper "the picture of every screen"
   ui_row "check FILE" "is a theme file readable? no password"
   ui_row "add FILE" "build a theme of your own"
   ui_row "remove NAME" "remove a theme you added"
   ui_row "path [NAME]" "the folder of a theme"
   ui_row "init, apply" "link this user's programs to the theme"
-  ui_row brave "make Brave match the variant"
+  ui_row sync "login screen and Brave follow the variant"
   printf '\n'
   ui_section examples
   ui_example "quarkos theme set signal --variant dark"
@@ -227,37 +227,51 @@ fix_theme_names() {
   fi
 }
 
-# Brave: its colours are a theme extension that the managed policy names (one for dark, one for
-# light, for each theme). The policy folder is root-owned on purpose, so this is the one step of a
-# change of variant that asks for the administrator password: /usr/libexec/quarkos/brave-theme
-# (started as root) copies the policy of the theme in use and the mode into place, and Brave
-# installs that theme within seconds, with no restart. Skipping the password leaves Brave in its
-# other theme; nothing else is affected.
+# What a change of variant does as root: the login screen (the setting greetd reads, login= in
+# /etc/quarkos/theme.conf: the login screen is dark or light like your desktop) and Brave. Brave's
+# colours are a theme extension that the managed policy names (one for dark, one for light, for
+# each theme). The policy folder is root-owned on purpose: /usr/libexec/quarkos/brave-theme
+# copies the policy of the theme in use and the mode into place, and Brave installs that theme
+# within seconds, with no restart. Skipping the password leaves the login screen and Brave as they
+# were; nothing else is affected.
 # From a terminal the password is asked right there; from the Super+Shift+t key there is no
 # terminal, so a small floating Alacritty window carries the prompt.
-# It prints one line for Brave and leaves the "next" line to the end of the command.
-apply_brave() {
-  local mode="$1" root want
+# It prints the lines of the two and leaves the "next" line to the end of the command.
+apply_system() {
+  local mode="$1" root want need=0 brave=none
   root=$(theme_root)
   want="$root/$mode/brave-policy.json"
   case "$mode" in dark | light) ;; *) return 0 ;; esac
-  if [ ! -r "$want" ]; then ui_note Brave "this theme has no Brave theme"; return 0; fi
-  if cmp -s "$want" "$BRAVE_POLICY"; then ui_note Brave "already in the $mode theme"; return 0; fi
+  if [ -r "$want" ]; then
+    if cmp -s "$want" "$BRAVE_POLICY"; then brave=same; else brave=differs; need=1; fi
+  fi
+  [ "$(theme_login_mode)" = "$mode" ] || need=1
+  if [ "$need" = 0 ]; then
+    ui_note "login screen" "already $mode"
+    if [ "$brave" = same ]; then ui_note Brave "already in the $mode theme"; else ui_note Brave "this theme has no Brave theme"; fi
+    return 0
+  fi
   if [ -t 0 ] && [ -t 1 ]; then
-    if ui_run_root theme "$LIBEXEC/brave-theme" "$mode"; then
-      ui_ok Brave "theme extension switched"
-    else
+    if ui_run_root theme "$(readlink -f "$0")" _variant "$mode"; then
+      :
+    elif [ "$(theme_login_mode)" = "$mode" ]; then
       ui_warn Brave "keeps its other theme"
-      defer_next "quarkos theme brave" "asks for the password again"
+      defer_next "quarkos theme sync" "asks for the password again"
+    else
+      ui_warn "login screen" "stays $(theme_login_mode)"
+      ui_warn Brave "keeps its other theme"
+      defer_next "quarkos theme sync" "asks for the password again"
     fi
   elif [ -n "${WAYLAND_DISPLAY:-}" ] && command -v alacritty >/dev/null 2>&1; then
-    setsid -f alacritty --class quarkos-auth --title "Brave theme" -e sh -c \
-      "echo 'Brave: its theme changes to $mode, which needs the administrator password.'; echo '(close this window to skip it)'; echo; run0 --unit=quarkos-run-theme --background= $LIBEXEC/brave-theme $mode && echo Done.; sleep 1" \
+    setsid -f alacritty --class quarkos-auth --title "Theme" -e sh -c \
+      "echo 'The login screen and Brave change to $mode, which needs the administrator password.'; echo '(close this window to skip it)'; echo; run0 --unit=quarkos-run-theme --background= $(readlink -f "$0") _variant $mode && echo Done.; sleep 1" \
       >/dev/null 2>&1 || true
-    ui_note Brave "switches after the password in a small window"
+    ui_note "login screen" "switches after the password in a small window"
+    ui_note Brave "switches with it"
   else
+    ui_warn "login screen" "stays $(theme_login_mode)"
     ui_warn Brave "keeps its other theme"
-    defer_next "quarkos theme brave" "from a terminal: it asks for the password"
+    defer_next "quarkos theme sync" "from a terminal: it asks for the password"
   fi
 }
 
@@ -311,13 +325,19 @@ do_init_apply() {
   fi
 }
 
-# the login screen has its own look; when it is not the variant now in use, say how to change it
-login_note() {
-  local lm
-  lm=$(theme_login_mode)
-  [ "$lm" = "$1" ] && return 0
-  ui_warn "login screen" "stays $lm"
-  defer_next "quarkos theme login $1" "make the login screen $1 too"
+# The root steps of a variant, run by _set and _variant: the login screen follows it, then Brave's
+# theme. Prints a line for each; the status is 0, or 3 when only Brave failed.
+root_variant() {
+  local mode="$1"
+  case "$mode" in dark | light) ;; *) return 0 ;; esac
+  conf_set login "$mode"
+  ui_ok "login screen" "$mode"
+  if [ -x "$LIBEXEC/brave-theme" ]; then
+    "$LIBEXEC/brave-theme" "$mode" > /dev/null || { ui_warn Brave "keeps its other theme"; return 3; }
+    ui_ok Brave "theme extension switched"
+  else
+    ui_note Brave "not on this machine"
+  fi
 }
 
 # --variant dark|light|toggle
@@ -339,14 +359,14 @@ do_variant() {
   # Tell the user (the change can come from a key, the control center or a schedule, and the
   # windows change colour one by one).
   command -v notify-send > /dev/null 2>&1 && notify-send --app-name=quarkos --expire-time=3000 -h string:x-canonical-private-synchronous:quarkos-theme "Theme: $new" "Terminals, the bar and the lock screen follow." || true
-  # Brave: the one step that asks for the administrator password (see apply_brave), so it is the
-  # last: Ctrl+C at the prompt skips it, and it must not take any of the steps above with it (it
-  # used to, and the prompt, fzf, eza, Helix and btop stayed in the old theme). init does not do
-  # this: nobody can type a password at login. The trap keeps this script alive when Ctrl+C reaches
-  # it along with run0 (a command that is not ignored by the trap still gets the default action).
+  # The login screen and Brave: the one step that asks for the administrator password (see
+  # apply_system), so it is the last: Ctrl+C at the prompt skips it, and it must not take any of
+  # the steps above with it (it used to, and the prompt, fzf, eza, Helix and btop stayed in the old
+  # theme). init does not do this: nobody can type a password at login. The trap keeps this script
+  # alive when Ctrl+C reaches it along with run0 (a command that is not ignored by the trap still
+  # gets the default action).
   trap ':' INT
-  apply_brave "$new" || true
-  login_note "$new"
+  apply_system "$new" || true
   flush_next
 }
 
@@ -391,13 +411,13 @@ case "${1:-list}" in
     [[ "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null || true)" == "'prefer-dark'" ]] || mode=light
     [ -z "$want" ] || mode=$want
     ui_title "quarkos theme" "$name"
-    # one run as root: the setting, the wallpaper links and Brave (status 3: all but
-    # Brave worked)
+    # one run as root: the setting, the wallpaper links, the login screen and Brave
+    # (status 3: all but Brave worked)
     rc=0
     as_root _set "$name" "$mode" || rc=$?
     case "$rc" in
       0) ;;
-      3) defer_next "quarkos theme brave" "Brave keeps its other theme: asks for the password again" ;;
+      3) defer_next "quarkos theme sync" "Brave keeps its other theme: asks for the password again" ;;
       *) die "the theme was not changed" "quarkos theme set $name" ;;
     esac
     # the variant that was asked for
@@ -408,7 +428,6 @@ case "${1:-list}" in
       swaymsg output '*' bg "$QUARKOS_ETC/background/$mode.png" fill > /dev/null 2>&1 || true
     fi
     ui_ok terminals "open windows recoloured"
-    login_note "$mode"
     flush_next
     ;;
   --variant | variant)
@@ -423,18 +442,13 @@ case "${1:-list}" in
     do_init_apply apply
     ui_ok terminals "links read again, open windows recoloured"
     ;;
-  brave)
-    ui_title "quarkos theme" "Brave"
-    apply_brave "$(current_mode)"
+  sync)
+    ui_title "quarkos theme" "login screen and Brave"
+    apply_system "$(current_mode)"
     flush_next
     ;;
   update-themes)
     ui_note themes "nothing to copy: they are links (quarkos theme apply reads them again)"
-    ;;
-  login)
-    case "${2:-}" in dark | light) ;; *) usage_error "quarkos theme login dark|light" ;; esac
-    ui_title "quarkos theme login"
-    as_root _login "$2" || die "the login screen was not changed" "quarkos theme login $2"
     ;;
   add)
     file=${2:-}
@@ -466,7 +480,7 @@ case "${1:-list}" in
     as_root _remove "$name" || die "the theme was not removed" "quarkos theme remove $name"
     ui_ok removed "$name"
     ;;
-  _set) # the part that needs root: the setting, the wallpaper links, Brave
+  _set) # the part that needs root: the setting, the wallpaper links, the login screen, Brave
     [ "$(id -u)" -eq 0 ] || die "_set is internal"
     umask 022
     name=${2:?}
@@ -479,28 +493,16 @@ case "${1:-list}" in
       ui_warn wallpaper "none to show"
     fi
     rc=0
-    case "${3:-}" in
-      dark | light)
-        if [ -x "$LIBEXEC/brave-theme" ]; then
-          if "$LIBEXEC/brave-theme" "$3" > /dev/null; then
-            ui_ok Brave "theme extension switched"
-          else
-            ui_warn Brave "keeps its other theme"
-            rc=3
-          fi
-        else
-          ui_note Brave "not on this machine"
-        fi
-        ;;
-    esac
+    root_variant "${3:-}" || rc=$?
     exit "$rc"
     ;;
-  _login)
-    [ "$(id -u)" -eq 0 ] || die "_login is internal"
+  _variant) # the root part of a change of variant: the login screen and Brave
+    [ "$(id -u)" -eq 0 ] || die "_variant is internal"
     umask 022
     case "${2:-}" in dark | light) ;; *) exit 1 ;; esac
-    conf_set login "$2"
-    ui_ok "login screen" "$2"
+    rc=0
+    root_variant "$2" || rc=$?
+    exit "$rc"
     ;;
   _add)
     [ "$(id -u)" -eq 0 ] || die "_add is internal"

@@ -2,7 +2,7 @@
 # quarkos: the one command of the machine. It only picks the program for the area and verb, so that
 # every area is typed the same way and prints in the same way (see /usr/share/quarkos/ui.sh):
 #
-#   quarkos theme ...     the look: theme, dark or light, wallpaper, login screen
+#   quarkos theme ...     the look: theme, dark or light, wallpaper
 #   quarkos recipes ...   software that is not in the image: VPN clients, password manager programs
 #   quarkos tools ...     your own developer tools (mise) and their provenance policy
 #   quarkos status        the state of the machine at a glance
@@ -22,7 +22,7 @@ top_help() {
   ui_title quarkos "one command for the machine"
   ui_usage "quarkos AREA [VERB] [ARGUMENTS]"
   ui_section areas
-  ui_row theme "theme, dark or light, wallpaper, login screen"
+  ui_row theme "theme, dark or light, wallpaper"
   ui_row recipes "VPN clients and password managers, not in the image"
   ui_row tools "your developer tools (mise) and their policy"
   ui_row status "the state of the machine at a glance"

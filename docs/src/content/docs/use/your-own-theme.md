@@ -161,7 +161,7 @@ Everything that has colours, and it gets it from your file with the same code th
 
 - the desktop: sway, the bar, the notifications and the GTK file chooser, and the lock screen;
 - the terminal and its programs: Alacritty, the prompt, fzf, eza, Helix, btop, Atuin, sofka, `quarkos-control` and the status box;
-- the login screen, in the look chosen with `quarkos theme login dark|light` ([Look](/use/look/#the-look-of-the-login-screen)), with the wordmark in your text colour and your accent;
+- the login screen, dark or light like the variant you use ([Look](/use/look/#the-login-screen-and-the-lock-screen)), with the wordmark in your text colour and your accent;
 - Brave: a dark and a light theme extension, signed with a key that is made for the theme and kept in its folder, and swapped together with the dark and light switch ([Browser](/security/browser/));
 - the wallpapers: all six, drawn from your colours (below).
 

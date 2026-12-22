@@ -2,7 +2,7 @@
 # Completion of quarkos: the areas, then the verbs of the area.
 local -a areas
 areas=(
-  'theme:theme, dark or light, wallpaper, login screen'
+  'theme:theme, dark or light, wallpaper'
   'recipes:VPN clients and password managers, not in the image'
   'tools:your developer tools (mise) and their policy'
   'status:the state of the machine at a glance'
@@ -16,7 +16,7 @@ if (( CURRENT == 2 )); then
 fi
 local -a verbs
 case $words[2] in
-  theme) verbs=(list current set login wallpaper add remove path check init apply brave update-themes help) ;;
+  theme) verbs=(list current set wallpaper add remove path check init apply sync update-themes help) ;;
   recipes) verbs=(list info install login connect disconnect update rollback auto extension remove verify status sync help) ;;
   tools) verbs=(lock audit policy) ;;
   check) verbs=(audit etc) ;;

@@ -506,9 +506,15 @@ check "theme: and the wallpaper stays the one chosen, in the colours of the new 
 check "theme: current follows" [ "$(th theme current)" = "signal" ]
 check "theme: set also asked for the other setting to be kept" grep -qx 'wallpaper=silk' "${TH}/etc/theme.conf"
 check "theme: the theme in use cannot be removed" has "$(th theme remove signal)" "cannot be removed"
-th theme login light > /dev/null
-check "theme: login sets the look of the login screen" grep -qx 'login=light' "${TH}/etc/theme.conf"
-check "theme: login takes dark or light only" has "$(th theme login blue)" "usage"
+check "theme: set makes the login screen follow the variant (dark here)" grep -qx 'login=dark' "${TH}/etc/theme.conf"
+th theme set signal --variant light > /dev/null
+check "theme: and the light variant makes it light" grep -qx 'login=light' "${TH}/etc/theme.conf"
+th theme set signal --variant dark > /dev/null
+check "theme: there is no verb for the login screen alone" has "$(th theme login light)" "usage"
+setlogin() { # setlogin dark|light: set login= of the scratch machine
+    { grep -v '^login=' "${TH}/etc/theme.conf" || true; printf 'login=%s\n' "$1"; } > "${TH}/etc/theme.conf.new"
+    mv "${TH}/etc/theme.conf.new" "${TH}/etc/theme.conf"
+}
 check "theme: the list is plain, one marked line, for scripts" bash -c '[ "$(cat)" = "  iris
 * signal" ]' <<< "$(th theme list)"
 check "theme: with no word it is the list" [ "$(th theme)" = "$(th theme list)" ]
@@ -532,7 +538,7 @@ hi" ]
 check "ui_run_root: through run0, in a unit named after the program" [ "$(cat "${TH}/run0.log")" = "--unit=quarkos-run-nm --background= echo hi" ]
 check "ui_run_root: its status is the command's" bash -c '. "$1/share/ui.sh"; PATH="$1/user:$PATH" QUARKOS_TEST_RUN0=/dev/null QUARKOS_TEST_ROOTBIN="$1/bin" ui_run_root nm false > /dev/null; [ "$?" = 1 ]' _ "${TH}"
 
-# set: the steps, one line each, and what stays (the login screen is still light)
+# set: the steps, one line each (the login screen follows the variant)
 : > "${TH}/log.txt"
 setout=$(QUARKOS_TEST_LOG="${TH}/log.txt" th theme set iris --variant dark)
 check "theme: set starts with the title" bash -c '[[ "$(head -n1)" == "quarkos theme "*" iris" ]]' <<< "${setout}"
@@ -540,13 +546,12 @@ check "theme: set says the theme and the variant" has "${setout}" "ok theme     
 check "theme: set says the wallpaper that follows" has "${setout}" "ok wallpaper     silk, in the colours of iris"
 check "theme: set says Brave was switched" has "${setout}" "ok Brave         theme extension switched"
 check "theme: set says the terminals follow" has "${setout}" "ok terminals     open windows recoloured"
-check "theme: set says what stays, the login screen" has "${setout}" "! login screen  stays light"
-check "theme: set names the command that changes it" has "${setout}" "quarkos theme login dark"
-check "theme: the next block comes last" bash -c '[ "$(tail -n2 | head -n1)" = "next" ]' <<< "${setout}"
+check "theme: set says the login screen follows" has "${setout}" "ok login screen  dark"
+check "theme: set has nothing left to do, so no next block" hasnt "${setout}" "next"
 check "theme: set leaves the boot menu alone, it has no theme" hasnt "${setout}" "boot menu"
 check "theme: and does not run the boot menu helper" bash -c '! grep -q grub "$1"' _ "${TH}/log.txt"
 check "theme: and Brave's, for the variant that was asked for" grep -qx 'brave-theme dark' "${TH}/log.txt"
-check "theme: no login line when the login screen already matches" hasnt "$(th theme set iris --variant light)" "login screen"
+check "theme: the light variant says the login screen is light" has "$(th theme set iris --variant light)" "ok login screen  light"
 check "theme: set with a wrong variant is a usage error" has "$(th theme set iris --variant blue)" "usage: quarkos theme set"
 check "theme: set with an unknown theme says how to list them" has "$(th theme set nosuch)" "quarkos theme list"
 check "theme: forced colour draws the glyph in green" has "$(QTEST_COLOR=1 th theme set iris --variant light)" $'\033[32m'
@@ -564,14 +569,11 @@ check "theme: Brave was switched in the same run, with no second password" grep 
 check "theme: the steps still print as a user" has "${setout}" "ok theme         iris, dark"
 : > "${TH}/run0.log"
 thu theme list > /dev/null; thu theme current > /dev/null; thu theme path > /dev/null; thu theme --variant > /dev/null
-thu theme set nosuch > /dev/null; thu theme login blue > /dev/null; thu theme remove iris > /dev/null
+thu theme set nosuch > /dev/null; thu theme set iris --variant blue > /dev/null; thu theme remove iris > /dev/null
 check "theme: reading verbs and refused commands never ask for the password" [ ! -s "${TH}/run0.log" ]
-thu theme login dark > "${TH}/out.txt"
-check "theme: login runs _login in the same unit" grep -qF -- '--unit=quarkos-run-theme --background= ' "${TH}/run0.log"
-check "theme: login says what changed" has "$(cat "${TH}/out.txt")" "ok login screen  dark"
-check "theme: login leaves the boot menu alone too" hasnt "$(cat "${TH}/out.txt")" "boot menu"
+check "theme: set as a user also writes the login screen, in that one run" grep -qx 'login=dark' "${TH}/etc/theme.conf"
 th theme set signal > /dev/null
-th theme login light > /dev/null
+setlogin light
 
 # The boot menu helper: the same neutral files whatever the theme and the look, written on /boot
 # and not touching what else custom.cfg holds. A scratch /boot and a scratch image root.
@@ -601,22 +603,28 @@ check "theme: --variant says the theme and the variant" has "${varout}" "ok them
 check "theme: --variant says the terminals follow" has "${varout}" "ok terminals     open windows recoloured"
 check "theme: --variant says which picture follows" has "${varout}" "ok wallpaper     silk, the dark picture"
 check "theme: --variant without a terminal leaves Brave in its other theme" has "${varout}" "! Brave         keeps its other theme"
-check "theme: and says how to switch it" has "${varout}" "quarkos theme brave"
-check "theme: --variant says the login screen stays light" has "${varout}" "! login screen  stays light"
+check "theme: and says how to switch it" has "${varout}" "quarkos theme sync"
+check "theme: --variant without a terminal leaves the login screen as it was" has "${varout}" "! login screen  stays light"
 check "theme: --variant toggle from dark goes to light" has "$(th theme --variant toggle)" "ok theme         signal, light"
 check "theme: toggle from light goes to dark" has "$(QUARKOS_TEST_SCHEME=default th theme --variant toggle)" "ok theme         signal, dark"
 check "theme: toggle prints the same shape as --variant dark" bash -c '[ "$(cat | sed 1d | wc -l)" = "$(echo "$1" | sed 1d | wc -l)" ]' <<< "$(QUARKOS_TEST_SCHEME=default th theme --variant toggle)" _ "${varout}"
+setlogin dark
 cp "${TH}/share/themes/signal/dark/brave-policy.json" "${TH}/brave-live.json"
-check "theme: Brave already in the variant is a quiet line, no prompt" has "$(th theme --variant dark)" "- Brave         already in the dark theme"
+quietout=$(th theme --variant dark)
+check "theme: Brave already in the variant is a quiet line, no prompt" has "${quietout}" "- Brave         already in the dark theme"
+check "theme: and so is the login screen" has "${quietout}" "- login screen  already dark"
 rm -f "${TH}/brave-live.json"
-check "theme: brave is a verb of its own" has "$(th theme brave)" "Brave"
-check "theme: forced colour draws the next block's command in bold" has "$(QTEST_COLOR=1 th theme --variant dark)" $'\033[1mquarkos theme login dark'
+setlogin light
+check "theme: sync is a verb of its own" has "$(th theme sync)" "Brave"
+check "theme: forced colour draws the next block's command in bold" has "$(QTEST_COLOR=1 th theme --variant dark)" $'\033[1mquarkos theme sync'
 # with a terminal the password is asked, once, in the unit of the program
 : > "${TH}/run0.log"
 ptyout=$(QTEST_WRAP="python3 ${TH}/ptyrun.py" thu theme --variant dark < /dev/null)
 check "theme: with a terminal Brave's step goes through run0, once" [ "$(wc -l < "${TH}/run0.log")" = 1 ]
-check "theme: in the unit of the program" grep -qF -- "--unit=quarkos-run-theme --background= ${TH}/libexec/brave-theme dark" "${TH}/run0.log"
-check "theme: and says it switched" has "${ptyout}" "ok Brave         theme extension switched"
+check "theme: in the unit of the program, for the internal step _variant" grep -qF -- "--unit=quarkos-run-theme --background= ${SF}/usr/libexec/quarkos/cmd/theme _variant dark" "${TH}/run0.log"
+check "theme: and says the login screen and Brave switched" has "${ptyout}" "ok login screen  dark"
+check "theme: Brave too" has "${ptyout}" "ok Brave         theme extension switched"
+check "theme: the login screen is dark now" grep -qx 'login=dark' "${TH}/etc/theme.conf"
 check "theme: after one muted line" [ "$(grep -c 'asks for the administrator password' <<< "${ptyout}")" = 1 ]
 th theme --variant dark > /dev/null
 
