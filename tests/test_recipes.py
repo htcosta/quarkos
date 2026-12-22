@@ -784,5 +784,42 @@ class ElevationTests(unittest.TestCase):
         self.assertEqual(self.calls, [])
 
 
+class GithubTokenTests(unittest.TestCase):
+    """GITHUB_TOKEN lifts the rate limit of the GitHub API, and goes nowhere else"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.m = load(os.path.join(self.tmp, "state"), self.tmp)
+
+    def request_for(self, url, token):
+        seen = []
+
+        def urlopen(req, timeout=0):
+            seen.append(req)
+            return mock.MagicMock(__enter__=lambda s: mock.MagicMock(read=lambda: b"{}"), __exit__=lambda *a: False)
+
+        env = {"GITHUB_TOKEN": token} if token else {}
+        with mock.patch.dict(os.environ, env), mock.patch("urllib.request.urlopen", urlopen):
+            if not token:
+                os.environ.pop("GITHUB_TOKEN", None)
+            self.m.fetch(url)
+        return seen[0]
+
+    def test_the_api_gets_the_token_and_a_redirect_does_not_carry_it(self):
+        req = self.request_for("https://api.github.com/repos/o/r/releases", "tok")
+        self.assertEqual(req.unredirected_hdrs.get("Authorization"), "Bearer tok")
+        self.assertNotIn("Authorization", req.headers)
+
+    def test_another_host_never_gets_it(self):
+        for url in ("https://github.com/o/r/releases/download/v1/x.zip", "https://api.github.com.evil.test/x",
+                    "https://example.org/https://api.github.com/"):
+            req = self.request_for(url, "tok")
+            self.assertEqual((req.unredirected_hdrs, req.headers.get("Authorization")), ({}, None), url)
+
+    def test_without_a_token_nothing_is_sent(self):
+        req = self.request_for("https://api.github.com/repos/o/r/releases", "")
+        self.assertEqual(req.unredirected_hdrs, {})
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1, buffer=True)
