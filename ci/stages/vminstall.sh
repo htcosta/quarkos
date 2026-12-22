@@ -53,18 +53,8 @@ payload() {
 }
 # the live system gets the serial login of the overlay and the kernel console on the same port
 iso() {
-  local extra="$BIG/live-extra" d
-  rm -rf "$extra"
-  d="$extra/usr/lib/systemd/system/serial-getty@.service.d"
-  mkdir -p "$d" "$extra/etc/systemd/system/getty.target.wants"
-  cp ci/vm/overlay/serial-autologin.conf "$d/50-vmtest.conf"
-  ln -s /usr/lib/systemd/system/serial-getty@.service "$extra/etc/systemd/system/getty.target.wants/serial-getty@ttyS0.service"
-  ISO_VERSION=vmtest PAYLOAD_MOVE=1 WORK="$BIG/build" OUTDIR="$BIG/iso-out" \
-    ISO_EXTRA_CMDLINE="console=tty0 console=ttyS0,115200n8" LIVE_EXTRA_FILES="$extra" \
-    installer/build-iso.sh "$BIG/payload"
+  bash ci/vm/make-test-iso.sh "$BIG/payload" "$BIG"
   test -s "$ISO"
-  # the disk is needed for the machines
-  sudo rm -rf --one-file-system "$BIG/build" "$BIG/payload"
 }
 install() {
   rm -f "$BIG/disk.img"
