@@ -295,15 +295,17 @@ dnf5 install -y --setopt=install_weak_deps=False selinux-policy-devel make
 mkdir -p /tmp/quarkos-policy && cp /usr/share/quarkos/selinux/* /tmp/quarkos-policy/
 make -C /tmp/quarkos-policy -f /usr/share/selinux/devel/Makefile quarkos.pp
 # The rules for the home folders (file_contexts.homedirs, HOME_DIR in the policy sources) are
-# written by libsemanage for the home root of /etc/default/useradd, /var/home on this base. Fedora's
-# file_contexts.subs_dist makes /var/home an alias of /home, and a path is turned into its /home
-# form BEFORE the rules are matched, so rules written for /var/home match nothing: every home
-# folder is default_t, and neither Brave's confinement nor the rule for ~/inbox has any effect.
-# Writing the rules for /home matches both spellings. The setting stays for good (/home is the
-# link to /var/home here, so a folder made there lands in the right place): every later change of
-# the policy store (setsebool -P below, semanage, a policy update) writes the rules again, and
-# with the old value the labels would be lost again; a build that put it back after loading the
-# modules shipped exactly that.
+# written by libsemanage for the home root of /etc/default/useradd, /var/home on this base.
+# Fedora's file_contexts.subs_dist makes /var/home an alias of /home, and a path is turned into
+# its /home form BEFORE the rules are matched, so rules written for /var/home match nothing:
+# every home folder is default_t, and neither Brave's confinement nor the rule for ~/inbox has
+# any effect. Writing the rules for /home matches both spellings. (selinux-policy 45.34 turned
+# the alias round: /home is an alias of /var/home, the rules are then right as libsemanage writes
+# them, and the test below leaves the setting alone; the audit accepts either form.) The setting
+# stays for good (/home is the link to /var/home here, so a folder made there lands in the right
+# place): every later change of the policy store (setsebool -P below, semanage, a policy update)
+# writes the rules again, and with the old value the labels would be lost again; a build that put
+# it back after loading the modules shipped exactly that.
 if grep -q '^/var/home[[:space:]]\+/home' /etc/selinux/targeted/contexts/files/file_contexts.subs_dist; then
     sed -i 's#^HOME=.*#HOME=/home#' /etc/default/useradd
 fi

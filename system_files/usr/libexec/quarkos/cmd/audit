@@ -792,14 +792,24 @@ else
     [ -d "$ROOT/etc/selinux/targeted/active/modules/400/$m" ] && ok "policy module $m is installed" || fail "policy module $m is not installed"
   done
 fi
-# the home folder rules are written for /home: a rule for /var/home is never matched (the path is
-# turned into its /home form first), and every home folder would be default_t
+# the home folder rules must be written in the form that the alias file of the policy matches: a
+# path is turned into its aliased form before the rules are matched. Older policies alias
+# /var/home to /home (the rules must be for /home, and a rule for /var/home matches nothing:
+# every home folder would be default_t); newer ones alias /home to /var/home (the rules are for
+# /var/home, as libsemanage writes them for this base)
 hd="$ROOT/etc/selinux/targeted/contexts/files/file_contexts.homedirs"
+subs="$ROOT/etc/selinux/targeted/contexts/files/file_contexts.subs_dist"
 if [ -r "$hd" ]; then
-  if grep -qF '/home/[^/]+/\.ssh(' "$hd" && ! grep -q '^/var/home/' "$hd" && grep -q 'quarkos_inbox_t' "$hd"; then
-    ok "SELinux: the home folder rules (file_contexts.homedirs) are written for /home, ~/inbox included"
+  if grep -q '^/var/home[[:space:]]\+/home' "$subs" 2>/dev/null; then
+    if grep -qF '/home/[^/]+/\.ssh(' "$hd" && ! grep -q '^/var/home/' "$hd" && grep -q 'quarkos_inbox_t' "$hd"; then
+      ok "SELinux: the home folder rules (file_contexts.homedirs) are written for /home, ~/inbox included"
+    else
+      fail "SELinux: file_contexts.homedirs has no /home rules for ~/inbox and ~/.ssh (or still has /var/home ones): no home folder gets a label"
+    fi
+  elif grep -qF '/var/home/[^/]+/\.ssh(' "$hd" && ! grep -q '^/home/' "$hd" && grep -q 'quarkos_inbox_t' "$hd"; then
+    ok "SELinux: the home folder rules (file_contexts.homedirs) are written for /var/home, ~/inbox included"
   else
-    fail "SELinux: file_contexts.homedirs has no /home rules for ~/inbox and ~/.ssh (or still has /var/home ones): no home folder gets a label"
+    fail "SELinux: file_contexts.homedirs has no /var/home rules for ~/inbox and ~/.ssh: no home folder gets a label"
   fi
 fi
 if [ "$STATIC" != 1 ] && [ "$(getenforce 2>/dev/null)" = Enforcing ]; then
