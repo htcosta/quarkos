@@ -67,12 +67,20 @@ def scan_counts(report):
     return dict(sev), fixed
 
 
+def severities(sev):
+    """'Critical 0, High 17, Medium 13, Low 2': the ones that stop a release are always named"""
+    names = ["Critical", "High", "Medium", "Low"] + sorted(k for k in sev if k not in ("Critical", "High", "Medium", "Low"))
+    return ", ".join(f"{k} {sev.get(k, 0)}" for k in names)
+
+
 def delta(now, before, unit="", better="lower"):
     """'12.3 s (was 11.0, +1.3)': the number, the earlier one and the change; nothing earlier, nothing said"""
     if now is None:
         return "not measured"
+    now = round(now, 1)
     if before is None:
         return f"{now:g}{unit}"
+    before = round(before, 1)
     d = now - before
     mark = "" if d == 0 else (" worse" if (d > 0) == (better == "lower") else " better")
     return f"{now:g}{unit} (was {before:g}, {d:+.1f}{mark})"
@@ -238,7 +246,7 @@ def main(argv):
     scan = read_json("ci-out-scan/grype.json")
     sev, fixed = scan_counts(scan) if scan else ({}, 0)
     stable = attempt("stable digest", lambda: registry_digest(repo, "stable"))
-    recipes = attempt("recipes", lambda: api("actions/workflows/recipes-watch.yml/runs?per_page=1", token, repo)["workflow_runs"], [])
+    recipes = attempt("recipes", lambda: api("actions/workflows/recipes-watch.yml/runs?branch=main&per_page=1", token, repo)["workflow_runs"], [])
     run_url = f"{server}/{repo}/actions/runs/{run}"
     version = e("VERSION") or tag or "(not a release)"
     c = {"title": f"quarkos {version}" + ("" if tag else f" (a run of {event}, not a release)"),
@@ -250,7 +258,7 @@ def main(argv):
                      ("previous release", f"`{prev}`" if prev else "none")],
          "changes": attempt("changes", lambda: changes_text(prev), "unavailable"),
          "gates": gates_table(jobs) if jobs else None,
-         "image": (f"{sum(sev.values())} findings by grype after the accepted ones ({', '.join(f'{k} {v}' for k, v in sorted(sev.items()))}); "
+         "image": (f"{sum(sev.values())} findings by grype after the accepted ones ({severities(sev)}); "
                    f"{fixed} have a fix. The gate stops on a Critical with a fix, and on a High with a fix in a Fedora package.")
          if scan else "the scan's report was not found",
          "machine": machine_rows(vm, base) if vm else "the boot test's metrics were not found",
