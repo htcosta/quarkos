@@ -188,6 +188,8 @@ exec /usr/libexec/quarkos/sway-scale
 exec waybar --config /usr/share/quarkos/sway/waybar-config.jsonc --style $HOME/.config/quarkos/theme/waybar.css
 exec mako --config $HOME/.config/quarkos/theme/mako.conf
 exec /usr/libexec/quarkos/idle
+# The focus of a window is its opacity: the window in focus at full strength, the others at 60 %
+exec /usr/libexec/quarkos/sway-focus-fade
 # Puts back the power profile and sound devices quarkos-control remembers, once the audio and power
 # daemons are up. (Screens are applied by sway itself from
 # ~/.config/sway/config.d/50-quarkos-outputs.conf, written by quarkos-control.)

@@ -1,0 +1,43 @@
+#!/bin/bash
+# sway-focus-fade: the focus of a window is its opacity. Started from the sway config. The window in
+# focus is drawn at full strength and every other window at 60 %, so the focus shows without a
+# coloured border (sway has one border colour for all four sides of a window, and the same one for
+# a tiled window and a tabbed one). The title of a window fades with it (sway applies the opacity
+# to the title bar too), but the tabs and rows that are not the one shown stay at full strength, so
+# the titles of a group are readable; only the front tab of a group that is not in focus fades.
+# sway has no opacity by focus state of its own, so this follows the window events and sets the
+# opacity of each window again at every change of focus, new window, close, move or float.
+# The level is in ~/.config/quarkos/fade.conf as one number from 0.2 to 1 (1 switches it off); the
+# default is 0.6. A change is read at the next focus change.
+# SWAYMSG overrides the swaymsg command (the tests).
+set -u
+SWAYMSG="${SWAYMSG:-swaymsg}"
+CONF="${XDG_CONFIG_HOME:-${HOME}/.config}/quarkos/fade.conf"
+
+level() {
+    local v=0.6
+    if [ -r "${CONF}" ]; then
+        v="$(tr -d '[:space:]' < "${CONF}")"
+        [[ "${v}" =~ ^(0\.[2-9][0-9]*|1(\.0+)?)$ ]] || v=0.6
+    fi
+    echo "${v}"
+}
+
+# one command for every window: opacity 1 for the focused one, the level for the others
+apply() {
+    local l cmds
+    l="$(level)"
+    cmds="$("${SWAYMSG}" -t get_tree 2> /dev/null | jq -r --argjson l "${l}" '
+        def L(p): if (.pid? // 0) > 0
+            then {id, focused, hid: (p != null and (p.layout == "tabbed" or p.layout == "stacked") and (p.focus[0] != .id))}
+            else (. as $n | ((.nodes // []) + (.floating_nodes // []))[] | L($n)) end;
+        [L(null) | "[con_id=\(.id)] opacity \(if .focused or .hid then 1 else $l end)"] | join("; ")' 2> /dev/null)"
+    [ -z "${cmds}" ] || "${SWAYMSG}" "${cmds}" > /dev/null 2>&1
+}
+
+apply
+# the events that can change which window has the focus or how many windows there are (not the
+# title: the shell changes it at every prompt)
+"${SWAYMSG}" -m -t subscribe '["window"]' 2> /dev/null \
+    | jq --unbuffered -r 'select(.change == "focus" or .change == "new" or .change == "close" or .change == "move" or .change == "floating" or .change == "fullscreen_mode") | .change' 2> /dev/null \
+    | while read -r _; do apply; done

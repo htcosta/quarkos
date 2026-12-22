@@ -618,6 +618,7 @@ grep -q 'brave search begin' "$ROOT/etc/skel/.config/BraveSoftware/Brave-Origin/
 for t in iris signal; do
   [ -s "$ROOT/usr/share/quarkos/themes/$t/brave-search.filters" ] && ok "the Brave Search colours of $t are in the image" || fail "themes/$t/brave-search.filters is missing"
 done
+[ -x "$ROOT/usr/libexec/quarkos/sway-focus-fade" ] && grep -q '^exec /usr/libexec/quarkos/sway-focus-fade' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "the focus of a window is its opacity (sway-focus-fade is started by the sway config)" || fail "sway-focus-fade is missing or not started by the sway config"
 # no extension is installed by the image: a password manager's extension is a choice of the user
 # (a recipe offers it), so no policy force-installs one
 if grep -rqs 'ExtensionInstallForcelist' "$ROOT/etc/brave/policies/managed" 2>/dev/null; then fail "a Brave policy of the image force-installs an extension"; else ok "the image force-installs no Brave extension (the theme is installed by its own policy)"; fi

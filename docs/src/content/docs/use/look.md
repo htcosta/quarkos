@@ -150,7 +150,7 @@ To add a wallpaper to the image, add a function to `design/wallpapers.py` (it re
 
 ## The look of each screen
 
-The bar is transparent with square, filled buttons: in the dark theme the buttons are the window colour, in the light theme a tan a step darker than the wallpaper. The active workspace is the one button in the solid accent colour, and every window and every tab has a 1 px outline: the focused one in the accent colour over a dim accent fill, the others in a quiet grey line, so the focus is visible without a loud block. The VPN button is the same button in every state: only its shield (which changes shape) and its count change colour. Notifications are the window colour with a hairline.
+The bar is transparent with square, filled buttons: in the dark theme the buttons are the window colour, in the light theme a tan a step darker than the wallpaper. The active workspace is the one button in the solid accent colour, and every window and every tab has the same 1 px quiet grey line. The tab in focus is the solid accent colour, and the focus of a window is its opacity (the others are drawn at 60 %), so there is no loud border. The VPN button is the same button in every state: only its shield (which changes shape) and its count change colour. Notifications are the window colour with a hairline.
 
 The lock screen shows the wallpaper too, in both themes: one square box (the terminal's colour in the light theme, the window colour in the dark one) with the user name, a password field, the time and the date.
 

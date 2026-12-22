@@ -1153,11 +1153,54 @@ check "build: q is a link to quarkos, next to qctl" grep -q '^ln -s quarkos /usr
 
 # the sway title bars: tabs and stacks outlined, the title from the shell
 SC="${SF}/usr/share/quarkos/themes/iris/dark/sway-colors.conf"
-check "sway: the focused tab is the accent line over the dim accent fill" grep -q '^client.focused  *#ADB8FF #333778 ' "${SC}"
-check "sway: the other tabs have a quiet outline, not the ground" grep -q '^client.unfocused  *#44464A #1F2023 ' "${SC}"
-check "sway: a bell turns the tab the soft error tone" grep -q '^client.urgent  *#CD948F #2A1B19 #CD948F ' "${SC}"
 check "sway: the title bars are taller, outlined and aligned left" bash -c 'g="$1/usr/share/quarkos/sway/config"; grep -q "^titlebar_padding 12 6" "$g" && grep -q "^titlebar_border_thickness 1" "$g" && grep -q "^title_align left" "$g"' _ "${SF}"
 check "zsh: the title is the folder at the prompt and the command while it runs" bash -c 'z="$1/etc/quarkos/zshrc"; grep -q "precmd_functions+=(_quarkos_title_idle)" "$z" && grep -q "preexec_functions+=(_quarkos_title_run)" "$z"' _ "${SF}"
+
+# sway-focus-fade: the window in focus at full strength, the others at the level, hidden tabs too
+FD="${T}/fade"
+mkdir -p "${FD}/home"
+cat > "${FD}/swaymsg" << 'X'
+#!/bin/bash
+case "$*" in
+    "-t get_tree") cat "$(dirname "$0")/tree.json" ;;
+    "-m -t subscribe"*) exit 0 ;;
+    *) echo "$*" >> "$(dirname "$0")/cmds" ;;
+esac
+X
+chmod +x "${FD}/swaymsg"
+cat > "${FD}/tree.json" << 'X'
+{"type":"root","nodes":[{"type":"workspace","layout":"splith","focus":[11,20],"nodes":[
+  {"type":"con","id":10,"pid":100,"focused":false},
+  {"type":"con","id":11,"layout":"tabbed","focus":[13,12,14],"nodes":[
+    {"type":"con","id":12,"pid":120,"focused":false},
+    {"type":"con","id":13,"pid":130,"focused":true},
+    {"type":"con","id":14,"pid":140,"focused":false}]},
+  {"type":"con","id":20,"layout":"tabbed","focus":[21,22],"nodes":[
+    {"type":"con","id":21,"pid":210,"focused":false},
+    {"type":"con","id":22,"pid":220,"focused":false}]}],
+  "floating_nodes":[{"type":"floating_con","id":30,"pid":300,"focused":false}]}]}
+X
+fade() { rm -f "${FD}/cmds"; (cd "${FD}" && HOME="${FD}/home" SWAYMSG="${FD}/swaymsg" bash "${SF}/usr/libexec/quarkos/sway-focus-fade" < /dev/null > /dev/null 2>&1); cat "${FD}/cmds" 2> /dev/null; }
+out="$(fade)"
+check "fade: the window in focus is at full strength" has "${out}" "[con_id=13] opacity 1;"
+check "fade: a tile that is not in focus is at 0.6" has "${out}" "[con_id=10] opacity 0.6;"
+check "fade: a floating window too" has "${out}" "[con_id=30] opacity 0.6"
+check "fade: the front tab of a group that is not in focus fades" has "${out}" "[con_id=21] opacity 0.6;"
+check "fade: the tabs that are not shown stay at full strength, so their titles are readable" has "${out}" "[con_id=12] opacity 1; [con_id=13]"
+check "fade: and the hidden tab of the other group" has "${out}" "[con_id=22] opacity 1;"
+mkdir -p "${FD}/home/.config/quarkos"
+echo 0.8 > "${FD}/home/.config/quarkos/fade.conf"
+check "fade: the level comes from fade.conf" has "$(fade)" "[con_id=10] opacity 0.8;"
+echo 5 > "${FD}/home/.config/quarkos/fade.conf"
+check "fade: a value that is not a level is ignored" has "$(fade)" "[con_id=10] opacity 0.6;"
+echo 1 > "${FD}/home/.config/quarkos/fade.conf"
+check "fade: 1 switches it off" has "$(fade)" "[con_id=10] opacity 1;"
+check "sway config: the fade program is started" grep -q '^exec /usr/libexec/quarkos/sway-focus-fade' "${SF}/usr/share/quarkos/sway/config"
+SC="${SF}/usr/share/quarkos/themes/iris/dark/sway-colors.conf"
+check "sway: one normal line on every tab and window" bash -c '[ "$(grep -c "^client\.\(focused\|focused_inactive\|unfocused\|urgent\)  *#44464A " "$1")" = 4 ]' _ "${SC}"
+check "sway: the tab in focus is the solid accent with the text of the active workspace" grep -q '^client.focused  *#44464A #8E9AFF #0D0E11 ' "${SC}"
+check "sway: the other tabs have the fill of an inactive workspace button and full text" grep -q '^client.unfocused  *#44464A #16171A #E6E8EB ' "${SC}"
+check "sway: a bell gives the tab the soft error fill" grep -q '^client.urgent  *#44464A #2A1B19 #CD948F ' "${SC}"
 
 echo "${passes} passed, ${fails} failed"
 [ "${fails}" = 0 ]
