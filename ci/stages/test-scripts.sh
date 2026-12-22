@@ -19,5 +19,6 @@ gate vm-update bash -c 'python3 tests/test_vm_update.py > /dev/null'
 gate changes bash -c 'python3 tests/test_changes.py > /dev/null'
 gate gate bash -c 'python3 tests/test_gate.py > /dev/null'
 gate release bash -c 'python3 tests/test_release.py > /dev/null'
+gate recipes-summary bash -c 'python3 tests/test_recipes_summary.py > /dev/null'
 gate vm-soak bash -c 'python3 tests/test_vm_soak.py > /dev/null'
 finish

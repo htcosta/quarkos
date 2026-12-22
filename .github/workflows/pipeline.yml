@@ -16,8 +16,6 @@
 #   scan       SBOM (syft), vulnerabilities (grype), licences (grant) of the candidate; the findings
 #     go to the Security tab
 #   audit      the image's own audit (quarkos check audit) on the candidate
-#   pages      only on main: the documentation site built by the docs job, published to GitHub Pages
-#     (https://quarkos.org). It waits for the docs job alone, not for the image
 #   release    only for a version tag (YYYYMMDD.N, cut on main by `mise run release`), only when
 #     everything above passed: signs the image with cosign, attaches the SBOM, THEN sets the tags
 #     <version> and "stable" on it and publishes a GitHub release. A push to main builds and tests
@@ -211,37 +209,6 @@ jobs:
       - uses: ./.github/actions/stage
         with:
           stage: docs
-      # the site that was just built and checked: the pages job publishes it (main only)
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        with:
-          name: site
-          path: docs/dist
-          retention-days: 1
-          if-no-files-found: error
-
-  pages:
-    name: pages
-    needs: [docs]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c  # v8.0.1
-        with:
-          name: site
-          path: site
-      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b  # v4.0.0
-        with:
-          path: site
-      - id: deploy
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
 
   tools:
     name: tools

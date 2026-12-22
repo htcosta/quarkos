@@ -18,8 +18,8 @@ What has to succeed:
   not a pull    scan, audit, vmtest, vminstall, vmupdate (they run on the image that was built)
   request
   the soak      vmsoak, on a tag, the weekly run and a manual run
-What is left out on purpose: pages (a deployment, after docs), posture (a report) and release and
-iso (they need this gate's own jobs, and release waits for an approval).
+What is left out on purpose: release and iso (they need these jobs themselves, and release waits
+for an approval).
 """
 import json
 import sys
