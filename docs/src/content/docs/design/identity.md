@@ -20,8 +20,12 @@ The name is always lower case, `quarkos`, set in Inter SemiBold with tight spaci
 <div class="q-brand">
   <img src="/wordmark-sand.svg" alt="quarkos wordmark, light on dark" class="q-brand-dark" height="40">
   <img src="/wordmark-ink.svg" alt="quarkos wordmark, dark on light" class="q-brand-light" height="40">
-  <img src="/monogram.svg" alt="quarkos monogram" width="64" height="64">
+  <img src="/monogram.svg" alt="quarkos icon: three particles" width="64" height="64">
 </div>
+
+## The icon
+
+The icon is three particles, like a quark: one in the accent, one in the second accent and one in the text colour, on the dark ground, in a square tile (`design/gen-theme.py` draws it from the theme tokens). It has no letter, so it reads the same at 16 px as at 128 px. It is the favicon of this site, the icon that `os-release` names, and the picture other tools find for the system. The wordmark keeps its own accent square. A second candidate, a Q with a square tail, is kept under [Decisions](/decisions/#the-icon).
 
 ## Type
 

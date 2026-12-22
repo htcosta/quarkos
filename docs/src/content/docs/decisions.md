@@ -104,3 +104,12 @@ The full list is in [Hardening](/security/hardening/) and the [overview](/securi
 - Is a graphics driver needed in the initramfs where the firmware offers only a low-resolution framebuffer? If so, `amdgpu` is the candidate, and for the whole image.
 - Does a recent NVIDIA card need a Vulkan driver, and is a second GPU powered down when idle?
 - Can a signed unified kernel image with a verified composefs root replace the current boot chain once Fedora signs such images, and which file systems does it need?
+
+### The icon
+
+The icon is three particles (a quark) in the accent, the second accent and the text colour, on the dark ground. It was chosen on 2026-12-22 from eight drawings, for now: it has no letter and keeps its shape at 16 px. The other one kept is a Q whose tail is the accent square of the wordmark, closer to what a distribution logo usually looks like. The decision stays open until the icon has been seen on a real machine, in the tab bar, the login screen and the system tray.
+
+<div class="q-brand">
+  <img src="/monogram.svg" alt="The icon in use: three particles" width="96" height="96">
+  <img src="/icon-option-f.svg" alt="The other candidate: a Q with a square tail" width="96" height="96">
+</div>
