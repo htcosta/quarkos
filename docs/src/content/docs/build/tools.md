@@ -9,7 +9,7 @@ The image carries command-line tools from three sources, chosen by one rule: a t
 |---|---|---|
 | Fedora packages | atuin, btop, eza, fd, fzf, Helix (with `helix-parsers`), lazygit, ripgrep | with the image, like any package; installed by `build_files/build.sh` |
 | Their developers' GitHub releases | grype, betterleaks, age, starship, restic | on every build, to the newest release |
-| Their vendors' RPM repositories | NetBird, Twingate, the 1Password CLI | with the image |
+| Their vendors' RPM repositories | mise (and Brave, the browser) | with the image |
 
 grype and betterleaks are security scanners, where a stale copy means stale detection. Developer tools you install yourself come from mise ([Developer tools](/security/developer-tools/)).
 
@@ -34,7 +34,7 @@ The checks a description file can name, strongest first: `sigstore` (the release
 1. The `tools` stage runs `build_files/fetch-tools.py`. It takes the newest release of each project (GitHub's "latest", never a pre-release), downloads the file, verifies it, and lays the files out in their place in `tools-out/`. A failed check stops the stage and so the build. Nothing unverified is used.
 2. The `Containerfile` mounts `tools-out/`, and `build.sh` copies it into `/usr`, then checks that every program starts and that Helix finds its runtime folder.
 3. `/usr/share/quarkos/tools.lock.json` in the image records, for every tool, the version, the URL, the SHA-256 and how it was checked. It lists the five tools from their developers. The same file is an artifact of the pipeline run.
-4. `quarkos-audit` checks that all programs are there, that the eight Fedora packages and the three vendor packages are installed, that the five others are not packages (two copies would hide which one runs), and that the lock file lists the five.
+4. `quarkos check audit` checks that all programs are there, that the eight Fedora packages and the two vendor packages are installed, that the five others are not packages (two copies would hide which one runs), and that the lock file lists the five.
 
 Because the newest release is taken at build time, the tools move with the image. Nothing is edited by hand to update a tool, and a build made on a later day can carry newer tools.
 
@@ -45,33 +45,24 @@ Because the newest release is taken at build time, the tools move with the image
 | programs | `/usr/bin` |
 | zsh completions | `/usr/share/zsh/site-functions/_<name>` |
 | licences | `/usr/share/licenses/<name>/` |
-| btop and Helix themes | not in the package folders: each theme has its own (`/usr/share/quarkos/themes/NAME/MODE/btop.theme` and `helix.toml`), and `quarkos-theme-switch` links them into `~/.config/btop/themes` and `~/.config/helix/themes` as the theme named `quarkos` |
+| btop and Helix themes | not in the package folders: each theme has its own (`/usr/share/quarkos/themes/NAME/MODE/btop.theme` and `helix.toml`), and `quarkos theme` links them into `~/.config/btop/themes` and `~/.config/helix/themes` as the theme named `quarkos` |
 
 The five tools have no man pages: the image carries none. Only `age`, `age-keygen` and `age-inspect` are installed from age, not its plugins.
 
 ## Vendor repositories
 
-The repository files are in `system_files/etc/yum.repos.d`.
+The repository files are in `system_files/etc/yum.repos.d`. The image has two, both signed. The vendors of the VPN clients and of the password manager command lines are not here: that software is installed on the machine by `quarkos recipes`, see [Recipes](/use/recipes/).
 
 | Package | Repository | Checked against |
 |---|---|---|
-| `netbird` | NetBird's | the signature of the index and of the package, with NetBird's key |
-| `1password-cli` (`op`) | 1Password's | the same, with 1Password's key |
 | `brave-origin` | Brave's | the signature of the package, with Brave's three release keys (the index is not signed) |
 | `mise` | mise's | the signature of the package, with mise's key |
-| `twingate-latest` | Twingate's | nothing is signed: the hashes in the index, and HTTPS to Twingate. This is the weakest check of the list |
 
-The signing keys are files of the image (`/usr/share/quarkos/rpm-keys`), each committed with its fingerprints written in the repository file that names it: NetBird `AA9C09AA9DEA2F58112B40DFDFFEAB2FD267A61F`, 1Password `3FEF9748469ADBE15DA7CA80AC2D62742012EA22`, mise `24853EC9F655CE80B48E6C3A8B81C9D17413A06D` (the one that mise documents), and Brave's three release keys `DBF1A116C220B8C7164F98230686B78420038257`, `47D32A74E9A9E013A4B4926C68D513D36A73CD96` and `B2A3DCA350E67256740DF904DE4EC67BE4B0DCA0`. Brave publishes no fingerprints to check against, so its file was reviewed once, as Brave served it on 2026-12-19. The repository files name those files, so a key that a vendor changes makes the build fail instead of being trusted silently. `tests/test_vendor_repos.py` keeps this true: every repository checks signatures with a key that is a file of the image, the fingerprints in each repository file are the keys of its file, and Twingate's is the one named exception.
+The signing keys are files of the image (`/usr/share/quarkos/rpm-keys`), each committed with its fingerprints written in the repository file that names it: mise `24853EC9F655CE80B48E6C3A8B81C9D17413A06D` (the one that mise documents), and Brave's three release keys `DBF1A116C220B8C7164F98230686B78420038257`, `47D32A74E9A9E013A4B4926C68D513D36A73CD96` and `B2A3DCA350E67256740DF904DE4EC67BE4B0DCA0`. Brave publishes no fingerprints to check against, so its file was reviewed once, as Brave served it on 2026-12-19. The repository files name those files, so a key that a vendor changes makes the build fail instead of being trusted silently. `tests/test_vendor_repos.py` keeps this true: every repository checks signatures with a key that is a file of the image, and the fingerprints in each repository file are the keys of its file. No repository of the image is unsigned.
 
-The build records what it installed from these repositories in `/usr/share/quarkos/vendor-packages.txt`: for each package its exact version, the hash of its header and the signature that rpm recorded, which for Twingate is `(none)`. It is a record to check against, not a gate: the vendors release when they like.
+The build records what it installed from these repositories in `/usr/share/quarkos/vendor-packages.txt`: for each package its exact version, the hash of its header and the signature that rpm recorded. It is a record to check against, not a gate: the vendors release when they like. The repository files are removed at the end of the build, so the image has no package manager and no repository.
 
-The packages are installed without their install scripts:
-
-- NetBird's runs `netbird service install`, which fails without a running init system. Its unit is a file of the image.
-- 1Password's makes `op` setgid for the desktop app unlock. The audit forbids setgid files, and `op` asks for the account password or uses a service account token.
-- Twingate's makes the device id, which each machine has to make for itself.
-
-Twingate's desktop notifier and autostart entry are removed after the install. `netbird.service` and `twingate.service` are enabled and idle until you log in with `netbird up` or `twingate setup`. The bar shows one entry for each (`quarkos-vpn status`).
+The libraries that Twingate's daemon needs (`libnl3`, `json-c`, `cryptsetup-libs`, `dbus-libs` and `libstdc++`) are Fedora packages of the image, so that the Twingate recipe has them. The recipe refuses to install when one is missing.
 
 ## Add or change a tool
 

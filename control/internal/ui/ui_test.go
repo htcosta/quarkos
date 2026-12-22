@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +12,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"quarkos/control/internal/backend"
 )
@@ -44,7 +46,7 @@ func TestClipAndPad(t *testing.T) {
 }
 
 func TestNewSelectsSection(t *testing.T) {
-	for name, want := range map[string]int{"": 0, "dashboard": 0, "wifi": 1, "bluetooth": 2, "bt": 2, "network": 3, "dns": 3, "firewall": 4, "fw": 4, "sound": 6, "audio": 6, "screens": 7, "displays": 7, "power": 8, "security": 9, "audit": 9, "selinux": 10, "avc": 10, "logs": 11, "journal": 11, "hardware": 12, "usb": 12, "updates": 13, "mise": 13, "backup": 14, "restic": 14, "nonsense": 0, "traffic": 5, "ss": 5} {
+	for name, want := range map[string]int{"": 0, "dashboard": 0, "wifi": 1, "bluetooth": 2, "bt": 2, "network": 3, "dns": 3, "vpn": 4, "netbird": 4, "firewall": 5, "fw": 5, "sound": 7, "audio": 7, "screens": 8, "displays": 8, "power": 9, "security": 10, "audit": 10, "selinux": 11, "avc": 11, "logs": 12, "journal": 12, "hardware": 13, "usb": 13, "updates": 14, "mise": 14, "backup": 15, "restic": 15, "nonsense": 0, "traffic": 6, "ss": 6} {
 		if got := New(name).active; got != want {
 			t.Errorf("New(%q).active = %d, want %d", name, got, want)
 		}
@@ -109,7 +111,7 @@ func TestTabMovesBetweenTilesOnTheDashboardAndNeverBetweenSections(t *testing.T)
 	b := New("sound")
 	b.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
 	b.Update(tea.KeyMsg{Type: tea.KeyTab})
-	if b.active != 6 {
+	if b.active != b.find("sound") {
 		t.Fatalf("elsewhere tab never changes the section: %d", b.active)
 	}
 }
@@ -168,6 +170,49 @@ func TestParseHints(t *testing.T) {
 	hs := parseHints("↑↓ select  ·  enter connect to it  ·  r rescan")
 	if len(hs) != 3 || hs[1].key != "enter" || hs[1].text != "connect to it" {
 		t.Fatalf("%+v", hs)
+	}
+}
+
+func TestArrowsAreSpacedApart(t *testing.T) {
+	for in, want := range map[string]string{"←↑↓→": "← ↑ ↓ →", "↑↓": "↑ ↓", "←→": "← →", "↑": "↑", "enter": "enter", "tab": "tab"} {
+		if got := spaceArrows(in); got != want {
+			t.Errorf("spaceArrows(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := ansi.Strip(hint{"←↑↓→", "tile"}.render()); got != "← ↑ ↓ → tile" {
+		t.Errorf("render: %q", got)
+	}
+}
+
+func TestUpdatesNotesOpenScrollAndClose(t *testing.T) {
+	var lines []string
+	for i := 0; i < 30; i++ {
+		lines = append(lines, fmt.Sprintf("- change %02d", i))
+	}
+	u := newUpdates()
+	u.haveOS, u.os = true, backend.OSStatus{Update: "staged", StagedVersion: "20261223.1"}
+	u.notes = strings.Join(lines, "\n")
+	if strings.Contains(u.Help(), "n what is new") == false {
+		t.Fatalf("the help does not offer the notes: %q", u.Help())
+	}
+	u.key("n")
+	if !u.showNote || !u.Capturing() {
+		t.Fatal("n should open the notes and capture esc")
+	}
+	first := ansi.Strip(u.imagePanel(70, 12))
+	if !strings.Contains(first, "What is new in 20261223.1") || !strings.Contains(first, "change 00") || strings.Contains(first, "change 29") {
+		t.Fatalf("the first screenful is wrong:\n%s", first)
+	}
+	for i := 0; i < 100; i++ {
+		u.key("down")
+	}
+	last := ansi.Strip(u.imagePanel(70, 12))
+	if !strings.Contains(last, "change 29") || strings.Contains(last, "change 00") {
+		t.Fatalf("scrolling to the end is wrong:\n%s", last)
+	}
+	u.key("esc")
+	if u.showNote || u.Capturing() {
+		t.Fatal("esc should close the notes")
 	}
 }
 
@@ -436,7 +481,7 @@ func TestNetworkSystemChangesAreStagedThenAskedFor(t *testing.T) {
 		t.Fatalf("a DNS mode and a host name: %+v", n.flow.steps)
 	}
 	v := n.View(120, 30)
-	if !strings.Contains(v, "quarkos-dns opportunistic") || !strings.Contains(v, "hostnamectl hostname laptop2") || !strings.Contains(v, "administrator") {
+	if !strings.Contains(v, "quarkos system dns opportunistic") || !strings.Contains(v, "hostnamectl hostname laptop2") || !strings.Contains(v, "administrator") {
 		t.Fatalf("the popup must say what runs:\n%s", v)
 	}
 	n.key(tea.KeyMsg{Type: tea.KeyEsc})
@@ -513,7 +558,7 @@ func TestUpdatesSection(t *testing.T) {
 	u.Update(updLoadMsg{os: backend.OSStatus{Update: "available", Image: "registry.example/quarkos:dev", Version: "45.1", Checked: time.Now().Add(-10 * time.Minute)}, have: true})
 	u.Update(updMiseMsg{tools: []backend.MiseTool{{Name: "go", Current: "1.27.4", Latest: "1.27.5", Requested: "latest"}, {Name: "node", Current: "26.1.0", Latest: "26.2.1", Requested: "latest"}}})
 	v := u.View(120, 30)
-	for _, want := range []string{"quarkos (the system image)", "A newer image is available", "registry.example/quarkos:dev", "mise tools", "go", "1.27.5", "node", "2 can be updated", "quarkos-mise lock --bump"} {
+	for _, want := range []string{"quarkos (the system image)", "A newer image is available", "registry.example/quarkos:dev", "mise tools", "go", "1.27.5", "node", "2 can be updated", "quarkos tools lock --bump"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("Updates does not show %q:\n%s", want, v)
 		}

@@ -68,7 +68,7 @@ func TestDNSDetectionAndSteps(t *testing.T) {
 	want := def
 	want.Preset, want.Mode = "cloudflare", "off"
 	st := DNSSteps(def, want)
-	if len(st) != 2 || st[0].File != DNSServersFile || !strings.Contains(st[0].Body, "1.1.1.1#cloudflare-dns.com") || st[1].Script != "quarkos-dns off\n" {
+	if len(st) != 2 || st[0].File != DNSServersFile || !strings.Contains(st[0].Body, "1.1.1.1#cloudflare-dns.com") || st[1].Script != "quarkos system dns off\n" {
 		t.Fatalf("%+v", st)
 	}
 	back := DNSSteps(want, def)

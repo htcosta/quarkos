@@ -5,7 +5,7 @@ description: "The firewall, DNS over TLS, authenticated time, Wi-Fi through iwd 
 
 ## Firewall
 
-The firewall is nftables only; firewalld is not installed. One table, `inet quarkos`, is loaded by `nftables.service` from `/etc/nftables/quarkos.nft`. The table is replaced atomically, and `reload` and `stop` touch only that table, never the tables that podman and NetBird create (NetBird is part of the image, see [Command-line tools](/build/tools/)).
+The firewall is nftables only; firewalld is not installed. One table, `inet quarkos`, is loaded by `nftables.service` from `/etc/nftables/quarkos.nft`. The table is replaced atomically, and `reload` and `stop` touch only that table, never the tables that podman and the VPN clients create (the VPN clients are not part of the image: you install them as [recipes](/use/recipes/)).
 
 Inbound traffic is dropped unless it is:
 
@@ -34,11 +34,27 @@ The default mode is **strict**: if TLS does not work on a network, there is no D
 **Who answers which name.** The DNS servers that a network hands out (DHCP, a phone hotspot) are asked only for the names that network claims: its search domain and the reverse zones of its addresses. Every other name goes to the DoT servers above. `systemd-resolved` prefers the global route (`Domains=~.`) of the DoT servers over the default route that NetworkManager gives to the link of the default gateway, so a network that offers no TLS does not see the names that you look up. The virtual machine test of every build checks this with fake DNS servers that answer with their own address: a name that nobody claims is answered by the DoT servers even when a network's server is a default route, a name in the domain of a network reaches that network, and a name in the domain of a VPN reaches the VPN ([Testing](/build/testing/)). Do not read the `link:` of `resolvectl query` as the server that answered: it is the interface that the reply arrived on, and the DoT servers are reached through the same one.
 
 ```bash
-quarkos-dns                       # show the mode and the state of resolved
-run0 quarkos-dns off              # captive portal or a network that blocks port 853
-run0 quarkos-dns opportunistic    # TLS when possible, plain DNS to the same servers otherwise
-run0 quarkos-dns strict           # back to the default
+quarkos system dns                       # show the mode and the state of resolved
+quarkos system dns off                   # captive portal or a network that blocks port 853
+quarkos system dns opportunistic         # TLS when possible, plain DNS to the same servers otherwise
+quarkos system dns strict                # back to the default
 ```
+
+Showing the state never asks for a password. A change asks for your account password once (the command starts itself again as the administrator), and only after its argument was accepted, so a typo costs nothing. The state of the default mode:
+
+```text
+quarkos system dns                      how names are resolved
+
+✓ strict        DNS over TLS only, no plain fallback
+
+ protocols     -LLMNR -mDNS +DNSOverTLS DNSSEC=yes/supported
+ servers       1.1.1.3#family.cloudflare-dns.com
+               1.0.0.3#family.cloudflare-dns.com
+               2606:4700:4700::1113#family.cloudflare-dns.com
+ domain        ~.
+```
+
+In any other mode the state says so with a `!` and ends with the command that goes back to `strict`. Programs that need only the mode use `quarkos system dns current`, which prints one word: `strict`, `opportunistic`, `off` or `custom` (a mode file that the command did not write).
 
 Names inside a private network that the network does not announce as a search domain (a company's internal zone, or a zone of your own router, for instance) need a routing domain on that link, so they go to that network's own DNS and not to the public servers:
 

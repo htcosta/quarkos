@@ -1,0 +1,36 @@
+# Proton Pass CLI (`pass-cli`, https://proton.me/support/pass-cli), installed by quarkos recipes,
+# not part of the image.
+#
+# Where it comes from: Proton's own download site. Proton publishes a manifest
+# (https://proton.me/download/pass-cli/versions.json) that names the newest version, the download of
+# each platform and its SHA-256, and its own install script compares the download with that hash.
+# The recipe does the same: it takes the manifest over HTTPS from proton.me, downloads the program
+# named in it, and refuses it unless the SHA-256 is the one in the manifest.
+# What can be checked, and what cannot: there is no signature, no separate checksum file and no
+# build attestation, and the hash comes from the same site as the program. That catches a corrupted
+# or swapped download, not a compromised site. The list shows this recipe as `checksum`. Only the
+# newest release has a hash in the manifest, so only the newest release can be installed.
+name = "proton-pass-cli"
+title = "Proton Pass CLI"
+after_install = "pass-cli login"
+purge = []
+
+[source]
+type = "manifest"
+url = "https://proton.me/download/pass-cli/versions.json"
+version = "passCliVersions.version"
+asset_url = "passCliVersions.urls.linux.x86_64.url"
+asset_hash = "passCliVersions.urls.linux.x86_64.hash"
+
+# the download is one program: it is called "download" inside the unpacked folder
+[files]
+"download" = "bin/pass-cli"
+
+[links]
+pass-cli = "bin/pass-cli"
+
+# the official extension, installed in Brave only if you say so (a Brave policy, see
+# quarkos recipes)
+[extension]
+name = "Proton Pass"
+id = "ghmbeldphafepmbegfdlkpapadhbakde"

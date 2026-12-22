@@ -2,7 +2,7 @@
 # palette engine (design/palette.py) derives every other colour from it (the terminal colours, the
 # selection, the lines, the second accent) and fits each text colour to its contrast floor.
 # Every colour is #RRGGBB. Copy this file, change the colours, and run
-# `quarkos-theme add FILE` (see the page "Your own theme" of the documentation).
+# `quarkos theme add FILE` (see the page "Your own theme" of the documentation).
 name = "iris"
 title = "Iris"
 # the wallpaper the machine starts with

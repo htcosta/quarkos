@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The vendor repositories of the image: every one checks the signatures of its packages with a key
 that is a file of the image, and the fingerprints that its repo file names are the keys of that file.
-Twingate's repository is the one exception, named here, because its vendor signs nothing.
+(none of the repositories of the image is unsigned any more: Twingate, whose vendor signs nothing, is a recipe).
 Run: python3 tests/test_vendor_repos.py"""
 import base64
 import configparser
@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPOS = os.path.join(ROOT, "system_files", "etc", "yum.repos.d")
 KEYS = os.path.join(ROOT, "system_files", "usr", "share", "quarkos", "rpm-keys")
 KEY_URL = "file:///usr/share/quarkos/rpm-keys/"
-UNSIGNED = {"twingate"}
+UNSIGNED = set()
 
 
 def primary_fingerprints(path):
@@ -68,7 +68,7 @@ def repos():
 
 class VendorRepos(unittest.TestCase):
     def test_there_are_repositories(self):
-        self.assertGreaterEqual(len(list(repos())), 5)
+        self.assertGreaterEqual(len(list(repos())), 2)
 
     def test_every_repository_is_https(self):
         for fn, name, sec, _ in repos():

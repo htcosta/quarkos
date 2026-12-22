@@ -72,8 +72,8 @@ find /ctx/system_files -type f ! -perm -u+x -printf '%P\0' | xargs -0 -r -I{} ch
 # Empty directories are not kept by git, so a clean checkout (the GitHub build) does not have them:
 # the folders a new account starts with, and the ones Brave is confined to (quarkos-brave.cil,
 # quarkos.fc), are made here.
-mkdir -p /etc/skel/data /etc/skel/downloads/screenshots /etc/skel/.cache/BraveSoftware /etc/skel/.config/BraveSoftware /etc/skel/.local/share/pki
-chmod 0755 /etc/skel/data /etc/skel/downloads /etc/skel/downloads/screenshots /etc/skel/.cache/BraveSoftware /etc/skel/.config/BraveSoftware /etc/skel/.local/share/pki
+mkdir -p /etc/skel/data /etc/skel/inbox/screenshots /etc/skel/.cache/BraveSoftware /etc/skel/.config/BraveSoftware /etc/skel/.local/share/pki
+chmod 0755 /etc/skel/data /etc/skel/inbox /etc/skel/inbox/screenshots /etc/skel/.cache/BraveSoftware /etc/skel/.config/BraveSoftware /etc/skel/.local/share/pki
 
 # Sway desktop: compositor, bar, launcher, notifications, lock and idle, screenshots, clipboard, and
 # the login screen (greetd runs quarkos-greeter, a small GTK program, inside cage). Nothing else: no
@@ -270,27 +270,12 @@ rm -f /etc/cron.daily/brave-*
 # GSETTINGS_BACKEND=memory, see the file)
 ln -sfn /usr/libexec/quarkos/brave-origin /usr/bin/brave-origin-stable
 
-# The VPN clients (NetBird, Twingate) and the 1Password CLI, from their vendors' own repositories
-# (system_files/etc/yum.repos.d). The install scripts of the packages are not run
-# (tsflags=noscripts): NetBird's runs `netbird service install`, which fails without a running init
-# system (the unit is a file of the image instead,
-# system_files/usr/lib/systemd/system/netbird.service); 1Password's makes op setgid, and the image
-# has no setgid file; Twingate's makes the device id, which every machine has to make for itself.
-for attempt in 1 2 3 4 5 6; do
-    if dnf5 install -y --setopt=install_weak_deps=False --setopt=retries=5 --setopt=tsflags=noscripts \
-        netbird 1password-cli twingate-latest; then
-        break
-    fi
-    [ "${attempt}" -lt 6 ] || { echo "the VPN clients and op failed six times" >&2; exit 1; }
-    echo "attempt ${attempt} failed, retrying in 120 s" >&2
-    sleep 120
-done
-# Twingate's desktop notifier and its autostart entry are not used (the bar shows the state)
-rm -f /usr/bin/twingate-notifier /usr/lib/systemd/user/twingate-desktop-notifier.service \
-    /etc/xdg/autostart/twingate-autostart.desktop
-# the package ships the command as twingate-classic; `twingate` is the name the documentation and
-# the bar use
-ln -sfn twingate-classic /usr/bin/twingate
+# The VPN clients (NetBird, Twingate, Tailscale) and the password manager CLIs (1Password,
+# Bitwarden, Proton Pass) are NOT in the image: quarkos recipes installs, checks and updates them on
+# the machine (docs/src/content/docs/use/recipes.md), so changing provider or updating a client
+# never needs an image build. Twingate's daemon is linked against these libraries, which the image
+# keeps for it (the recipe refuses to install if one is missing):
+dnf5 install -y --setopt=install_weak_deps=False libnl3 json-c cryptsetup-libs dbus-libs libstdc++
 # USBGuard (docs/src/content/docs/security/hardening.md I4): the daemon that blocks every USB
 # device that no rule allows. usbguard-selinux confines the daemon. Not installed: usbguard-notifier
 # and usbguard-dbus, they pull in cairo, gdk-pixbuf, glycin and fonts (about 40 MB) that the image
@@ -299,18 +284,33 @@ ln -sfn twingate-classic /usr/bin/twingate
 # quarkos-usbguard-init.service.
 dnf5 install -y --setopt=install_weak_deps=False usbguard usbguard-selinux
 
-# quarkos SELinux policy (docs/src/content/docs/security/hardening.md F2 F3 F4): quarkos.pp
+# quarkos SELinux policy (docs/src/content/docs/security/hardening.md F2 F3 F4 F5 F6): quarkos.pp
 # (the Brave domain and the labels of its folders, source in /usr/share/quarkos/selinux, compiled
-# here with selinux-policy-devel) and three CIL modules (no AF_ALG/CAN/XDP/MCTP sockets; no user
+# here with selinux-policy-devel) and five CIL modules (no AF_ALG/CAN/XDP/MCTP sockets; no user
 # namespaces for the user's own programs and unconfined services; what the Brave domain may not
-# touch in the home folder).
+# touch in the home folder; nothing executed from ~/inbox; the viewer domain with no network).
 # The development packages are removed again.
 rpm -qa --qf '%{NAME}\n' | sort > /tmp/selinux-before.txt
 dnf5 install -y --setopt=install_weak_deps=False selinux-policy-devel make
 mkdir -p /tmp/quarkos-policy && cp /usr/share/quarkos/selinux/* /tmp/quarkos-policy/
 make -C /tmp/quarkos-policy -f /usr/share/selinux/devel/Makefile quarkos.pp
-semodule -i /tmp/quarkos-policy/quarkos.pp /tmp/quarkos-policy/quarkos-sockets.cil /tmp/quarkos-policy/quarkos-userns.cil /tmp/quarkos-policy/quarkos-brave.cil
-[ "$(semodule -l | grep -c '^quarkos')" = 4 ]
+# The rules for the home folders (file_contexts.homedirs, HOME_DIR in the policy sources) are
+# written by libsemanage for the home root of /etc/default/useradd, /var/home on this base.
+# Fedora's file_contexts.subs_dist makes /var/home an alias of /home, and a path is turned into
+# its /home form BEFORE the rules are matched, so rules written for /var/home match nothing:
+# every home folder is default_t, and neither Brave's confinement nor the rule for ~/inbox has
+# any effect. Writing the rules for /home matches both spellings. (selinux-policy 45.34 turned
+# the alias round: /home is an alias of /var/home, the rules are then right as libsemanage writes
+# them, and the test below leaves the setting alone; the audit accepts either form.) The setting
+# stays for good (/home is the link to /var/home here, so a folder made there lands in the right
+# place): every later change of the policy store (setsebool -P below, semanage, a policy update)
+# writes the rules again, and with the old value the labels would be lost again; a build that put
+# it back after loading the modules shipped exactly that.
+if grep -q '^/var/home[[:space:]]\+/home' /etc/selinux/targeted/contexts/files/file_contexts.subs_dist; then
+    sed -i 's#^HOME=.*#HOME=/home#' /etc/default/useradd
+fi
+semodule -i /tmp/quarkos-policy/quarkos.pp /tmp/quarkos-policy/quarkos-sockets.cil /tmp/quarkos-policy/quarkos-userns.cil /tmp/quarkos-policy/quarkos-brave.cil /tmp/quarkos-policy/quarkos-inbox.cil /tmp/quarkos-policy/quarkos-viewer.cil
+[ "$(semodule -l | grep -c '^quarkos')" = 6 ]
 rm -rf /tmp/quarkos-policy
 rpm -qa --qf '%{NAME}\n' | sort > /tmp/selinux-after.txt
 # shellcheck disable=SC2046
@@ -342,7 +342,7 @@ cp -a --no-preserve=ownership /ctx/tools_rootfs/usr/. /usr/
 install -Dm 0644 /ctx/tools_rootfs/tools.lock.json /usr/share/quarkos/tools.lock.json
 # every program must run here (static builds, or the libraries of this Fedora; the loop also covers
 # the packages installed above), and Helix must find its runtime folder
-for tool in grype betterleaks atuin age age-keygen fzf fd rg eza lazygit btop starship restic netbird op; do
+for tool in grype betterleaks atuin age age-keygen fzf fd rg eza lazygit btop starship restic; do
     "${tool}" --version > /dev/null 2>&1 || "${tool}" version > /dev/null 2>&1 || { echo "${tool} does not run" >&2; exit 1; }
 done
 case "$(hx --health 2>&1)" in *'/usr/lib64/helix/runtime'*) ;; *) echo "Helix does not find its runtime folder" >&2; exit 1 ;; esac
@@ -393,6 +393,7 @@ rm -rf "${CONTROL_BUILD}"
 unset GOCACHE GOMODCACHE GOPATH GOTOOLCHAIN GOFLAGS CGO_ENABLED
 /usr/bin/quarkos-control --version
 ln -s quarkos-control /usr/bin/qctl
+ln -s quarkos /usr/bin/q
 
 # quarkos look: the wallpapers are drawn and rendered from SVG here (sway's swaybg and the gtklock
 # CSS read PNG).
@@ -416,24 +417,26 @@ else
     printf 'UseSimpledrm=1\n' >> /usr/share/plymouth/plymouthd.defaults
 fi
 
-# The design scripts that draw a theme: the image carries them so that quarkos-theme add can build
+# The design scripts that draw a theme: the image carries them so that quarkos theme add can build
 # a theme of the user's own with the same code that built the themes of the image.
 install -d /usr/share/quarkos/design/themes /usr/share/quarkos/scripts
 install -m0644 /ctx/design/palette.py /ctx/design/earth.py /ctx/design/wallpapers.py /ctx/design/gen-theme.py \
-    /ctx/design/gen-sway.py /ctx/design/gen-gtk.py /ctx/design/gen-brave.py /ctx/design/wordmark.json \
+    /ctx/design/gen-sway.py /ctx/design/gen-gtk.py /ctx/design/gen-brave.py /ctx/design/gen-brave-search.py /ctx/design/wordmark.json \
     /ctx/design/starship.base.toml /usr/share/quarkos/design/
 install -m0644 /ctx/design/themes/*.toml /usr/share/quarkos/design/themes/
 install -m0644 /ctx/scripts/wrapcomments.py /usr/share/quarkos/scripts/
 # Every theme of the image: its wallpapers as NAME-dark.png and NAME-light.png (drawn from the
-# colours of the theme, design/wallpapers.py), and the wordmark pictures of the login screen and the
-# boot menu.
-# quarkos-wallpaper picks one wallpaper; quarkos-theme picks the theme.
+# colours of the theme, design/wallpapers.py), and the wordmark picture of the login screen.
+# quarkos theme wallpaper picks one wallpaper; quarkos theme picks the theme.
 for theme in /usr/share/quarkos/themes/*/; do
     /usr/libexec/quarkos/theme-render "${theme%/}"
 done
-# The wallpaper in use: two links in /etc (kept over updates; quarkos-wallpaper and quarkos-theme
-# change them). sway, gtklock and the greeter read only these. The theme and the wallpaper the
-# machine starts with are in /etc/quarkos/theme.conf.
+# The boot menu has no theme (the same neutral screens for every theme): its wordmark is drawn once.
+# GRUB draws a picture at its own size, so it is 168 px wide: the left = 50%-84 in its theme.txt.
+rsvg-convert -w 168 /usr/share/quarkos/boot/wordmark.svg -o /usr/share/quarkos/boot/grub/wordmark.png
+# The wallpaper in use: two links in /etc (kept over updates; quarkos theme wallpaper and
+# quarkos theme change them). sway, gtklock and the greeter read only these. The theme and the
+# wallpaper the machine starts with are in /etc/quarkos/theme.conf.
 (
     export QUARKOS_ETC=/etc/quarkos QUARKOS_SHARE=/usr/share/quarkos
     . /usr/share/quarkos/theme-lib.sh
@@ -447,15 +450,10 @@ rsvg-convert -h 96 /usr/share/quarkos/quarkos-wordmark-sand.svg -o /usr/share/qu
 install -Dm0644 /usr/share/quarkos/quarkos-monogram.svg /usr/share/icons/hicolor/scalable/apps/quarkos-logo-icon.svg
 gtk-update-icon-cache -f /usr/share/icons/hicolor > /dev/null 2>&1 || true
 
-# The boot splash and the disk unlock screen are drawn in the theme of the image and the look of the
-# login screen (/etc/quarkos/theme.conf: iris and dark by default). Plymouth lives in the initramfs,
-# so a machine keeps this look until its image is built again.
-THEME=/usr/share/plymouth/themes/quarkos
-(
-    export QUARKOS_ETC=/etc/quarkos QUARKOS_SHARE=/usr/share/quarkos
-    . /usr/share/quarkos/theme-lib.sh
-    python3 /ctx/render-plymouth.py "${THEME}" "$(theme_name)" "$(theme_login_mode)"
-)
+# The boot splash and the disk unlock screen are drawn with the neutral colours of the boot screens
+# (/usr/share/quarkos/boot), not in a theme: Plymouth lives in the initramfs and cannot follow a
+# change of theme, so it is the same for every theme and look.
+python3 /ctx/render-plymouth.py /usr/share/plymouth/themes/quarkos
 
 # quarkos is its own distribution: its identity files are written here, and Fedora's release
 # packages go. ID_LIKE=fedora keeps tools that look for a Fedora-like system working. (Secure Boot
@@ -499,11 +497,11 @@ grep -q "^IMAGE_VERSION=${IMAGE_VERSION}\$" /usr/lib/os-release
 grep -q "^VERSION_ID=${base_release}\$" /usr/lib/os-release
 
 # What came from the vendors' own repositories, for whoever has to check it later: the exact
-# version, the hash of the package header, and the signature that rpm recorded ("(none)" for
-# Twingate, whose vendor signs nothing). It is recorded and not compared with anything: the vendors
-# release when they like. The file is part of the image, so a release shows what it was built from.
+# version, the hash of the package header, and the signature that rpm recorded. It is recorded and
+# not compared with anything: the vendors release when they like. The file is part of the image, so
+# a release shows what it was built from.
 install -d /usr/share/quarkos
-for pkg in brave-origin netbird 1password-cli twingate-latest mise; do
+for pkg in brave-origin mise; do
     rpm -q --qf 'package %{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\nheader-sha256 %{SHA256HEADER}\n' "${pkg}"
     rpm -qi "${pkg}" | sed -n 's/^Signature *: */signature /p'
     echo
@@ -622,11 +620,13 @@ systemctl enable nftables.service
 systemctl enable usbguard.service
 # a user service, started in every user's session: notifies when USBGuard blocked a device
 systemctl --global enable quarkos-usbguard-notify.service
-# the VPN clients: NetBird idles until `netbird up`, Twingate until `twingate setup`
-systemctl enable netbird.service twingate.service
+# Software installed on the machine with quarkos recipes (VPN clients, password manager CLIs): their
+# units come from a systemd generator (nothing to enable here); the timer looks for new releases
+# daily (updates only for those switched on with `auto`)
+systemctl enable quarkos-recipes-update.timer
 systemctl enable quarkos-setup.service quarkos-grub-theme.service
 systemctl enable quarkos-os-status.timer quarkos-etc-drift.timer
-# a user timer, started in every user's session (the quarkos-motd data)
+# a user timer, started in every user's session (the quarkos status data)
 systemctl --global enable quarkos-motd.timer
 # a user timer: the desktop notification that a downloaded update waits for a restart
 systemctl --global enable quarkos-update-notify.timer
@@ -643,8 +643,8 @@ systemctl set-default graphical.target
 # Hardening, phase 1 (docs/src/content/docs/security/hardening.md). The kernel arguments,
 # sysctl values, blocked modules, nftables ruleset, NetworkManager and resolved settings are plain
 # files in system_files. What needs a command is here:
-# - units that are masked (the list is /usr/share/quarkos/hardening/masked-units, so quarkos-audit
-#   checks the same list) or disabled
+# - units that are masked (the list is /usr/share/quarkos/hardening/masked-units, so
+#   quarkos check audit checks the same list) or disabled
 while IFS= read -r unit; do
     if [ -e "/usr/lib/systemd/system/${unit}" ]; then systemctl mask "${unit}"; else echo "note: ${unit} is not in this image, nothing to mask"; fi
 done < <(sed -e 's/[[:space:]]*#.*$//' -e '/^[[:space:]]*$/d' /usr/share/quarkos/hardening/masked-units)
@@ -666,6 +666,12 @@ rm -rf /var/lib/authselect
 # - F1: nothing may ptrace another process, not even root (container processes included); the
 #   SELinux boolean is stored in the policy store
 setsebool -P deny_ptrace=on
+# the labels a home folder gets, either spelling of the path, after the LAST change of the policy
+# store: the build stops when they are wrong
+[[ "$(matchpathcon -n /var/home/someone/inbox)" == *quarkos_inbox_t* ]]
+[[ "$(matchpathcon -n /home/someone/.ssh)" == *ssh_home_t* ]]
+[[ "$(matchpathcon -n /var/home/someone/.config/BraveSoftware)" == *brave_home_t* ]]
+[[ "$(matchpathcon -n /var/home/someone/data/x)" == *user_home_t* ]]
 # - J3: firmware metadata (LVFS) is refreshed by a timer; the bootc auto-apply-and-reboot timer is
 #   masked above, updates are applied when you reboot
 systemctl enable fwupd-refresh.timer
@@ -699,9 +705,9 @@ systemctl enable polkit-agent-helper.socket
 rm -f /usr/share/dbus-1/system-services/org.freedesktop.home1.service
 # - I4: USBGuard rule files are root-only, like the daemon's own rules.conf
 chmod 0600 /etc/usbguard/rules.d/*.conf
-# - the home folder has "downloads" and "data" only: nothing creates the XDG folders
+# - the home folder has "inbox" and "data" only: nothing creates the XDG folders
 #   (system_files/etc/xdg/user-dirs.conf, the user service is masked in etc/systemd/user,
-#   the autostart entry of the package is removed, quarkos-sway-session does not call
+#   the autostart entry of the package is removed, sway-session does not call
 #   xdg-user-dirs-update)
 rm -f /etc/xdg/autostart/xdg-user-dirs.desktop
 # - no bash dot files for a new account: every account's shell is zsh (/etc/quarkos/zshrc, the
@@ -711,9 +717,9 @@ rm -f /etc/xdg/autostart/xdg-user-dirs.desktop
 rm -f /etc/skel/.bashrc /etc/skel/.bash_profile /etc/skel/.bash_logout
 # - mise: the lock file and policy a new account gets must agree with its tool list and with each
 #   other (a copy of /etc/skel is the home for this check, mise writes state files into $HOME)
-SKELHOME="$(mktemp -d)" && cp -a /etc/skel/. "${SKELHOME}/" && HOME="${SKELHOME}" /usr/bin/quarkos-mise audit && rm -rf "${SKELHOME}"
+SKELHOME="$(mktemp -d)" && cp -a /etc/skel/. "${SKELHOME}/" && HOME="${SKELHOME}" /usr/bin/quarkos tools audit && rm -rf "${SKELHOME}"
 # - fail the build when any of it is missing (the same check runs on the booted system:
-#   quarkos-audit)
+#   quarkos check audit)
 # /usr/local is a real folder of the image (not a link to /var), and
 # tmpfiles.d/rpm-ostree-0-integration.conf makes its subfolders at every boot: the one that is
 # missing
@@ -721,7 +727,7 @@ SKELHOME="$(mktemp -d)" && cp -a /etc/skel/. "${SKELHOME}/" && HOME="${SKELHOME}
 # /usr/local/sbin: Read-only file system").
 install -d -m 0755 /usr/local/sbin
 
-/usr/bin/quarkos-audit --static
+/usr/bin/quarkos check audit --static
 
 # Fonts: Inter, JetBrainsMono Nerd Font Mono and Liberation (Brave asks for it) are the text fonts;
 # fontconfig's defaults (Cantarell, Noto Sans) and the Adwaita fonts are not needed

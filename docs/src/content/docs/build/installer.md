@@ -32,7 +32,7 @@ quarkos-install check FILE               check an answers file
 
 `--log FILE` sets the installation log (default `/run/quarkos-install.log`). With `--answers` and no `--yes`, the installer shows what will be erased and waits for you to type the disk name.
 
-The answers file has the sections `image`, `disk`, `encryption`, `user`, `host`, `locale`, `network`, `dns` and `time`. `image.source` is where the payload is read from (default `oci:/run/initramfs/live/quarkos-oci`, the unpacked image on the medium). `image.target` is the reference the installed system follows for `bootc upgrade`; when it is empty it is `ghcr.io/htcosta/quarkos:stable` (`answers.DefaultImageTarget`), so a new system follows the registry from its first boot ([Updates](/use/updates/)). A lab that has no registry sets it, for example to `localhost/quarkos:dev`. `encryption.unlock` is `passphrase` (the default), `tpm` or `tpm-pin`.
+The answers file has the sections `image`, `disk`, `encryption`, `user`, `host`, `locale`, `network`, `dns`, `time` and `software`. `image.source` is where the payload is read from (default `oci:/run/initramfs/live/quarkos-oci`, the unpacked image on the medium). `image.target` is the reference the installed system follows for `bootc upgrade`; when it is empty it is `ghcr.io/htcosta/quarkos:stable` (`answers.DefaultImageTarget`), so a new system follows the registry from its first boot ([Updates](/use/updates/)). A lab that has no registry sets it, for example to `localhost/quarkos:dev`. `encryption.unlock` is `passphrase` (the default), `tpm` or `tpm-pin`. `software.recipes` and `software.brave_extensions` name the optional software to install with `quarkos recipes` (empty by default); see [Optional software](#optional-software).
 
 ## The screen
 
@@ -49,10 +49,23 @@ The answers file has the sections `image`, `disk`, `encryption`, `user`, `host`,
 5. **File systems.** vfat for the EFI partition, ext4 for `/boot`, btrfs for the root, mounted under `/run/quarkos-install/target` with `compress=zstd:1,noatime`.
 6. **Unpack the image.** The scratch partition gets an ext4 file system, mounted at `/var/lib/containers`, and `skopeo copy` puts the image from the OCI directory into container storage there.
 7. **Install.** `podman run` starts the quarkos image and runs `bootc install to-filesystem` inside it, with the kernel arguments `rd.luks.uuid` and `vconsole.keymap`, and for the TPM ways `rd.luks.options=<uuid>=tpm2-device=auto`. The payload is read from the OCI directory, mounted into the container.
-8. **Set up this machine.** Writes the host name, time zone, keyboard (`/etc/vconsole.conf` and `/etc/quarkos/keyboard.conf`), DNS and time-server files and the NetworkManager profile. Creates the account (uid 1000, in `wheel`, shell zsh), locks root, copies `/etc/skel` into the home folder, and gives everything it wrote its SELinux label with `setfiles` and the image's own file contexts.
+8. **Set up this machine.** Writes the host name, time zone, keyboard (`/etc/vconsole.conf` and `/etc/quarkos/keyboard.conf`), DNS and time-server files and the NetworkManager profile. Creates the account (uid 1000, in `wheel`, shell zsh), locks root, copies `/etc/skel` into the home folder, installs the optional software that was chosen (see below), and gives everything it wrote its SELinux label with `setfiles` and the image's own file contexts.
 9. **Finish.** Syncs, unmounts the scratch partition, wipes and deletes it, grows the encrypted volume and btrfs into its space, unmounts everything and closes the volume.
 
 If a step fails, the engine unmounts and closes what it opened, so the machine is left as clean as it can be, and the interface offers to try again.
+
+### Optional software
+
+The questions are in `internal/ui` (the `softwarePage`: a list with check boxes, then a second list for the Brave extensions of the chosen password managers) and the answers in `internal/answers`. The recipes are listed once, in the table `answers.Recipes` (name, title, one line, and whether the recipe has an extension); the page, the checks and the engine all read it. `TestRecipeTableMatchesTheRecipeFiles` compares the table with `system_files/usr/share/quarkos/recipes/*.toml`: the same names, the same `title`, and an extension flag exactly where a recipe file has an `[extension]` table. A new recipe therefore needs a line in the table.
+
+The engine's step (`internal/engine/recipes.go`) is part of "Set up this machine", after the account and before the relabel, so that the labels also cover what the recipes wrote. It does nothing when no recipe was chosen. Otherwise:
+
+1. A short HTTPS request (`curl -fsS --max-time 10 -o /dev/null https://proton.me`) from the live system. If it fails, nothing else is tried.
+2. The deployment is made ready as a chroot: `/proc`, `/sys` and `/dev` are bind-mounted (recursively, as slaves), the stateroot's `var` directory is bind-mounted as `/var` (where the recipes keep what they install, and where it has to stay), a memory file system is mounted on `/tmp`, and the live system's `/etc/resolv.conf` replaces the deployment's for the time being (the link of the image is put back afterwards).
+3. For each recipe, in the order of the table: `chroot <deployment> /usr/bin/quarkos recipes install NAME`, with `--extension` when the extension was chosen and with `QUARKOS_RECIPES_NO_SYSTEMCTL=1`, so the tool writes files and does not touch systemd inside a chroot. The units are made at the first boot by the generator of the image.
+4. Everything is undone, in reverse order, also when a step fails or the installation is cancelled.
+
+This step **never fails the installation**. The system is complete without the software, and a download can fail for reasons the installer cannot fix, so a missing network or a failing recipe is logged and put in `Result.SoftwareFailed`. The last page and, for an unattended install, a `warning:` line say `X could not be installed (no network?). Install it later: quarkos recipes install NAME`. The live environment carries `curl` for the check. A dry run prints every command and does not create or mount anything.
 
 ### Why it works this way
 
@@ -76,7 +89,7 @@ The root is built from `installer/live/Containerfile`: the kernel, NetworkManage
 
 1. builds `quarkos-install` with Go and puts it in the root;
 2. exports the root and packs it into a zstd squashfs, which the dracut `dmsquash-live` module mounts with an overlay in memory;
-3. copies shim, GRUB and the kernel of the live root, and writes a GRUB menu with two entries, the normal one and one with `nomodeset`;
+3. copies shim, GRUB and the kernel of the live root, and writes a GRUB menu with two entries, the normal one and one with `nomodeset`. The menu is the neutral boot menu of the installed system: its files are copied next to `grub.cfg` in the EFI image, and the wordmark is drawn from its SVG with `rsvg-convert` (in the tools image). `grub.cfg` points at the theme with `($root)`, the partition GRUB started from, because under Secure Boot neither `$prefix` nor `$cmdpath` names it;
 4. unpacks the image archive (or takes an OCI folder, which is what the pipeline gives it) into `quarkos-oci/` on the medium;
 5. makes an EFI image and writes the ISO with `xorriso`. The ISO is also a GPT disk, so `dd` to a stick works.
 

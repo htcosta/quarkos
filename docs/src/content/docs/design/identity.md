@@ -9,7 +9,7 @@ The design system is code, and a theme is data. A theme is one small file of col
 
 Quiet and neutral, with one colour. The grounds are graphite in the dark theme (canvas `#0D0E11`) and a warm cream paper in the light theme (canvas `#FAEFD8`). The accent is the only vivid colour: **iris**, a blue-violet (`#8E9AFF` dark, `#483ED5` light), in the iris theme, and an orange signal (`#FB7A39` dark, `#C44405` light) in the signal theme. The two themes share every neutral, so the choice of a theme is the choice of one accent. The second accent is a pale neutral, not another hue, and the terminal and status colours are dusty tones (low chroma) that stay out of the way, so a screen full of output stays calm.
 
-The accent is used sparingly and for the same things everywhere: the active workspace and the border of the focused window, the selected entry of the boot menu, the square of the wordmark, and the border of the focused panel in `quarkos-control`. The bar buttons, the notifications and the login box are the grounds themselves.
+The accent is used sparingly and for the same things everywhere: the active workspace and the tab in focus, the square of the wordmark on the login screen, and the border of the focused panel in `quarkos-control`. The bar buttons, the notifications and the login box are the grounds themselves.
 
 The wallpapers are the same idea drawn: neutral lines and shapes in the text colour of the theme, with the accent in one line or one glow. There are six (haze, contours, layers, silk, veil and shock), each in a dark and a light drawing, and they are drawn from the tokens of whichever theme is in use, so the same wallpaper is iris in one theme and orange in the other. The light ones sit on a ground a step darker than the windows, so a window never merges with the wallpaper. See [Look](/use/look/#wallpaper).
 
@@ -34,7 +34,7 @@ Inter is a Fedora package. The Nerd Font build of JetBrains Mono is a pinned, ch
 
 ## The contrast rule
 
-Every text colour is fitted so it clears 4.5:1 on every ground it can sit on, in both themes. The terminal colours, which carry syntax and status, are held higher: 7:1 on the canvas and 4.5:1 on the selection colour behind a selected line (the light theme's are fitted to 5.5:1 on that selection, because dusty colours at the bare 4.5:1 were hard to read in a light terminal). A theme file only has to give the grounds, the text colours and the accent. The palette engine derives the rest and moves each derived colour away from the ground in OKLCH, where equal steps look equal, until the ratio is met. The colours the theme file gives itself are checked, not moved: `python3 design/palette.py NAME` prints the report and lists any pair that fails, and `quarkos-theme add` refuses a file that fails ([Your own theme](/use/your-own-theme/#the-contrast-check)). A new colour cannot be added by eye and quietly fail.
+Every text colour is fitted so it clears 4.5:1 on every ground it can sit on, in both themes. The terminal colours, which carry syntax and status, are held higher: 7:1 on the canvas and 4.5:1 on the selection colour behind a selected line (the light theme's are fitted to 5.5:1 on that selection, because dusty colours at the bare 4.5:1 were hard to read in a light terminal). A theme file only has to give the grounds, the text colours and the accent. The palette engine derives the rest and moves each derived colour away from the ground in OKLCH, where equal steps look equal, until the ratio is met. The colours the theme file gives itself are checked, not moved: `python3 design/palette.py NAME` prints the report and lists any pair that fails, and `quarkos theme add` refuses a file that fails ([Your own theme](/use/your-own-theme/#the-contrast-check)). A new colour cannot be added by eye and quietly fail.
 
 Readable is not enough: the seven terminal colours must also be distinguishable. They differ in hue, and no two are closer than about 5 apart (OKLab distance x100) in either theme. They are dusty tones on purpose; a palette where every colour has the same lightness and no chroma passes the contrast report and is still unreadable as syntax and diff colours.
 
@@ -42,7 +42,7 @@ Lines are not text. Boxes, rules and separators use their own token, `rule` (dar
 
 ## Where the tokens go
 
-The same tokens become the colours of the boot menu, the boot splash, the login screen, the wallpapers, sway and waybar, mako, the lock screen, Alacritty, Helix, btop, Atuin, the starship prompt, fzf, eza, sofka, the GTK file chooser, Brave's theme and this site. [Generators](/design/generators/) lists the file each one writes, and [Palette](/design/palette/) shows the values.
+The same tokens become the colours of the login screen, the wallpapers, sway and waybar, mako, the lock screen, Alacritty, Helix, btop, Atuin, the starship prompt, fzf, eza, sofka, the GTK file chooser, Brave's theme and this site. [Generators](/design/generators/) lists the file each one writes, and [Palette](/design/palette/) shows the values.
 
 <style>
 .q-brand { display: flex; gap: 2rem; align-items: center; flex-wrap: wrap; padding: 1.5rem; border: 1px solid var(--q-line); border-radius: var(--q-radius); background: var(--q-window); }

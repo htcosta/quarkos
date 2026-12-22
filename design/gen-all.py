@@ -15,6 +15,6 @@ names = sys.argv[1:] or palette.shipped()
 for name in names:
     env = dict(os.environ, QUARKOS_THEME=name)
     env.pop("QUARKOS_OUT", None)
-    for gen in ("gen-theme", "gen-sway", "gen-gtk", "gen-brave"):
+    for gen in ("gen-theme", "gen-sway", "gen-gtk", "gen-brave", "gen-brave-search"):
         subprocess.run([sys.executable, os.path.join(HERE, gen + ".py")], env=env, check=True, stdout=subprocess.DEVNULL)
     print("generated", name)

@@ -1,0 +1,148 @@
+#!/bin/bash
+# quarkos check etc: tells you which files in /etc differ from the image, since the install (or
+# since you last accepted).
+#
+#   quarkos check etc [status]   the files that changed since the baseline, and which of them are in
+#     places that matter (PAM, sudo, systemd units, kernel and module settings, SELinux, the
+#     firewall, the trust anchors, accounts)
+#   quarkos check etc accept     take the present state as the new baseline (asks for the
+#     administrator password)
+#   quarkos check etc scan       what the daily timer runs: compares, writes
+#     /var/lib/quarkos/etc-drift for the status box (root; by hand it asks for the password)
+#
+# The system image is read-only and /etc is the one place where a program, or you, can change how
+# the machine behaves. `ostree admin config-diff` lists the files of /etc that differ from the
+# image's own defaults; every machine has some (host name, keyboard, network profiles, the account),
+# written by the installer or by you. The first scan after the install takes that state as the
+# baseline, so only a later change is reported: a new unit, a changed PAM file, a PATH or library
+# hook that nobody asked for. A file is compared by content (sha256), not by date.
+# Limit: this is a way to notice a surprise, not a defence. Anyone who is root can change the
+# baseline too; it is kept in /var/lib/quarkos.
+# /var/lib/quarkos/etc-drift (world readable, read by the status box and quarkos-control): checked=,
+# changed=, watched=, a line "---", then the files. Its format is read by programs: keep it.
+# QUARKOS_STATE and OSTREE override the state folder and the ostree binary (used by the tests);
+# QUARKOS_ETC overrides /etc.
+# shellcheck disable=SC2034
+set -u
+# shellcheck source=/dev/null
+. "${QUARKOS_SHARE:-/usr/share/quarkos}/ui.sh"
+STATE="${QUARKOS_STATE:-/var/lib/quarkos}"
+ETC="${QUARKOS_ETC:-/etc}"
+OSTREE="${OSTREE:-ostree}"
+BASE="$STATE/etc-baseline"
+CUR="$STATE/etc-current"
+OUT="$STATE/etc-drift"
+# the places where a change decides how the machine behaves
+WATCH='^(pam\.d|security|ssh|sudoers|polkit-1|systemd|ld\.so|profile\.d|cron|modprobe\.d|sysctl\.d|selinux|usbguard|crypto-policies|containers|nftables|dracut\.conf\.d|NetworkManager/conf\.d|environment|passwd|shadow|group|gshadow|fstab|crypttab|ostree|shells|brave)'
+
+snapshot() { # one line per changed file: status, path, content hash
+    "$OSTREE" admin config-diff 2> /dev/null | while IFS= read -r line; do
+        st="${line%%[[:space:]]*}"
+        path="${line#"$st"}"
+        path="${path#"${path%%[![:space:]]*}"}"
+        [ -n "$path" ] || continue
+        f="$ETC/$path"
+        if [ -L "$f" ]; then h="link:$(readlink "$f")"
+        elif [ -f "$f" ]; then h="$(sha256sum "$f" 2> /dev/null | cut -d' ' -f1)"
+        else h=-; fi
+        printf '%s %s %s\n' "$st" "$path" "$h"
+    done | LC_ALL=C sort -k2
+}
+
+differences() { # lines of CUR not in BASE (new or changed), and paths of BASE no longer present
+    # comm wants whole-line order, and the files are ordered by path (older ones too): sort here
+    local base cur
+    base="$(LC_ALL=C sort "$BASE")" cur="$(LC_ALL=C sort "$CUR")"
+    LC_ALL=C comm -13 <(printf '%s\n' "$base") <(printf '%s\n' "$cur") | awk '{print "~ " $2}'
+    LC_ALL=C comm -23 <(printf '%s\n' "$base") <(printf '%s\n' "$cur") | awk '{print $2}' | LC_ALL=C sort > "$STATE/.gone"
+    awk '{print $2}' "$CUR" | LC_ALL=C sort | LC_ALL=C comm -23 "$STATE/.gone" - | awk '{print "- " $1}'
+    rm -f "$STATE/.gone"
+}
+
+scan() {
+    [ "$(id -u)" = 0 ] || ui_need_root etc scan
+    mkdir -p "$STATE"; umask 022
+    snapshot > "$CUR.new" && mv "$CUR.new" "$CUR"
+    [ -f "$BASE" ] || cp "$CUR" "$BASE"
+    # one line per file: "~ path" (changed or new) or "- path" (removed), with a "!" after the sign
+    # when the path is in a place that matters
+    list="$(differences | LC_ALL=C sort -u | while IFS= read -r l; do
+        sign="${l%% *}" p="${l#* }"
+        if printf '%s' "$p" | grep -q -E "$WATCH"; then printf '%s! %s\n' "$sign" "$p"; else printf '%s %s\n' "$sign" "$p"; fi
+    done)"
+    changed=0 watched=0
+    if [ -n "$list" ]; then
+        changed="$(printf '%s\n' "$list" | wc -l)"
+        watched="$(printf '%s\n' "$list" | grep -c '^.!')"
+    fi
+    { echo "checked=$(date -u +%FT%TZ)"; echo "changed=$changed"; echo "watched=$watched"; echo "---"; printf '%s\n' "$list" | sed '/^$/d'; } > "$OUT.new" && mv "$OUT.new" "$OUT"
+}
+
+status() {
+    local changed watched l p
+    ui_title Etc "what changed since the install"
+    if [ ! -r "$OUT" ]; then
+        ui_note "no scan yet" "the timer runs one a few minutes after the start"
+        ui_next "quarkos check etc scan" "scan now (asks for the password)"
+        return 0
+    fi
+    changed="$(sed -n 's/^changed=//p' "$OUT")" watched="$(sed -n 's/^watched=//p' "$OUT")"
+    if [ "${changed:-0}" = 0 ]; then
+        ui_ok "no change since the baseline"
+        printf '\n'
+        ui_kv checked "$(sed -n 's/^checked=//p' "$OUT")"
+        return 0
+    fi
+    if [ "${watched:-0}" -gt 0 ]; then
+        ui_fail "${changed} changed since the baseline, ${watched} in places that matter"
+    else
+        ui_warn "${changed} changed since the baseline"
+    fi
+    printf '\n'
+    UI_LABEL_W=0
+    sed '1,/^---$/d' "$OUT" | while IFS= read -r l; do
+        p="${l#* }"
+        case "$l" in
+            -!*) ui_warn "$p" "(removed, in a place that matters)" ;;
+            -*) ui_note "$p" "(removed)" ;;
+            ?!*) ui_warn "$p" "(in a place that matters)" ;;
+            *) ui_note "$p" ;;
+        esac
+    done
+    UI_LABEL_W=13
+    printf '\n'
+    ui_kv checked "$(sed -n 's/^checked=//p' "$OUT")"
+    ui_next "quarkos check etc accept" "make this the new baseline"
+}
+
+accept() {
+    local n
+    ui_need_root etc accept
+    mkdir -p "$STATE"
+    snapshot > "$BASE.new" && mv "$BASE.new" "$BASE"
+    scan
+    n="$(wc -l < "$BASE")"
+    ui_ok baseline "the present state of /etc is the new baseline ($n files differ from the image)"
+}
+
+help() {
+    ui_title "quarkos check etc" "what changed in /etc"
+    ui_usage "quarkos check etc [status|accept|scan]"
+    ui_section verbs
+    UI_ROW_W=8
+    ui_row status "the files that changed since the baseline (the default)"
+    ui_row accept "the present state becomes the new baseline"
+    ui_row scan "compare now; the daily timer does it too"
+    printf '\n'
+    ui_section examples
+    ui_example "quarkos check etc"
+    ui_example "quarkos check etc accept"
+}
+
+case "${1:-status}" in
+    status) status ;;
+    scan) scan ;;
+    accept) accept ;;
+    -h | --help | help) help ;;
+    *) ui_error "quarkos check etc has no '$1'" "quarkos check etc --help"; exit 2 ;;
+esac

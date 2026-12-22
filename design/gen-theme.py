@@ -6,7 +6,7 @@ design/gen-all.py runs every theme of design/themes)
 Outputs (all committed) per theme and mode, in system_files/usr/share/quarkos/themes/NAME/MODE/: the btop,
 Helix, starship, fzf, eza and Atuin themes and the GRUB theme. For the default theme (iris) also the logo
 SVGs, the kernel arguments that colour the text console and the documentation site's tokens. PNGs and
-the wallpapers are rendered at image build time. With QUARKOS_OUT=DIR (quarkos-theme add) only the
+the wallpapers are rendered at image build time. With QUARKOS_OUT=DIR (quarkos theme add) only the
 files of the theme are written, into DIR, and nothing else.
 """
 import json, math, os, re, sys
@@ -19,7 +19,7 @@ from wrapcomments import wrap_comments
 ROOT = os.path.dirname(HERE)
 SF = os.path.join(ROOT, "system_files")
 DEFAULT = "iris"
-# QUARKOS_OUT: a user's theme is built into that folder (quarkos-theme add); the repository's
+# QUARKOS_OUT: a user's theme is built into that folder (quarkos theme add); the repository's
 # generation writes into system_files and also writes the files that belong to the image, not to a
 # theme
 OUT = os.environ.get("QUARKOS_OUT") or os.path.join(SF, "usr/share/quarkos/themes", g.NAME)
@@ -203,11 +203,12 @@ for t in ("dark", "light"):
     write(f"{t}/helix.toml", helix_theme(t))
 
 # starship: the palette entry `iris` of the shared base is the accent of the theme (the name is kept
-# so the base file does not change), one file per mode
+# so the base file does not change): colour 16 of the 256 table, which Alacritty sets to the accent
+# (see gen-sway.py), so what is already printed follows a change of theme; one file per mode
 base = open(os.path.join(HERE, "starship.base.toml")).read()
 assert "@IRIS@" in base
 for t in ("dark", "light"):
-    write(f"{t}/starship.toml", base.replace("@IRIS@", v(t, "accent")))
+    write(f"{t}/starship.toml", base.replace("@IRIS@", "16"))
 
 # SVG assets: the wordmark is the word in the text colour and a square in the accent colour
 WP = W["wordmark_path"]; x0, y0, x1, y1 = W["bbox"]
@@ -292,36 +293,44 @@ kargs = ["rhgb", "quiet", "loglevel=3", "vconsole.font=latarcyrheb-sun32", "vt.d
     # system_files/usr/share/plymouth/themes/quarkos/, its pictures by
     # build_files/render-plymouth.py.
 
-# GRUB theme: the boot menu on the ground of the theme, the wordmark at 38.2% of the height, the
-# selected entry marked by a 3 px bar of the accent colour at its left. The theme is plain files
-# (theme.txt, nine small PNGs for the bar; the wordmark PNG is rendered at image build time): GRUB
-# under Secure Boot already has the graphical menu and PNG support built in, so no package is
-# needed.
-# /usr/libexec/quarkos/quarkos-grub-theme puts the files of the chosen theme on /boot, where GRUB
-# reads
-# them. The font is GRUB's own Unifont, built into the signed GRUB ((memdisk)/fonts/unicode.pf2):
-# Secure Boot refuses to load a font file from /boot.
-def png_rgba(w, h, px):
-    """a PNG of w x h pixels, all the same RGBA value px"""
+# The boot screens: the boot menu (GRUB), the disk unlock screen and the boot splash (Plymouth) have
+# no accent and no theme: the dark ground, the wordmark in the text colour, the greys. They are the
+# same for every theme and look, because the unlock screen and the splash live in the initramfs and
+# cannot follow a change of theme, and the menu would then disagree with them. The theme starts at
+# the login screen. These files belong to the image, so they are written for the default theme only,
+# in /usr/share/quarkos/boot: tokens.json (the colours Plymouth draws with), wordmark.svg, and
+# grub/: theme.txt and nine small PNGs for the bar (the wordmark PNG of the menu is rendered at
+# image build time). GRUB under Secure Boot already has the graphical menu and PNG support built
+# in, so no package is needed. /usr/libexec/quarkos/quarkos-grub-theme puts the files on /boot,
+# where GRUB reads them. The font is GRUB's own Unifont, built into the signed GRUB
+# ((memdisk)/fonts/unicode.pf2): Secure Boot refuses to load a font file from /boot.
+def png_rgba(w, h, px, gap=0):
+    """a PNG of w x h pixels, all the same RGBA value px, except the last gap columns, which are
+    clear"""
     import struct, zlib
-    raw = b"".join(b"\x00" + bytes(px) * w for _ in range(h))
+    raw = b"".join(b"\x00" + bytes(px) * (w - gap) + bytes([0, 0, 0, 0]) * gap for _ in range(h))
     def chunk(t, d):
         c = struct.pack(">I", len(d)) + t + d
         return c + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 FONT = "Unifont Regular 16"
-for t in ("dark", "light"):
-    gdir = os.path.join(OUT, t, "grub")
+if IS_DEFAULT:
+    B = "usr/share/quarkos/boot"
+    boot = {k: v("dark", k) for k in ("ground", "text", "text-muted", "line-strong", "error")}
+    write_sys(f"{B}/tokens.json", json.dumps(boot, indent=2) + "\n")
+    write_sys(f"{B}/wordmark.svg", wordmark_svg(boot["text"], boot["text"]))
+    gdir = os.path.join(SF, B, "grub")
     os.makedirs(gdir, exist_ok=True)
-    # nine slices of the selection box: only the west one is drawn (the bar), the others are clear
-    sizes = {"nw": (3, 1), "n": (1, 1), "ne": (1, 1), "w": (3, 1), "c": (1, 1), "e": (1, 1), "sw": (3, 1), "s": (1, 1), "se": (1, 1)}
+    # nine slices of the selection box: only the west one is drawn (the bar, 3 px, then 9 clear
+    # pixels so that the text does not touch it), the others are clear
+    sizes = {"nw": (12, 1), "n": (1, 1), "ne": (1, 1), "w": (12, 1), "c": (1, 1), "e": (1, 1), "sw": (12, 1), "s": (1, 1), "se": (1, 1)}
     for k, (pw, ph) in sizes.items():
-        px = hexrgb(v(t, "accent-solid")) + [255] if k == "w" else [0, 0, 0, 0]
-        open(os.path.join(gdir, f"select_{k}.png"), "wb").write(png_rgba(pw, ph, px))
-    write(f"{t}/grub/theme.txt", f"""# quarkos GRUB theme, {g.NAME} {t} (generated by design/gen-theme.py): the ground of the theme and the
-# wordmark where every stage of the boot puts it, 38.2% from the top
-desktop-color: "{v(t, 'ground')}"
+        px = hexrgb(boot["text"]) + [255] if k == "w" else [0, 0, 0, 0]
+        open(os.path.join(gdir, f"select_{k}.png"), "wb").write(png_rgba(pw, ph, px, 9 if k == "w" else 0))
+    write_sys(f"{B}/grub/theme.txt", f"""# quarkos GRUB theme (generated by design/gen-theme.py): the neutral ground and the wordmark where
+# every stage of the boot puts it, 38.2% from the top. The same for every theme.
+desktop-color: "{boot['ground']}"
 title-text: ""
 terminal-font: "{FONT}"
 
@@ -337,9 +346,9 @@ terminal-font: "{FONT}"
     width = 460
     height = 30%
     item_font = "{FONT}"
-    item_color = "{v(t, 'text-muted')}"
+    item_color = "{boot['text-muted']}"
     selected_item_font = "{FONT}"
-    selected_item_color = "{v(t, 'text')}"
+    selected_item_color = "{boot['text']}"
     item_height = 28
     item_padding = 14
     item_spacing = 4
@@ -354,7 +363,7 @@ terminal-font: "{FONT}"
     id = "__timeout__"
     text = "Starting in %d s"
     font = "{FONT}"
-    color = "{v(t, 'text-muted')}"
+    color = "{boot['text-muted']}"
     align = "center"
     left = 0
     width = 100%
@@ -365,7 +374,7 @@ terminal-font: "{FONT}"
 + label {{
     text = "enter starts   e edits"
     font = "{FONT}"
-    color = "{v(t, 'line-strong')}"
+    color = "{boot['line-strong']}"
     align = "center"
     left = 0
     width = 100%
@@ -383,12 +392,16 @@ for t in ("dark", "light"):
         f"header:{A('text-muted')}", f"border:{A('line-strong')}", "gutter:-1", f"query:{A('text')}", f"label:{A('text-muted')}"])
     write(f"{t}/fzf.opts", f"--color={colors} --prompt='> ' --pointer='>' --marker='+'\n")
 
-# eza (EZA_COLORS, applied per mode by /etc/quarkos/zshrc; no icons: eza shows none unless asked)
-def rgb(h):
-    h = h.lstrip("#")
-    return "38;2;%d;%d;%d" % (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+# eza (EZA_COLORS, applied per mode by /etc/quarkos/zshrc; no icons: eza shows none unless asked).
+# The colours are the terminal's own, by number, never a hex value: Alacritty then paints the text
+# already on the screen again when the theme changes (a 24-bit colour keeps what it had when
+# printed). The 16 colours are the ANSI ones of the theme; the three that are not ANSI colours are
+# slots of the 256 table that the Alacritty file of the theme sets: 16 the accent, 17 the second
+# accent, 18 the strong line (see gen-sway.py).
+SGR = {"accent": "38;5;16", "accent-2": "38;5;17", "line-strong": "38;5;18", "text": "39", "text-muted": "90",
+       "success": "32", "warning": "33", "error": "31", "ansi-cyan": "36"}
 for t in ("dark", "light"):
-    A = lambda k: rgb(v(t, k))
+    A = lambda k: SGR[k]
     k = {
         "di": "1;" + A("accent"),            # directories: the accent, bold
         "ex": A("success"),                  # executables
@@ -409,12 +422,12 @@ for t in ("dark", "light"):
     }
     write(f"{t}/eza.colors", ":".join(f"{a}={b}" for a, b in k.items()) + "\n")
 
-# atuin (a theme file per mode; quarkos-theme-switch links the one in use as
+# atuin (a theme file per mode; quarkos theme links the one in use as
 # ~/.config/atuin/themes/quarkos.toml, and the config names the theme "quarkos")
 for t in ("dark", "light"):
     A = lambda k: v(t, k)
     write(f"{t}/atuin.toml", f"""# quarkos {g.NAME} {t} Atuin theme (generated by design/gen-theme.py from the design system tokens). Linked as
-# ~/.config/atuin/themes/quarkos.toml by quarkos-theme-switch, so it follows the theme.
+# ~/.config/atuin/themes/quarkos.toml by quarkos theme, so it follows the theme.
 [theme]
 name = "quarkos"
 
@@ -429,7 +442,7 @@ AlertWarn = "{A('warning')}"
 AlertError = "{A('error')}"
 """)
 
-# the few colours that programs without a config format of ours read (quarkos-motd,
+# the few colours that programs without a config format of ours read (quarkos status,
 # quarkos-control):
 # KEY='#RRGGBB' lines, which sh can source and Go can parse
 for t in ("dark", "light"):

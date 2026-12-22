@@ -16,6 +16,8 @@ RUN dnf -y install --setopt=install_weak_deps=False --setopt=tsflags=nodocs \
     # the installation itself: bootc runs inside the quarkos image (podman), which skopeo unpacks
     # from the OCI directory on the medium; accounts, SELinux labels, password quality
     podman crun skopeo shadow-utils policycoreutils libselinux-utils selinux-policy-targeted libpwquality cracklib-dicts \
+    # the network check before the optional software is installed (the engine's recipes step)
+    curl-minimal \
     # console: keymaps, fonts, terminfo, zone data, a plain English locale
     kbd kbd-misc systemd-resolved tzdata glibc-langpack-en ncurses-base less \
  && dnf clean all && rm -rf /var/cache/dnf /var/log/dnf* /usr/share/doc /usr/share/man /usr/share/info

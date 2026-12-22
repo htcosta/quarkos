@@ -222,7 +222,7 @@ class Metrics(unittest.TestCase):
         none = report.build_metrics("x", {}, {"idle_s": 60})
         got = report.verdict(none)
         self.assertTrue(any("shell" in f for f in got))
-        self.assertTrue(any("quarkos-audit did not report" in f for f in got))
+        self.assertTrue(any("quarkos check audit did not report" in f for f in got))
 
     def test_notes_name_failed_units_denials_and_secure_boot(self):
         sec = dict(SECTIONS, units="foo.service loaded failed failed Foo\nenabled-unit-files: 1\nrunning-services: 1", selinux="Permissive\n4", secureboot=" 6 0 0 0 0",

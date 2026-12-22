@@ -1,0 +1,223 @@
+#!/usr/bin/python3
+"""Tests of the look of the quarkos commands: the shell library (ui.sh), the Python one (ui.py) and the
+front door (/usr/bin/quarkos). Both libraries must print the same bytes for the same call. Run:
+python3 tests/test_ui.py (also run by the test-scripts stage)."""
+import os
+import subprocess
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SF = os.path.join(os.path.dirname(HERE), "system_files")
+SHARE = os.path.join(SF, "usr", "share", "quarkos")
+QUARKOS = os.path.join(SF, "usr", "bin", "quarkos")
+
+
+def env(**kw):
+    e = {k: v for k, v in os.environ.items() if k not in ("NO_COLOR", "QUARKOS_UI_COLOR", "COLUMNS", "TERM")}
+    e.update(QUARKOS_SHARE=SHARE, LANG="C.UTF-8", COLUMNS="64", TERM="xterm")
+    e.update(kw)
+    return e
+
+
+def sh(script, **kw):
+    return subprocess.run(["bash", "-c", f'. "{SHARE}/ui.sh"; {script}'], capture_output=True, text=True, env=env(**kw))
+
+
+def py(script, **kw):
+    code = f'import sys; sys.path.insert(0, "{SHARE}"); import ui\n{script}'
+    return subprocess.run(["python3", "-I", "-c", code], capture_output=True, text=True, env=env(**kw))
+
+
+SAME = [
+    ('ui_title Recipes "1 of 6 installed"', 'ui.title("Recipes", "1 of 6 installed")'),
+    ('ui_head quarkos status "needs attention" warn', 'ui.head("quarkos", "status", "needs attention", "warn")'),
+    ('ui_head quarkos status "all good"', 'ui.head("quarkos", "status", "all good")'),
+    ('ui_head quarkos status "needs attention" warn 52; ui_rule 52', 'ui.head("quarkos", "status", "needs attention", "warn", 52); ui.rule(52)'),
+    ('ui_ok downloaded "netbird 0.85.2"', 'ui.ok("downloaded", "netbird 0.85.2")'),
+    ('ui_warn "login screen" "stays light"', 'ui.warn("login screen", "stays light")'),
+    ('ui_fail "service" "not running"', 'ui.fail("service", "not running")'),
+    ('ui_note quiet', 'ui.note("quiet")'),
+    ('ui_kv disk "8.0G of 99G"', 'ui.kv("disk", "8.0G of 99G")'),
+    ('ui_next "quarkos recipes login netbird" "opens the login link"; ui_next "quarkos status"',
+     'ui.next("quarkos recipes login netbird", "opens the login link"); ui.next("quarkos status")'),
+    ('ui_usage "quarkos theme VERB"; ui_section verbs; ui_row set "the theme"; ui_example "quarkos theme list"',
+     'ui.usage("quarkos theme VERB"); ui.section("verbs"); ui.row("set", "the theme"); ui.example("quarkos theme list")'),
+]
+
+
+class Look(unittest.TestCase):
+    def test_shell_and_python_print_the_same_bytes(self):
+        for color in ("0", "1"):
+            for s, p in SAME:
+                a = sh(s, QUARKOS_UI_COLOR=color)
+                b = py(p, QUARKOS_UI_COLOR=color)
+                self.assertEqual(a.stdout, b.stdout, f"{s} (colour {color})")
+                self.assertEqual(a.returncode, 0, a.stderr)
+                self.assertEqual(b.returncode, 0, b.stderr)
+
+    def test_plain_without_a_terminal_or_with_no_color(self):
+        for kw in ({}, {"NO_COLOR": "1"}):
+            out = sh('ui_ok done detail; ui_next "a command"', **kw).stdout
+            self.assertNotIn("\033", out)
+        self.assertIn("✓ done", out)
+
+    def test_colour_is_the_terminal_palette_and_the_accent_slot(self):
+        out = sh('ui_title X; ui_ok a b; ui_warn c; ui_fail d', QUARKOS_UI_COLOR="1").stdout
+        for code in ("\033[32m", "\033[33m", "\033[31m", "\033[1;38;5;16m", "\033[90m"):
+            self.assertIn(code, out)
+        self.assertNotIn("38;2;", out, "a 24-bit colour would keep its value when the theme changes")
+
+    def test_a_glyph_is_always_there_and_the_console_gets_letters(self):
+        out = sh('ui_ok a; ui_warn b; ui_fail c; ui_note d', TERM="linux").stdout
+        self.assertEqual(out.splitlines()[0][:2], "ok")
+        self.assertIn("x c", out)
+        self.assertNotIn("✓", out)
+
+    def test_the_title_note_is_at_the_right_edge(self):
+        line = sh('ui_title Recipes "1 of 6 installed"').stdout.splitlines()[0]
+        self.assertEqual(len(line), 62)
+        self.assertTrue(line.endswith("1 of 6 installed"))
+
+    def test_an_error_goes_to_stderr_with_its_fix(self):
+        r = sh('ui_error "netbird is not installed" "quarkos recipes install netbird"')
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(r.stderr, "✗ netbird is not installed\n  fix   quarkos recipes install netbird\n")
+        r = py('ui.error("netbird is not installed", "quarkos recipes install netbird")')
+        self.assertEqual(r.stderr, "✗ netbird is not installed\n  fix   quarkos recipes install netbird\n")
+
+    def test_ask_takes_the_default_without_a_terminal(self):
+        self.assertEqual(sh('ui_ask "Install it?" && echo yes || echo no').stdout, "no\n")
+        self.assertEqual(sh('ui_ask "Install it?" y && echo yes || echo no').stdout, "yes\n")
+        self.assertEqual(py('print(ui.ask("Install it?"), ui.ask("Install it?", "y"))').stdout, "False True\n")
+
+    def test_not_root_asks_run0_with_a_unit_name_and_says_why(self):
+        with tempfile.TemporaryDirectory() as d:
+            fake = os.path.join(d, "run0")
+            with open(fake, "w") as fh:
+                fh.write('#!/bin/sh\nprintf "run0 %s\\n" "$*"\n')
+            os.chmod(fake, 0o755)
+            fid = os.path.join(d, "id")
+            with open(fid, "w") as fh:
+                fh.write("#!/bin/sh\necho 1000\n")
+            os.chmod(fid, 0o755)
+            prog = os.path.join(d, "prog")
+            with open(prog, "w") as fh:
+                fh.write(f'#!/bin/bash\n. "{SHARE}/ui.sh"\nui_need_root theme "$@"\necho root part\n')
+            os.chmod(prog, 0o755)
+            r = subprocess.run([prog, "set", "x"], capture_output=True, text=True,
+                               env=env(PATH=d + ":" + os.environ["PATH"]))
+            self.assertIn("this changes the system: it asks for the administrator password", r.stdout)
+            self.assertIn(f"run0 --unit=quarkos-run-theme --background= {prog} set x", r.stdout)
+            self.assertNotIn("root part", r.stdout)
+            pyprog = os.path.join(d, "pyprog")
+            with open(pyprog, "w") as fh:
+                fh.write(f'#!/usr/bin/python3 -I\nimport os, sys\nos.geteuid = lambda: 1000\nsys.path.insert(0, "{SHARE}")\nimport ui\nui.need_root("recipes")\n')
+            os.chmod(pyprog, 0o755)
+            r = subprocess.run([pyprog, "install", "x"], capture_output=True, text=True,
+                               env=env(PATH=d + ":" + os.environ["PATH"]))
+            self.assertIn(f"run0 --unit=quarkos-run-recipes --background= {pyprog} install x", r.stdout)
+
+
+class FrontDoor(unittest.TestCase):
+    def run_q(self, *args):
+        with tempfile.TemporaryDirectory() as d:
+            for n in ("theme", "wallpaper", "recipes", "tools", "status", "audit", "etc", "dns", "disk", "home", "lock",
+                      "screenshot", "view", "workspace"):
+                p = os.path.join(d, n)
+                with open(p, "w") as fh:
+                    fh.write(f'#!/bin/sh\necho "{n}: $*"\n')
+                os.chmod(p, 0o755)
+            return subprocess.run([QUARKOS, *args], capture_output=True, text=True,
+                                  env=env(QUARKOS_CMD_DIR=d, QUARKOS_UI_COLOR="0"))
+
+    def test_every_area_and_verb_reaches_its_program(self):
+        table = {
+            ("theme", "set", "signal"): "theme: set signal",
+            ("theme", "wallpaper", "list"): "wallpaper: list",
+            ("recipes", "list"): "recipes: list",
+            ("tools", "audit"): "tools: audit",
+            ("status",): "status: ",
+            ("check", "audit", "--static"): "audit: --static",
+            ("check", "etc", "scan"): "etc: scan",
+            ("system", "dns", "off"): "dns: off",
+            ("system", "disk", "status"): "disk: status",
+            ("system", "home", "apply"): "home: apply",
+            ("lock",): "lock: ",
+            ("screenshot", "window"): "screenshot: window",
+            ("view", "a.png", "b.pdf"): "view: a.png b.pdf",
+            ("workspace", "mail"): "workspace: mail",
+        }
+        for args, want in table.items():
+            r = self.run_q(*args)
+            self.assertEqual(r.stdout.strip(), want.strip(), args)
+
+    def test_help_lists_the_areas_and_an_unknown_one_is_refused(self):
+        r = self.run_q("--help")
+        for area in ("theme", "recipes", "tools", "status", "check", "system", "control", "lock", "screenshot", "view",
+                     "workspace"):
+            self.assertIn(area, r.stdout)
+        self.assertEqual(self.run_q().stdout, r.stdout)
+        r = self.run_q("nosuch")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("quarkos has no area 'nosuch'", r.stderr)
+        self.assertEqual(self.run_q("check", "nosuch").returncode, 2)
+        self.assertIn("audit", self.run_q("check").stdout)
+        self.assertIn("dns", self.run_q("system", "--help").stdout)
+
+    def test_no_line_of_the_help_is_wider_than_64_columns(self):
+        for args in (("--help",), ("check",), ("system",)):
+            for line in self.run_q(*args).stdout.splitlines():
+                self.assertLessEqual(len(line), 64, line)
+
+
+class ControlToggle(unittest.TestCase):
+    def toggle(self, window_open, *args):
+        with tempfile.TemporaryDirectory() as d:
+            for name, body in (("swaymsg", f"#!/bin/sh\necho swaymsg \"$@\" >> {d}/log\nexit {0 if window_open else 2}\n"),
+                               ("alacritty", f"#!/bin/sh\necho alacritty \"$@\" >> {d}/log\n")):
+                with open(os.path.join(d, name), "w") as fh:
+                    fh.write(body)
+                os.chmod(os.path.join(d, name), 0o755)
+            subprocess.run([QUARKOS, "control", "toggle", *args], capture_output=True, text=True,
+                           env=env(PATH=d + ":" + os.environ["PATH"]))
+            return open(os.path.join(d, "log")).read()
+
+    def test_a_second_press_closes_the_window(self):
+        log = self.toggle(True)
+        self.assertIn('[app_id="quarkos-control"] kill', log)
+        self.assertNotIn("alacritty", log)
+
+    def test_without_a_window_it_opens_one_on_the_section(self):
+        log = self.toggle(False, "vpn")
+        self.assertIn("alacritty --class quarkos-control -e quarkos-control vpn", log)
+
+
+class DesktopPrograms(unittest.TestCase):
+    """the programs behind quarkos lock, screenshot, view and workspace use the same look"""
+
+    def run_cmd(self, name, *args):
+        prog = os.path.join(SF, "usr", "libexec", "quarkos", "cmd", name)
+        return subprocess.run(["bash", prog, *args], capture_output=True, text=True, env=env(QUARKOS_UI_COLOR="0"))
+
+    def test_each_has_a_help_in_the_shared_look(self):
+        for name in ("lock", "screenshot", "view", "workspace"):
+            r = self.run_cmd(name, "--help")
+            self.assertEqual(r.returncode, 0, name)
+            self.assertTrue(r.stdout.startswith(f"quarkos {name}"), r.stdout)
+            self.assertIn("usage  quarkos " + name, r.stdout)
+            for line in r.stdout.splitlines():
+                self.assertLessEqual(len(line), 78, line)
+
+    def test_a_mode_it_does_not_know_is_a_usage_error_with_its_fix(self):
+        r = self.run_cmd("screenshot", "nosuch")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("quarkos screenshot has no mode 'nosuch'", r.stderr)
+        self.assertIn("fix   quarkos screenshot --help", r.stderr)
+
+    def test_the_helper_programs_are_not_in_the_path(self):
+        self.assertEqual(sorted(os.listdir(os.path.join(SF, "usr", "bin"))), ["quarkos", "trash-it"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -269,7 +269,7 @@ func TestDashboardScrollsWhenEvenCompactTilesDoNotFit(t *testing.T) {
 		a.Update(keyType(tea.KeyDown))
 	}
 	d := a.secs[0].t.(*dashboard)
-	d.focus = len(dashTiles) - 1
+	d.focus = len(d.tiles()) - 1
 	v = a.View()
 	if !strings.Contains(v, " Backup ") {
 		t.Fatalf("the focused (last) tile must be in view:\n%s", v)

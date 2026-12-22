@@ -1,5 +1,5 @@
 [Unit]
-Description=Collect the data quarkos-motd shows (disk, OS image update, packages, vulnerability scan)
+Description=Collect the data quarkos status shows (disk, OS image update, packages, vulnerability scan)
 
 [Service]
 Type=oneshot

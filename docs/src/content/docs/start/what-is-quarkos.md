@@ -16,12 +16,12 @@ If you want to choose your own tools, quarkos is the wrong base. That is a fair 
 ## What you get
 
 - **A tiling desktop without a desktop environment.** [sway](https://swaywm.org) with waybar, mako and a lock screen, started through a login screen of its own. Wayland only, no Xwayland. See [Key bindings](/use/keys/).
-- **One look.** One palette, carried through the boot menu, the login, the desktop, the terminal, the editor and this site, in a dark and a light variant with one switch, and a theme is a small file you can write yourself. See [Look](/use/look/) and [Your own theme](/use/your-own-theme/).
+- **One look.** One palette, carried through the login, the desktop, the terminal, the editor and this site, in a dark and a light variant with one switch, and a theme is a small file you can write yourself. See [Look](/use/look/) and [Your own theme](/use/your-own-theme/).
 - **A hardened base.** An encrypted btrfs disk (LUKS2) that unlocks with a passphrase, the TPM, or the TPM and a PIN; Secure Boot; kernel arguments and sysctls; a module blacklist; no setuid helpers; an nftables firewall; DNS over TLS; authenticated time (NTS); USBGuard; SELinux enforcing with policy modules of its own; and Brave confined in its own SELinux domain. See [Security](/security/overview/).
-- **A control center in the terminal.** `quarkos-control` (Super+n) drives Wi-Fi, Bluetooth, network, firewall, traffic, sound, displays, power, SELinux, logs, updates and backups. See [quarkos-control](/use/control/).
+- **A control center in the terminal.** `quarkos-control` (Super+n) drives Wi-Fi, Bluetooth, network, VPN clients, firewall, traffic, sound, displays, power, SELinux, logs, updates and backups. See [quarkos-control](/use/control/).
 - **Command-line tools included.** From Fedora: atuin, btop, eza, fd, fzf, helix, lazygit, ripgrep. From their developers, verified at build time: grype, betterleaks, age, starship, restic. See [Programs](/use/programs/).
-- **VPN and passwords.** NetBird and Twingate, each with an entry in the bar, the 1Password CLI (`op`) and the 1Password extension in Brave. The VPN services are enabled and idle until you log in.
-- **Developer tools per user.** Languages and project tools come from [mise](/security/developer-tools/), installed from a lock file that records where each tool came from. The starting set is kubectl, sofka, fnox, talosctl and openbao.
+- **VPN and passwords, if you want them.** Not in the image: the VPN clients NetBird, Twingate and Tailscale (each with an entry in the bar) and the 1Password, Bitwarden and Proton Pass command lines are installed on the machine by `quarkos recipes`, from the developer and checked, and updated without an image build. The installer offers them. See [Recipes](/use/recipes/).
+- **Developer tools per user.** Languages and project tools come from [mise](/security/developer-tools/), installed from a lock file that records where each tool came from. The starting set is kubectl, sofka, fnox and yq.
 - **Its own installer.** `quarkos-install` runs from a live ISO: UEFI, encrypted btrfs, one account. See [Install](/start/install/).
 - **Updates as a unit.** `bootc` stages the next image next to the running one. The machine never reboots by itself, and the previous image stays as the rollback. See [Updates](/use/updates/).
 
@@ -43,7 +43,7 @@ If you want to choose your own tools, quarkos is the wrong base. That is a fair 
 | Unlock the disk | [`systemd-cryptsetup`](/security/disk-unlock/): a passphrase, the TPM and a PIN, or the TPM alone | clevis, key files on `/boot`, FIDO2 unlock |
 | Start the session | `greetd` with `quarkos-greeter` | GNOME, GDM, any other display manager |
 | Desktop | `sway` | any other compositor or desktop environment |
-| Lock the screen | `gtklock`, started by `quarkos-lock` | a second locker |
+| Lock the screen | `gtklock`, started by `quarkos lock` | a second locker |
 | Bar and notifications | `waybar` and `mako` | other bars and notification daemons |
 | Start a program | the terminal, and Super+Return for the browser | a program launcher |
 | Terminal | `alacritty`; sway tiles, stacks and tabs the windows | GNOME Terminal, tmux |
@@ -51,24 +51,24 @@ If you want to choose your own tools, quarkos is the wrong base. That is a fair 
 | Editor | `helix` | vim, Neovim, nano |
 | Delete a file | `trash-it` (`rm` is an alias for it in zsh) | a trash that only a desktop environment can see |
 | Browser | Brave Origin, confined by [SELinux](/security/selinux/) | a second browser |
-| Look | [`quarkos-theme`](/use/look/) and `quarkos-theme-switch`: one theme and one switch for everything | per-program themes |
-| Wallpaper | [`quarkos-wallpaper`](/use/look/): one wallpaper for desktop, lock and login, drawn in the colours of the theme | a different picture on each screen |
+| Look | [`quarkos theme`](/use/look/): one theme, in a dark and a light variant, for everything | per-program themes |
+| Wallpaper | [`quarkos theme wallpaper`](/use/look/): one wallpaper for desktop, lock and login, drawn in the colours of the theme | a different picture on each screen |
 | Network | NetworkManager, with iwd for Wi-Fi | other network managers |
 | Firewall | `nftables` | firewalld, iptables |
-| Names | `systemd-resolved` with DNS over TLS (`quarkos-dns` changes the mode) | plain unencrypted DNS |
+| Names | `systemd-resolved` with DNS over TLS (`quarkos system dns` changes the mode) | plain unencrypted DNS |
 | Time | `chrony` with NTS | unauthenticated time |
-| VPN | NetBird and Twingate, with a bar entry each | other VPN clients |
+| VPN and password manager command lines | [`quarkos recipes`](/use/recipes/): NetBird, Twingate, Tailscale, 1Password, Bitwarden and Proton Pass, chosen by you, from the developer | the same software baked into the image, or taken through a third-party plugin |
 | USB | USBGuard: a new device is blocked until you allow it | trusting every plugged-in device, automounting |
 | Access control | SELinux, enforcing | AppArmor, permissive mode |
 | Administration | `run0` (polkit); in zsh `sudo` is an alias for it | `sudo`, `su`, `pkexec` and the other setuid helpers |
 | Containers and VMs | `podman`; QEMU/KVM without libvirt | a second container engine |
 | Developer tools | [`mise`](/security/developer-tools/), per user, from a lock file | tools installed into the system |
 | Backup | `restic` to S3, driven from `quarkos-control` | a backup application |
-| Screenshots | `quarkos-screenshot` (grim and slurp) | a screenshot application |
+| Screenshots | `quarkos screenshot` (grim and slurp) | a screenshot application |
 | Clipboard | the last thing you copied, nothing else | a clipboard history that records passwords |
 | Settings and monitoring | [`quarkos-control`](/use/control/) (`qctl`) | a settings application for each subsystem |
-| Check the hardening | `quarkos-audit`, run in the image build and on your machine | a checklist you follow by hand |
-| Notice a change in `/etc` | [`quarkos-etc-drift`](/security/etc-drift/), against the install-time baseline | a separate intrusion-detection database |
+| Check the hardening | `quarkos check audit`, run in the image build and on your machine | a checklist you follow by hand |
+| Notice a change in `/etc` | [`quarkos check etc`](/security/etc-drift/), against the install-time baseline | a separate intrusion-detection database |
 
 ## What is left out
 

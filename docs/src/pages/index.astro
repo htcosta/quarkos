@@ -15,7 +15,7 @@ const features = [
   { title: 'One identity', icon: '<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2s-.6-1.7-.6-2.6c0-.9.7-1.4 1.6-1.4h2.4a3.2 3.2 0 0 0 3.2-3.2C20.6 7 16.8 3 12 3Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.2" r="1"/><circle cx="14.5" cy="7.2" r="1"/>' },
 ];
 const auditLines = [
-  { t: 'cmd', v: '$ quarkos-audit --static' },
+  { t: 'cmd', v: '$ quarkos check audit --static' },
   { t: 'h', v: 'Kernel arguments (A)' }, { t: 'ok', v: '17 arguments defined' },
   { t: 'h', v: 'Blocked kernel modules (C)' }, { t: 'ok', v: '738 modules listed' },
   { t: 'h', v: 'Masked and disabled units (G)' }, { t: 'ok', v: 'systemd-homed.service masked' }, { t: 'ok', v: 'systemd-coredump.socket masked' },
@@ -91,11 +91,11 @@ const auditLines = [
       <section class="section split" aria-labelledby="v">
         <div>
           <h2 id="v">Every setting is audited</h2>
-          <p>Each setting the image promises has a check in <code>quarkos-audit</code>. The audit runs at the end of every image build, so a missing setting fails the build instead of shipping.</p>
+          <p>Each setting the image promises has a check in <code>quarkos check audit</code>. The audit runs at the end of every image build, so a missing setting fails the build instead of shipping.</p>
           <p>On a running system it checks what is actually in effect: kernel arguments, sysctls, units, the firewall, DNS, SELinux and the provenance of your tools.</p>
           <p><a class="more" href="/security/overview/">How the layers fit together</a></p>
         </div>
-        <figure class="term" aria-label="Output of quarkos-audit">
+        <figure class="term" aria-label="Output of quarkos check audit">
           <pre><code>{auditLines.map((l) => (
             l.t === 'cmd' ? <span class="l cmd">{l.v}{'\n'}</span>
             : l.t === 'h' ? <span class="l h">{'\n'}{l.v}{'\n'}</span>
@@ -108,8 +108,8 @@ const auditLines = [
 
       <section class="section split rev" aria-labelledby="m">
         <figure class="shot">
-          <img class="on-dark" src="/shots/motd-dark.png" width="592" height="314" alt="The quarkos status box in the dark theme: disk, trash, bootc, rpm, etc, mise, grype and secrets, each on one line" loading="lazy" />
-          <img class="on-light" src="/shots/motd-light.png" width="592" height="314" alt="The quarkos status box in the light theme" loading="lazy" />
+          <img class="on-dark" src="/shots/motd-dark.png" width="624" height="350" alt="The quarkos status box in the dark theme: all good, with disk, trash, image, rpm, etc, tools, recipes, grype and secrets, each on one line" loading="lazy" />
+          <img class="on-light" src="/shots/motd-light.png" width="624" height="350" alt="The quarkos status box in the light theme" loading="lazy" />
         </figure>
         <div>
           <h2 id="m">A status box in every shell</h2>

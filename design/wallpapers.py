@@ -8,7 +8,7 @@ never merges with the wallpaper.
 
     python3 design/wallpapers.py OUTDIR [THEME]    writes NAME-dark.svg and NAME-light.svg of every wallpaper
 
-NAMES lists the wallpapers; DESCRIPTIONS says what each one is. The image build and quarkos-theme add render these to PNG.
+NAMES lists the wallpapers; DESCRIPTIONS says what each one is. The image build and quarkos theme add render these to PNG.
 """
 import math
 import os

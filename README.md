@@ -28,10 +28,12 @@ Documentation: <https://quarkos.org>
 - **Command-line tools included.** From Fedora: atuin, btop, eza, fd, fzf, Helix, lazygit, ripgrep.
   From their developers, verified before the build: grype, betterleaks, age, starship, restic. yq is
   a mise tool, installed on request at its newest release.
-- **VPN and passwords.** NetBird and Twingate with an entry each in the bar, the 1Password CLI, and the 1Password extension in Brave.
+- **VPN and passwords, by choice.** Not in the image: NetBird, Twingate and Tailscale (an entry each in the
+  bar) and the 1Password, Bitwarden and Proton Pass command lines are installed on the machine by
+  `quarkos recipes`, from the developer and checked.
 - **Developer tools per user.** Languages and project tools come from mise, pinned in a lock file
   and checked against a provenance policy.
-- **Audit and status.** `quarkos-audit` checks every promised setting, and a status box at login
+- **Audit and status.** `quarkos check audit` checks every promised setting, and a status box at login
   shows updates, vulnerabilities (grype) and secrets left in the home folder (betterleaks).
 
 ## Layout

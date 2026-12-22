@@ -1,6 +1,7 @@
 # quarkos host firewall (docs/src/content/docs/security/hardening.md H1). Replaces firewalld:
 # nothing inbound unless it belongs to a connection this machine started.
-# It is one table of its own, so it never touches the tables podman (netavark) and NetBird create.
+# It is one table of its own, so it never touches the tables podman (netavark) and the VPN clients
+# create.
 # It is replaced atomically, never flushed together with the others: the first two lines make "nft
 # -f" idempotent (create the table if it is missing, then delete it, then define it again).
 #

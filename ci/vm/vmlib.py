@@ -117,7 +117,7 @@ def parse_sections(text):
 
 
 def audit_totals(text):
-    """quarkos-audit's last line: '12 OK, 0 FAIL, 3 SKIP'"""
+    """quarkos check audit's last line: '12 OK, 0 FAIL, 3 SKIP'"""
     m = re.search(r"(\d+)\s+OK,\s+(\d+)\s+FAIL,\s+(\d+)\s+SKIP", strip_ansi(text))
     return {"ok": int(m.group(1)), "fail": int(m.group(2)), "skip": int(m.group(3))} if m else None
 

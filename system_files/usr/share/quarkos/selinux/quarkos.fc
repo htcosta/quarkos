@@ -1,8 +1,11 @@
 /opt/brave\.com/brave-origin/brave	--	gen_context(system_u:object_r:brave_exec_t,s0)
-HOME_DIR/downloads(/.*)?	gen_context(system_u:object_r:quarkos_downloads_t,s0)
+HOME_DIR/inbox(/.*)?	gen_context(system_u:object_r:quarkos_inbox_t,s0)
 HOME_DIR/\.config/BraveSoftware(/.*)?	gen_context(system_u:object_r:brave_home_t,s0)
 HOME_DIR/\.cache/BraveSoftware(/.*)?	gen_context(system_u:object_r:brave_home_t,s0)
 HOME_DIR/\.local/share/pki(/.*)?	gen_context(system_u:object_r:brave_home_t,s0)
+# What quarkos recipes installs (VPN clients as root services, password manager CLIs run by users)
+# lives here (docs/src/content/docs/use/recipes.md): executable, like /usr/bin
+/var/lib/quarkos/recipes(/.*)?	gen_context(system_u:object_r:bin_t,s0)
 # iwd (Wi-Fi), see quarkos.te
 /usr/libexec/iwd	--	gen_context(system_u:object_r:iwd_exec_t,s0)
 /var/lib/iwd(/.*)?	gen_context(system_u:object_r:iwd_var_lib_t,s0)

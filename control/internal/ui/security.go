@@ -96,7 +96,7 @@ func (t *secTab) findings() []finding {
 	var fs []finding
 	if t.haveA {
 		for _, f := range t.audit.Fails {
-			fs = append(fs, finding{"AUDIT", "bad", f, "quarkos-audit says this hardening check failed"})
+			fs = append(fs, finding{"AUDIT", "bad", f, "quarkos check audit says this hardening check failed"})
 		}
 	}
 	for _, f := range t.etc.Files {
@@ -239,7 +239,7 @@ func (t *secTab) scansPanel(w, h int) string {
 	default:
 		rows = append(rows, styGood.Render("✓")+" "+pad("Audit", 18)+fmt.Sprintf("%d ok, 0 failed, %d skipped  ", t.audit.OK, t.audit.Skip)+styMuted.Render(ago(t.audit.At)))
 	}
-	// /etc against the baseline taken after the install (quarkos-etc-drift)
+	// /etc against the baseline taken after the install (quarkos check etc)
 	switch {
 	case !t.etc.Known:
 		rows = append(rows, styMuted.Render("○ "+pad("/etc", 18)+"no scan yet (a timer runs it after the start)"))
@@ -276,7 +276,7 @@ func (t *secTab) scansPanel(w, h int) string {
 	default:
 		rows = append(rows, styGood.Render("✓")+" "+pad("Secrets", 18)+"0 found  "+styMuted.Render(ago(t.scan.At)))
 	}
-	rows = append(rows, "", styMuted.Render("/etc: the files that differ from the image since the install (quarkos-etc-drift)."),
+	rows = append(rows, "", styMuted.Render("/etc: the files that differ from the image since the install (quarkos check etc)."),
 		styMuted.Render("Audit: the hardening of the image. Vulnerabilities (grype): everything installed against"),
 		styMuted.Render("the known-vulnerability list. Secrets (betterleaks): keys and tokens left in your home folder."),
 		styMuted.Render("The two scans read many files: they run at low priority, daily, and when you press s."))

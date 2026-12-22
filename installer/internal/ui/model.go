@@ -46,7 +46,7 @@ func tickCmd() tea.Cmd {
 func New(ctx context.Context, be Backend, a answers.Answers) tea.Model {
 	ctx, stop := context.WithCancel(ctx)
 	m := &model{be: be, a: a, ctx: ctx, stop: stop}
-	m.pages = []page{&welcomePage{}, &keyboardPage{}, &diskPage{}, &accountPage{}, &cryptPage{}, &hostPage{}, &zonePage{}, &netPage{}, &dnsPage{}, &timePage{}, &summaryPage{}, &installPage{}, &donePage{}}
+	m.pages = []page{&welcomePage{}, &keyboardPage{}, &diskPage{}, &accountPage{}, &cryptPage{}, &hostPage{}, &zonePage{}, &netPage{}, &dnsPage{}, &timePage{}, &softwarePage{}, &summaryPage{}, &installPage{}, &donePage{}}
 	return m
 }
 

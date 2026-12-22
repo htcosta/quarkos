@@ -3,9 +3,9 @@ title: "Hardening reference"
 description: "Every hardening item of the image by ID: what it changes, where it lives, and how each service is sandboxed."
 ---
 
-Every hardening item has an ID: a letter for the area and a number. The configuration files, `build_files/build.sh` and `quarkos-audit` cite these IDs, so a comment that says "H6" points at the row H6 below. The [overview](/security/overview/) explains the layers in prose. The ideas come from [secureblue](https://secureblue.dev) (Apache-2.0); the image stays on Fedora's stock kernel, so secureblue's patched-kernel settings do not apply.
+Every hardening item has an ID: a letter for the area and a number. The configuration files, `build_files/build.sh` and `quarkos check audit` cite these IDs, so a comment that says "H6" points at the row H6 below. The [overview](/security/overview/) explains the layers in prose. The ideas come from [secureblue](https://secureblue.dev) (Apache-2.0); the image stays on Fedora's stock kernel, so secureblue's patched-kernel settings do not apply.
 
-Run `quarkos-audit` to check every row against the system (`quarkos-audit --static` checks the files only). A row that says "not applied" names a protection that the image leaves out, with the reason.
+Run `quarkos check audit` to check every row against the system (`quarkos check audit --static` checks the files only). A row that says "not applied" names a protection that the image leaves out, with the reason.
 
 The image also starts from a base that is already hardened: SELinux enforcing with the targeted policy, Secure Boot with a signed kernel, LUKS, no `sshd`, no cups, no avahi, no sssd, no NFS server, no Flatpak, no package manager on the running system, and Fedora's kernel options `INIT_ON_ALLOC_DEFAULT_ON`, `RANDOMIZE_KSTACK_OFFSET_DEFAULT`, `SLAB_FREELIST_HARDENED`, `HARDENED_USERCOPY` and `SHUFFLE_PAGE_ALLOCATOR`.
 
@@ -34,7 +34,7 @@ The file system options `rootflags=compress=zstd:1,noatime` are in `30-quarkos-s
 
 | ID | Item | Cost or effect |
 |---|---|---|
-| B1 | Not applied: the network stack set (`rp_filter=1`, no ICMP redirects, no source routing, `log_martians`, `arp_ignore`, `arp_filter`, `drop_gratuitous_arp`, `bpf_jit_harden=2`, `net.mptcp.enabled=0`). `rp_filter` can break the return path of VPN clients (NetBird, Twingate, Tailscale) | none |
+| B1 | Not applied: the network stack set (`rp_filter=1`, no ICMP redirects, no source routing, `log_martians`, `arp_ignore`, `arp_filter`, `drop_gratuitous_arp`, `bpf_jit_harden=2`, `net.mptcp.enabled=0`). `rp_filter` can break the return path of VPN clients (NetBird, Twingate, Tailscale; recipes, not part of the image) | none |
 | B2 | `net.ipv4.tcp_timestamps=0`: less fingerprinting, hides uptime | slightly worse TCP under high loss |
 | B3 | Not applied: `icmp_echo_ignore_all`, because the firewall already drops ping | none |
 | B4 | Kernel information leaks closed: `kptr_restrict=2`, `dmesg_restrict=1`, `kernel.printk=3 3 3 3`, `perf_event_paranoid=3`, `unprivileged_bpf_disabled=1`, `kexec_load_disabled=1`, `sysrq=0`, `dev.tty.ldisc_autoload=0`, `vm.unprivileged_userfaultfd=0`, `oops_limit=100`, `warn_limit=100`, `kernel.panic=-1` | unprivileged `perf` stops working. The stock kernel may cap `perf_event_paranoid` at 2, which restricts the same way |
@@ -75,7 +75,7 @@ A few modules are compiled into Fedora's kernel and cannot be blocked this way (
 |---|---|---|
 | D1 | The build removes the setuid and setgid bit from every file under `/usr` and gives file capabilities where a helper still needs privilege: `fusermount3` gets `cap_sys_admin`, `unix_chkpwd` gets `cap_dac_read_search` and `cap_audit_write` (the lock screen and the login screen need it to check your password). `polkit-agent-helper-1` is started by the socket-activated `polkit-agent-helper.socket` instead of being setuid | users cannot `mount` or `umount` (udisks2 handles removable media); `passwd` runs through `run0 passwd <user>` |
 | D2 | `sudo`, `su`, `pkexec`, `chsh` and `chfn` do not exist; administration is `run0`. In interactive bash and zsh, `sudo` is an alias for `run0`, and `run0` is set to leave the terminal background alone. `run0 --user=name cmd` replaces `sudo -u name cmd` | scripts that call `sudo` as a program fail |
-| D3 | `qemu-bridge-helper` keeps its setuid bit, because bridged networking for virtual machines needs it. It only attaches tap devices to bridges listed in `/etc/qemu/bridge.conf`. It is the one exception that `quarkos-audit` accepts | none |
+| D3 | `qemu-bridge-helper` keeps its setuid bit, because bridged networking for virtual machines needs it. It only attaches tap devices to bridges listed in `/etc/qemu/bridge.conf`. It is the one exception that `quarkos check audit` accepts | none |
 
 ## E. Memory allocator
 
@@ -92,11 +92,13 @@ See [SELinux](/security/selinux/) for what each module does.
 | F1 | `setsebool -P deny_ptrace=on`: nobody can ptrace another process, not even root | `gdb -p` and `strace -p` as root fail; `strace cmd` as the same user works |
 | F2 | `quarkos-sockets.cil`: no AF_ALG, CAN, XDP or MCTP sockets, except AF_ALG for `bluetooth_t` and `iwd_t` | none on a desktop |
 | F3 | `quarkos-userns.cil`: `unconfined_t` and `unconfined_service_t` cannot create user namespaces. Brave, the container runtime and containers can | `bwrap`, `unshare`, headless Chromium and Electron apps fail with "Permission denied" |
-| F4 | `quarkos.te`, `quarkos-brave.cil`: Brave runs in `brave_t` and cannot read keys or ordinary files in your home folder, nor plant persistence | files to upload must be in `~/downloads` |
+| F4 | `quarkos.te`, `quarkos-brave.cil`: Brave runs in `brave_t` and cannot read keys or ordinary files in your home folder, nor plant persistence | files to upload must be in `~/inbox` |
+| F5 | `quarkos-inbox.cil`: no domain can execute, enter or map as code a file labelled `quarkos_inbox_t` (everything in `~/inbox`) | a downloaded program or a script with `chmod +x` does not start from there; copy it out first. `sh file.sh` still works |
+| F6 | `quarkos.te`, `quarkos-viewer.cil`: `quarkos view` runs the browser in `quarkos_viewer_t`: the denials of Brave, no network sockets, `~/inbox` read only, no camera | none: the viewer needs none of it |
 
 ## G. Services and attack surface
 
-The units that the image masks are listed in `/usr/share/quarkos/hardening/masked-units` and the ones it disables in `disabled-units`. `build.sh` applies the lists and `quarkos-audit` checks the same lists.
+The units that the image masks are listed in `/usr/share/quarkos/hardening/masked-units` and the ones it disables in `disabled-units`. `build.sh` applies the lists and `quarkos check audit` checks the same lists.
 
 | ID | Item |
 |---|---|
@@ -115,7 +117,7 @@ The units that the image masks are listed in `/usr/share/quarkos/hardening/maske
 | G14 | Nine root-owned control sockets of unused systemd features are masked: `sysupdate`, `sysinstall`, `factory-reset`, `cryptenroll`, `bootctl`, `sysext`, `storage-block`, `storage-fs`, `mute-console`. `systemd-repart.socket` stays (bootc's first-start disk growth may use it) |
 | G15 | The package `passim` is not installed: it shares firmware metadata with other machines on the local network, and `fwupd` works without it |
 | G16 | The user units `xdg-document-portal` and `at-spi-dbus-bus` are masked, and the session and the login screen set `NO_AT_BRIDGE=1` and `GTK_A11Y=none`. The document portal exists for Flatpak sandboxes and the accessibility bus for screen readers; neither is in the image. `xdg-permission-store` stays, because the portals keep their permission decisions there |
-| G17 | `quarkos-motd` runs its slow scans (`grype`) at most once in 23 hours, and its unit has `MemoryHigh=400M` |
+| G17 | `quarkos status` runs its slow scans (`grype`) at most once in 23 hours, and its unit has `MemoryHigh=400M` |
 | G18 | `fprintd`, `fprintd-pam` and `libfprint` are not installed, and no PAM stack names `pam_fprintd`: there is no fingerprint login |
 | G19 | Wi-Fi goes through `iwd`; `wpa_supplicant` is not installed and `ead.service` (iwd's wired 802.1X daemon) is masked. `iwd` runs in its own SELinux domain `iwd_t`, the one exception to the AF_ALG rule besides Bluetooth. See [Network](/security/network/) |
 
@@ -130,7 +132,7 @@ Emergency and rescue shells (`emergency.service`, `rescue.service`) and `systemd
 | H3 | Wi-Fi: a random MAC address while scanning, and a different one on every network, the same one on the same network (iwd's `AddressRandomization=network`). Wired keeps its real MAC address |
 | H4 | LLMNR and mDNS are off, in systemd-resolved (`resolved.conf.d/10-quarkos.conf`) and on every NetworkManager connection |
 | H5 | Not applied: a sandbox drop-in for `NetworkManager.service` (`ProtectSystem=strict`, syscall filters), because it can break the VPN plugins and dispatcher scripts |
-| H6 | DNS over TLS with `systemd-resolved`: Cloudflare's family servers, then Quad9, strict mode, DNSSEC validation, no plain fallback (`resolved.conf.d/20-quarkos-dot.conf`, `quarkos-dns`) |
+| H6 | DNS over TLS with `systemd-resolved`: Cloudflare's family servers, then Quad9, strict mode, DNSSEC validation, no plain fallback (`resolved.conf.d/20-quarkos-dot.conf`, `quarkos system dns`) |
 | H7 | Time over NTS only: `time.cloudflare.com`, `ptbtime1.ptb.de`, `nts.time.nl`, at least two must agree (`minsources 2`), no command port, no client log (`/etc/chrony.conf`) |
 | H8 | The crypto policy is `FUTURE:RSA2048`: TLS 1.2 or newer, SHA-2 signatures only, no SHA-1 certificates, AES-256 and ChaCha20 only, RSA keys from 2048 bits (the module `RSA2048.pmod` relaxes FUTURE's 3072-bit minimum, which many certificate chains do not meet yet) |
 
@@ -174,7 +176,7 @@ L1 is made of two files:
 
 **What it grants.** Read and write on `/dev/i2c-N` for the buses of the graphics card: the DDC and DisplayPort AUX buses of every connector. A program running as you can send DDC/CI messages to a monitor and read its EDID, which means it can change a monitor's brightness, contrast, input source and power, and on some monitors reset it to factory settings. These are the powers `ddcutil` gives to any user in its `i2c` group, and they reach the monitor only.
 
-**What it does not grant.** Every other I2C bus stays `root:root` mode `0600`, because the system management bus is not display class. The ACL follows the seat: a session that is not at the screen (an SSH login, a service) gets nothing. `quarkos-audit` checks that the rule file restricts access to display-class buses, that `i2c-dev` loads at boot, and, on a running system, that no bus outside a graphics card carries a user ACL.
+**What it does not grant.** Every other I2C bus stays `root:root` mode `0600`, because the system management bus is not display class. The ACL follows the seat: a session that is not at the screen (an SSH login, a service) gets nothing. `quarkos check audit` checks that the rule file restricts access to display-class buses, that `i2c-dev` loads at boot, and, on a running system, that no bus outside a graphics card carries a user ACL.
 
 **Turning it off.** An empty file of the same name in `/etc` masks the one in `/usr`:
 
@@ -190,11 +192,11 @@ run0 udevadm control --reload && run0 udevadm trigger --subsystem-match=i2c-dev 
 
 | ID | Item |
 |---|---|
-| T1 | `quarkos-audit` is a read-only command that checks every item above (kernel arguments on `/proc/cmdline`, sysctl values, modprobe lines, setuid files, units, the firewall table, the resolver, SELinux modules, mise settings) and prints `OK`, `FAIL` or `SKIP`. `quarkos-audit --static` runs at the end of the image build and fails the build when something is missing |
+| T1 | `quarkos check audit` is a read-only command that checks every item above (kernel arguments on `/proc/cmdline`, sysctl values, modprobe lines, setuid files, units, the firewall table, the resolver, SELinux modules, mise settings) and prints `OK`, `FAIL` or `SKIP`. `quarkos check audit --static` runs at the end of the image build and fails the build when something is missing |
 
 ## Service sandboxing
 
-systemd can run a service with most of the system hidden from it: no access to homes, no kernel modules, no clock, no new privileges, no foreign address families. `systemd-analyze security` turns what a unit allows into one score, from 0 (nothing allowed) to 10 (everything). The packages ship most services unsandboxed, with scores of 8.7 to 9.6. quarkos adds a drop-in, `10-quarkos-sandbox.conf` (in `/usr/lib/systemd/system/<unit>.service.d/`), to every service where that is safe, and `quarkos-audit` fails if the score of one is 7.0 or higher (7.5 for `udisks2`).
+systemd can run a service with most of the system hidden from it: no access to homes, no kernel modules, no clock, no new privileges, no foreign address families. `systemd-analyze security` turns what a unit allows into one score, from 0 (nothing allowed) to 10 (everything). The packages ship most services unsandboxed, with scores of 8.7 to 9.6. quarkos adds a drop-in, `10-quarkos-sandbox.conf` (in `/usr/lib/systemd/system/<unit>.service.d/`), to every service where that is safe, and `quarkos check audit` fails if the score of one is 7.0 or higher (7.5 for `udisks2`).
 
 | Service | What stays allowed, and why |
 |---|---|

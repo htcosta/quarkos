@@ -67,7 +67,7 @@ class Config(unittest.TestCase):
     def test_the_variables_are_replaced_and_the_modes_are_left_out(self):
         text = ('set $mod Mod4\nset $term foot\nbindsym $mod+space exec $term\n'
                 'mode "resize" {\n    bindsym Return exec evil\n}\n'
-                'bindsym --locked XF86AudioMute exec quarkos-osd mute\n'
+                'bindsym --locked XF86AudioMute exec /usr/libexec/quarkos/osd volume mute\n'
                 'bindsym $mod+x exec --no-startup-id something\n')
         b = session.parse_config(text)
         self.assertEqual([x["combo"] for x in b], ["Mod4+space", "XF86AudioMute", "Mod4+x"])
@@ -86,11 +86,13 @@ class Config(unittest.TestCase):
             return session.classify(session.parse_config("set $mod Mod4\n" + line + "\n")[0])[0]
         self.assertEqual(kind("bindsym $mod+Return exec brave-origin"), "window")
         self.assertEqual(kind("bindsym $mod+n exec kitty --class quarkos-control quarkos-control"), "window")
-        self.assertEqual(kind("bindsym $mod+Ctrl+l exec quarkos-lock"), "lock")
-        self.assertEqual(kind("bindsym Shift+Print exec quarkos-screenshot screen"), "screenshot")
-        self.assertEqual(kind("bindsym Print exec quarkos-screenshot area"), "skip")
-        self.assertEqual(kind("bindsym --locked XF86AudioMute exec quarkos-osd mute"), "skip")
-        self.assertEqual(kind("bindsym $mod+Shift+t exec quarkos-theme-switch"), "skip")
+        self.assertEqual(kind("bindsym $mod+Ctrl+l exec quarkos lock"), "lock")
+        self.assertEqual(kind("set $lock quarkos lock\nbindsym $mod+Ctrl+l exec $lock"), "lock")
+        self.assertEqual(kind("bindsym Shift+Print exec quarkos screenshot screen"), "screenshot")
+        self.assertEqual(kind("bindsym Print exec quarkos screenshot area"), "skip")
+        self.assertEqual(kind("bindsym --locked XF86AudioMute exec /usr/libexec/quarkos/osd volume mute"), "skip")
+        self.assertEqual(kind("bindsym $mod+Shift+t exec quarkos theme --variant toggle"), "skip")
+        self.assertEqual(kind("bindsym $mod+n exec quarkos control toggle"), "window")
         self.assertEqual(kind("bindsym $mod+p exec some-new-thing"), "press")
 
 

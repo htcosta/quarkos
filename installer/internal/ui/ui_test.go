@@ -108,7 +108,7 @@ func TestWholeFlow(t *testing.T) {
 		t.Fatal("the welcome page is not a step")
 	}
 	m = key(t, m, "enter")
-	want(t, m, "step 1 of 10")
+	want(t, m, "step 1 of 11")
 
 	// keyboard: filter, choose, try it, confirm
 	want(t, m, "Keyboard layout")
@@ -231,8 +231,30 @@ func TestWholeFlow(t *testing.T) {
 	want(t, m, "Use NTS")
 	m = key(t, m, "n")
 
+	// software: optional; two recipes and the extension of one of them
+	want(t, m, "Software")
+	want(t, m, "optional")
+	want(t, m, "quarkos recipes install NAME")
+	m = key(t, m, " ") // 1Password CLI
+	m = key(t, m, "down")
+	m = key(t, m, "down")
+	m = key(t, m, "down")
+	m = key(t, m, " ") // NetBird
+	m = key(t, m, "enter")
+	want(t, m, "Brave extensions")
+	want(t, m, "[ ] 1Password ")
+	if strings.Contains(screen(m), "1Password CLI") {
+		t.Fatalf("the extension question names the extension, not the CLI:\n%s", screen(m))
+	}
+	if strings.Contains(screen(m), "NetBird") {
+		t.Fatal("only the password managers are asked about an extension")
+	}
+	m = key(t, m, " ")
+	m = key(t, m, "enter")
+
 	// summary needs the disk name
 	want(t, m, "Summary")
+	want(t, m, "1Password CLI + Brave extension, NetBird")
 	want(t, m, "x1carbon")
 	want(t, m, "Everything on /dev/nvme0n1 is erased")
 	m = typ(t, m, "sda")
@@ -246,7 +268,7 @@ func TestWholeFlow(t *testing.T) {
 	m = runCmd(t, m, func() tea.Msg { time.Sleep(50 * time.Millisecond); return nil }, 0)
 	for i := 0; i < 20 && mm.pages[mm.cur].name() != "done"; i++ {
 		m = drive(t, m, tickMsg{})
-		m = runCmd(t, m, mm.pages[11].(*installPage).wait(), 0)
+		m = runCmd(t, m, mm.pages[pageIndex(mm, "install")].(*installPage).wait(), 0)
 	}
 	want(t, m, "quarkos is installed")
 	want(t, m, "6C5V-DKH7")
@@ -260,6 +282,9 @@ func TestWholeFlow(t *testing.T) {
 		t.Errorf("dns: %+v", a.DNS)
 	case len(a.Time.Servers) != 2 || a.Time.NTS:
 		t.Errorf("time: %+v", a.Time)
+	case len(a.Software.Recipes) != 2 || a.Software.Recipes[0] != "1password-cli" || a.Software.Recipes[1] != "netbird" ||
+		len(a.Software.BraveExtensions) != 1 || a.Software.BraveExtensions[0] != "1password-cli":
+		t.Errorf("software: %+v", a.Software)
 	case !a.Encryption.RecoveryKey || a.Encryption.Passphrase != "another long passphrase 99":
 		t.Errorf("encryption")
 	}
@@ -272,15 +297,26 @@ func TestWholeFlow(t *testing.T) {
 	}
 }
 
+// pageIndex is the position of the page with that name.
+func pageIndex(m *model, name string) int {
+	for i, p := range m.pages {
+		if p.name() == name {
+			return i
+		}
+	}
+	panic("no page " + name)
+}
+
 func TestInstallFailureCanRetry(t *testing.T) {
 	fb := &Fake{FailAt: 6}
 	m, mm := newModel(t, fb)
 	mm.a.Disk.Device = "/dev/nvme0n1"
 	mm.a.User = answers.User{Name: "ha", Password: "x"}
-	mm.cur = 11 // install page
-	m = runCmd(t, m, mm.pages[11].enter(mm), 0)
-	for i := 0; i < 40 && mm.pages[11].(*installPage).err == nil; i++ {
-		m = runCmd(t, m, mm.pages[11].(*installPage).wait(), 0)
+	ip := pageIndex(mm, "install")
+	mm.cur = ip
+	m = runCmd(t, m, mm.pages[ip].enter(mm), 0)
+	for i := 0; i < 40 && mm.pages[ip].(*installPage).err == nil; i++ {
+		m = runCmd(t, m, mm.pages[ip].(*installPage).wait(), 0)
 	}
 	want(t, m, "The installation failed")
 	want(t, m, "No space left")
@@ -292,7 +328,7 @@ func TestInstallFailureCanRetry(t *testing.T) {
 	}
 	m = key(t, m, "r")
 	for i := 0; i < 60 && mm.pages[mm.cur].name() != "done"; i++ {
-		m = runCmd(t, m, mm.pages[11].(*installPage).wait(), 0)
+		m = runCmd(t, m, mm.pages[ip].(*installPage).wait(), 0)
 	}
 	if mm.pages[mm.cur].name() != "done" {
 		t.Fatalf("the retry should have finished the install:\n%s", screen(m))
@@ -309,8 +345,8 @@ func TestQuitAsksFirst(t *testing.T) {
 
 func TestStaticNetworkAndBack(t *testing.T) {
 	m, mm := newModel(t, &Fake{})
-	mm.cur = 7
-	m = runCmd(t, m, mm.pages[7].enter(mm), 0)
+	mm.cur = pageIndex(mm, "network")
+	m = runCmd(t, m, mm.pages[mm.cur].enter(mm), 0)
 	m = key(t, m, "down")
 	m = key(t, m, "down")
 	m = key(t, m, "enter")
@@ -338,8 +374,8 @@ func TestStaticNetworkAndBack(t *testing.T) {
 
 func TestOpenNetworkRefused(t *testing.T) {
 	m, mm := newModel(t, &Fake{})
-	mm.cur = 7
-	m = runCmd(t, m, mm.pages[7].enter(mm), 0)
+	mm.cur = pageIndex(mm, "network")
+	m = runCmd(t, m, mm.pages[mm.cur].enter(mm), 0)
 	m = key(t, m, "down")
 	m = key(t, m, "enter")
 	m = key(t, m, "down") // Cafe Free (open)
@@ -552,5 +588,119 @@ func TestEncryptionTPMAloneHasNoPIN(t *testing.T) {
 	want(t, m, "Make a recovery key")
 	if mm.a.Encryption.PIN != "" {
 		t.Fatal("no PIN with the TPM alone")
+	}
+}
+
+// toSoftware puts the model on the software page.
+func toSoftware(t *testing.T, fb *Fake) (tea.Model, *model) {
+	m, mm := newModel(t, fb)
+	mm.cur = pageIndex(mm, "software")
+	m = runCmd(t, m, mm.pages[mm.cur].enter(mm), 0)
+	return m, mm
+}
+
+func TestSoftwareCanBeSkippedWithNothingTicked(t *testing.T) {
+	m, mm := toSoftware(t, &Fake{})
+	want(t, m, "Software")
+	m = key(t, m, "enter")
+	if mm.pages[mm.cur].name() != "summary" {
+		t.Fatalf("nothing ticked must go straight on, on %s", mm.pages[mm.cur].name())
+	}
+	if len(mm.a.Software.Recipes) != 0 || len(mm.a.Software.BraveExtensions) != 0 {
+		t.Errorf("software: %+v", mm.a.Software)
+	}
+	for _, l := range mm.a.Summary() {
+		if strings.HasPrefix(l, "software") {
+			t.Errorf("no software line when nothing is chosen: %q", l)
+		}
+	}
+}
+
+func TestSoftwareOnlyPasswordManagersAskForAnExtension(t *testing.T) {
+	m, mm := toSoftware(t, &Fake{})
+	for i := 0; i < 3; i++ { // the three VPN clients only
+		m = key(t, m, "down")
+	}
+	m = key(t, m, " ")
+	m = key(t, m, "down")
+	m = key(t, m, " ")
+	m = key(t, m, "enter")
+	if mm.pages[mm.cur].name() != "summary" {
+		t.Fatalf("VPN clients have no extension to ask about: on %s", mm.pages[mm.cur].name())
+	}
+	if got := strings.Join(mm.a.Software.Recipes, ","); got != "netbird,twingate" {
+		t.Errorf("recipes %s", got)
+	}
+}
+
+func TestSoftwareBackKeepsTheChoice(t *testing.T) {
+	m, mm := toSoftware(t, &Fake{})
+	m = key(t, m, "down")
+	m = key(t, m, " ") // Bitwarden CLI
+	m = key(t, m, "enter")
+	want(t, m, "Brave extensions")
+	m = key(t, m, " ")
+	m = key(t, m, "esc") // back to the first question, nothing lost
+	want(t, m, "Software")
+	if !strings.Contains(screen(m), "[x] Bitwarden CLI") {
+		t.Fatalf("the tick must stay:\n%s", screen(m))
+	}
+	m = key(t, m, "enter")
+	m = key(t, m, "enter")
+	if got := strings.Join(mm.a.Software.BraveExtensions, ","); got != "" {
+		t.Errorf("the extension was not ticked the second time: %q", got)
+	}
+	m = key(t, m, "esc") // from the summary back to the software page
+	want(t, m, "Software")
+	m = key(t, m, "esc") // and one more back to the time servers
+	if mm.pages[mm.cur].name() != "time servers" {
+		t.Errorf("esc on the first question goes to the page before: %s", mm.pages[mm.cur].name())
+	}
+}
+
+func TestSoftwareWithoutNetworkIsReportedOnTheLastPage(t *testing.T) {
+	for _, c := range []struct {
+		recipes []string
+		wants   []string
+	}{
+		{[]string{"tailscale"}, []string{"Tailscale could not be installed (no network?)", "install tailscale"}},
+		{[]string{"tailscale", "bitwarden-cli"}, []string{"Bitwarden CLI, Tailscale could not be installed (no network?)", "Install each one later", "install NAME"}},
+	} {
+		m, mm := newModel(t, &Fake{NoNetwork: true})
+		mm.a.Disk.Device = "/dev/nvme0n1"
+		mm.a.Software = answers.Software{Recipes: c.recipes}
+		ip := pageIndex(mm, "install")
+		mm.cur = ip
+		m = runCmd(t, m, mm.pages[ip].enter(mm), 0)
+		for i := 0; i < 60 && mm.pages[mm.cur].name() != "done"; i++ {
+			m = runCmd(t, m, mm.pages[ip].(*installPage).wait(), 0)
+		}
+		want(t, m, "quarkos is installed")
+		want(t, m, "Software not installed")
+		// a small console cuts the lower panels off
+		if os.Getenv("QUARKOS_SIZE") != "" {
+			continue
+		}
+		for _, w := range c.wants {
+			want(t, m, w)
+		}
+	}
+}
+
+func TestSoftwareThatWorkedIsListedOnTheLastPage(t *testing.T) {
+	m, mm := newModel(t, &Fake{})
+	mm.a.Disk.Device = "/dev/nvme0n1"
+	mm.a.Software = answers.Software{Recipes: []string{"netbird"}}
+	ip := pageIndex(mm, "install")
+	mm.cur = ip
+	m = runCmd(t, m, mm.pages[ip].enter(mm), 0)
+	for i := 0; i < 60 && mm.pages[mm.cur].name() != "done"; i++ {
+		m = runCmd(t, m, mm.pages[ip].(*installPage).wait(), 0)
+	}
+	if strings.Contains(screen(m), "Software not installed") {
+		t.Fatal("nothing failed")
+	}
+	if os.Getenv("QUARKOS_SIZE") == "" {
+		want(t, m, "NetBird")
 	}
 }

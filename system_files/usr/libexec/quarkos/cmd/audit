@@ -1,0 +1,955 @@
+#!/usr/bin/env bash
+# quarkos check audit: checks that the hardening of the image
+# (docs/src/content/docs/security/hardening.md) is really in place. Read only.
+#
+#   quarkos check audit            on a running system: kernel command line, live sysctl values,
+#     blocked modules, masked units, firewall table, resolver
+#   quarkos check audit --static   on a file tree (the image build runs it at the end,
+#     QUARKOS_ROOT=/path checks another tree): the files exist and make sense
+#   --all     every check, one line each (the default spells out only what failed)
+#   --root    run again as root, for the checks that only root can read (asks for the password)
+#   --plain   the old list, for programs: "  OK|FAIL|SKIP  text" lines under unindented section
+#     names and a last line "N OK, N FAIL, N SKIP" (quarkos-control and the image's CI read it)
+#
+# The settings are read from the files that define them (kargs.d, sysctl.d, modprobe.d,
+# hardening/*-units), so there is no second list to keep in step.
+# Every check calls ok, fail or skip with its text; the results are kept and printed at the end,
+# because the summary comes first. Exit status 1 when anything failed.
+# (No "cmd | grep -q": with pipefail, grep closing the pipe early makes a successful match look like
+# a failure.)
+# shellcheck disable=SC2034
+set -uo pipefail
+# shellcheck source=/dev/null
+. "${QUARKOS_SHARE:-/usr/share/quarkos}/ui.sh"
+
+ROOT="${QUARKOS_ROOT:-}"
+STATIC=0 ALL=0 PLAIN=0 ASK_ROOT=0
+
+help() {
+  ui_title "quarkos check audit" "the hardening, against what it should be"
+  ui_usage "quarkos check audit [--static] [--all] [--root] [--plain]"
+  ui_section options
+  UI_ROW_W=10
+  ui_row --all "every check, one line each"
+  ui_row --root "ask for the password, for the checks only root can read"
+  ui_row --static "check the files of the image, not the running system"
+  ui_row --plain "the plain list that programs read"
+  printf '\n'
+  ui_section examples
+  ui_example "quarkos check audit"
+  ui_example "quarkos check audit --root --all"
+}
+
+for a in "$@"; do
+  case "$a" in
+    --static) STATIC=1 ;;
+    --all) ALL=1 ;;
+    --plain) PLAIN=1 ;;
+    --root) ASK_ROOT=1 ;;
+    -h | --help | help) help; exit 0 ;;
+    *) ui_error "quarkos check audit has no option '$a'" "quarkos check audit --help"; exit 2 ;;
+  esac
+done
+[ "$ASK_ROOT" = 1 ] && ui_need_root audit "$@"
+
+fails=0 oks=0 skips=0
+R_ST=() R_SEC=() R_MSG=()
+S_NAME=() S_WHY=() S_FIX=()
+cur=-1
+rec() { R_ST+=("$1"); R_SEC+=("$cur"); R_MSG+=("$2"); }
+ok() { rec ok "$1"; oks=$((oks + 1)); }
+fail() { rec fail "$1"; fails=$((fails + 1)); }
+skip() { rec skip "$1"; skips=$((skips + 1)); }
+
+# why a section matters and how to put a failure right, by the name of the section; a failure of a
+# running system and one of the image's files are put right in different places
+why_of() {
+  case "$1" in
+    "Kernel arguments"*) echo "the kernel must boot with the hardening arguments of the image" ;;
+    "Kernel settings"*) echo "the image sets these kernel values at every boot" ;;
+    "Blocked kernel modules"*) echo "modules nobody needs are refused, so they cannot be loaded as an attack" ;;
+    "Masked and disabled units"*) echo "services that open the machine to others stay off" ;;
+    "Firewall"*) echo "nothing may reach this machine unless a rule says so" ;;
+    "Network name"*) echo "the machine does not announce itself or leak its MAC address" ;;
+    "Time and desktop"*) echo "time over NTS, and no X server for old programs" ;;
+    "DNS over TLS"*) echo "names are resolved over an encrypted connection" ;;
+    "Home folder layout"*) echo "the layout of the home folder and what Brave may reach" ;;
+    "mise provenance"*) echo "developer tools are only installed from a lock file that was checked" ;;
+    "Accounts"*) echo "new files are private, and password hashes are slow to guess" ;;
+    "Phase 2a"*) echo "dumps, ptrace, passwords, SELinux and packages are locked down" ;;
+    "Software outside"*) echo "software from the recipes is checked and cannot be changed by users" ;;
+    "Backup keys"*) echo "the keys of a backup are never readable in plain text" ;;
+    "Wi-Fi"*) echo "Wi-Fi goes through iwd with random MAC addresses" ;;
+    "Boot files"*) echo "the boot partition, not encrypted, must hold what the image put there" ;;
+    "Licence"*) echo "the licence text ships with the image" ;;
+    "quarkos-control"*) echo "the settings program is installed with its short name" ;;
+    "Container image policy"*) echo "only images from known registries run" ;;
+    "Monitor brightness"*) echo "brightness keys work without giving users the display buses" ;;
+    "Things a fresh install"*) echo "a fresh install must work on an empty disk, as it did once not" ;;
+    "Keyboard layout"*) echo "the installer's keyboard choice reaches the session" ;;
+    "USB"*) echo "an unknown USB device is blocked until you allow it" ;;
+    "SELinux"*) echo "SELinux confines what a program can do, even as your user" ;;
+    "Privilege"*) echo "no setuid programs: run0 asks for the password, sudo is gone" ;;
+    *) echo "the hardening of the image promises this" ;;
+  esac
+}
+fix_of() {
+  if [ "$STATIC" = 1 ]; then
+    echo "it is a file of the image: change it in the repository and rebuild"
+    return
+  fi
+  case "$1" in
+    "Kernel arguments"*) echo "reboot into the newest image" ;;
+    "DNS over TLS"*) echo "quarkos system dns strict" ;;
+    "Boot files"*) echo "do not trust this boot: see Boot integrity in the docs" ;;
+    *) echo "quarkos check etc shows what changed; a new image restores the rest" ;;
+  esac
+}
+section() {
+  S_NAME+=("$1") S_WHY+=("$(why_of "$1")") S_FIX+=("$(fix_of "$1")")
+  cur=$((${#S_NAME[@]} - 1))
+}
+
+KARGS="$ROOT/usr/lib/bootc/kargs.d/20-quarkos-hardening.toml"
+KARGS_STORAGE="$ROOT/usr/lib/bootc/kargs.d/30-quarkos-storage.toml"
+SYSCTL="$ROOT/usr/lib/sysctl.d/55-quarkos-hardening.conf"
+MODS="$ROOT/usr/lib/modprobe.d/quarkos-blacklist.conf"
+NFT="$ROOT/etc/nftables/quarkos.nft"
+MASKED="$ROOT/usr/share/quarkos/hardening/masked-units"
+DISABLED="$ROOT/usr/share/quarkos/hardening/disabled-units"
+
+# one entry per line of a list file, comments and blanks removed
+entries() { sed -e 's/[[:space:]]*#.*$//' -e '/^[[:space:]]*$/d' "$1"; }
+kargs_list() { cat "$KARGS" "$KARGS_STORAGE" 2> /dev/null | grep -v '^[[:space:]]*#' | grep -o '"[^"]*"' | tr -d '"'; }
+sysctl_list() { entries "$SYSCTL" | sed -E 's/^-//; s/[[:space:]]*=[[:space:]]*/=/'; }
+
+section "Kernel arguments (A)"
+if [ ! -f "$KARGS" ]; then fail "missing $KARGS"; else
+  n=$(kargs_list | wc -l)
+  if [ "$STATIC" = 1 ]; then
+    [ "$n" -gt 0 ] && ok "$n arguments defined" || fail "no arguments in $KARGS"
+  else
+    cmd=" $(cat /proc/cmdline) "
+    while IFS= read -r a; do
+      case "$cmd" in *" $a "*) ok "$a" ;; *) fail "$a is not on the kernel command line (booted before the update? reboot)" ;; esac
+    done < <(kargs_list)
+  fi
+fi
+
+section "Kernel settings (B)"
+if [ ! -f "$SYSCTL" ]; then fail "missing $SYSCTL"; else
+  if [ "$STATIC" = 1 ]; then
+    n=$(sysctl_list | wc -l); [ "$n" -gt 0 ] && ok "$n settings defined" || fail "no settings in $SYSCTL"
+  else
+    while IFS= read -r line; do
+      key="${line%%=*}" want="${line#*=}"
+      have=$(sysctl -n "$key" 2>/dev/null | tr -s '[:space:]' ' ' | sed 's/ $//') || have=""
+      want=$(printf '%s' "$want" | tr -s '[:space:]' ' ' | sed 's/ $//')
+      # the kernel prints "disabled" for 0
+      [ "$key" = "fs.binfmt_misc.status" ] && [ "$have" = disabled ] && have=0
+      procf="/proc/sys/$(printf '%s' "$key" | tr . /)"
+      if [ -z "$have" ] && [ -e "$procf" ] && [ ! -r "$procf" ]; then skip "$key is readable by root only (quarkos check audit --root)"
+      elif [ -z "$have" ]; then skip "$key (not present on this kernel yet)"
+      elif [ "$have" = "$want" ]; then ok "$key = $want"
+      elif [ "$key" = "kernel.perf_event_paranoid" ] && [ "$have" -ge 2 ] 2>/dev/null; then ok "$key = $have (stock kernel maximum)"
+      else fail "$key is $have, expected $want"; fi
+    done < <(sysctl_list)
+  fi
+fi
+
+section "Blocked kernel modules (C)"
+if [ ! -f "$MODS" ]; then fail "missing $MODS"; else
+  total=$(entries "$MODS" | grep -c '^install .* /bin/false$')
+  if [ "$STATIC" = 1 ]; then
+    [ "$total" -gt 0 ] && ok "$total modules listed" || fail "no modules in $MODS"
+    # nothing the image needs may be on the list
+    for m in uvcvideo iwlwifi btusb bluetooth nvme xhci_hcd usbhid i915 xe amdgpu radeon nouveau snd_hda_intel thinkpad_acpi vfat ext4 xfs btrfs overlay tun wireguard nft_ct \
+      thunderbolt squashfs udf 9p 9pnet_virtio joydev cdc_ether rndis_host cdc_ncm cdc_mbim ipheth usbnet usb_storage uas; do
+      if grep -q "^install $m " "$MODS"; then fail "$m must not be blocked"; fi
+    done
+    for m in nfs cifs ksmbd sunrpc firewire_core firewire-core esp4 l2tp_core parport lp dccp sctp; do
+      grep -q "^install $m " "$MODS" || fail "$m should be blocked but is not in the list"
+    done
+    ok "needed modules are allowed, the decided groups are blocked"
+  else
+    if command -v modprobe >/dev/null 2>&1; then
+      active=$(modprobe -c 2>/dev/null | grep -c '^install .* /bin/false$')
+      [ "$active" -ge "$total" ] && ok "$active modules blocked (list has $total)" || fail "only $active of $total modules are blocked"
+    else skip "modprobe not found"; fi
+  fi
+fi
+
+section "Masked and disabled units (G)"
+state_of() { # unit -> masked | disabled | other, from files when static, from systemd when running
+  if [ "$STATIC" = 1 ]; then
+    if [ "$(readlink "$ROOT/etc/systemd/system/$1" 2>/dev/null)" = /dev/null ]; then echo masked; else echo "${2:-not-masked}"; fi
+  else systemctl is-enabled "$1" 2>/dev/null || true; fi
+}
+if [ -f "$MASKED" ]; then
+  while IFS= read -r u; do
+    s=$(state_of "$u")
+    if [ "$STATIC" = 1 ] && [ "$s" != masked ] && [ ! -e "$ROOT/usr/lib/systemd/system/$u" ] && [ ! -e "$ROOT/etc/systemd/system/$u" ]; then ok "$u not in this image"; continue; fi
+    case "$s" in masked | masked-runtime) ok "$u masked" ;; not-found | "") [ "$STATIC" = 1 ] && fail "$u is not masked" || ok "$u not present" ;; *) fail "$u is $s, expected masked" ;; esac
+  done < <(entries "$MASKED")
+else fail "missing $MASKED"; fi
+if [ -f "$DISABLED" ]; then
+  while IFS= read -r u; do
+    if [ "$STATIC" = 1 ]; then
+      if [ -n "$(find "$ROOT/etc/systemd/system" -name "$u" -path '*.wants/*' 2>/dev/null)" ]; then fail "$u is still enabled"; else ok "$u not enabled"; fi
+    else s=$(systemctl is-enabled "$u" 2>/dev/null || true); case "$s" in disabled | masked | not-found | "" | static) ok "$u $s" ;; *) fail "$u is $s, expected disabled" ;; esac; fi
+  done < <(entries "$DISABLED")
+else fail "missing $DISABLED"; fi
+
+section "Firewall (H1, nftables only)"
+if [ ! -f "$NFT" ]; then fail "missing $NFT"; else
+  grep -q 'policy drop' "$NFT" && ok "input chain policy is drop in $NFT" || fail "no 'policy drop' in $NFT"
+  grep -q 'include "/etc/nftables/user.d/\*.nft"' "$NFT" && ok "the input chain includes the rules quarkos-control writes (user.d)" || fail "the input chain does not include /etc/nftables/user.d/*.nft: rules made in quarkos-control would never load"
+  grep -q 'include "/etc/nftables/quarkos.nft"' "$ROOT/etc/sysconfig/nftables.conf" 2>/dev/null && ok "nftables.conf includes the ruleset" || fail "/etc/sysconfig/nftables.conf does not include the ruleset"
+  if [ "$STATIC" = 1 ]; then
+    [ -e "$ROOT/etc/systemd/system/multi-user.target.wants/nftables.service" ] && ok "nftables.service enabled" || fail "nftables.service not enabled"
+    [ ! -e "$ROOT/usr/lib/systemd/system/firewalld.service" ] && ok "firewalld is not installed" || fail "firewalld is installed"
+  else
+    [ "$(systemctl is-active nftables.service 2>/dev/null)" = active ] && ok "nftables.service active" || fail "nftables.service is not active"
+    systemctl is-active firewalld.service >/dev/null 2>&1 && fail "firewalld is running" || ok "firewalld is not running"
+    if [ "$(id -u)" = 0 ]; then
+      [[ "$(nft list chain inet quarkos input 2>/dev/null)" == *"policy drop"* ]] && ok "table inet quarkos is loaded, policy drop" || fail "table inet quarkos is not loaded"
+    else skip "table check needs root (quarkos check audit --root)"; fi
+  fi
+fi
+
+section "Network name resolution and addresses (H2 H4)"
+nmconf="$ROOT/usr/lib/NetworkManager/conf.d/40-quarkos.conf"
+grep -q '^ipv6.ip6-privacy=2' "$nmconf" 2>/dev/null && ok "NetworkManager: IPv6 privacy addresses" || fail "NetworkManager 40-quarkos.conf lacks ipv6.ip6-privacy=2"
+grep -q '^connection.mdns=0' "$nmconf" 2>/dev/null && grep -q '^connection.llmnr=0' "$nmconf" 2>/dev/null && ok "NetworkManager: mDNS and LLMNR off" || fail "NetworkManager 40-quarkos.conf lacks mdns/llmnr off"
+grep -q '^wifi.cloned-mac-address=stable-ssid' "$nmconf" 2>/dev/null && grep -q '^wifi.scan-rand-mac-address=yes' "$nmconf" 2>/dev/null && ok "NetworkManager: Wi-Fi MAC per SSID, random while scanning" || fail "NetworkManager 40-quarkos.conf lacks the Wi-Fi MAC settings"
+rconf="$ROOT/usr/lib/systemd/resolved.conf.d/10-quarkos.conf"
+grep -q '^LLMNR=no' "$rconf" 2>/dev/null && grep -q '^MulticastDNS=no' "$rconf" 2>/dev/null && ok "systemd-resolved: LLMNR and mDNS off" || fail "resolved 10-quarkos.conf lacks LLMNR=no / MulticastDNS=no"
+
+section "Time and desktop (H7 K1)"
+chk_conf="$ROOT/etc/chrony.conf"
+if [ -f "$chk_conf" ]; then
+  nts=$(grep -c -E '^server .* nts$' "$chk_conf"); plain=$(grep -E '^(server|pool|peer) ' "$chk_conf" | grep -v -c ' nts$')
+  [ "$nts" -ge 1 ] && [ "$plain" = 0 ] && ok "chrony: $nts NTS sources, no plain NTP" || fail "chrony.conf: $nts NTS sources, $plain plain ones"
+  grep -q '^cmdport 0' "$chk_conf" && ok "chrony: no command port" || fail "chrony.conf lacks cmdport 0"
+else fail "missing $chk_conf"; fi
+grep -q '^xwayland disable' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "sway: Xwayland disabled" || fail "sway config does not disable Xwayland"
+
+section "DNS over TLS (H6)"
+dot="$ROOT/usr/lib/systemd/resolved.conf.d/20-quarkos-dot.conf"
+grep -q '^DNSOverTLS=yes' "$dot" 2>/dev/null && grep -q '^DNS=.*#[a-z0-9.-]*\.[a-z][a-z]*' "$dot" 2>/dev/null && ok "resolved: DNS over TLS to named servers" || fail "20-quarkos-dot.conf does not set DNSOverTLS=yes with servers"
+grep -q '^connection.dns-over-tls=1' "$nmconf" 2>/dev/null && ok "NetworkManager: network-supplied DNS servers use TLS when they offer it" || fail "NetworkManager 40-quarkos.conf lacks connection.dns-over-tls=1"
+[ -x "$ROOT/usr/libexec/quarkos/cmd/dns" ] && ok "quarkos system dns is there" || fail "quarkos system dns is missing"
+if [ "$STATIC" != 1 ] && command -v resolvectl >/dev/null 2>&1; then
+  mode=$(/usr/bin/quarkos system dns current 2>/dev/null)
+  case "$mode" in strict) ok "resolver mode: strict" ;; *) skip "resolver is in a relaxed mode (${mode:-unknown})" ;; esac
+fi
+
+section "Home folder layout and Brave confinement (F4)"
+grep -q '^enabled=False' "$ROOT/etc/xdg/user-dirs.conf" 2>/dev/null && ok "xdg-user-dirs is disabled" || fail "/etc/xdg/user-dirs.conf does not say enabled=False"
+[ "$(readlink "$ROOT/etc/systemd/user/xdg-user-dirs.service" 2>/dev/null)" = /dev/null ] && ok "the xdg-user-dirs user service is masked" || fail "xdg-user-dirs.service is not masked"
+[ ! -e "$ROOT/etc/xdg/autostart/xdg-user-dirs.desktop" ] && ok "no xdg-user-dirs autostart entry" || fail "/etc/xdg/autostart/xdg-user-dirs.desktop exists"
+[ -d "$ROOT/etc/skel/inbox/screenshots" ] && [ -d "$ROOT/etc/skel/data" ] && ok "a new home folder gets inbox/screenshots and data" || fail "/etc/skel lacks inbox/screenshots or data"
+extra=$(ls -A "$ROOT/etc/skel" 2>/dev/null | grep -v -E '^(\.[A-Za-z_.-]+|inbox|data)$' | tr '\n' ' ')
+[ -z "$extra" ] && ok "/etc/skel holds nothing but dot files, inbox and data" || fail "/etc/skel holds other folders or files: $extra"
+grep -q '^XDG_DOWNLOAD_DIR="\$HOME/inbox"' "$ROOT/etc/skel/.config/user-dirs.dirs" 2>/dev/null && ok "user-dirs.dirs: downloads" || fail "skel user-dirs.dirs has no downloads"
+grep -q 'inbox/screenshots' "$ROOT/usr/libexec/quarkos/cmd/screenshot" 2>/dev/null && ok "screenshots go to inbox/screenshots" || fail "quarkos screenshot does not use inbox/screenshots"
+for d in .config/BraveSoftware .cache/BraveSoftware .local/share/pki; do
+  [ -d "$ROOT/etc/skel/$d" ] && ok "/etc/skel/$d (labelled for Brave when the account is made)" || fail "missing /etc/skel/$d"
+done
+
+section "mise provenance"
+for f in etc/skel/.config/mise/mise.lock etc/skel/.config/mise/provenance.toml usr/libexec/quarkos/cmd/tools; do
+  [ -f "$ROOT/$f" ] && ok "/$f" || fail "missing /$f"
+done
+# the global list is small on purpose: tools without a language runtime; runtimes (go, node, python,
+# uv), linters and language servers belong to the project (its own mise.toml)
+for t in go node python uv ruff ty ansible taplo cnspec 'pipx:httpie' 'npm:' 'go:'; do
+  grep -q -E "^\"?${t}" "$ROOT/etc/skel/.config/mise/config.toml" 2>/dev/null && fail "the global mise list has ${t}: it belongs in a project's mise.toml" || true
+done
+n=$(grep -c -E '^[a-z"][^#=]* = "latest"' "$ROOT/etc/skel/.config/mise/config.toml" 2>/dev/null); [ "${n:-0}" -le 8 ] && ok "the global mise list is small (${n} tools)" || fail "the global mise list has ${n} tools (limit 8): keep it small"
+grep -q '^locked = true' "$ROOT/etc/mise/config.toml" 2>/dev/null && grep -q '^locked_scopes = \["global"\]' "$ROOT/etc/mise/config.toml" 2>/dev/null && ok "mise installs the global tools only from the lock file" || fail "/etc/mise/config.toml does not set locked = true for the global scope"
+
+section "Accounts (I3)"
+ld="$ROOT/etc/login.defs"
+grep -Eq '^UMASK[[:space:]]+027' "$ld" 2>/dev/null && ok "login.defs UMASK 027" || fail "login.defs UMASK is not 027"
+grep -Eq '^YESCRYPT_COST_FACTOR[[:space:]]+8' "$ld" 2>/dev/null && ok "login.defs YESCRYPT_COST_FACTOR 8" || fail "login.defs YESCRYPT_COST_FACTOR is not 8"
+
+section "Phase 2a: dumps, ptrace, passwords, SELinux, packages"
+for f in etc/security/limits.d/60-quarkos-no-coredump.conf usr/lib/systemd/system.conf.d/60-quarkos-no-coredump.conf usr/lib/systemd/user.conf.d/60-quarkos-no-coredump.conf \
+  etc/security/faillock.conf etc/security/pwquality.conf.d/10-quarkos.conf etc/dracut.conf.d/91-quarkos-hardening.conf; do
+  [ -f "$ROOT/$f" ] && ok "$f" || fail "missing /$f"
+done
+[ "$(readlink "$ROOT/etc/systemd/user/tumblerd.service" 2>/dev/null)" = /dev/null ] && ok "thumbnailer (tumblerd) masked for users" || fail "tumblerd user unit is not masked"
+for u in xdg-document-portal.service at-spi-dbus-bus.service; do
+  [ "$(readlink "$ROOT/etc/systemd/user/$u" 2>/dev/null)" = /dev/null ] && ok "user unit $u masked (Flatpak document portal, accessibility bus)" || fail "user unit $u is not masked"
+done
+grep -q 'NO_AT_BRIDGE=1' "$ROOT/usr/libexec/quarkos/sway-session" 2>/dev/null && grep -q 'NO_AT_BRIDGE=1' "$ROOT/usr/libexec/quarkos/quarkos-greeter-session" 2>/dev/null && ok "the session and the greeter switch the accessibility bridge off" || fail "NO_AT_BRIDGE=1 is missing from the session scripts"
+if rpm --root "${ROOT:-/}" -q passim > /dev/null 2>&1; then fail "package passim is in the image (it shares firmware metadata on the network)"; else ok "package passim is not in the image"; fi
+if rpm --root "${ROOT:-/}" -q fuzzel > /dev/null 2>&1; then fail "package fuzzel is in the image (there is no program launcher)"; else ok "package fuzzel is not in the image"; fi
+[ -x "$ROOT/usr/bin/eza" ] && ok "eza (the ls of the shell) is in the image" || fail "eza is missing"
+grep -q '^alias ls="eza ' "$ROOT/etc/quarkos/zsh-aliases.zsh" 2>/dev/null && [ -r "$ROOT/usr/share/quarkos/themes/iris/dark/eza.colors" ] && [ -r "$ROOT/usr/share/quarkos/themes/iris/light/eza.colors" ] && ok "ls is eza, with a colour file for dark and for light in each theme" || fail "ls is not eza, or the eza colour files are missing"
+grep -q '^bindsym \$mod+Return exec brave-origin' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "Super+Return starts the browser" || fail "Super+Return does not start the browser"
+grep -q '"custom/control"' "$ROOT/usr/share/quarkos/sway/waybar-config.jsonc" 2>/dev/null && ok "the bar has the control center button" || fail "waybar has no control center button"
+for p in fprintd fprintd-pam libfprint; do
+  if rpm --root "${ROOT:-/}" -q "$p" > /dev/null 2>&1; then fail "package $p is in the image (no fingerprint login)"; else ok "package $p is not in the image"; fi
+done
+if grep -rq pam_fprintd "$ROOT/etc/pam.d" 2>/dev/null; then fail "a PAM stack still names pam_fprintd"; else ok "no PAM stack names pam_fprintd"; fi
+grep -q 'unlock_time' "$ROOT/etc/security/faillock.conf" 2>/dev/null && grep -q pam_faillock "$ROOT/etc/pam.d/system-auth" 2>/dev/null && ok "faillock configured and in the PAM stack" || fail "faillock is not in /etc/pam.d/system-auth"
+if [ "$STATIC" = 1 ]; then
+  grep -q 'deny_ptrace=1' "$ROOT/etc/selinux/targeted/active/booleans.local" 2>/dev/null && ok "SELinux deny_ptrace on (policy store)" || fail "deny_ptrace is not set in the policy store"
+  [ -e "$ROOT/etc/systemd/system/timers.target.wants/fwupd-refresh.timer" ] && ok "fwupd-refresh.timer enabled" || fail "fwupd-refresh.timer is not enabled"
+else
+  [ "$(getsebool deny_ptrace 2>/dev/null | awk '{print $3}')" = on ] && ok "SELinux deny_ptrace on" || fail "SELinux deny_ptrace is not on"
+  [ "$(systemctl is-enabled fwupd-refresh.timer 2>/dev/null)" = enabled ] && ok "fwupd-refresh.timer enabled" || fail "fwupd-refresh.timer is not enabled"
+fi
+if [ "$STATIC" = 1 ]; then
+  [ "$(grep -v '^#' "$ROOT/etc/crypto-policies/config" 2>/dev/null | head -1)" = "FUTURE:RSA2048" ] && ok "crypto policy FUTURE:RSA2048" || fail "crypto policy is not FUTURE:RSA2048"
+else
+  [ "$(update-crypto-policies --show 2>/dev/null)" = "FUTURE:RSA2048" ] && ok "crypto policy FUTURE:RSA2048" || fail "crypto policy is not FUTURE:RSA2048"
+fi
+section "Software outside the image (quarkos recipes)"
+for f in usr/libexec/quarkos/cmd/recipes usr/share/quarkos/recipes/netbird.toml usr/share/quarkos/recipes/twingate.toml usr/share/quarkos/recipes/tailscale.toml usr/share/quarkos/recipes/1password-cli.toml usr/share/quarkos/recipes/bitwarden-cli.toml usr/share/quarkos/recipes/proton-pass-cli.toml \
+  usr/lib/systemd/system-generators/quarkos-recipes-generator usr/lib/systemd/system/quarkos-recipes-update.service usr/lib/systemd/system/quarkos-recipes-update.timer etc/profile.d/quarkos-recipes.sh; do
+  [ -f "$ROOT/$f" ] && ok "/$f" || fail "missing /$f"
+done
+for r in "$ROOT"/usr/share/quarkos/recipes/*.toml; do
+  python3 -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); assert r["name"] and r["source"]["type"] in ("github","rpm-repo","github-digest","manifest") and r["files"] and ("unit" not in r or r["unit"]["name"])' "$r" 2>/dev/null && ok "recipe $(basename "$r") parses" || fail "recipe $(basename "$r") is broken"
+done
+# the password manager CLIs are checked as strongly as their vendors allow: 1Password's key is
+# pinned by fingerprint, and a recipe that names a key must name its fingerprint
+python3 -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); s=r["source"]; assert s["type"]=="rpm-repo" and s["gpg_key"].startswith("https://") and len(s["gpg_fingerprint"].replace(" ",""))==40' "$ROOT/usr/share/quarkos/recipes/1password-cli.toml" 2>/dev/null && ok "the 1Password CLI recipe checks the vendor's GPG signatures against a pinned fingerprint" || fail "the 1Password CLI recipe does not pin the vendor's key"
+for r in "$ROOT"/usr/share/quarkos/recipes/*.toml; do
+  python3 -c 'import sys,tomllib; s=tomllib.load(open(sys.argv[1],"rb"))["source"]; assert not s.get("gpg_key") or s.get("gpg_fingerprint")' "$r" 2>/dev/null || fail "recipe $(basename "$r") names a GPG key without a fingerprint"
+done
+grep -q 'var/lib/quarkos/recipes' "$ROOT/usr/share/quarkos/selinux/quarkos.fc" 2>/dev/null && ok "SELinux: the recipes folder is executable (bin_t)" || fail "quarkos.fc has no rule for /var/lib/quarkos/recipes"
+for p in netbird twingate-latest twingate tailscale 1password-cli bitwarden-cli; do
+  if rpm --root "${ROOT:-/}" -q "$p" > /dev/null 2>&1; then fail "package $p is in the image (it belongs to quarkos recipes)"; else ok "package $p is not in the image"; fi
+done
+if [ "$STATIC" = 1 ]; then
+  [ -x "$ROOT/usr/lib/systemd/system-generators/quarkos-recipes-generator" ] && ok "the unit generator of the recipes is executable" || fail "quarkos-recipes-generator is not executable"
+  [ -n "$(find "$ROOT/etc/systemd/system" -name quarkos-recipes-update.timer -path '*.wants/*' 2>/dev/null)" ] && ok "quarkos-recipes-update.timer enabled (it only looks; updates need 'quarkos recipes auto NAME on')" || fail "quarkos-recipes-update.timer is not enabled"
+else
+  [ "$(systemctl is-enabled quarkos-recipes-update.timer 2>/dev/null)" = enabled ] && ok "quarkos-recipes-update.timer enabled" || fail "quarkos-recipes-update.timer is not enabled"
+fi
+grep -q 'var/lib/quarkos/recipes' "$ROOT/usr/lib/tmpfiles.d/ublue-workstation.conf" 2>/dev/null && ok "tmpfiles creates /var/lib/quarkos/recipes" || fail "tmpfiles.d has no line for /var/lib/quarkos/recipes"
+if [ "$STATIC" != 1 ]; then
+  RR=/var/lib/quarkos/recipes
+  if [ -d "$RR" ]; then
+    # what the recipes installed runs with the user's privileges and sits in PATH: nobody but root
+    # may be able to change it
+    if [ -z "$(find "$RR" -not -type l \( -not -user root -o -perm /022 \) 2>/dev/null | head -1)" ]; then ok "everything under $RR belongs to root and cannot be written by others"; else fail "something under $RR is owned by someone else or writable by others: $(find "$RR" -not -type l \( -not -user root -o -perm /022 \) 2>/dev/null | head -1)"; fi
+    if [ -n "$(ls -A "$RR" 2>/dev/null | grep -v -e '^updates.json$' -e '^bin$')" ]; then
+      if out=$(/usr/bin/quarkos recipes verify 2>&1); then ok "installed recipes match the hashes taken when they were installed ($(printf '%s\n' "$out" | grep -c 'are as installed') checked)"; else fail "quarkos recipes verify: $(printf '%s\n' "$out" | grep -m1 -e CHANGED -e NOT)"; fi
+    else
+      skip "no recipe is installed"
+    fi
+  else
+    skip "$RR does not exist yet (nothing was ever installed)"
+  fi
+fi
+# the official Brave extensions a password manager recipe can install: the ids are the ones of the
+# Chrome Web Store, in the shape Brave takes, and no recipe of a VPN client has one
+python3 -c 'import re,sys,tomllib,glob
+for f in glob.glob(sys.argv[1] + "/*.toml"):
+    r = tomllib.load(open(f, "rb"))
+    e = r.get("extension")
+    assert e is None or re.fullmatch(r"[a-p]{32}", e["id"]), f' "$ROOT/usr/share/quarkos/recipes" 2>/dev/null && ok "the Brave extension ids of the recipes have the shape Brave takes" || fail "a recipe has a Brave extension id that is not 32 letters a to p"
+for f in usr/share/quarkos/rpm-keys/brave.asc usr/share/quarkos/rpm-keys/mise.asc usr/share/quarkos/vendor-packages.txt; do
+  [ -e "$ROOT/$f" ] && ok "/$f" || fail "missing /$f"
+done
+
+section "Backup keys (quarkos-control, Backup)"
+[ -x "$ROOT/usr/bin/systemd-creds" ] && ok "systemd-creds is in the image (the keys are encrypted with it)" || fail "systemd-creds is missing: Backup cannot encrypt its keys"
+grep -q 'LoadCredentialEncrypted' "$ROOT/usr/bin/quarkos-control" 2>/dev/null && ok "quarkos-control writes its backup service with LoadCredentialEncrypted" || fail "quarkos-control does not use LoadCredentialEncrypted"
+if [ "$STATIC" != 1 ]; then
+  CD=/var/lib/quarkos/backup
+  shopt -s nullglob
+  creds=("$CD"/*.cred)
+  svcs=(/etc/systemd/system/quarkos-backup-*.service)
+  shopt -u nullglob
+  if [ "${#creds[@]}" = 0 ] && [ "${#svcs[@]}" = 0 ]; then
+    skip "no backup job is set up"
+  else
+    for c in "${creds[@]}"; do
+      m=$(stat -c '%a %U' "$c" 2>/dev/null)
+      [ "$m" = "600 root" ] && ok "$(basename "$c"): mode 0600, root only" || fail "$c has mode and owner '$m' (expected 600 root)"
+    done
+    for u in "${svcs[@]}"; do
+      n=$(basename "$u")
+      c=$(sed -n 's/^LoadCredentialEncrypted=restic-env:\(.*\)$/\1/p' "$u")
+      if [ -z "$c" ]; then fail "$n has no LoadCredentialEncrypted: the keys would have to come from somewhere readable"; elif [ -f "$c" ]; then ok "$n loads its encrypted keys from $c"; else fail "$n names $c, which does not exist"; fi
+      grep -q -e 'AWS_SECRET' -e 'RESTIC_PASSWORD' -e 'Environment=.*KEY' "$u" && fail "$n carries a key in the unit file" || ok "$n carries no key in plain text"
+    done
+  fi
+  # an old version kept the keys in a 0600 file of the home folder: it is still readable by every
+  # program of the account
+  legacy=$(find /var/home /home -maxdepth 5 -path '*/.config/quarkos/backup/*.env' 2>/dev/null | head -1)
+  [ -z "$legacy" ] && ok "no backup key is in a plain file in a home folder" || skip "$legacy holds backup keys in plain text: open Backup and press m to encrypt them"
+fi
+
+section "Wi-Fi through iwd (no wpa_supplicant)"
+if rpm --root "${ROOT:-/}" -q iwd > /dev/null 2>&1; then ok "package iwd is in the image"; else fail "package iwd is not in the image"; fi
+if rpm --root "${ROOT:-/}" -q wpa_supplicant > /dev/null 2>&1; then fail "package wpa_supplicant is in the image (Wi-Fi goes through iwd)"; else ok "package wpa_supplicant is not in the image"; fi
+if [ "$STATIC" = 1 ]; then
+  [ -n "$(find "$ROOT/etc/systemd/system" -name iwd.service -path '*.wants/*' 2>/dev/null)" ] && ok "iwd.service enabled" || fail "iwd.service is not enabled (NetworkManager does not start it by itself)"
+else
+  [ "$(systemctl is-enabled iwd.service 2>/dev/null)" = enabled ] && ok "iwd.service enabled" || fail "iwd.service is not enabled"
+fi
+grep -q '^wifi.backend=iwd' "$ROOT/usr/lib/NetworkManager/conf.d/41-quarkos-iwd.conf" 2>/dev/null && ok "NetworkManager uses the iwd backend" || fail "NetworkManager is not set to wifi.backend=iwd"
+grep -q '^AddressRandomization=network' "$ROOT/etc/iwd/main.conf" 2>/dev/null && ok "iwd: a stable random MAC address per network" || fail "/etc/iwd/main.conf does not set AddressRandomization=network"
+grep -q '^EnableNetworkConfiguration=false' "$ROOT/etc/iwd/main.conf" 2>/dev/null && ok "iwd leaves the IP configuration to NetworkManager" || fail "/etc/iwd/main.conf does not set EnableNetworkConfiguration=false"
+grep -q 'iwd_exec_t' "$ROOT/usr/share/quarkos/selinux/quarkos.fc" 2>/dev/null && ok "SELinux: iwd has its own domain (iwd_t)" || fail "quarkos.fc has no iwd_exec_t rule"
+grep -q 'bluetooth_t iwd_t' "$ROOT/usr/share/quarkos/selinux/quarkos-sockets.cil" 2>/dev/null && ok "SELinux: AF_ALG is allowed for bluetooth_t and iwd_t only" || fail "quarkos-sockets.cil does not name iwd_t for AF_ALG"
+grep -q 'allow unconfined_service_t self:capability2 mac_admin' "$ROOT/usr/share/quarkos/selinux/quarkos.te" 2>/dev/null && grep -q 'allow initrc_t self:capability2 mac_admin' "$ROOT/usr/share/quarkos/selinux/quarkos.te" 2>/dev/null && ok "SELinux: bootc may write labels of types a new image introduces (mac_admin)" || fail "quarkos.te does not give unconfined_service_t mac_admin (updates adding SELinux types would fail)"
+if grep -q '^permissive ' "$ROOT/usr/share/quarkos/selinux/quarkos.te" 2>/dev/null; then fail "quarkos.te still has a permissive domain"; else ok "no permissive domain in quarkos.te"; fi
+if [ "$STATIC" != 1 ]; then
+  # Fedora's own policy lists a few permissive types of its own ("Builtin Permissive Types"); what
+  # matters is that none of OUR domains is one, and that nobody made another by hand
+  mine="$(awk '/^type [a-z_]+_t;/ {gsub(";", "", $2); print $2}' "$ROOT/usr/share/quarkos/selinux/quarkos.te" 2>/dev/null)"
+  perm="$(semanage permissive -l 2> /dev/null)"
+  bad=""
+  for t in $mine; do printf '%s\n' "$perm" | grep -qx "$t" && bad="$bad $t"; done
+  custom="$(printf '%s\n' "$perm" | sed -n '/^Customized/,$p' | grep -v -E '^(Builtin|Customized)|^$')"
+  [ -z "$bad" ] && [ -z "$custom" ] && ok "none of the quarkos SELinux domains is permissive, and none was made permissive by hand" || fail "a permissive SELinux domain: ${bad}${custom:+ (customized: $custom)}"
+fi
+
+section "Boot files (the part of the disk that is not encrypted: docs, Boot integrity)"
+if [ "$STATIC" != 1 ]; then
+  # ostree names every boot folder after the SHA-256 of the kernel followed by the initramfs.
+  # Someone who changed either file while the machine was off (to capture the disk passphrase, say)
+  # cannot also change the name.
+  # (the initramfs is mode 0600 root: as another user the hash cannot be computed, which is a skip,
+  # not a failure)
+  asroot=0; [ "$(id -u)" = 0 ] && asroot=1
+  shopt -s nullglob
+  bad=0 n=0
+  [ "$asroot" = 1 ] || skip "the boot files' hashes: the initramfs is readable by root only (quarkos check audit --root)"
+  for d in /boot/ostree/*-[0-9a-f]*/; do
+    [ "$asroot" = 1 ] || break
+    want=${d%/}; want=${want##*-}
+    k=("$d"vmlinuz-*) i=("$d"initramfs-*)
+    [ "${#k[@]}" = 1 ] && [ "${#i[@]}" = 1 ] || { fail "$d does not hold exactly one kernel and one initramfs"; bad=1; continue; }
+    n=$((n + 1))
+    got=$(cat "${k[0]}" "${i[0]}" | sha256sum | cut -d' ' -f1)
+    [ "$got" = "$want" ] || { fail "$d: kernel and initramfs hash to ${got:0:16}..., not the ${want:0:16}... the folder is named after"; bad=1; }
+  done
+  shopt -u nullglob
+  [ "$bad" = 0 ] && [ "$n" -gt 0 ] && ok "$n boot folder(s): kernel and initramfs match the hash in the folder name"
+  # the files that are running now must also equal the copies inside the image, which ostree (or
+  # composefs) protects
+  csum=$(sed -n 's|.*ostree=/ostree/boot\.[01]/[^/]*/\([0-9a-f]\{64\}\)/.*|\1|p' /proc/cmdline)
+  bd=$(ls -d /boot/ostree/*-"$csum"/ 2>/dev/null | head -1)
+  kv=$(uname -r)
+  if [ "$asroot" != 1 ]; then
+    :
+  elif [ -n "$csum" ] && [ -n "$bd" ] && [ -f "/usr/lib/modules/$kv/vmlinuz" ]; then
+    cmp -s "$bd"vmlinuz-* "/usr/lib/modules/$kv/vmlinuz" && ok "the booted kernel is the one inside the image" || fail "the kernel in $bd differs from /usr/lib/modules/$kv/vmlinuz"
+    cmp -s "$bd"initramfs-* "/usr/lib/modules/$kv/initramfs.img" && ok "the booted initramfs is the one inside the image" || fail "the initramfs in $bd differs from /usr/lib/modules/$kv/initramfs.img"
+  else
+    skip "cannot tell which boot folder is running (no ostree= argument on the command line)"
+  fi
+  # no entry may start something other than the system: init=, a shell in the initramfs, rescue
+  # targets, an older command line with the hardening left out (rd.shell=0 and rd.emergency=halt are
+  # ours and are the safe values)
+  badargs=$(cat /boot/loader/entries/*.conf 2> /dev/null | awk '$1 == "options" { for (i = 2; i <= NF; i++) print $i }' | grep -E -x -e 'init=.*' -e 'rd\.break(=.*)?' -e 'rd\.shell(=1)?' -e 'single' -e 'emergency' -e 'systemd\.unit=.*' -e 'systemd\.debug_shell(=1)?' -e 'selinux=0' -e 'enforcing=0' -e 'module\.sig_enforce=0' -e 'lockdown=none' | sort -u | tr '\n' ' ')
+  if [ -n "$badargs" ]; then
+    fail "a boot entry has an argument that starts something else or weakens the system: $badargs"
+  else
+    ok "no boot entry starts a shell, another init, a rescue target or turns SELinux off"
+  fi
+  # GRUB runs custom.cfg (and user.cfg) as commands; the only thing that may be in custom.cfg is the
+  # theme block quarkos-grub-theme writes
+  if [ -f /boot/grub2/custom.cfg ]; then
+    extra=$(sed '/^# BEGIN quarkos-grub-theme/,/^# END quarkos-grub-theme/d' /boot/grub2/custom.cfg | grep -v '^[[:space:]]*\(#.*\)\?$' || true)
+    if [ -n "$extra" ]; then
+      fail "/boot/grub2/custom.cfg has commands that are not the quarkos theme (GRUB runs them at every boot): $(printf '%s' "$extra" | head -1)"
+    else
+      ok "/boot/grub2/custom.cfg holds only the quarkos GRUB theme"
+    fi
+  fi
+  if command -v mokutil > /dev/null 2>&1; then
+    if sb=$(mokutil --sb-state 2>&1); then
+      case "$sb" in
+        *enabled*) ok "Secure Boot is enabled: the firmware checks shim, shim checks GRUB, GRUB checks the kernel (not the initramfs or grub.cfg)" ;;
+        *) skip "Secure Boot is off: nothing checks the boot chain (the files above are checked after the boot, not before)" ;;
+      esac
+    else
+      skip "Secure Boot: $(printf '%s' "$sb" | head -1) (the firmware cannot do it)"
+    fi
+  fi
+  if [ "$asroot" != 1 ]; then
+    skip "bootupctl validate needs root (quarkos check audit --root)"
+  elif command -v bootupctl > /dev/null 2>&1; then
+    if out=$(bootupctl validate 2>&1); then
+      ok "the boot loader on the EFI partition is what bootupd installed (bootupctl validate)"
+    else
+      case "$out" in
+        *"transient service"*|*"Connection reset"*) skip "bootupctl validate cannot start here (no system bus)" ;;
+        *) fail "bootupctl validate: $(printf '%s' "$out" | head -2 | tr '\n' ' ')" ;;
+      esac
+    fi
+  fi
+fi
+
+section "Licence"
+[ -f "$ROOT/usr/share/licenses/quarkos/LICENSE" ] && ok "the quarkos licence (MIT) is in /usr/share/licenses/quarkos" || fail "the quarkos LICENSE is not installed"
+
+section "quarkos-control (the terminal control center)"
+[ -x "$ROOT/usr/bin/quarkos-control" ] && ok "quarkos-control is installed" || fail "quarkos-control is missing"
+[ "$(readlink "$ROOT/usr/bin/qctl" 2>/dev/null)" = quarkos-control ] && ok "qctl is the short name" || fail "qctl does not point at quarkos-control"
+[ "$(readlink "$ROOT/usr/bin/q" 2>/dev/null)" = quarkos ] && ok "q is the short name of quarkos" || fail "q does not point at quarkos"
+[ -e "$ROOT/usr/bin/quarkos-hub" ] && fail "quarkos-hub is still installed (it was renamed to quarkos-control)" || ok "the old name quarkos-hub is gone"
+grep -q 'quarkos-control' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "sway opens quarkos-control with Super+n" || fail "the sway config does not open quarkos-control"
+
+section "Container image policy (hardening inventory J1)"
+POLICY="$ROOT/etc/containers/policy.json"
+if [ ! -f "$POLICY" ]; then
+  fail "etc/containers/policy.json is missing (without it containers accept any image from any registry)"
+else
+  res=$(python3 - "$POLICY" "$ROOT" <<'PY'
+import json, os, sys
+p, root = sys.argv[1], sys.argv[2]
+d = json.load(open(p))
+bad = []
+if d.get("default") != [{"type": "reject"}]:
+    bad.append("the default is not reject")
+docker = d.get("transports", {}).get("docker", {})
+for scope, reqs in docker.items():
+    for r in reqs:
+        if r.get("type") == "insecureAcceptAnything":
+            bad.append("registry " + scope + " accepts unsigned images")
+        if r.get("type") == "sigstoreSigned" and not os.path.exists(root + r.get("keyPath", "/nonexistent")):
+            bad.append("the signing key " + r.get("keyPath", "?") + " of " + scope + " is missing")
+if not any(any(r.get("type") == "sigstoreSigned" for r in reqs) for reqs in docker.values()):
+    bad.append("no registry is allowed by a signature")
+print("; ".join(bad) if bad else "ok")
+PY
+)
+  [ "$res" = ok ] && ok "container policy: default reject, registries only by cosign signature, no insecureAcceptAnything for a registry" || fail "container policy: $res"
+  grep -rq 'use-sigstore-attachments: true' "$ROOT/etc/containers/registries.d/" 2>/dev/null && ok "registries.d reads cosign signatures next to the image" || fail "registries.d has no use-sigstore-attachments for the quarkos registry"
+fi
+
+section "Monitor brightness over DDC/CI (hardening inventory L1)"
+RULE="$ROOT/usr/lib/udev/rules.d/60-quarkos-ddc.rules"
+if [ -f "$RULE" ] && grep -q 'SUBSYSTEM=="i2c-dev", ATTRS{class}=="0x03\*", TAG+="uaccess"' "$RULE"; then
+  ok "60-quarkos-ddc.rules gives the seat user the display-class I2C buses only"
+else
+  fail "60-quarkos-ddc.rules is missing or does not restrict access to display-class (0x03) buses"
+fi
+grep -qx 'i2c-dev' "$ROOT/usr/lib/modules-load.d/quarkos-i2c-dev.conf" 2>/dev/null && ok "i2c-dev is loaded at boot (modules-load.d)" || fail "modules-load.d does not load i2c-dev"
+if [ "$STATIC" = 0 ] && [ -z "$ROOT" ] && ls /dev/i2c-* >/dev/null 2>&1; then
+  # only buses of a graphics card may carry a user ACL; every other one stays root only
+  bad=""
+  for d in /dev/i2c-*; do
+    n=$(basename "$d")
+    if getfacl -p "$d" 2>/dev/null | grep -q '^user:[^:]\+:rw'; then
+      real=$(readlink -f "/sys/class/i2c-dev/$n/device")
+      p="$real"; found=""
+      while [ "$p" != / ] && [ -n "$p" ]; do
+        if [ -f "$p/class" ]; then found=$(cat "$p/class"); break; fi
+        p=$(dirname "$p")
+      done
+      case "$found" in 0x03*) ;; *) bad="$bad $n" ;; esac
+    fi
+  done
+  [ -z "$bad" ] && ok "no I2C bus outside a graphics card has a user ACL" || fail "these I2C buses have a user ACL but do not belong to a graphics card:$bad"
+fi
+grep -q 'idle.conf' "$ROOT/usr/libexec/quarkos/idle" 2>/dev/null && ok "the idle handler reads the timeouts quarkos-control writes" || fail "the idle handler does not read ~/.config/quarkos/idle.conf"
+# a running desktop session must have its idle manager: when swayidle refuses its arguments
+# the idle handler ends quietly and the screen never locks
+if [ "$STATIC" != 1 ] && pgrep -u "$(id -u)" -x sway > /dev/null 2>&1; then
+  pgrep -u "$(id -u)" -x swayidle > /dev/null 2>&1 && ok "the idle manager (swayidle) is running in this session" || fail "swayidle is not running in this session: the screen will not lock when idle (see: /usr/libexec/quarkos/idle)"
+fi
+[ -x "$ROOT/usr/libexec/quarkos/quarkos-traffic" ] && [ -f "$ROOT/usr/lib/systemd/system/quarkos-traffic.service" ] && ok "the Traffic collector is in the image" || fail "the Traffic collector (quarkos-traffic and its unit) is missing"
+if [ "$STATIC" = 1 ]; then
+  [ -z "$(find "$ROOT/etc/systemd/system" -name 'quarkos-traffic.service' -path '*.wants/*' 2>/dev/null)" ] && ok "the Traffic collector is not enabled by default (the person starts it)" || fail "quarkos-traffic.service is enabled by default"
+else
+  [ "$(systemctl is-enabled quarkos-traffic.service 2>/dev/null)" != enabled ] && ok "the Traffic collector is not enabled at boot" || skip "the Traffic collector is enabled at boot (your choice in quarkos-control)"
+fi
+[ -x "$ROOT/usr/bin/restic" ] && ok "restic is in the image (the Backup section)" || fail "restic is not in the image: the Backup section has nothing to run"
+# eight command-line tools are Fedora packages; five come from their developers' releases
+# (build_files/tools); the VPN clients and the password manager CLIs are recipes, checked in the
+# section above
+tools_missing=""
+for t in grype betterleaks restic atuin age age-keygen fzf fd rg eza lazygit btop starship hx; do [ -x "$ROOT/usr/bin/$t" ] || tools_missing="$tools_missing $t"; done
+[ -z "$tools_missing" ] && ok "the command-line tools (grype, betterleaks, restic, atuin, age, fzf, fd, ripgrep, eza, lazygit, btop, Helix, starship) are in the image" || fail "command-line tools missing:$tools_missing"
+[ -d "$ROOT/usr/lib64/helix/runtime/grammars" ] && [ -s "$ROOT/usr/share/quarkos/themes/iris/dark/btop.theme" ] && [ -s "$ROOT/usr/share/quarkos/themes/iris/dark/helix.toml" ] && ok "Helix has its runtime folder (grammars, queries) and every theme has its Helix and btop colours" || fail "Helix has no runtime folder (no syntax highlighting), or a theme has no Helix or btop colours"
+tools_lock="$ROOT/usr/share/quarkos/tools.lock.json"
+[ -s "$tools_lock" ] && [ "$(grep -c '"sha256"' "$tools_lock")" -eq 5 ] && ok "tools.lock.json lists the 5 tools from their developers with their versions and SHA-256" || fail "tools.lock.json is missing or does not list 5 tools"
+tools_rpm=""
+for t in grype betterleaks age starship restic yq; do rpm --root "${ROOT:-/}" -q "$t" > /dev/null 2>&1 && tools_rpm="$tools_rpm $t"; done
+[ -z "$tools_rpm" ] && ok "none of the tools that come from their developers is also a Fedora package (two copies would hide which one runs)" || fail "Fedora packages of tools that come from their developers:$tools_rpm"
+tools_not_rpm=""
+for t in atuin fzf ripgrep lazygit btop fd-find eza helix helix-parsers; do rpm --root "${ROOT:-/}" -q "$t" > /dev/null 2>&1 || tools_not_rpm="$tools_not_rpm $t"; done
+[ -z "$tools_not_rpm" ] && ok "atuin, fzf, ripgrep, lazygit, btop, fd, eza and Helix are Fedora packages (updated with the image)" || fail "not Fedora packages, but they should be:$tools_not_rpm"
+
+section "Things a fresh install got wrong once (found by installing the image on an empty disk)"
+grep -q '^z /etc/nftables 0755' "$ROOT/usr/lib/tmpfiles.d/quarkos-perms.conf" 2>/dev/null && ok "/etc/nftables is made readable at every boot (the import left it 0700)" || fail "tmpfiles.d/quarkos-perms.conf does not fix the mode of /etc/nftables"
+grep -q '^z /boot/efi' "$ROOT/usr/lib/tmpfiles.d/quarkos-perms.conf" 2>/dev/null && ok "/boot/efi gets its SELinux label from the policy" || fail "tmpfiles.d/quarkos-perms.conf does not label /boot/efi"
+[ -d "$ROOT/usr/local/sbin" ] && ok "/usr/local/sbin exists (tmpfiles.d would try to make it on a read-only /usr at every boot)" || fail "/usr/local/sbin is missing: an error in the journal at every boot"
+[ -f "$ROOT/etc/tmpfiles.d/root.conf" ] && ! grep -q '^z ' "$ROOT/etc/tmpfiles.d/root.conf" && ok "the 'z /' line of systemd's root.conf is replaced (it fails on a read-only root)" || fail "etc/tmpfiles.d/root.conf does not replace systemd's"
+# the terminal is Alacritty: borderless, a little see-through, colors from the theme link that
+# quarkos theme keeps (both themes are in the image), and no second terminal next to it
+ALAC="$ROOT/etc/alacritty/alacritty.toml"
+rpm --root "${ROOT:-/}" -q alacritty > /dev/null 2>&1 && grep -q '^decorations = "None"' "$ALAC" 2>/dev/null && grep -q '^opacity = 0.96' "$ALAC" 2>/dev/null && ok "the terminal is Alacritty: no title bar or frame, opacity 0.96" || fail "Alacritty is missing or its config has decorations or opacity other than none and 0.96"
+grep -q 'alacritty-theme.toml' "$ALAC" 2>/dev/null && [ -s "$ROOT/usr/share/quarkos/themes/iris/dark/alacritty.toml" ] && [ -s "$ROOT/usr/share/quarkos/themes/iris/light/alacritty.toml" ] && ok "Alacritty imports the theme link that has a dark and a light file" || fail "Alacritty does not import alacritty-theme.toml, or a dark or light theme file is missing"
+rpm --root "${ROOT:-/}" -q kitty > /dev/null 2>&1 && fail "kitty is installed next to Alacritty (one terminal only)" || ok "kitty is not installed (one terminal only)"
+[ "$(cat "$ROOT/etc/xdg/xdg-terminals.list" 2>/dev/null)" = "Alacritty.desktop" ] && [ -r "$ROOT/usr/share/applications/Alacritty.desktop" ] && ok "xdg-terminal-exec starts Alacritty" || fail "xdg-terminals.list does not name Alacritty.desktop, or that file is missing"
+grep -q '"margin-top"' "$ROOT/usr/share/quarkos/sway/waybar-config.jsonc" 2>/dev/null && grep -q '"group/clockbox"' "$ROOT/usr/share/quarkos/sway/waybar-config.jsonc" 2>/dev/null && ok "the bar has space above it and the clock is one two-colour button" || fail "waybar: no top margin or the clock is not one button (group/clockbox)"
+grep -q '^default_border pixel 1' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "thin window border (1 px)" || fail "the sway window border is not 1 px"
+grep -q 'bindsym \$mod+Shift+r exec quarkos workspace' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && [ -x "$ROOT/usr/libexec/quarkos/cmd/workspace" ] && ok "Super+Shift+R renames the workspace, and the number keys still go by number" || fail "Super+Shift+R is not bound to quarkos workspace (or the script is missing)"
+if grep -rq 'border-radius: *[1-9]' "$ROOT"/usr/share/quarkos/themes/*/*/waybar.css 2>/dev/null || grep -q '^border-radius=[1-9]' "$ROOT"/usr/share/quarkos/themes/*/*/mako.conf 2>/dev/null; then fail "the bar or the notifications have rounded corners (the desktop is square)"; else ok "bar and notifications are square"; fi
+if grep -qE '^[[:space:]]*(smart_gaps|smart_borders|hide_edge_borders)' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null; then fail "sway drops the gaps or border of a single window (smart_gaps, smart_borders or hide_edge_borders)"; else ok "a single window keeps the same gaps and border as the others"; fi
+bashdots=""; for f in .bashrc .bash_profile .bash_logout .bashrc.d; do [ -e "$ROOT/etc/skel/$f" ] && bashdots="$bashdots $f"; done
+[ -z "$bashdots" ] && ok "a new account gets no bash dot files" || fail "/etc/skel still has:$bashdots"
+[ -r "$ROOT/etc/profile.d/quarkos-mise.sh" ] && ok "interactive bash activates mise from /etc/profile.d" || fail "/etc/profile.d/quarkos-mise.sh is missing"
+[ ! -e "$ROOT/etc/skel/.config/k9s" ] && ! grep -q -E '^(k9s|popeye) ' "$ROOT/etc/skel/.config/mise/config.toml" 2>/dev/null && ok "no k9s or popeye in the starting tools" || fail "k9s or popeye is still in /etc/skel"
+[ -x "$ROOT/usr/libexec/quarkos/cmd/view" ] && [ -f "$ROOT/usr/share/quarkos/viewer/index.html" ] && [ -f "$ROOT/usr/share/quarkos/viewer/viewer.js" ] && ok "the viewer (quarkos view and its page) is in the image" || fail "quarkos view or its page /usr/share/quarkos/viewer is missing"
+grep -q '^application/pdf=quarkos-view.desktop' "$ROOT/etc/xdg/mimeapps.list" 2>/dev/null && grep -q '^image/png=quarkos-view.desktop' "$ROOT/etc/xdg/mimeapps.list" 2>/dev/null && ok "images, videos and PDFs open in the viewer (mimeapps.list)" || fail "/etc/xdg/mimeapps.list does not send images and PDFs to quarkos view"
+grep -q 'brave-__usr_share_quarkos_viewer_index' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "sway floats and centres the viewer window" || fail "the sway config has no rule for the viewer window"
+grep -q '"DownloadDirectory": "${user_home}/inbox"' "$ROOT/etc/brave/policies/managed/20-quarkos-defaults.json" 2>/dev/null && ok "Brave saves every download to ~/inbox" || fail "Brave's DownloadDirectory policy is not ~/inbox"
+grep -q '"DefaultBrowserSettingEnabled": false' "$ROOT/etc/brave/policies/managed/20-quarkos-defaults.json" 2>/dev/null && [ -r "$ROOT/etc/xdg/mimeapps.list" ] && ok "Brave does not try to become the default browser (that write is refused by SELinux)" || fail "Brave's default-browser check is not switched off"
+grep -q '"NewTabPageLocation": "https://search.brave.com/"' "$ROOT/etc/brave/policies/managed/20-quarkos-defaults.json" 2>/dev/null && grep -q '"RestoreOnStartup": 4' "$ROOT/etc/brave/policies/managed/20-quarkos-defaults.json" 2>/dev/null && ok "Brave starts and opens new tabs on Brave Search (no widgets, no background photos)" || fail "Brave's start page and new tab page are not Brave Search"
+grep -q '"free_tier_accepted":true' "$ROOT/etc/skel/.config/BraveSoftware/Brave-Origin/Local State" 2>/dev/null && ok "a new account starts Brave without the Origin first-run page" || fail "/etc/skel has no Brave Origin 'Local State' that accepts the free tier"
+[ -e "$ROOT/etc/skel/.config/BraveSoftware/Brave-Origin/First Run" ] && ok "a new account starts Brave without its welcome tour (the First Run file)" || fail "/etc/skel has no Brave 'First Run' file: a new account would open the welcome tour"
+grep -q 'https://quarkos.org/start/what-is-quarkos/' "$ROOT/etc/skel/.config/BraveSoftware/Brave-Origin/Default/Bookmarks" 2>/dev/null && ok "a new account has the quarkos documentation in its bookmarks" || fail "/etc/skel has no bookmark for the quarkos documentation"
+grep -q '"BookmarkBarEnabled": false' "$ROOT/etc/brave/policies/recommended/20-quarkos-defaults.json" 2>/dev/null && ok "the bookmarks bar starts hidden (Ctrl+Shift+B shows it)" || fail "the bookmarks bar is not hidden by default"
+grep -q 'brave search begin' "$ROOT/etc/skel/.config/BraveSoftware/Brave-Origin/Local State" 2>/dev/null && grep -q '"developer_mode":true' "$ROOT/etc/skel/.config/BraveSoftware/Brave-Origin/Default/Preferences" 2>/dev/null && ok "a new account has the Brave Search colours (custom filters and Developer mode)" || fail "/etc/skel has no Brave Search colours: Local State without the filters, or no Developer mode"
+for t in iris signal; do
+  [ -s "$ROOT/usr/share/quarkos/themes/$t/brave-search.filters" ] && ok "the Brave Search colours of $t are in the image" || fail "themes/$t/brave-search.filters is missing"
+done
+[ -x "$ROOT/usr/libexec/quarkos/sway-focus-fade" ] && grep -q '^exec /usr/libexec/quarkos/sway-focus-fade' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "the focus of a window is its opacity (sway-focus-fade is started by the sway config)" || fail "sway-focus-fade is missing or not started by the sway config"
+# no extension is installed by the image: a password manager's extension is a choice of the user
+# (a recipe offers it), so no policy force-installs one
+if grep -rqs 'ExtensionInstallForcelist' "$ROOT/etc/brave/policies/managed" 2>/dev/null; then fail "a Brave policy of the image force-installs an extension"; else ok "the image force-installs no Brave extension (the theme is installed by its own policy)"; fi
+rpm --root "${ROOT:-/}" -q gtklock > /dev/null 2>&1 && [ -x "$ROOT/usr/libexec/quarkos/cmd/lock" ] && [ -r "$ROOT/usr/share/quarkos/sway/gtklock.ui" ] && ok "the lock screen is gtklock with the quarkos layout" || fail "gtklock, quarkos lock or gtklock.ui is missing"
+# one wallpaper for the desktop, the lock screen and the login screen: they all read the two links
+# that quarkos theme wallpaper keeps
+if [ -x "$ROOT/usr/libexec/quarkos/cmd/wallpaper" ] && [ -e "$ROOT/etc/quarkos/background/dark.png" ] && [ -e "$ROOT/etc/quarkos/background/light.png" ]; then ok "the wallpaper is one setting: quarkos theme wallpaper and the two links in /etc/quarkos/background (they resolve)"; else fail "quarkos theme wallpaper or the links in /etc/quarkos/background are missing or broken"; fi
+# the two links name the dark and the light picture of the same wallpaper
+d=$(readlink "$ROOT/etc/quarkos/background/dark.png" 2>/dev/null); l=$(readlink "$ROOT/etc/quarkos/background/light.png" 2>/dev/null)
+[ -n "$d" ] && [ "${d%-dark.png}" = "${l%-light.png}" ] && ok "the wallpaper links name the dark and the light picture of one wallpaper" || fail "dark.png and light.png in /etc/quarkos/background do not name the two pictures of one wallpaper"
+# Brave has a dark and a light theme; the policy in /etc names one and quarkos theme swaps it
+# through a root helper that asks for the password
+B="$ROOT/usr/share/quarkos/themes"
+brave_ok=1
+for t in "$B"/*/; do
+  for m in dark light; do [ -s "$t$m/brave.crx" ] && [ -r "$t$m/brave-policy.json" ] || brave_ok=0; done
+done
+if [ "$brave_ok" = 1 ] && [ -x "$ROOT/usr/libexec/quarkos/brave-theme" ]; then ok "every theme has a dark and a light Brave theme, and the helper that swaps the policy is there"; else fail "a Brave dark/light theme or policy of a theme, or /usr/libexec/quarkos/brave-theme, is missing"; fi
+cmp -s "$B/iris/dark/brave-policy.json" "$ROOT/etc/brave/policies/managed/10-quarkos-theme.json" 2>/dev/null || cmp -s "$B/iris/light/brave-policy.json" "$ROOT/etc/brave/policies/managed/10-quarkos-theme.json" 2>/dev/null && ok "the Brave policy in /etc is the theme policy of the image's theme" || fail "/etc/brave/policies/managed/10-quarkos-theme.json is not a theme policy of the image"
+if grep -rqs 'brave-theme' "$ROOT/etc/polkit-1" "$ROOT/usr/share/polkit-1" 2>/dev/null; then fail "a polkit rule mentions brave-theme: changing Brave's policy must ask for the administrator password"; else ok "no polkit rule lets the Brave theme swap skip the password"; fi
+if [ -z "$ROOT" ] && [ -e /etc/brave/policies/managed ]; then
+  [ "$(find /etc/brave/policies/managed -name '*.json' ! -perm -o=r | wc -l)" -eq 0 ] && ok "every Brave policy file is world readable (Brave runs as the user and ignores one it cannot read)" || fail "a Brave policy file is not world readable"
+fi
+# disk unlock by the TPM: the tool, and an initramfs that can do it (the tpm2 token plugin of the
+# LUKS header, the TPM libraries)
+if [ -x "$ROOT/usr/libexec/quarkos/cmd/disk" ] && [ -x "$ROOT/usr/bin/systemd-cryptenroll" -o -x "$ROOT/usr/sbin/systemd-cryptenroll" ]; then ok "quarkos system disk and systemd-cryptenroll are there (disk unlock by the TPM)"; else fail "quarkos system disk or systemd-cryptenroll is missing"; fi
+if command -v lsinitrd > /dev/null 2>&1; then
+  initrd=$(ls "$ROOT"/usr/lib/modules/*/initramfs.img 2> /dev/null | head -n 1)
+  if [ -n "$initrd" ]; then
+    lst=""; [ -r "$initrd" ] && lst=$(lsinitrd "$initrd" 2> /dev/null)
+    if [ -z "$lst" ]; then skip "the initramfs is readable by root only (quarkos check audit --root)"
+    elif grep -q libcryptsetup-token-systemd-tpm2.so <<< "$lst" && grep -q libtss2-esys.so <<< "$lst" && grep -q libtss2-tcti-device.so <<< "$lst"; then ok "the initramfs can unlock the disk with the TPM (token plugin and TPM libraries)"; else fail "the initramfs lacks the tpm2 token plugin or the TPM libraries"; fi
+    if [ -n "$lst" ]; then
+      if grep -q plymouth/label-freetype.so <<< "$lst" && grep -q usr/share/fonts/Plymouth.ttf <<< "$lst"; then ok "the initramfs can say what the disk screen asks for (Plymouth label plugin and font)"; else fail "the initramfs lacks the Plymouth label plugin or its font (the passphrase screen would not say passphrase or PIN)"; fi
+    fi
+  fi
+fi
+# the session menu (lock, log out, suspend, restart, shut down) is on Super+Shift+L: a small
+# floating window of quarkos-control
+grep -q 'bindsym \$mod+Shift+l exec alacritty --class quarkos-session .*quarkos-control session' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && grep -q 'app_id="quarkos-session"\] floating' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "Super+Shift+L opens the session menu in a floating window" || fail "the session menu is not bound to Super+Shift+L (or its window is not floating)"
+# the services that can be sandboxed have a sandbox (drop-ins of 10-quarkos-sandbox.conf), and
+# systemd-analyze scores each below 7.0, udisks2 below 7.5 (the package versions scored 8.7 to 9.4);
+# greetd, getty and user@ start the user's sessions, which would inherit a sandbox, so they stay as
+# they are (docs: Hardening, services)
+if command -v systemd-analyze > /dev/null 2>&1; then
+  for u in thermald udisks2 systemd-rfkill bootc-generic-growpart dbus-broker systemd-ask-password-console systemd-ask-password-plymouth systemd-ask-password-wall plymouth-start; do
+    # udisks2 cannot use any mount-namespace setting: its mounts would be invisible
+    limit=7.0; [ "$u" = udisks2 ] && limit=7.5
+    if [ ! -f "$ROOT/usr/lib/systemd/system/$u.service.d/10-quarkos-sandbox.conf" ]; then fail "$u has no quarkos sandbox drop-in"; continue; fi
+    score=$(systemd-analyze security --offline=true --no-pager ${ROOT:+--root="$ROOT"} "$u.service" 2> /dev/null | tail -n 1 | grep -o '[0-9]\+\.[0-9]' | head -n 1)
+    if [ -z "$score" ]; then skip "$u: systemd-analyze gave no score"; elif awk -v s="$score" -v m="$limit" 'BEGIN{exit !(s < m)}'; then ok "$u is sandboxed (exposure $score)"; else fail "$u exposure is $score, expected below $limit"; fi
+  done
+fi
+# /etc against the image: the tool and its timer
+if [ -x "$ROOT/usr/libexec/quarkos/cmd/etc" ] && [ -f "$ROOT/usr/lib/systemd/system/quarkos-etc-drift.timer" ]; then ok "quarkos check etc and its timer are there"; else fail "quarkos check etc or its timer is missing"; fi
+if [ "$STATIC" = 1 ]; then [ -L "$ROOT/etc/systemd/system/timers.target.wants/quarkos-etc-drift.timer" ] && ok "the /etc drift timer is enabled" || fail "the /etc drift timer is not enabled"; fi
+# updates: a newer image is downloaded and staged by itself (never rebooted), and the desktop says
+# so
+for f in etc/quarkos/updates.conf usr/libexec/quarkos/quarkos-os-status usr/libexec/quarkos/quarkos-update-notify usr/lib/systemd/user/quarkos-update-notify.service usr/lib/systemd/user/quarkos-update-notify.timer; do
+  [ -e "$ROOT/$f" ] && ok "$f is in the image" || fail "$f is missing"
+done
+grep -q '^stage=on' "$ROOT/etc/quarkos/updates.conf" 2> /dev/null && ok "updates are downloaded and staged by themselves (stage=on)" || skip "automatic download of updates is off (stage is not on in /etc/quarkos/updates.conf)"
+if [ "$STATIC" = 1 ]; then [ -L "$ROOT/etc/systemd/user/timers.target.wants/quarkos-update-notify.timer" ] && ok "the update notification timer is enabled for users" || fail "the update notification timer is not enabled"; fi
+[ -L "$ROOT/etc/systemd/system/multi-user.target.wants/bootc-fetch-apply-updates.service" ] && fail "bootc-fetch-apply-updates is enabled: it would restart the computer by itself" || ok "nothing restarts the computer by itself after an update"
+# notifications: the volume, microphone and brightness keys, the low battery, secrets,
+# vulnerabilities and disk, Wi-Fi and the theme change
+for f in usr/libexec/quarkos/osd usr/libexec/quarkos/quarkos-battery-notify usr/libexec/quarkos/quarkos-health-notify usr/libexec/quarkos/quarkos-wifi-notify \
+  usr/lib/systemd/user/quarkos-battery-notify.service usr/lib/systemd/user/quarkos-battery-notify.timer usr/lib/systemd/user/quarkos-wifi-notify.service; do
+  [ -e "$ROOT/$f" ] && ok "$f is in the image" || fail "$f is missing"
+done
+grep -q 'XF86AudioRaiseVolume exec /usr/libexec/quarkos/osd volume up' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "the volume keys show their result (the osd program)" || fail "the volume keys do not use the osd program"
+grep -q 'ExecStartPost=.*quarkos-health-notify' "$ROOT/usr/lib/systemd/user/quarkos-motd.service" 2>/dev/null && ok "secrets, vulnerabilities and the disk are told after each collection" || fail "quarkos-motd.service does not run quarkos-health-notify"
+if [ "$STATIC" = 1 ]; then
+  [ -L "$ROOT/etc/systemd/user/timers.target.wants/quarkos-battery-notify.timer" ] && ok "the low battery notification is enabled for users" || fail "quarkos-battery-notify.timer is not enabled"
+  [ -L "$ROOT/etc/systemd/user/default.target.wants/quarkos-wifi-notify.service" ] && ok "the Wi-Fi notification is enabled for users" || fail "quarkos-wifi-notify.service is not enabled"
+fi
+# Bluetooth headsets stay in the stereo mode in calls (a call used to switch them to the mono
+# headset mode, in which some earbuds play in one ear only)
+grep -q '^[[:space:]]*bluetooth.autoswitch-to-headset-profile[[:space:]]*=[[:space:]]*false' "$ROOT/etc/wireplumber/wireplumber.conf.d/50-quarkos-bluetooth.conf" 2>/dev/null && ok "Bluetooth headsets stay in stereo during calls (the computer's microphone is used)" || fail "WirePlumber still switches Bluetooth headsets to the mono headset mode in calls"
+# the file picker theme: the main button has its hover and pressed states in the header bar too
+# (Adwaita's blue comes back through the more specific selectors), and the corners are square
+for m in dark light; do
+  g="$ROOT/usr/share/quarkos/themes/iris/$m/gtk/gtk-3.0/gtk.css"
+  if [ -f "$g" ] && grep -q 'headerbar button.suggested-action:hover:active' "$g" && ! grep -q 'border-radius: 6px' "$g"; then ok "the $m GTK theme covers every state of the main button and has square corners"; else fail "the $m GTK theme is missing states of the main button or still has rounded corners (design/gen-gtk.py)"; fi
+done
+# the btrfs root options (compress and noatime) come from kargs.d (checked above); a running system
+# shows the result in /proc/mounts
+if [ "$STATIC" != 1 ] && [ -r /proc/mounts ] && grep -q ' btrfs ' /proc/mounts 2> /dev/null; then grep ' btrfs ' /proc/mounts | grep -q 'compress=zstd' && ok "the btrfs file system is mounted with zstd compression" || skip "the btrfs file system has no zstd compression yet (it comes with the first reboot into an image that has kargs.d/30-quarkos-storage.toml)"; fi
+# Brave's managed policies: valid JSON, and nothing that would break a call (Teams, Zoom, Jitsi): no
+# WebRTC address handling, no capture or notification or clipboard blocks
+if command -v jq > /dev/null 2>&1; then
+  bad=0; calls=0
+  for f in "$ROOT"/etc/brave/policies/managed/*.json; do
+    [ -e "$f" ] || continue
+    jq -e . "$f" > /dev/null 2>&1 || { fail "$(basename "$f") is not valid JSON (Brave would drop the whole file)"; bad=1; }
+    jq -e 'keys | map(select(test("^(WebRtc|VideoCaptureAllowed|AudioCaptureAllowed|ScreenCaptureAllowed|AutoplayAllowed|DefaultNotificationsSetting|DefaultClipboardSetting|BlockThirdPartyCookies|DefaultMediaStreamSetting|DefaultPopupsSetting)"))) | length == 0' "$f" > /dev/null 2>&1 || { fail "$(basename "$f") sets a policy that can break video calls"; calls=1; }
+  done
+  [ "$bad" = 0 ] && ok "Brave's managed policy files are valid JSON"
+  [ "$calls" = 0 ] && ok "Brave's managed policies leave WebRTC, capture, popups, notifications and the clipboard alone (Teams, Zoom, Jitsi)"
+fi
+# rm is the trash: the alias in zsh (user and root), and trash-it itself
+if grep -q '^alias rm="trash-it"' "$ROOT/etc/quarkos/zsh-aliases.zsh" 2>/dev/null && [ -x "$ROOT/usr/bin/trash-it" ]; then ok "rm is an alias for trash-it (the trash is ~/.trash, /root/.trash for root)"; else fail "rm is not the trash: alias rm=trash-it or /usr/bin/trash-it is missing"; fi
+grep -q 'alias rm=' "$ROOT"/etc/profile.d/*.sh 2>/dev/null && fail "a bash profile aliases rm: the emergency shell must keep the real rm (a full disk)" || ok "bash keeps the real rm (only zsh has the trash alias)"
+if [ -f "$ROOT/usr/share/quarkos/boot/grub/theme.txt" ] && [ -f "$ROOT/usr/share/quarkos/boot/grub/wordmark.png" ] && [ -f "$ROOT/usr/share/quarkos/boot/tokens.json" ] && [ -x "$ROOT/usr/libexec/quarkos/quarkos-grub-theme" ]; then ok "the neutral boot menu and the script that puts it on /boot are in the image"; else fail "the boot menu is incomplete (usr/share/quarkos/boot/grub or quarkos-grub-theme is missing)"; fi
+[ -L "$ROOT/etc/systemd/system/multi-user.target.wants/quarkos-grub-theme.service" ] && ok "quarkos-grub-theme.service is enabled" || fail "quarkos-grub-theme.service is not enabled"
+nwall=$(ls "$ROOT"/usr/share/quarkos/themes/iris/wallpapers/*-dark.png 2>/dev/null | wc -l)
+[ "$nwall" -ge 2 ] && [ "$(ls "$ROOT"/usr/share/quarkos/themes/iris/wallpapers/*-light.png 2>/dev/null | wc -l)" -ge "$nwall" ] && ok "$nwall wallpapers to choose from, each in a dark and a light version" || fail "fewer than 2 wallpapers in /usr/share/quarkos/themes/iris/wallpapers"
+stray=$(grep -l 'usr/share/\(backgrounds\|quarkos/themes\)' "$ROOT"/usr/share/quarkos/themes/*/*/sway-colors.conf "$ROOT"/usr/share/quarkos/themes/*/*/gtklock.css "$ROOT"/usr/share/quarkos/themes/*/*/greeter.css 2>/dev/null || true)
+[ -z "$stray" ] && grep -q 'etc/quarkos/background/dark.png' "$ROOT/usr/share/quarkos/themes/iris/dark/greeter.css" 2>/dev/null && ok "sway, the lock screen and the login screen name no wallpaper file, only the links" || fail "a wallpaper file is named directly in: ${stray:-the dark greeter.css}"
+# GTK3 CSS has no 8-digit hex colours: one in the greeter or lock CSS makes the whole stylesheet
+# fail to load (the greeter then dies and the screen stays black)
+if grep -q -E '#[0-9A-Fa-f]{8}([^0-9A-Fa-f]|$)' "$ROOT"/usr/share/quarkos/themes/*/*/greeter.css "$ROOT"/usr/share/quarkos/themes/*/*/gtklock.css 2>/dev/null; then fail "an 8-digit hex colour in the greeter or lock screen CSS (GTK3 cannot parse it)"; else ok "the greeter and lock screen CSS use only colours GTK3 can parse"; fi
+if grep -q 'border-radius: *[1-9]' "$ROOT"/usr/share/quarkos/themes/*/*/greeter.css "$ROOT"/usr/share/quarkos/themes/*/*/gtklock.css 2>/dev/null; then fail "the login or lock screen has rounded corners (the desktop is square)"; else ok "the login and lock screens are square"; fi
+grep -q 'id="clock-label"' "$ROOT/usr/share/quarkos/sway/gtklock.ui" 2>/dev/null && grep -q 'self.clock' "$ROOT/usr/libexec/quarkos/quarkos-greeter" 2>/dev/null && ok "the login and lock screens show the time and the date" || fail "the time and the date are missing from the login or lock screen"
+if rpm --root "${ROOT:-/}" -q cliphist > /dev/null 2>&1 || [ -e "$ROOT/usr/bin/quarkos-clipboard" ] || grep -q 'cliphist' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null; then fail "a clipboard history is still in the image (cliphist, quarkos-clipboard or its sway line)"; else ok "no clipboard history: nothing records what is copied"; fi
+[ -x "$ROOT/usr/libexec/quarkos/console-font" ] && grep -q 'console-font' "$ROOT/usr/lib/systemd/system/systemd-vconsole-setup.service.d/quarkos-font.conf" 2>/dev/null && ok "the console font follows the screen width (a step after every vconsole setup)" || fail "quarkos-console-font or its vconsole-setup drop-in is missing"
+grep -q '^add_drivers+=.*\b\(i915\|xe\|amdgpu\|nouveau\|radeon\)\b' "$ROOT/etc/dracut.conf.d/90-quarkos.conf" 2>/dev/null && fail "a graphics driver is in the initramfs (etc/dracut.conf.d/90-quarkos.conf): it was taken out on purpose, the initramfs is built once for every machine" || ok "no graphics driver is in the initramfs (the real driver loads after the unlock; the firmware framebuffer is used before)"
+# AMD and NVIDIA graphics (2026-12-16): the kernel drivers need their firmware, and the CPU
+# microcode of AMD is a security item. Not tried on that hardware yet.
+for pkg in amd-gpu-firmware nvidia-gpu-firmware amd-ucode-firmware; do
+  if rpm --root "${ROOT:-/}" -q "$pkg" > /dev/null 2>&1; then ok "package $pkg is in the image"; else fail "package $pkg is missing (AMD or NVIDIA graphics or the AMD microcode would not start)"; fi
+done
+if [ "$STATIC" != 1 ] && [ -d /sys/class/drm ]; then
+  gpus=""
+  for d in /sys/class/drm/card[0-9]*/device/driver; do [ -e "$d" ] && gpus="$gpus $(basename "$(readlink -f "$d")")"; done
+  [ -n "$gpus" ] && ok "graphics driver(s) in use:$gpus" || skip "no graphics driver bound (a virtual machine or the firmware framebuffer only)"
+fi
+if grep -v '^[[:space:]]*#' "$ROOT/etc/dracut.conf.d/92-quarkos-slim.conf" 2>/dev/null | grep -q -E '(^|[ "])erofs([ "]|$)'; then fail "the slim initramfs omits erofs: composefs cannot mount the root without it"; else ok "the slim initramfs keeps erofs (composefs needs it to mount the root)"; fi
+grep -q '^omit_drivers+=.*\blpfc\b' "$ROOT/etc/dracut.conf.d/92-quarkos-slim.conf" 2>/dev/null && ok "the initramfs leaves out server and legacy drivers (Fibre Channel, RAID cards, InfiniBand, network file systems)" || fail "etc/dracut.conf.d/92-quarkos-slim.conf is missing or does not omit the server drivers"
+if rpm --root "${ROOT:-/}" -q swaylock > /dev/null 2>&1; then fail "package swaylock is still in the image"; else ok "package swaylock is not in the image"; fi
+! grep -q 'exec \$menu\|set \$menu' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "sway has no program launcher key" || fail "sway config still has the program launcher"
+grep -q 'run0 --background=' "$ROOT/etc/quarkos/zsh-aliases.zsh" 2>/dev/null && grep -q 'run0 --background=' "$ROOT/etc/profile.d/quarkos-sudo.sh" 2>/dev/null && ok "run0 does not tint the terminal red (zsh and bash)" || fail "run0 is not set to leave the background alone"
+[ -f "$ROOT/etc/profile.d/quarkos-root-shell.sh" ] && grep -q 'exec /usr/bin/zsh -l' "$ROOT/etc/profile.d/quarkos-root-shell.sh" && ok "run0 -i hands root's login to zsh" || fail "etc/profile.d/quarkos-root-shell.sh is missing"
+grep -q 'C /var/roothome/.config/helix' "$ROOT/usr/lib/tmpfiles.d/quarkos-root-home.conf" 2>/dev/null && ok "root gets the Helix config of /etc/skel" || fail "tmpfiles.d/quarkos-root-home.conf does not give root a Helix config"
+grep -q '^\[username\]' "$ROOT/usr/share/quarkos/themes/iris/dark/starship.toml" 2>/dev/null && grep -q '^\[username\]' "$ROOT/usr/share/quarkos/themes/iris/light/starship.toml" 2>/dev/null && ok "the prompt shows a red root user in a root shell" || fail "starship config has no [username] section"
+grep -q 'quarkos_mise_quiet' "$ROOT/etc/quarkos/zshrc" 2>/dev/null && ok "zsh keeps mise's lock-file warnings out of the prompt" || fail "etc/quarkos/zshrc does not quiet mise's hook"
+
+section "Keyboard layout chosen at installation (quarkos-install)"
+grep -q 'quarkos/keyboard.conf' "$ROOT/usr/libexec/quarkos/sway-session" 2>/dev/null && ok "the sway session reads /etc/quarkos/keyboard.conf" || fail "sway-session does not read /etc/quarkos/keyboard.conf"
+grep -q 'quarkos/keyboard.conf' "$ROOT/usr/libexec/quarkos/quarkos-greeter-session" 2>/dev/null && [ -x "$ROOT/usr/libexec/quarkos/quarkos-greeter-session" ] && grep -q 'quarkos-greeter-session' "$ROOT/etc/greetd/config.toml" 2>/dev/null && ok "the login screen starts through quarkos-greeter-session, which reads /etc/quarkos/keyboard.conf" || fail "the login screen does not read /etc/quarkos/keyboard.conf"
+if [ -f "$ROOT/etc/quarkos/keyboard.conf" ]; then
+  grep -q '^XKB_DEFAULT_LAYOUT=' "$ROOT/etc/quarkos/keyboard.conf" && ok "/etc/quarkos/keyboard.conf names a layout" || fail "/etc/quarkos/keyboard.conf has no XKB_DEFAULT_LAYOUT"
+fi
+
+section "USB (I4, USBGuard)"
+for f in etc/usbguard/rules.d/20-quarkos-internal.conf etc/usbguard/rules.d/30-quarkos-storage.conf etc/usbguard/rules.d/90-local.conf usr/libexec/quarkos/usbguard-init usr/libexec/quarkos/usbguard-notify \
+  usr/lib/systemd/system/quarkos-usbguard-init.service usr/lib/systemd/system/usbguard.service.d/quarkos.conf usr/lib/systemd/user/quarkos-usbguard-notify.service; do
+  [ -f "$ROOT/$f" ] && ok "$f" || fail "missing /$f"
+done
+if [ ! -r "$ROOT/etc/usbguard/usbguard-daemon.conf" ] && [ "$(id -u)" != 0 ]; then
+  skip "usbguard-daemon.conf is readable by root only (quarkos check audit --root)"
+else
+  grep -q '^ImplicitPolicyTarget=block' "$ROOT/etc/usbguard/usbguard-daemon.conf" 2>/dev/null && ok "usbguard: devices that no rule allows are blocked" || fail "usbguard-daemon.conf does not have ImplicitPolicyTarget=block"
+fi
+if [ "$STATIC" = 1 ]; then
+  [ -n "$(find "$ROOT/etc/systemd/system" -name usbguard.service -path '*.wants/*' 2>/dev/null)" ] && ok "usbguard.service enabled" || fail "usbguard.service is not enabled"
+  [ -e "$ROOT/etc/systemd/user/default.target.wants/quarkos-usbguard-notify.service" ] && ok "usbguard notifications enabled for users" || fail "quarkos-usbguard-notify.service is not enabled"
+else
+  [ "$(systemctl is-active usbguard.service 2>/dev/null)" = active ] && ok "usbguard.service active" || fail "usbguard.service is not active"
+  [ -f /etc/usbguard/rules.d/10-present-devices.conf ] && ok "first-boot device rules exist" || fail "/etc/usbguard/rules.d/10-present-devices.conf is missing"
+fi
+
+section "SELinux (F2 F3 F4 F5 F6)"
+for f in quarkos.te quarkos.fc quarkos-sockets.cil quarkos-userns.cil quarkos-brave.cil quarkos-inbox.cil quarkos-viewer.cil; do
+  [ -f "$ROOT/usr/share/quarkos/selinux/$f" ] && ok "policy source $f" || fail "missing /usr/share/quarkos/selinux/$f"
+done
+if [ ! -x "$ROOT/etc/selinux/targeted/active/modules" ] && [ "$(id -u)" != 0 ]; then
+  skip "installed policy modules: the folder is readable by root only (quarkos check audit --root)"
+else
+  for m in quarkos quarkos-sockets quarkos-userns quarkos-brave quarkos-inbox quarkos-viewer; do
+    [ -d "$ROOT/etc/selinux/targeted/active/modules/400/$m" ] && ok "policy module $m is installed" || fail "policy module $m is not installed"
+  done
+fi
+# the home folder rules must be written in the form that the alias file of the policy matches: a
+# path is turned into its aliased form before the rules are matched. Older policies alias
+# /var/home to /home (the rules must be for /home, and a rule for /var/home matches nothing:
+# every home folder would be default_t); newer ones alias /home to /var/home (the rules are for
+# /var/home, as libsemanage writes them for this base)
+hd="$ROOT/etc/selinux/targeted/contexts/files/file_contexts.homedirs"
+subs="$ROOT/etc/selinux/targeted/contexts/files/file_contexts.subs_dist"
+if [ -r "$hd" ]; then
+  if grep -q '^/var/home[[:space:]]\+/home' "$subs" 2>/dev/null; then
+    if grep -qF '/home/[^/]+/\.ssh(' "$hd" && ! grep -q '^/var/home/' "$hd" && grep -q 'quarkos_inbox_t' "$hd"; then
+      ok "SELinux: the home folder rules (file_contexts.homedirs) are written for /home, ~/inbox included"
+    else
+      fail "SELinux: file_contexts.homedirs has no /home rules for ~/inbox and ~/.ssh (or still has /var/home ones): no home folder gets a label"
+    fi
+  elif grep -qF '/var/home/[^/]+/\.ssh(' "$hd" && ! grep -q '^/home/' "$hd" && grep -q 'quarkos_inbox_t' "$hd"; then
+    ok "SELinux: the home folder rules (file_contexts.homedirs) are written for /var/home, ~/inbox included"
+  else
+    fail "SELinux: file_contexts.homedirs has no /var/home rules for ~/inbox and ~/.ssh: no home folder gets a label"
+  fi
+fi
+if [ "$STATIC" != 1 ] && [ "$(getenforce 2>/dev/null)" = Enforcing ]; then
+  # what the policy forbids, tried for real as the calling user (a user in unconfined_t; refused
+  # with EACCES) (from a container such as the debug container the caller is spc_t, which may create
+  # one: that says nothing about the user's programs)
+  if ! command -v unshare >/dev/null 2>&1; then
+    :
+  elif ! grep -q 'unconfined_t' /proc/self/attr/current 2>/dev/null; then
+    skip "user namespaces: this shell is not in the user's own SELinux domain (run it from the session)"
+  else
+    unshare -U true 2>/dev/null && fail "this user can create a user namespace" || ok "user namespaces are refused for the user's programs"
+  fi
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import socket,sys
+try: socket.socket(socket.AF_ALG, socket.SOCK_SEQPACKET, 0); sys.exit(1)
+except OSError: sys.exit(0)' && ok "AF_ALG sockets are refused" || fail "an AF_ALG socket can be opened"
+  fi
+  # the home folders get their labels: the rules are matched against the /home form of a path
+  if command -v matchpathcon >/dev/null 2>&1; then
+    [[ "$(matchpathcon -n /var/home/someone/inbox 2>/dev/null)" == *quarkos_inbox_t* && "$(matchpathcon -n /var/home/someone/.ssh 2>/dev/null)" == *ssh_home_t* ]] \
+      && ok "SELinux: a home folder's ~/inbox and ~/.ssh get their labels (quarkos_inbox_t, ssh_home_t)" \
+      || fail "SELinux: the file contexts give no label to ~/inbox or ~/.ssh in a home folder (every home is default_t)"
+  fi
+  # a program copied into ~/inbox (the folder gives the copy its label) must not run from there
+  if [ "$(id -u)" != 0 ] && [ -d "$HOME/inbox" ] && grep -q 'unconfined_t' /proc/self/attr/current 2>/dev/null; then
+    probe=$(mktemp "$HOME/inbox/.quarkos-audit.XXXXXX" 2>/dev/null) && cp /usr/bin/true "$probe" && chmod +x "$probe"
+    if [ -n "${probe:-}" ] && [ -f "$probe" ]; then
+      "$probe" 2>/dev/null && fail "a program in ~/inbox can be executed" || ok "nothing is executed from ~/inbox"
+      rm -f "$probe"
+    fi
+  fi
+  # the viewer domain exists and is what quarkos view starts (a real start would open a window)
+  grep -q 'quarkos_viewer_t' "$ROOT/usr/libexec/quarkos/cmd/view" 2>/dev/null && ok "quarkos view runs the browser in quarkos_viewer_t" || fail "quarkos view does not use quarkos_viewer_t"
+  ls -Z /opt/brave.com/brave-origin/brave 2>/dev/null | grep -q brave_exec_t && ok "the Brave binary has the brave_exec_t label" || fail "the Brave binary is not labelled brave_exec_t"
+elif [ "$STATIC" != 1 ]; then skip "SELinux is not enforcing: the live checks are skipped"
+fi
+
+[ "$(readlink "$ROOT/usr/bin/brave-origin-stable" 2>/dev/null)" = /usr/libexec/quarkos/brave-origin ] && ok "Brave starts through the quarkos launcher" || fail "/usr/bin/brave-origin-stable is not the quarkos launcher"
+
+section "Privilege: no setuid files, run0 instead of sudo (D1 D2 D3)"
+if [ "$STATIC" = 1 ] || [ -d "$ROOT/usr" ]; then
+  bad=$(find "$ROOT/usr" -xdev -type f -perm /6000 ! -path "$ROOT/usr/libexec/qemu-bridge-helper" 2>/dev/null | head -5)
+  [ -z "$bad" ] && ok "no setuid or setgid file under /usr (qemu-bridge-helper excepted)" || fail "setuid or setgid files: $(echo "$bad" | tr '\n' ' ')"
+fi
+for b in sudo su pkexec chsh chfn; do
+  [ ! -e "$ROOT/usr/bin/$b" ] && ok "/usr/bin/$b is gone" || fail "/usr/bin/$b exists"
+done
+[ -x "$ROOT/usr/bin/run0" ] && ok "run0 is there" || fail "run0 is missing"
+if command -v getcap >/dev/null 2>&1; then
+  getcap "$ROOT/usr/bin/fusermount3" 2>/dev/null | grep -q cap_sys_admin && ok "fusermount3 has cap_sys_admin" || fail "fusermount3 lacks its capability"
+  getcap "$ROOT/usr/sbin/unix_chkpwd" 2>/dev/null | grep -q cap_dac_read_search && ok "unix_chkpwd has cap_dac_read_search" || fail "unix_chkpwd lacks its capabilities (the lock screen cannot check the password)"
+else skip "getcap not found"; fi
+if [ "$STATIC" = 1 ]; then
+  [ -e "$ROOT/etc/systemd/system/sockets.target.wants/polkit-agent-helper.socket" ] && ok "polkit-agent-helper.socket enabled" || fail "polkit-agent-helper.socket is not enabled"
+else
+  [ "$(systemctl is-enabled polkit-agent-helper.socket 2>/dev/null)" = enabled ] && ok "polkit-agent-helper.socket enabled" || fail "polkit-agent-helper.socket is not enabled"
+fi
+
+[ ! -e "$ROOT/usr/share/dbus-1/system-services/org.freedesktop.home1.service" ] && ok "no D-Bus activation for the masked systemd-homed" || fail "org.freedesktop.home1 can still be activated"
+if ! grep -q '^blacklist ' "$MODS" 2>/dev/null; then fail "the module list has no blacklist lines (udev would log an error for every blocked module it tries to load)"; else ok "modules are also blacklisted (no udev error noise)"; fi
+rpmq() { if [ -n "$ROOT" ]; then rpm --root "$ROOT" -q "$@"; else rpm -q "$@"; fi; }
+for pkg in usbguard; do
+  rpmq "$pkg" >/dev/null 2>&1 && ok "package $pkg is installed" || fail "package $pkg is not installed"
+done
+for pkg in ModemManager NetworkManager-wwan libqmi libmbim lvm2 mdadm firewalld xorg-x11-server-Xwayland; do
+  rpmq "$pkg" >/dev/null 2>&1 && fail "package $pkg is installed" || ok "package $pkg is not installed"
+done
+
+# The results. wrap prints TEXT broken at the terminal's width, the continuation lines INDENT cells
+# in (the first line follows what was just printed).
+wrap() { # INDENT TEXT
+  local first=1 l
+  while IFS= read -r l; do
+    if [ "$first" = 1 ]; then printf '%s\n' "$l"; first=0; else printf '%*s%s\n' "$1" '' "$l"; fi
+  done < <(printf '%s\n' "$2" | fold -s -w "$(($(ui_cols) - $1))" | sed 's/ *$//')
+}
+line() { # STATUS TEXT: a glyph and the text, wrapped
+  local g c
+  case "$1" in ok) g=$UI_G_OK c=$UI_C_GOOD ;; fail) g=$UI_G_BAD c=$UI_C_BAD ;; *) g=$UI_G_WARN c=$UI_C_WARN ;; esac
+  printf '%s%s%s ' "$c" "$g" "$UI_C_RESET"
+  wrap $((${#g} + 1)) "$2"
+}
+detail() { # WORD TEXT: "  why   text", muted word
+  printf '  %s%s%s   ' "$UI_C_MUTE" "$1" "$UI_C_RESET"
+  wrap 8 "$2"
+}
+
+print_plain() { # the old list, no colour, for programs: every section is named, even an empty one
+  local i sec
+  for sec in "${!S_NAME[@]}"; do
+    printf '\n%s\n' "${S_NAME[$sec]}"
+    for i in "${!R_ST[@]}"; do
+      [ "${R_SEC[$i]}" = "$sec" ] || continue
+      case "${R_ST[$i]}" in
+        ok) printf '  OK    %s\n' "${R_MSG[$i]}" ;;
+        fail) printf '  FAIL  %s\n' "${R_MSG[$i]}" ;;
+        *) printf '  SKIP  %s\n' "${R_MSG[$i]}" ;;
+      esac
+    done
+  done
+  printf '\n%s OK, %s FAIL, %s SKIP\n' "$oks" "$fails" "$skips"
+}
+
+print_human() {
+  local i l last=-2 what
+  if [ "$STATIC" = 1 ]; then what="the files of the image"; else what="the running system"; fi
+  [ -z "$ROOT" ] || what="the files in $ROOT"
+  ui_title Audit "$what"
+  if [ "$ALL" = 1 ]; then
+    for i in "${!R_ST[@]}"; do
+      if [ "${R_SEC[$i]}" != "$last" ]; then
+        last=${R_SEC[$i]}
+        [ "$i" = 0 ] || printf '\n'
+        while IFS= read -r l; do ui_section "$l"; done < <(printf '%s\n' "${S_NAME[$last]:-}" | fold -s -w "$(ui_cols)" | sed 's/ *$//')
+      fi
+      line "${R_ST[$i]}" "${R_MSG[$i]}"
+    done
+    printf '\n'
+  fi
+  ui_ok "$oks passed"
+  if [ "$skips" -gt 0 ]; then
+    if [ "$(id -u)" != 0 ] && grep -q 'quarkos check audit --root' <<< "$(printf '%s\n' "${R_MSG[@]}")"; then
+      ui_warn "$skips skipped" "some need root: quarkos check audit --root"
+    else
+      ui_warn "$skips skipped" "not checked here, see --all"
+    fi
+  else
+    ui_note "0 skipped"
+  fi
+  if [ "$fails" -gt 0 ]; then ui_fail "$fails failed"; else ui_note "0 failed"; fi
+  for i in "${!R_ST[@]}"; do
+    [ "${R_ST[$i]}" = fail ] || continue
+    printf '\n'
+    line fail "${R_MSG[$i]}"
+    detail why "${S_WHY[${R_SEC[$i]}]:-}"
+    detail fix "${S_FIX[${R_SEC[$i]}]:-}"
+  done
+  [ "$ALL" = 1 ] || ui_next "quarkos check audit --all" "every check, one line each"
+}
+
+if [ "$PLAIN" = 1 ]; then print_plain; else print_human; fi
+[ "$fails" -eq 0 ]

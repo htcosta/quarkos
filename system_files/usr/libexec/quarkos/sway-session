@@ -1,0 +1,45 @@
+#!/bin/bash
+# sway-session: the session command greetd starts after login. Sets the environment a sway
+# session needs, points the per-user theme links at the current dark/light variant
+# (quarkos theme init, which also keeps the Atuin theme in step), and runs sway.
+# Nothing of this session may be written to the console: between the greeter closing and sway taking
+# over the screen, the tty shows whatever was printed to it (startup messages of the scripts below
+# and of sway). Clear the screen and hide the cursor once, then run the whole session with its
+# output going to the journal (journalctl -t quarkos-session).
+if [ -z "${QUARKOS_SESSION_LOGGED:-}" ]; then
+    printf '\033[2J\033[H\033[?25l' 2> /dev/null || true
+    export QUARKOS_SESSION_LOGGED=1
+    exec systemd-cat --identifier=quarkos-session "$0" "$@"
+fi
+
+export XDG_CURRENT_DESKTOP=sway
+export XDG_SESSION_DESKTOP=sway
+export XDG_SESSION_TYPE=wayland
+export MOZ_ENABLE_WAYLAND=1
+export QT_QPA_PLATFORM=wayland
+export ELECTRON_OZONE_PLATFORM_HINT=wayland
+export _JAVA_AWT_WM_NONREPARENTING=1
+# No accessibility bus: nobody here uses a screen reader, its service is masked (etc/systemd/user),
+# and without these variables every GTK program logs "AT-SPI: Error retrieving accessibility bus
+# address".
+export NO_AT_BRIDGE=1 GTK_A11Y=none
+
+# The keyboard layout chosen at installation (the installer writes /etc/quarkos/keyboard.conf:
+# XKB_DEFAULT_LAYOUT, XKB_DEFAULT_VARIANT, XKB_DEFAULT_OPTIONS, which libxkbcommon, and with it
+# sway, reads). Without the file sway uses its default, US.
+if [ -r /etc/quarkos/keyboard.conf ]; then
+    set -a
+    . /etc/quarkos/keyboard.conf
+    set +a
+fi
+
+# The local-overrides folder the sway config includes (sway treats an include glob that matches
+# nothing as a config error).
+mkdir -p "${HOME}/.config/sway/config.d"
+ls "${HOME}"/.config/sway/config.d/*.conf > /dev/null 2>&1 \
+    || printf '# Your own sway settings go here, read after /etc/sway/config. Example: output eDP-1 scale 1.75\n' > "${HOME}/.config/sway/config.d/00-local.conf"
+
+# (no xdg-user-dirs-update here: the home folder has "inbox" and "data" only, see
+# /etc/xdg/user-dirs.conf)
+/usr/bin/quarkos theme init || true
+exec sway "$@"

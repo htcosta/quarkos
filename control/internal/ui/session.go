@@ -37,7 +37,7 @@ func sessionActions() []sessionAction {
 		restart = "installs the downloaded update"
 	}
 	return []sessionAction{
-		{"l", "Lock", "the screen locks, programs keep running", []string{"quarkos-lock"}, false},
+		{"l", "Lock", "the screen locks, programs keep running", []string{"quarkos", "lock"}, false},
 		{"o", "Log out", "closes this session and its programs", []string{"swaymsg", "exit"}, true},
 		{"s", "Suspend", "locks first, wakes on a key", []string{"systemctl", "suspend"}, true},
 		{"r", "Restart", restart, []string{"systemctl", "reboot"}, true},

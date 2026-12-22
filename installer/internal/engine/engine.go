@@ -34,6 +34,9 @@ type Options struct {
 	Zoneinfo string // default /usr/share/zoneinfo
 	KbdMap   string // default /usr/share/systemd/kbd-model-map
 	LogFile  string // default /run/quarkos-install.log
+	// the live system's name server file, copied into the new system while the software is installed
+	// (default /etc/resolv.conf)
+	ResolvConf string
 	// Log gets every line of the installation log; Progress is told when a step starts (1-based) and
 	// how many there are.
 	Log      func(string)
@@ -55,6 +58,9 @@ func (o *Options) defaults() {
 	}
 	if o.LogFile == "" {
 		o.LogFile = "/run/quarkos-install.log"
+	}
+	if o.ResolvConf == "" {
+		o.ResolvConf = "/etc/resolv.conf"
 	}
 }
 
@@ -88,6 +94,8 @@ type state struct {
 	storeMounted   bool
 	// -c <policy file>, for the labelling of the install log in finish
 	setfilesCheck []string
+	// the optional software that could not be installed (recipe names)
+	recipesFailed []string
 }
 
 // Result is what the interface shows at the end.
@@ -96,6 +104,9 @@ type Result struct {
 	Image       string
 	// answers.UnlockPassphrase, UnlockTPM or UnlockTPMPIN: how the disk unlocks at start
 	Unlock string
+	// SoftwareFailed are the chosen recipes that were not installed (no network, or the tool
+	// failed); the installation itself is complete. See SoftwareMessages.
+	SoftwareFailed []string
 }
 
 // New returns an engine. A nil runner means the real machine (or a dry run when Options.DryRun is
@@ -203,6 +214,7 @@ func (e *Engine) Problems(ctx context.Context) []string {
 	for _, s := range a.Time.Servers {
 		add("time server", policy.TimeServer(s))
 	}
+	p = append(p, a.Software.Problems()...)
 	return p
 }
 
@@ -308,6 +320,7 @@ func (e *Engine) Install(ctx context.Context) (res Result, err error) {
 	}
 	res.RecoveryKey = e.st.recovery
 	res.Image = e.st.imageName
+	res.SoftwareFailed = e.st.recipesFailed
 	res.Unlock = answers.UnlockPassphrase
 	if e.st.tpm {
 		res.Unlock = e.A.Encryption.Unlock

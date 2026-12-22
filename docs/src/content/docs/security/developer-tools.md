@@ -27,14 +27,14 @@ Your own `~/.config/mise/config.toml` can override any of these lines; a project
 | File | Who writes it | What it is |
 |---|---|---|
 | `config.toml` | you | the tool list (`kubectl = "latest"`, ...) |
-| `mise.lock` (and `locks/` once a Python or npm tool is added) | `quarkos-mise lock` | exact versions, checksums, download URLs and how each was verified; `locks/` holds the pinned dependency graphs of the npm and Python tools |
+| `mise.lock` (and `locks/` once a Python or npm tool is added) | `quarkos tools lock` | exact versions, checksums, download URLs and how each was verified; `locks/` holds the pinned dependency graphs of the npm and Python tools |
 | `provenance.toml` | you | the policy: the minimum verification each tool must have |
 
-A new account gets all three from `/etc/skel`, with a lock for the **six starting tools**: `kubectl`, `sofka`, `fnox`, `talosctl`, `openbao` and `yq`. `mise install` works at once.
+A new account gets all three from `/etc/skel`, with a lock for the **four starting tools**: `kubectl`, `sofka`, `fnox` and `yq`. `mise install` works at once.
 
 ## What is global and what belongs to a project
 
-The global list is small on purpose (`quarkos-audit` fails above eight tools): the tools you use in every folder, whatever the project, and that bring no language runtime with them. **Language runtimes** (`go`, `node`, `python`, `uv`), **linters, formatters and type checkers** (`ruff`, `ty`, `taplo`), **Ansible**, **language servers** (`gopls`, `yaml-language-server`, `tofu-ls`, ...) and tools that one project needs (`cnspec`) go in that project's own `mise.toml`:
+The global list is small on purpose (`quarkos check audit` fails above eight tools): the tools you use in every folder, whatever the project, and that bring no language runtime with them. **Language runtimes** (`go`, `node`, `python`, `uv`), **linters, formatters and type checkers** (`ruff`, `ty`, `taplo`), **Ansible**, **language servers** (`gopls`, `yaml-language-server`, `tofu-ls`, ...) and tools that one project needs (`cnspec`) go in that project's own `mise.toml`:
 
 ```toml
 [tools]
@@ -44,15 +44,15 @@ uv = "latest"
 ruff = "latest"
 ```
 
-A project file needs `mise trust` once, waits for the same 7 day rule and gets its own `mise.lock` (`mise lock`). Installing a tool in a project does not put it on the PATH of other folders, and two projects can use different versions. Helix finds a language server only in a folder where the project's tools are active, so open the project folder. `quarkos-audit` fails if one of these tools is added to the global list of an image.
+A project file needs `mise trust` once, waits for the same 7 day rule and gets its own `mise.lock` (`mise lock`). Installing a tool in a project does not put it on the PATH of other folders, and two projects can use different versions. Helix finds a language server only in a folder where the project's tools are active, so open the project folder. `quarkos check audit` fails if one of these tools is added to the global list of an image.
 
 ## Provenance levels
 
-mise records, for each locked tool, how its download was verified. `quarkos-mise` maps that to three levels:
+mise records, for each locked tool, how its download was verified. `quarkos tools` maps that to three levels:
 
 | Level | Meaning | Starting tools |
 |---|---|---|
-| **signed** | a signature or attestation that mise verified (cosign, minisign, SLSA, GitHub attestations, or a release manifest that the publisher signed, through packslip) | `sofka` (GitHub attestation), `fnox` (packslip), `talosctl` and `openbao` (cosign) |
+| **signed** | a signature or attestation that mise verified (cosign, minisign, SLSA, GitHub attestations, or a release manifest that the publisher signed, through packslip) | `sofka` (GitHub attestation), `fnox` (packslip) |
 | **checksum** | a SHA-256 in the lock, from the release or computed when it was locked | `kubectl` |
 | **none** | no check on the download itself; the ecosystem's own dependency graph is pinned by hash | none of the starting tools (`ansible`, `gopls` and the npm language servers are of this kind, in a project) |
 
@@ -63,22 +63,41 @@ The default of the shipped policy is **signed**. Every tool that is weaker has a
 "kubectl" = { min = "checksum", why = "dl.k8s.io publishes SHA-256 hashes, mise did not record the signature" }
 ```
 
-One of the six starting tools (`kubectl`) is not signed. Remove its entry from `provenance.toml` to refuse it.
+One of the four starting tools (`kubectl`) is not signed. Remove its entry from `provenance.toml` to refuse it.
 
 ## Day to day
 
 ```bash
 mise install                       # install what the lock holds
-quarkos-mise lock --bump           # move "latest" to the newest version that is at least 7 days old
-quarkos-mise audit                 # show every tool, its level and whether the policy accepts it
-quarkos-mise policy                # show the policy
+quarkos tools lock --bump           # move "latest" to the newest version that is at least 7 days old
+quarkos tools audit                 # show every tool, its level and whether the policy accepts it
+quarkos tools policy                # show the policy
 ```
 
-`quarkos-mise lock` writes the lock and then audits it. **If any tool is weaker than the policy allows, the old lock is put back exactly as it was** and the command fails, naming the tool. To add a tool: add it to `config.toml`, add an entry to `provenance.toml` if it is not signed, run `quarkos-mise lock`, then `mise install`.
+`quarkos tools lock` writes the lock and then audits it. **If any tool is weaker than the policy allows, the old lock is put back exactly as it was** and the command fails, naming the tool. To add a tool: add it to `config.toml`, add an entry to `provenance.toml` if it is not signed, run `quarkos tools lock`, then `mise install`.
+
+The audit prints one line per tool: a tick when the policy accepts it at the level it asks for, a `!` when it is accepted only because your `provenance.toml` makes an exception (with the reason you wrote under it), a cross when it is weaker than the policy allows. A name too long for the line takes a line of its own. Then one line counts them:
+
+```text
+quarkos tools audit                          provenance policy
+
+ policy        ~/.config/mise/provenance.toml, default signed
+
+✓ sofka         0.4.0  signed (github-attestations)
+! kubectl       1.36.3  checksum, accepted by your policy
+    dl.k8s.io publishes SHA-256 hashes, mise did not record the
+    signature
+✗ npm:yaml-language-server-with-a-long-name-here
+  1.2.3  none, needs signed
+
+✗ 1 of 3 are weaker than the policy allows
+```
+
+`quarkos tools audit` exits with status 1 when any tool is weaker than the policy allows, and `0` otherwise (a `!` is not a failure). The image build runs it on a copy of `/etc/skel`, so a starting lock that the starting policy refuses fails the build. When `quarkos tools lock` refuses a lock, its last lines say `not accepted: the lock file is back as it was` and name `quarkos tools policy`, which shows the file, the default level and every exception. None of the `quarkos tools` verbs asks for a password: they write only inside your home folder.
 
 :::caution
-The gate is `quarkos-mise lock`. Plain `mise lock --global` bypasses the policy check, but `mise install` still installs only what the lock holds and `quarkos-mise audit` shows the result.
-Project configs (a `mise.toml` in a repository) are not locked or audited unless you run `quarkos-mise audit DIR`.
+The gate is `quarkos tools lock`. Plain `mise lock --global` bypasses the policy check, but `mise install` still installs only what the lock holds and `quarkos tools audit` shows the result.
+Project configs (a `mise.toml` in a repository) are not locked or audited unless you run `quarkos tools audit DIR`.
 :::
 
-The image build checks that the shipped lock, tool list and policy agree, and `quarkos-audit` checks the files and the `locked` settings.
+The image build checks that the shipped lock, tool list and policy agree, and `quarkos check audit` checks the files and the `locked` settings.

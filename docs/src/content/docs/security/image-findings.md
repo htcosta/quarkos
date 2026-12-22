@@ -13,30 +13,17 @@ The list of what is accepted is `ci/policy/grype.yaml`. A test (`tests/test_know
 - **Not accepted** findings stay in the Security tab. Most of them need no decision: they clear when the next release of a program, or the next rebuild of the image, brings the fix. They are listed in the last section with what they wait for.
 - A finding is a statement that a vulnerable *version* is present. It is not a statement that the machine can be attacked. For the Go programs, grype matches by module and does not look at what the program calls, so a finding can be about code that is not in the program at all.
 
-State of this page: the image built from commit `7fd0944` (2026-12-19, a build that was not released), with restic 0.20.0 from its developer and no yq. Scanned with the rules of this page, that image has 38 findings that are not accepted.
+State of this page: the image built from commit `7fd0944` (2026-12-19, a build that was not released), with restic 0.20.0 from its developer and no yq. Scanned with the rules of this page, that image has 38 findings that are not accepted. NetBird, which that image still carried, is a [recipe](/use/recipes/) now and is not scanned here: its findings are gone from `ci/policy/grype.yaml` and from this page, and the counts below were taken before the change.
 
 ## Accepted
-
-### NetBird 0.85.2
-
-NetBird is the vendor's own package and 0.85.2 is its newest release (2026-12-17). Its Go libraries and its Go version are older than the fixes, and only NetBird can change that.
-
-| Findings | Where from | Why it is accepted | Ends when |
-|---|---|---|---|
-| `GHSA-hhpj-h56m-9f2p`, `GHSA-7c2r-jhm9-43vf` (Critical) | pion/dtls 3.0.9 | NetBird uses DTLS only as a client, to reach a TURN server over UDP. The authentication bypass is a flaw of a side that checks client certificates, which NetBird never is. The signature confusion could let someone on the path pose as a TURN server, which only relays traffic that WireGuard has already encrypted | NetBird requires pion/dtls 3.1.14 or later. 3.1.13 and 3.1.14 exist; NetBird's main still has 3.0.9 |
-| `GHSA-jm57-r6vj-mwg9`, `GHSA-cqhp-ggp7-58qj`, `GHSA-qpgj-64qg-5m4r`, `GHSA-jp25-wc3w-p9xp`, `GHSA-9f3f-wv7r-qc8r`, `GHSA-wg4g-wm44-ch5j`, `GHSA-34rh-wp3j-6cxc` | pion/dtls 3.0.9, pion/stun 3.1.0 | Denial of service by a malicious TURN server (CPU, memory or a panic of the client), and one weakness of the DTLS session to that server. A loss of availability of the VPN client, not a way into the machine | the same release |
-| `GHSA-6r28-9ppf-4hj5`, `GHSA-g6v3-7xmc-w563`, `GHSA-358w-w75h-x6rx`, `GHSA-xhgw-qwwf-pg32` | gopacket 1.4.0, cilium/ebpf 0.19.0 | Linked in only through go-rosenpass. Rosenpass runs only with `--enable-rosenpass`, which is off by default and which NetBird has marked deprecated | a NetBird release with newer versions, or Rosenpass removed |
-| `GO-2026-7077`, `GHSA-fpmh-frq8-7rj8` | pkg/sftp 1.13.9, klauspost/compress 1.18.7 | sftp is part of NetBird's own SSH server, which runs only with `--allow-server-ssh` (off by default). klauspost/compress is reached through the log rotation library; no path from network input to it was found | a NetBird release with newer versions |
-| `GO-2026-7051`, `GO-2026-6859`, `GO-2026-7037`, `GO-2026-7039`, `GO-2026-7049` | Go 1.26.10 and x/net 0.60.0 | Denial of service in IDNA host names, media types, multipart forms and HTTP/1 servers, and a proxy connection pooled under the wrong host. The code is linked in; whether NetBird's client calls it was not examined | a NetBird release built with Go 1.26.12 or later and x/net 0.64.0 or later |
 
 ### False positives
 
 | Findings | Program | Why it is not a problem |
 |---|---|---|
 | `GHSA-4hq8-gpf5-8p68` | podman 6.2.1 (Fedora) | Its Go programs record a pre-release of 6.0.0 as their own version, so grype thinks they are older than the 6.0.0 that has the fix. The package is 6.2.1 |
-| `GO-2026-5932` | NetBird, betterleaks, restic | The advisory is about the deprecated `x/crypto/openpgp` package. None of the programs imports it (checked with the build tags of the release, and there is no trace of it in the binary) |
-| `GO-2026-6860`, `GO-2026-6866` | NetBird | They are about `x/net/html`, which NetBird does not import |
-| `GO-2026-7052` | grype, betterleaks, NetBird, restic | It is about `ReverseProxy`, which none of the four contains |
+| `GO-2026-5932` | betterleaks, restic | The advisory is about the deprecated `x/crypto/openpgp` package. None of the programs imports it (checked with the build tags of the release, and there is no trace of it in the binary) |
+| `GO-2026-7052` | grype, betterleaks, restic | It is about `ReverseProxy`, which none of the three contains |
 | `GO-2026-7077` | restic | It is about the `RequestServer` of pkg/sftp. restic uses pkg/sftp only as a client, to reach an SFTP server, and the binary has no trace of the server code |
 
 ### age 1.4.0

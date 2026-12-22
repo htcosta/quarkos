@@ -3,7 +3,7 @@ title: "Disk unlock"
 description: "How the encrypted disk is unlocked at every start (passphrase, TPM with a PIN, or TPM alone), what each way protects against, and how to change it."
 ---
 
-The disk is always encrypted with LUKS2. The only choice is how it is unlocked at every start. There is one mechanism: `systemd-cryptsetup` in the initramfs, with the LUKS key held either by you (a passphrase) or by the TPM, the security chip of the computer. `quarkos-tpm` is the one command that changes it after the install.
+The disk is always encrypted with LUKS2. The only choice is how it is unlocked at every start. There is one mechanism: `systemd-cryptsetup` in the initramfs, with the LUKS key held either by you (a passphrase) or by the TPM, the security chip of the computer. `quarkos system disk` is the one command that changes it after the install.
 
 ## The three ways
 
@@ -20,7 +20,7 @@ The installer offers the TPM only when the computer has a TPM 2.0 and Secure Boo
 The key is sealed to PCR 7, which holds the Secure Boot state: whether it is on, and which keys it trusts. The chip hands the key over only while that is unchanged.
 
 - A kernel, boot loader or image update does not change PCR 7. An update never locks you out.
-- A change of the firmware's Secure Boot keys does: an update of the forbidden-signature list by `fwupd`, a firmware reset, turning Secure Boot off. The computer then asks for the passphrase at the next start. Type it, then run `quarkos-tpm enroll` to seal the key again.
+- A change of the firmware's Secure Boot keys does: an update of the forbidden-signature list by `fwupd`, a firmware reset, turning Secure Boot off. The computer then asks for the passphrase at the next start. Type it, then run `quarkos system disk enroll` to seal the key again.
 
 ## At the start
 
@@ -32,16 +32,29 @@ The unlock screen is a box with one line under it that says what is asked.
 
 Wrong PINs are counted inside the TPM, not on the disk, so switching the computer off does not reset the count. After enough wrong tries the TPM refuses every PIN for a while. The passphrase still works.
 
-## Change it later: `quarkos-tpm`
+## Change it later: `quarkos system disk`
 
 ```bash
-quarkos-tpm status           # whether this computer can use the TPM, and how the disk unlocks now
-quarkos-tpm enroll           # seal the key to the TPM (asks for the disk passphrase)
-quarkos-tpm enroll --pin     # the same, with a PIN to type at every start
-quarkos-tpm remove           # back to the passphrase only
+quarkos system disk status           # whether this computer can use the TPM, and how the disk unlocks now
+quarkos system disk enroll           # seal the key to the TPM (asks for the disk passphrase)
+quarkos system disk enroll --pin     # the same, with a PIN to type at every start
+quarkos system disk remove           # back to the passphrase only
 ```
 
-`enroll` replaces an earlier TPM key, so it is also the repair after a Secure Boot change. It refuses when there is no TPM 2.0 or when Secure Boot is off, because a key sealed to a firmware without Secure Boot protects nothing. The command starts itself through `run0` and asks for your account password, because it writes to the disk header.
+```text
+quarkos system disk               unlock the disk with the TPM
+
+✓ TPM 2.0       present
+✓ Secure Boot   on
+✓ disk unlock   the TPM and a PIN
+ volume        /dev/nvme0n1p3
+ sealed to     PCR 7 (the Secure Boot state)
+ recovery      the passphrase
+```
+
+`enroll` replaces an earlier TPM key, so it is also the repair after a Secure Boot change. It refuses when there is no TPM 2.0 or when Secure Boot is off, because a key sealed to a firmware without Secure Boot protects nothing. A disk that is unlocked by the passphrase only ends `status` with the command that seals it to the TPM and a PIN, when this computer can.
+
+Reading and changing both go through the disk header, which only the administrator can read, so every verb starts itself again as the administrator and asks for your account password once, after its options were checked (a typo costs nothing). Terminals with Unicode show a tick, a cross and `!`; the Linux console shows `ok`, `x` and `!`.
 
 The passphrase is never changed by any of this. It stays a key of the disk in every case.
 

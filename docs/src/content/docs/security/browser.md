@@ -3,14 +3,14 @@ title: "Browser policy"
 description: "The managed policies of Brave, what each does, what is deliberately left alone so that Teams, Zoom and Jitsi work, and where to add your own."
 ---
 
-Brave reads managed policies from `/etc/brave/policies/managed/*.json`. The folder is owned by root on purpose: a policy overrides the user, so nothing that runs as you can change it (the dark and light theme switch asks for your password for the same reason). quarkos ships three files.
+Brave reads managed policies from `/etc/brave/policies/managed/*.json`. The folder is owned by root on purpose: a policy overrides the user, so nothing that runs as you can change it (the dark and light theme switch asks for your password for the same reason). quarkos ships three files, and a fourth appears only if you choose a password manager extension.
 
 | File | What it holds |
 |---|---|
-| `10-quarkos-theme.json` | the force-installed theme extension of the theme in use, dark or light (swapped by `quarkos-theme-switch` and `quarkos-theme set`) |
-| `20-quarkos-defaults.json` | no "make Brave the default browser" prompt (it would run `xdg-settings`, which the confined browser may not do) |
+| `10-quarkos-theme.json` | the force-installed theme extension of the theme in use, dark or light (swapped by `quarkos theme --variant` and `quarkos theme set`) |
+| `20-quarkos-defaults.json` | no "make Brave the default browser" prompt (it would run `xdg-settings`, which the confined browser may not do); every download goes to `~/inbox`, without a "where to save" question (`DownloadDirectory`, `PromptForDownloadLocation`); **Brave Search** is the search engine, the page of a new tab and the page Brave starts on (`NewTabPageLocation`, `RestoreOnStartup` with `RestoreOnStartupURLs`, `DefaultSearchProvider*`), so there are no widgets, news or background photos |
 | `30-quarkos-privacy.json` | the privacy and safety policies below |
-| `40-quarkos-extensions.json` | the 1Password extension (`aeblfdkhhhdcdjpifhhbdiojplfjncoa`), force-installed from the Chrome Web Store |
+| `50-quarkos-extensions.json` | **not in the image**: written by `quarkos recipes` when you choose the official Brave extension of the 1Password, Bitwarden or Proton Pass recipe, with one `ExtensionInstallForcelist` for all the extensions you chose (the Chrome Web Store, within seconds of the next start). The file does not exist until you choose one, and it is removed with the last one: `quarkos recipes extension NAME off`. A force-installed extension cannot be removed from inside Brave. See [Recipes](/use/recipes/#the-brave-extension-of-a-password-manager) |
 
 ## What the privacy file sets
 
@@ -20,7 +20,7 @@ Brave reads managed policies from `/etc/brave/policies/managed/*.json`. The fold
 | `BackgroundModeEnabled` | off | no browser process after the last window closes |
 | `SyncDisabled` | on | no browser sync account |
 | `SpellCheckServiceEnabled` | off | the cloud spell checker sends what you type to a server; the local one stays |
-| `PasswordManagerEnabled`, `AutofillCreditCardEnabled` | off | the image has no keyring service, so Brave encrypts what it stores (saved passwords and the values of cookies) with a fixed key that is the same on every machine: a copy of the profile folder can be read by anyone who has it. A password you do not save cannot leak that way; use a password manager extension or program. Cookies still use the fixed key: the disk is encrypted and Brave is confined, and a keyring would not stop malware that runs as you, so none is shipped |
+| `PasswordManagerEnabled`, `AutofillCreditCardEnabled` | off | the image has no keyring service, so Brave encrypts what it stores (saved passwords and the values of cookies) with a fixed key that is the same on every machine: a copy of the profile folder can be read by anyone who has it. A password you do not save cannot leak that way; use a password manager extension or program (the [recipes](/use/recipes/) install the command lines and, if you say so, the official extensions of 1Password, Bitwarden and Proton Pass). Cookies still use the fixed key: the disk is encrypted and Brave is confined, and a keyring would not stop malware that runs as you, so none is shipped |
 | `SafeBrowsingProtectionLevel` | 1 (standard) | locked at standard; enhanced mode sends more to Google |
 | `DnsOverHttpsMode` | off | names are resolved by `systemd-resolved` over TLS; a managed browser turns the browser's own DoH off anyway |
 | `NetworkPredictionOptions` | 2 (never) | no prefetch or preconnect to pages you did not open |
@@ -30,7 +30,7 @@ Brave reads managed policies from `/etc/brave/policies/managed/*.json`. The fold
 
 ## What is deliberately left alone
 
-Video calls work in the browser, so the policy sets none of these. `quarkos-audit` checks that no policy of the WebRTC, capture, autoplay, notification, clipboard, popup and third-party cookie families appears in any file of the folder.
+Video calls work in the browser, so the policy sets none of these. `quarkos check audit` checks that no policy of the WebRTC, capture, autoplay, notification, clipboard, popup and third-party cookie families appears in any file of the folder.
 
 | Not set | What would break |
 |---|---|
@@ -45,11 +45,17 @@ Video calls work in the browser, so the policy sets none of these. `quarkos-audi
 
 Brave Origin, the build quarkos ships, leaves out Rewards, the wallet, the AI assistant, the VPN, News, Talk, Tor and the stats ping, so the Brave-specific policies for those would do nothing.
 
+## The first start
+
+Brave Origin shows a page of its own on the first start ("Thanks for installing Brave Origin ... Proceed with Origin for free on Linux"). A new account does not see it: `/etc/skel` carries a `~/.config/BraveSoftware/Brave-Origin/Local State` that says the free tier is accepted (`brave.origin.free_tier_accepted`), which is what the button does. An account that was made before this file existed clicks the button once. Brave starts on Brave Search, and so does every new tab, by the policies above.
+
+A new account also skips Brave's welcome tour: `/etc/skel` carries an empty `First Run` file in the same folder, which is how Brave knows it has run before. The same folder has a `Default/Bookmarks` file with one bookmark in the bookmarks bar, **quarkos docs** (`https://quarkos.org/start/what-is-quarkos/`), yours to keep or delete. Brave Search has the colours of the theme: `Local State` of the same folder carries the custom filter (`brave.ad_block.custom_filters`) and `Default/Preferences` switches on the Developer mode of Shields that the filter needs; [Look](/use/look/#brave-search) says how it follows the theme. The bar itself starts hidden, by a *recommended* policy (`/etc/brave/policies/recommended/20-quarkos-defaults.json`, `BookmarkBarEnabled: false`): a recommended policy is a default, not a rule, so **Ctrl+Shift+B** shows the bar and Brave remembers your choice. An account made before these files existed sees the tour once and has no bookmark; add the bookmark by hand or copy the files from `/etc/skel`.
+
 ## Add your own
 
 A file of your own in the same folder, for example `90-local.json` (the folder belongs to root, so write it with `run0`), is read with the others (a syntax error drops that whole file, so check it with `jq . file.json`). Two common ones:
 
-- **Another extension:** `{"ExtensionInstallForcelist": ["<id>;https://clients2.google.com/service/update2/crx"]}`. A later file replaces the list of an earlier one, it does not add to it, so a file of yours must repeat 1Password's entry (`aeblfdkhhhdcdjpifhhbdiojplfjncoa;https://clients2.google.com/service/update2/crx`) to keep that extension. Brave's own password manager is off, because the image has no keyring ([the privacy file](#what-the-privacy-file-sets)).
+- **Another extension:** `{"ExtensionInstallForcelist": ["<id>;https://clients2.google.com/service/update2/crx"]}`. A later file replaces the list of an earlier one, it does not add to it, so one file must hold all of them. This includes `50-quarkos-extensions.json`, which `quarkos recipes` writes: your own list in a file that sorts after it (`90-local.json`) replaces the list of the recipes, so put their extension ids in your list too (they are in the `[extension]` table of each recipe). A file that sorts before it is replaced by it. Brave's own password manager is off, because the image has no keyring ([the privacy file](#what-the-privacy-file-sets)).
 - **A certificate authority of your own** (for internal hosts): `CACertificatesWithConstraints` takes the certificate as base64 DER and the names it may sign, for example `{"CACertificatesWithConstraints": [{"certificate": "<base64>", "constraints": {"permitted_dns_names": ["example.internal"]}}]}`. Chromium supports it since version 132; check `brave://policy` to see that Brave accepted it.
 
 ## Check what is applied

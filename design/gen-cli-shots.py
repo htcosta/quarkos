@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""The terminal pictures on the landing page of the documentation: the status box (quarkos-motd)
+"""The terminal pictures on the landing page of the documentation: the status box (quarkos status)
 and the dashboard of quarkos-control, each in the dark and the light theme.
 
-Both are the programs' own output, not drawings. The status box is the real script run against a
+Both are the programs' own output, not drawings. The status box is the real program run against a
 made-up state file; the dashboard is the real screen drawn by TestRenderDemoDashboard in
 control/internal/ui/demo_test.go with made-up numbers. The colour codes become HTML with the terminal
 colours of the iris theme (design/palette.py), in the font of the terminal (JetBrainsMono Nerd Font Mono), and a headless
 Chrome takes the screenshot (2x).
 
-    CHROME=/path/to/chrome-headless-shell FONT_DIR=/dir/with/the/two/ttf python3 design/gen-cli-shots.py
+    CHROME=/path/to/chrome-headless-shell FONT_DIR=/dir/with/the/two/ttf python3 design/gen-cli-shots.py [motd] [control]
+
+The names say which pictures to make (all of them without). The accent of the status box is colour 16 of the
+256 table, as in the terminal, so it is drawn with the accent of the theme.
 
 FONT_DIR holds JetBrainsMonoNerdFontMono-Regular.ttf and -Bold.ttf. The pictures go to
 docs/public/shots/{motd,control}-{dark,light}.png. Without CHROME only the HTML is written, to $OUT
@@ -26,8 +29,9 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import palette as iris  # noqa: E402
 
-MOTD = os.path.join(ROOT, "system_files/usr/bin/quarkos-motd")
+MOTD = os.path.join(ROOT, "system_files/usr/libexec/quarkos/cmd/status")
 OUT_DIR = os.path.join(ROOT, "docs/public/shots")
+MOTD_COLS = 64  # the width the status box is drawn for
 FONT_SIZE, CELL_W, LINE_H = 40 / 3, 8, 18  # 13.33px: a cell is 8px wide, as in the terminal
 STATE = """timestamp={ts}
 disk_used=27G
@@ -49,6 +53,8 @@ grype_high=0
 grype_critical=0
 secrets_available=true
 secrets_findings=0
+recipes_installed=1
+recipes_updates=0
 """
 PAGE = """<!doctype html><meta charset="utf-8"><style>
 @font-face {{ font-family: JB; src: url("file://{fonts}/JetBrainsMonoNerdFontMono-Regular.ttf"); font-weight: 400; }}
@@ -64,16 +70,16 @@ ANSI = {30: "ansi-black", 31: "ansi-red", 32: "ansi-green", 33: "ansi-yellow", 3
 
 
 def run_motd(mode):
-    """the output of quarkos-motd in the given theme, with colour codes"""
+    """the output of quarkos status in the given theme, with colour codes"""
     with tempfile.TemporaryDirectory() as d:
         state = os.path.join(d, "state")
         ts = subprocess.run(["date", "-u", "-d", "3 minutes ago", "+%Y-%m-%dT%H:%M:%SZ"], capture_output=True, text=True, check=True).stdout.strip()
         open(state, "w").write(STATE.format(ts=ts))
-        open(os.path.join(d, "mode"), "w").write(mode + "\n")
-        script = open(MOTD).read().replace("/tmp/theme_switcher.mode", os.path.join(d, "mode"))
-        script = script.replace('host="$(hostname -s 2> /dev/null || echo quarkos)"', "host=quarkos")
-        env = dict(os.environ, COLUMNS="60", TERM="xterm", QUARKOS_MOTD_STATE=state, QUARKOS_TRASH_STAT=os.path.join(d, "none"))
-        return subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True, env=env).stdout
+        env = dict(os.environ, COLUMNS=str(MOTD_COLS), TERM="xterm", LC_ALL="C.UTF-8", QUARKOS_UI_COLOR="1", HOME=d,
+                   QUARKOS_SHARE=os.path.join(ROOT, "system_files/usr/share/quarkos"), QUARKOS_MOTD_STATE=state,
+                   QUARKOS_TRASH_STAT=os.path.join(d, "none"))
+        env.pop("NO_COLOR", None)
+        return subprocess.run(["bash", MOTD], capture_output=True, text=True, check=True, env=env).stdout
 
 
 def run_control(mode, cols, rows):
@@ -87,7 +93,8 @@ def run_control(mode, cols, rows):
 
 
 def to_html(text, theme):
-    """SGR colour codes to spans: the 16 terminal colours, 39 and 0 (default), 1 (bold), 38;2 (truecolor)"""
+    """SGR colour codes to spans: the 16 terminal colours, 39 and 0 (default), 1 (bold), 38;2 (truecolor),
+    38;5;16 to 18 (the accent, the second accent and the strong line of the theme)"""
     out, color, bold = [], None, False
     for part in re.split(r"(\x1b\[[0-9;]*m)", text):
         m = re.fullmatch(r"\x1b\[([0-9;]*)m", part)
@@ -110,6 +117,9 @@ def to_html(text, theme):
                 color = None
             elif c in ANSI:
                 color = iris.val(theme, ANSI[c])[:7]
+            elif c == 38 and codes[i + 1:i + 2] == [5] and codes[i + 2:i + 3] in ([16], [17], [18]):
+                color = iris.val(theme, {16: "accent", 17: "accent-2", 18: "line-strong"}[codes[i + 2]])[:7]
+                i += 2
             elif c == 38 and codes[i + 1:i + 2] == [2]:
                 color = "#%02X%02X%02X" % tuple(codes[i + 2:i + 5])
                 i += 4
@@ -134,8 +144,13 @@ def pictures(theme):
     tok = lambda k: iris.val(theme, k)[:7]  # noqa: E731
     prompt = (f'\n\n<span style="color:{tok("ansi-magenta")}">quarkos</span> <span style="color:{tok("ansi-blue")}">~</span>\n'
               ': <span class="cur"> </span>')
-    yield "motd", window(theme, run_motd(theme), 68, prompt)
-    yield "control", window(theme, run_control(theme, 154, 41), 154)
+    if "motd" in WANT:
+        yield "motd", window(theme, run_motd(theme), MOTD_COLS + 8, prompt)
+    if "control" in WANT:
+        yield "control", window(theme, run_control(theme, 154, 41), 154)
+
+
+WANT = sys.argv[1:] or ["motd", "control"]
 
 
 def main():

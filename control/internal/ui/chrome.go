@@ -202,7 +202,26 @@ func parseHints(help string) []hint {
 	return hs
 }
 
-func (h hint) render() string { return styAccent.Bold(true).Render(h.key) + " " + h.text }
+func (h hint) render() string { return styAccent.Bold(true).Render(spaceArrows(h.key)) + " " + h.text }
+
+// spaceArrows puts a space between the arrows of a key made only of arrows ("←↑↓→" is read as
+// "← ↑ ↓ →"): drawn side by side they run together in the terminal font and are hard to tell apart.
+func spaceArrows(k string) string {
+	rs := []rune(k)
+	if len(rs) < 2 {
+		return k
+	}
+	for _, r := range rs {
+		if !strings.ContainsRune("←↑↓→", r) {
+			return k
+		}
+	}
+	out := make([]string, len(rs))
+	for i, r := range rs {
+		out[i] = string(r)
+	}
+	return strings.Join(out, " ")
+}
 
 func humanUptime(d time.Duration) string {
 	h := int(d.Hours())

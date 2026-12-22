@@ -10,7 +10,7 @@ if [ -r /etc/quarkos/keyboard.conf ]; then
     set +a
 fi
 # the theme of the machine and the look chosen for the login screen (dark by default): the style
-# sheet and the wordmark picture of that mode, from the theme's folder (see quarkos-theme). Without
+# sheet and the wordmark picture of that mode, from the theme's folder (see quarkos theme). Without
 # them the greeter uses its own defaults.
 . /usr/share/quarkos/theme-lib.sh
 if dir=$(theme_dir "$(theme_name)") || dir=$(theme_dir iris); then
@@ -20,6 +20,6 @@ if dir=$(theme_dir "$(theme_name)") || dir=$(theme_dir iris); then
         [ -r "$dir/$mode/wordmark.png" ] && export QUARKOS_GREETER_WORDMARK="$dir/$mode/wordmark.png"
     fi
 fi
-# no accessibility bus (see quarkos-sway-session)
+# no accessibility bus (see sway-session)
 export NO_AT_BRIDGE=1 GTK_A11Y=none
 exec systemd-cat --identifier=quarkos-greeter cage -s -- /usr/libexec/quarkos/quarkos-greeter

@@ -45,7 +45,7 @@ func TestSessionLockActsAtOnce(t *testing.T) {
 	ran, press := sessionRig(t)
 	m, _ := press(NewSession(), "l")
 	_ = m
-	if len(*ran) != 1 || (*ran)[0][0] != "quarkos-lock" {
+	if len(*ran) != 1 || strings.Join((*ran)[0], " ") != "quarkos lock" {
 		t.Fatalf("lock should run at once: %v", *ran)
 	}
 }

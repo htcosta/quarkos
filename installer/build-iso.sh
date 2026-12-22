@@ -34,7 +34,9 @@ fi
 
 echo "== the live environment"
 $PODMAN build -t localhost/quarkos-live:45 -f "$HERE/live/Containerfile" "$HERE/live"
-$PODMAN image exists localhost/isotools:45 || $PODMAN build -t localhost/isotools:45 -f "$HERE/live/Containerfile.tools" "$HERE/live"
+# (built again when an older one lacks rsvg-convert)
+{ $PODMAN image exists localhost/isotools:45 && $PODMAN run --rm localhost/isotools:45 sh -c 'command -v rsvg-convert' > /dev/null 2>&1; } \
+  || $PODMAN build -t localhost/isotools:45 -f "$HERE/live/Containerfile.tools" "$HERE/live"
 
 echo "== unpacking it"
 $SUDO rm -rf --one-file-system "$WORK/livefs" "$WORK/stage"
@@ -66,10 +68,36 @@ VT=$(grep -o 'vt.default_[a-z]*=[0-9,]*' "$HERE/../system_files/usr/lib/bootc/ka
 test -n "$VT" || { echo "no console palette in kargs.d/10-quarkos.toml" >&2; exit 1; }
 CMDLINE="root=live:CDLABEL=$LABEL rd.live.image rd.overlay ro quiet loglevel=3 rd.udev.log_level=3 systemd.show_status=false rd.systemd.show_status=false consoleblank=0 enforcing=0 systemd.firstboot=off vconsole.font=latarcyrheb-sun32 $VT"
 CMDLINE="$CMDLINE ${ISO_EXTRA_CMDLINE:-}"
+# The boot menu is the one of the installed system (the neutral one, the same files
+# quarkos-grub-theme puts on /boot): the theme sits next to grub.cfg in the EFI partition, the one
+# GRUB started from. ($root is that partition until the search below; under Secure Boot neither
+# $prefix nor $cmdpath names it.) gfxterm, png and the font are built into Fedora's signed GRUB
+# (Secure Boot refuses to load a font file from the medium), so nothing else is needed.
+GRUBTHEME="${GRUBTHEME:-$HERE/../system_files/usr/share/quarkos/boot/grub}"
+test -f "$GRUBTHEME/theme.txt" || { echo "no GRUB theme in $GRUBTHEME" >&2; exit 1; }
+$SUDO rm -rf "$WORK/efi/EFI/BOOT/themes"
+mkdir -p "$WORK/efi/EFI/BOOT/themes/quarkos" && cp "$GRUBTHEME"/* "$WORK/efi/EFI/BOOT/themes/quarkos/"
+# the wordmark picture is drawn when the image is built (build.sh), so the repository has only
+# its SVG: draw it the same way (168 px wide)
+if [ ! -f "$WORK/efi/EFI/BOOT/themes/quarkos/wordmark.png" ]; then
+  svg="$(dirname "$GRUBTHEME")/wordmark.svg"
+  test -f "$svg" || { echo "no wordmark.svg next to the GRUB theme ($svg)" >&2; exit 1; }
+  $PODMAN run --rm --network none -v "$WORK/efi/EFI/BOOT/themes/quarkos:/out" -v "$svg:/wordmark.svg:ro" localhost/isotools:45 \
+    rsvg-convert -w 168 /wordmark.svg -o /out/wordmark.png
+fi
 cat > "$WORK/efi/EFI/BOOT/grub.cfg" <<GRUB
 set default=0
 set timeout=3
 set timeout_style=menu
+if loadfont (memdisk)/fonts/unicode.pf2; then
+  set gfxmode=auto
+  set gfxpayload=keep
+  insmod all_video
+  insmod gfxterm
+  insmod png
+  terminal_output gfxterm
+  set theme=(\$root)/EFI/BOOT/themes/quarkos/theme.txt
+fi
 search --no-floppy --set=root --label $LABEL
 menuentry 'Install quarkos' {
     clear
@@ -82,7 +110,7 @@ menuentry 'Install quarkos (safe graphics: nomodeset)' {
     initrd /boot/initrd.img
 }
 GRUB
-mkdir -p "$WORK/stage/EFI/BOOT" && cp "$WORK/efi/EFI/BOOT/"* "$WORK/stage/EFI/BOOT/"
+mkdir -p "$WORK/stage/EFI/BOOT" && cp -r "$WORK/efi/EFI/BOOT/"* "$WORK/stage/EFI/BOOT/"
 
 echo "== squashfs, EFI image, ISO"
 T="$PODMAN run --rm --network none -v $WORK:/work localhost/isotools:45"
@@ -90,8 +118,9 @@ $T sh -c "
   set -e
   mksquashfs /work/livefs /work/stage/LiveOS/squashfs.img -comp zstd -Xcompression-level 15 -b 256K -noappend -quiet -e boot
   rm -f /work/efiboot.img; truncate -s 24M /work/efiboot.img; mkfs.vfat -F 16 -n QEFI /work/efiboot.img > /dev/null
-  mmd -i /work/efiboot.img ::/EFI ::/EFI/BOOT
-  mcopy -i /work/efiboot.img /work/efi/EFI/BOOT/* ::/EFI/BOOT/
+  mmd -i /work/efiboot.img ::/EFI ::/EFI/BOOT ::/EFI/BOOT/themes ::/EFI/BOOT/themes/quarkos
+  mcopy -i /work/efiboot.img /work/efi/EFI/BOOT/*.* ::/EFI/BOOT/
+  mcopy -i /work/efiboot.img /work/efi/EFI/BOOT/themes/quarkos/* ::/EFI/BOOT/themes/quarkos/
   rm -f /work/out.iso
   xorriso -as mkisofs -iso-level 3 -full-iso9660-filenames -V $LABEL -o /work/out.iso \
     -appended_part_as_gpt -append_partition 2 0xef /work/efiboot.img \

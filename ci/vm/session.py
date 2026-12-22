@@ -23,7 +23,7 @@ QCODE = {"mod4": "meta_l", "super": "meta_l", "mod1": "alt", "alt": "alt", "ctrl
 WINDOW_PROGRAMS = {"kitty", "alacritty", "foot", "wezterm", "xterm", "xdg-terminal-exec", "brave-origin", "brave",
                    "quarkos-control"}
 LOCK_PROGRAMS = {"quarkos-lock", "gtklock", "swaylock"}
-SKIPPED = {"quarkos-theme-switch": "it changes the theme, which is being reworked",
+SKIPPED = {"quarkos-theme": "it changes the theme and asks for the administrator password",
            "quarkos-osd": "it needs the sound or the screen's light, which the machine does not have"}
 
 
@@ -80,11 +80,19 @@ def parse_all(text):
 
 
 def program_of(command):
-    """the programme a bound command starts: the first word, without a path, after 'sh -c' and the like"""
+    """the programme a bound command starts: the first word, without a path, after 'sh -c' and the like.
+    The quarkos command is the program of its area ('quarkos lock' is quarkos-lock), and a program of
+    /usr/libexec/quarkos has the name that it had before it moved (osd is quarkos-osd)"""
     words = command.replace("'", " ").replace('"', " ").split()
     while words and words[0] in ("exec", "env", "sh", "bash", "-c", "systemd-run", "--user"):
         words = words[1:]
-    return os.path.basename(words[0]) if words else ""
+    if not words:
+        return ""
+    if os.path.basename(words[0]) == "quarkos" and len(words) > 1:
+        return "quarkos-" + words[1]
+    if words[0].startswith("/usr/libexec/quarkos/"):
+        return "quarkos-" + os.path.basename(words[0])
+    return os.path.basename(words[0])
 
 
 def classify(binding):
@@ -272,7 +280,7 @@ class Session:
 
     def screenshot_key(self, b, name, before):
         g = self.guest
-        folder = f"/home/{self.user}/downloads/screenshots"
+        folder = f"/home/{self.user}/inbox/screenshots"
         count = f"find {folder} -type f 2> /dev/null | wc -l"
         rc, n0 = g.run(count, 15)
         ok, seconds = False, 0

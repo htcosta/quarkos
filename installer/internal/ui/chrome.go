@@ -158,7 +158,7 @@ func kvLine(k, v string, kw int) string { return styMuted.Render(pad(k, kw)) + v
 
 // the steps
 
-var stepNames = []string{"Keyboard", "Disk", "Account", "Encryption", "Computer name", "Time zone", "Network", "DNS", "Time", "Summary"}
+var stepNames = []string{"Keyboard", "Disk", "Account", "Encryption", "Computer name", "Time zone", "Network", "DNS", "Time", "Software", "Summary"}
 
 // stepList lists the steps for the sidebar or the strip: done ([x]), current (>) and to do ([ ]).
 // m.cur is the index of the page, 0 for the welcome page;

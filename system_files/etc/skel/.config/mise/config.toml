@@ -6,10 +6,10 @@
 # it).
 # `mise install` installs only what the lock holds (locked = true in /etc/mise/config.toml),
 # verified.
-# To update: `quarkos-mise lock --bump` (it moves "latest" to the newest version that is at least 7
+# To update: `quarkos tools lock --bump` (it moves "latest" to the newest version that is at least 7
 # days old and checks every tool against provenance.toml; a tool weaker than the policy allows is
 # not accepted and the lock stays as it was), read what changed, `mise install`. A new tool: add it
-# here, add it to provenance.toml if it is not signed, `quarkos-mise lock`, `mise install`.
+# here, add it to provenance.toml if it is not signed, `quarkos tools lock`, `mise install`.
 #
 # This list is small on purpose: the tools you use in every folder, whatever the project, and that
 # have no language runtime behind them. The command-line tools (starship, restic, ripgrep, fzf and
@@ -39,6 +39,4 @@
 kubectl = "latest"
 sofka = "latest"
 fnox = "latest"
-talosctl = "latest"
-openbao = "latest"
 yq = "latest"

@@ -1,6 +1,6 @@
 #!/bin/bash
 # quarkos-os-status: asks bootc whether a newer image of this system is available and writes a small
-# summary for quarkos-motd.
+# summary for quarkos status.
 # Run as root by quarkos-os-status.timer (a few minutes after boot, then daily): bootc needs root,
 # the MOTD does not.
 #
@@ -25,7 +25,17 @@ set -uo pipefail
 # More keys in the summary:  staged=<image digest>  staged_version=<version>  stage=on|off
 #   stage_note=metered|failed|""
 # QUARKOS_UPDATES_CONF and BUSCTL override the settings file and busctl (used by the tests).
+#
+# What is new: when an image is staged or available, its release notes (release-notes.md, a file
+# attached to the GitHub release of that version) are downloaded and written to
+# /var/lib/quarkos/os-notes, which quarkos-control shows in Updates. The address is made from the
+# image: ghcr.io/OWNER/REPO gives https://github.com/OWNER/REPO/releases/download/VERSION/. Only a
+# version of the form YYYYMMDD.N is asked for (a build of a branch has no release); the file is
+# removed when there is nothing newer or no notes. QUARKOS_OS_NOTES, QUARKOS_NOTES_BASE and CURL
+# override the file, the address up to the version and curl (the tests).
 OUT="${QUARKOS_OS_STATUS:-/var/lib/quarkos/os-status}"
+NOTES="${QUARKOS_OS_NOTES:-/var/lib/quarkos/os-notes}"
+CURL="${CURL:-curl}"
 BOOTC="${BOOTC:-bootc}"
 mkdir -p "$(dirname "${OUT}")"
 
@@ -52,7 +62,7 @@ stage_wanted || stage=off
 read_state() {
     local json
     json="$("${BOOTC}" status --json 2> /dev/null || true)"
-    update=unknown image="" version="" built="" staged="" staged_version=""
+    update=unknown image="" version="" built="" staged="" staged_version="" new_version=""
     if [ -n "${json}" ] && jq -e . > /dev/null 2>&1 <<< "${json}"; then
         image="$(jq -r '.status.booted.image.image.image // ""' <<< "${json}")"
         version="$(jq -r '.status.booted.image.version // ""' <<< "${json}")"
@@ -65,6 +75,7 @@ read_state() {
             update=unknown
         elif [ "$(jq -r '.status.booted.cachedUpdate != null' <<< "${json}")" = true ]; then
             update=available
+            new_version="$(jq -r '.status.booted.cachedUpdate.version // ""' <<< "${json}")"
         else
             update=none
         fi
@@ -82,6 +93,29 @@ if [ "${update}" = available ] && [ "${stage}" = on ]; then
         read_state
     fi
 fi
+
+# what is new in the image that waits: the release notes of its version
+write_notes() {
+    local ver repo base tmp
+    case "${update}" in staged) ver="${staged_version}" ;; available) ver="${new_version}" ;; *) ver="" ;; esac
+    [[ "${ver}" =~ ^[0-9]{8}\.[0-9]+$ ]] || { rm -f "${NOTES}"; return 0; }
+    base="${QUARKOS_NOTES_BASE:-}"
+    if [ -z "${base}" ]; then
+        case "${image#docker://}" in
+            ghcr.io/*/*) repo="${image#docker://ghcr.io/}"; repo="${repo%%:*}"; repo="${repo%%@*}"; base="https://github.com/${repo}/releases/download" ;;
+            *) rm -f "${NOTES}"; return 0 ;;
+        esac
+    fi
+    tmp="$(mktemp "${NOTES}.XXXXXX")"
+    if timeout 40 "${CURL}" -fsSL --max-time 30 --max-filesize 200000 -A quarkos-os-status -o "${tmp}" "${base}/${ver}/release-notes.md" 2> /dev/null && [ -s "${tmp}" ]; then
+        # the part under "Changes:" when there is one (above it: the digest and how to verify)
+        if grep -q '^Changes:' "${tmp}"; then sed -n '/^Changes:/,$p' "${tmp}" | sed '1d' > "${tmp}.body"; mv -f "${tmp}.body" "${tmp}"; fi
+        chmod 0644 "${tmp}" && mv -f "${tmp}" "${NOTES}"
+    else
+        rm -f "${tmp}" "${NOTES}"
+    fi
+}
+write_notes
 
 tmp="$(mktemp "${OUT}.XXXXXX")"
 {

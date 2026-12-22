@@ -1,0 +1,1439 @@
+#!/usr/bin/python3 -I
+"""quarkos recipes: installs, verifies, updates and removes software that is NOT part of the image, from small recipes.
+
+The image carries no VPN client and no password manager CLI, so choosing one never needs an image build and an update of one never waits for one. A
+recipe (TOML) says where the software comes from, how the download is checked, which files go where and, for a service, which unit runs it. Everything
+lives under /var/lib/quarkos/recipes, which survives image updates and rollbacks. The units of services are generated at boot (and at every daemon-reload) by
+the systemd generator /usr/lib/systemd/system-generators/quarkos-recipes-generator from what is stored here, so nothing lives in /etc that a rollback could lose.
+
+`quarkos recipes --help` lists the verbs. Reading verbs (list, info, status, verify, update --check) never ask for a password; the verbs that change the system
+start themselves again as root once (ui.need_root), after their arguments were checked. Machine output that other programs read, and so stays as it is:
+`status --json` (the VPN tab of quarkos control), `status --bar` and `status --waybar N` (the bar), the exit status of connect and disconnect.
+
+How a download is checked (shown by `list` and `info`, recorded at install, and re-checked by `verify`):
+  signed    the vendor's GPG signature on the repository index and on the package, against a key whose fingerprint is written in the recipe
+  checksum  a SHA-256 the vendor publishes for the release (a checksum file, or the digest of the asset) and no signature
+  index     a hash chain from the repository index, which is itself unsigned: the trust rests on HTTPS to the vendor
+
+Recipes: /usr/share/quarkos/recipes (the image's) and /etc/quarkos/recipes.d (yours; the same name replaces the image's).
+Environment (tests): QUARKOS_RECIPES_ROOT (also means "not root, do not elevate"), QUARKOS_RECIPES_DIRS, QUARKOS_RECIPES_ETC, QUARKOS_RECIPES_NO_SYSTEMCTL.
+"""
+import argparse
+import fcntl
+import gzip
+import hashlib
+import io
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import textwrap
+import time
+import tomllib
+import urllib.error
+import urllib.request
+import xml.etree.ElementTree as ET
+import zipfile
+
+# the python programs run with -I, which leaves the folder of the library off the path
+sys.path.insert(0, os.environ.get("QUARKOS_SHARE", "/usr/share/quarkos"))
+import ui
+
+ROOT = os.environ.get("QUARKOS_RECIPES_ROOT", "/var/lib/quarkos/recipes")
+RECIPE_DIRS = os.environ.get("QUARKOS_RECIPES_DIRS", "/usr/share/quarkos/recipes:/etc/quarkos/recipes.d").split(":")
+ETC = os.environ.get("QUARKOS_RECIPES_ETC", "/etc")
+NO_SYSTEMCTL = bool(os.environ.get("QUARKOS_RECIPES_NO_SYSTEMCTL"))
+# the Brave policy file that lists the extensions the user chose, under /etc (root-owned: a policy
+# overrides the user)
+BRAVE_POLICY = "brave/policies/managed/50-quarkos-extensions.json"
+WEBSTORE = "https://clients2.google.com/service/update2/crx"
+TESTING = bool(os.environ.get("QUARKOS_RECIPES_ROOT"))
+UA = "quarkos-recipes"
+TIMEOUT = 60
+CLASSES = ("connected", "connecting", "attention", "disconnected", "stopped")
+
+
+def die(msg, fix="", code=1):
+    ui.error(msg, fix)
+    sys.exit(code)
+
+
+def need_root():
+    """start this command again as root (once, asking for the password), unless it is root already;
+    called after the arguments were checked, so a typo does not cost a password. The tests run as
+    the user on a scratch folder: they never elevate."""
+    if not TESTING:
+        ui.need_root("recipes")
+
+
+# output: the look of ui.py, wrapped at the width of the terminal (ui.py does not wrap)
+def head(verb="", note=""):
+    ui.title("Recipes", (f"{verb} {note}" if verb else note).strip())
+
+
+def wrap(text, indent):
+    return textwrap.wrap(text, max(20, ui.cols() - indent), break_long_words=False, break_on_hyphens=False) or [""]
+
+
+def result(kind, label, detail=""):
+    """an ok/warn/fail/note line whose detail continues on muted lines under itself when it is long"""
+    col = len(ui.GLYPHS["ok"]) + 1 + ui.LABEL_W + 1
+    first, *rest = wrap(detail, col) if detail else [""]
+    getattr(ui, kind)(label, first)
+    for line in rest:
+        ui.muted(line, col)
+
+
+def more(text):
+    """a muted line under the detail of the line above, wrapped"""
+    col = len(ui.GLYPHS["ok"]) + 1 + ui.LABEL_W + 1
+    for line in wrap(text, col):
+        ui.muted(line, col)
+
+
+def kvw(label, value):
+    """ui.kv with a value that continues in its own column when it is long"""
+    col = 1 + ui.LABEL_W + 1
+    first, *more = wrap(str(value), col)
+    ui.kv(label, first)
+    for line in more:
+        print(" " * col + line)
+
+
+def next_step(cmd, why=""):
+    """ui.next, with the reason on a line of its own when both do not fit side by side"""
+    if why and len(cmd) + len(why) + 6 <= ui.cols():
+        ui.next(cmd, why)
+        return
+    ui.next(cmd)
+    for line in wrap(why, 4) if why else []:
+        ui.muted(line, 4)
+
+
+def load_recipes():
+    recipes = {}
+    for d in RECIPE_DIRS:
+        if not os.path.isdir(d):
+            continue
+        for fn in sorted(os.listdir(d)):
+            if not fn.endswith(".toml"):
+                continue
+            try:
+                with open(os.path.join(d, fn), "rb") as fh:
+                    r = tomllib.load(fh)
+            except (OSError, tomllib.TOMLDecodeError) as e:
+                print(f"quarkos recipes: ignoring {d}/{fn}: {e}", file=sys.stderr)
+                continue
+            name = r.get("name") or fn[:-5]
+            if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,30}", name):
+                print(f"quarkos recipes: ignoring {d}/{fn}: bad name {name!r}", file=sys.stderr)
+                continue
+            r["name"] = name
+            r["_file"] = os.path.join(d, fn)
+            recipes[name] = r
+    return recipes
+
+
+def recipe_for(name):
+    r = load_recipes().get(name)
+    if not r:
+        die(f"no recipe named {name!r}; known: {', '.join(sorted(load_recipes())) or 'none'}", "quarkos recipes list")
+    return r
+
+
+# state
+def pdir(name):
+    return os.path.join(ROOT, name)
+
+
+def state_path(name):
+    return os.path.join(pdir(name), "state.json")
+
+
+def read_state(name):
+    try:
+        with open(state_path(name)) as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
+def write_json(path, data):
+    tmp = path + ".tmp"
+    with open(tmp, "w") as fh:
+        json.dump(data, fh, indent=1)
+        fh.write("\n")
+    os.replace(tmp, path)
+    os.chmod(path, 0o644)
+
+
+def write_state(name, st):
+    write_json(state_path(name), st)
+
+
+def installed_names():
+    out = []
+    if os.path.isdir(ROOT):
+        for n in sorted(os.listdir(ROOT)):
+            if os.path.isfile(state_path(n)):
+                out.append(n)
+    return out
+
+
+def read_updates():
+    try:
+        with open(os.path.join(ROOT, "updates.json")) as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {}
+
+
+class Lock:
+    def __enter__(self):
+        os.makedirs(ROOT, mode=0o755, exist_ok=True)
+        self.fh = open(os.path.join(ROOT, ".lock"), "w")
+        fcntl.flock(self.fh, fcntl.LOCK_EX)
+        return self
+
+    def __exit__(self, *a):
+        self.fh.close()
+
+
+# download
+def fetch(url, binary=True):
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    last = None
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+                data = resp.read()
+            return data if binary else data.decode()
+        except Exception as e:  # network errors are retried, then reported
+            last = e
+            time.sleep(2 * (attempt + 1))
+    raise RuntimeError(f"download of {url} failed: {last}")
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def vkey(v):
+    """sortable key for a dotted version such as 2026.239.6882 or 0.85.1"""
+    return tuple(int(p) if p.isdigit() else 0 for p in re.split(r"[.\-_+~]", str(v)))
+
+
+# source: github release (tarball and a checksum file of the same release)
+def github_latest(src):
+    req = urllib.request.Request(f"https://github.com/{src['repo']}/releases/latest", method="HEAD", headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+        tag = resp.geturl().rstrip("/").rsplit("/", 1)[-1]
+    return tag.lstrip("v")
+
+
+def github_get(src, version):
+    base = f"https://github.com/{src['repo']}/releases/download/{src.get('tag_prefix', 'v')}{version}/"
+    asset = src["asset"].format(version=version)
+    data = fetch(base + asset)
+    sums = fetch(base + src["checksums"].format(version=version), binary=False)
+    want = None
+    for line in sums.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[1].lstrip("*") == asset:
+            want = parts[0].lower()
+    if not want:
+        raise RuntimeError(f"{asset} is not listed in the checksum file of release {version}")
+    got = sha256(data)
+    if got != want:
+        raise RuntimeError(f"SHA-256 mismatch for {asset}: expected {want}, got {got}")
+    return data, "tar", "SHA-256 from the release's checksum file (same GitHub release; no signature published)", "checksum"
+
+
+# the vendor's GPG key, pinned by its fingerprint in the recipe
+def run_tool(cmd, **kw):
+    try:
+        return subprocess.run(cmd, capture_output=True, **kw)
+    except OSError as e:
+        raise RuntimeError(f"{cmd[0]} is needed to check the signature and could not be run: {e}")
+
+
+class VendorKey:
+    """the key downloaded from the vendor, accepted only if one of its fingerprints is the one the recipe names"""
+
+    def __init__(self, src, workdir):
+        self.fpr = re.sub(r"\s", "", src["gpg_fingerprint"]).upper()
+        self.asc = os.path.join(workdir, "vendor-key.asc")
+        with open(self.asc, "wb") as fh:
+            fh.write(fetch(src["gpg_key"]))
+        home = os.path.join(workdir, "gnupg")
+        os.makedirs(home, mode=0o700)
+        r = run_tool(["gpg", "--homedir", home, "--batch", "--no-tty", "--import", self.asc])
+        if r.returncode != 0:
+            raise RuntimeError("the vendor's key could not be read: " + r.stderr.decode(errors="replace")[:200])
+        r = run_tool(["gpg", "--homedir", home, "--batch", "--with-colons", "--list-keys"])
+        fprs = {line.split(":")[9].upper() for line in r.stdout.decode().splitlines() if line.startswith("fpr:")}
+        if self.fpr not in fprs:
+            raise RuntimeError(f"the key the vendor serves has the fingerprints {', '.join(sorted(fprs)) or 'none'}, not the {self.fpr} the recipe expects: refused")
+        self.keyring = os.path.join(workdir, "vendor.gpg")
+        r = run_tool(["gpg", "--homedir", home, "--batch", "--export"])
+        with open(self.keyring, "wb") as fh:
+            fh.write(r.stdout)
+
+    def verify_detached(self, data, sig, workdir, what):
+        d, s_ = os.path.join(workdir, "signed.bin"), os.path.join(workdir, "signed.sig")
+        with open(d, "wb") as fh:
+            fh.write(data)
+        with open(s_, "wb") as fh:
+            fh.write(sig)
+        r = run_tool(["gpgv", "--status-fd", "1", "--keyring", self.keyring, s_, d])
+        out = r.stdout.decode(errors="replace")
+        ok = r.returncode == 0 and any(line.startswith("[GNUPG:] VALIDSIG") and self.fpr in line.upper() for line in out.splitlines())
+        if not ok:
+            raise RuntimeError(f"the signature of {what} is not valid for the vendor's key: refused")
+
+
+def rpm_checksig(key, data, workdir, what):
+    pkg = os.path.join(workdir, "pkg.rpm")
+    with open(pkg, "wb") as fh:
+        fh.write(data)
+    db = os.path.join(workdir, "rpmdb")
+    os.makedirs(db)
+    r = run_tool(["rpmkeys", "--dbpath", db, "--import", key.asc])
+    if r.returncode != 0:
+        raise RuntimeError("could not import the vendor's key into a scratch rpm database: " + r.stderr.decode(errors="replace")[:200])
+    r = run_tool(["rpmkeys", "--dbpath", db, "--checksig", pkg])
+    out = (r.stdout + r.stderr).decode(errors="replace")
+    if r.returncode != 0 or "signatures OK" not in out:
+        raise RuntimeError(f"the signature of {what} does not check against the vendor's key ({out.strip()[:160]}): refused")
+
+
+# source: rpm repository (repodata: repomd -> primary -> package, each hash-checked; signed
+# when the recipe names the vendor's key)
+NS = {"c": "http://linux.duke.edu/metadata/common", "r": "http://linux.duke.edu/metadata/repo"}
+
+
+def rpm_index(src, key=None, workdir=None):
+    base = src["base"].rstrip("/") + "/"
+    repomd_raw = fetch(base + "repodata/repomd.xml")
+    if key:
+        key.verify_detached(repomd_raw, fetch(base + "repodata/repomd.xml.asc"), workdir, "the repository index (repomd.xml)")
+    repomd = ET.fromstring(repomd_raw)
+    prim = None
+    for d in repomd.findall("r:data", NS):
+        if d.get("type") == "primary":
+            prim = (d.find("r:location", NS).get("href"), d.find("r:checksum", NS).text.strip().lower())
+    if not prim:
+        raise RuntimeError("repository has no primary metadata")
+    raw = fetch(base + prim[0])
+    if sha256(raw) != prim[1]:
+        raise RuntimeError("repository metadata does not match the hash in repomd.xml")
+    root = ET.fromstring(gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw)
+    out = {}
+    for p in root.findall("c:package", NS):
+        if p.find("c:name", NS).text != src["package"]:
+            continue
+        if p.find("c:arch", NS).text not in ("x86_64", "noarch"):
+            continue
+        v = p.find("c:version", NS)
+        ver = v.get("ver")
+        ck = p.find("c:checksum", NS)
+        if ck.get("type") != "sha256":
+            continue
+        out[ver] = (p.find("c:location", NS).get("href"), ck.text.strip().lower())
+    return base, out
+
+
+def rpm_latest(src):
+    with tempfile.TemporaryDirectory() as wd:
+        key = VendorKey(src, wd) if src.get("gpg_key") else None
+        _, idx = rpm_index(src, key, wd)
+    if not idx:
+        raise RuntimeError(f"package {src['package']} not found in the repository")
+    return max(idx, key=vkey)
+
+
+def rpm_get(src, version):
+    with tempfile.TemporaryDirectory() as wd:
+        key = VendorKey(src, wd) if src.get("gpg_key") else None
+        base, idx = rpm_index(src, key, wd)
+        if version not in idx:
+            raise RuntimeError(f"version {version} is not in the repository")
+        href, want = idx[version]
+        data = fetch(base + href)
+        got = sha256(data)
+        if got != want:
+            raise RuntimeError(f"SHA-256 mismatch for {href}: expected {want}, got {got}")
+        if key:
+            rpm_checksig(key, data, wd, href)
+            return data, "rpm", f"GPG signature of the repository index and of the package, key {key.fpr[-16:]} (fingerprint pinned in the recipe)", "signed"
+    return data, "rpm", "SHA-256 from the repository index, which is itself unsigned (trust rests on HTTPS to the vendor)", "index"
+
+
+# source: a GitHub release asset whose digest GitHub records (for projects that publish no
+# checksum file and no signature)
+def gh_api(path):
+    return json.loads(fetch("https://api.github.com/" + path, binary=False))
+
+
+def github_digest_release(src, version=None):
+    prefix = src.get("tag_prefix", "v")
+    if version:
+        rel = gh_api(f"repos/{src['repo']}/releases/tags/{prefix}{version}")
+        return rel
+    for rel in gh_api(f"repos/{src['repo']}/releases?per_page=40"):
+        if rel["tag_name"].startswith(prefix) and not rel.get("prerelease") and not rel.get("draft"):
+            return rel
+    raise RuntimeError(f"no release of {src['repo']} with the tag prefix {prefix}")
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+def first_redirect(url):
+    """where a link points first (its Location header), without following it: a download link redirects again to a storage host that no longer names the release"""
+    req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": UA})
+    try:
+        urllib.request.build_opener(_NoRedirect).open(req, timeout=TIMEOUT)
+    except urllib.error.HTTPError as e:
+        return e.headers.get("Location") or ""
+    return ""
+
+
+def ghdigest_latest(src):
+    return github_digest_release(src)["tag_name"][len(src.get("tag_prefix", "v")):]
+
+
+def ghdigest_get(src, version):
+    rel = github_digest_release(src, version)
+    asset = src["asset"].format(version=version)
+    meta = next((a for a in rel["assets"] if a["name"] == asset), None)
+    if not meta:
+        raise RuntimeError(f"release {rel['tag_name']} has no asset {asset}")
+    digest = (meta.get("digest") or "").lower()
+    if not digest.startswith("sha256:"):
+        raise RuntimeError(f"GitHub records no SHA-256 for {asset}: refused")
+    data = fetch(meta["browser_download_url"])
+    got = sha256(data)
+    if got != digest[7:]:
+        raise RuntimeError(f"SHA-256 mismatch for {asset}: GitHub records {digest[7:]}, the download is {got}")
+    how = "SHA-256 recorded by GitHub for the release asset (the vendor publishes no signature or checksum file)"
+    # a second route to the same release: the vendor's own download link must lead to the same tag
+    cross = src.get("crosscheck")
+    if cross:
+        final = first_redirect(cross)
+        want = f"/{rel['tag_name']}/"
+        if want not in final:
+            raise RuntimeError(f"the vendor's own download link leads to {final or 'nowhere'}, not to release {rel['tag_name']}: refused")
+        how += "; the vendor's own download link leads to the same release"
+    return data, "zip" if asset.endswith(".zip") else "tar", how, "checksum"
+
+
+# source: a JSON manifest on the vendor's own site that names the newest version, the download
+# and its SHA-256 (Proton Pass CLI). Only the newest release has a hash there, so only it can be
+# installed.
+def dig(obj, path):
+    for key in path.split("."):
+        obj = obj[key]
+    return obj
+
+
+def manifest_read(src):
+    return json.loads(fetch(src["url"], binary=False))
+
+
+def manifest_latest(src):
+    return str(dig(manifest_read(src), src["version"]))
+
+
+def manifest_get(src, version):
+    m = manifest_read(src)
+    newest = str(dig(m, src["version"]))
+    if version != newest:
+        raise RuntimeError(f"the vendor publishes the SHA-256 of the newest release only ({newest}), not of {version}: refused")
+    url, want = dig(m, src["asset_url"]), str(dig(m, src["asset_hash"])).lower()
+    if not url.startswith("https://") or not re.fullmatch(r"[0-9a-f]{64}", want):
+        raise RuntimeError("the manifest has no https download or no SHA-256 for it: refused")
+    data = fetch(url)
+    got = sha256(data)
+    if got != want:
+        raise RuntimeError(f"SHA-256 mismatch: the vendor's manifest says {want}, the download is {got}")
+    return data, "raw", "SHA-256 from the vendor's own manifest, over HTTPS (the vendor publishes no signature)", "checksum"
+
+
+SOURCES = {"github": (github_latest, github_get), "rpm-repo": (rpm_latest, rpm_get), "github-digest": (ghdigest_latest, ghdigest_get),
+           "manifest": (manifest_latest, manifest_get)}
+
+
+def latest_version(r):
+    return SOURCES[r["source"]["type"]][0](r["source"])
+
+
+def get_package(r, version):
+    return SOURCES[r["source"]["type"]][1](r["source"], version)
+
+
+def unpack(data, kind, dest):
+    """unpack the downloaded archive into dest (tar.gz, or rpm through rpm2archive); a raw download is one file"""
+    if kind == "raw":
+        out = os.path.join(dest, "x")
+        os.makedirs(out)
+        with open(os.path.join(out, "download"), "wb") as fh:
+            fh.write(data)
+        return out
+    if kind == "zip":
+        out = os.path.join(dest, "x")
+        os.makedirs(out)
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            for m in zf.infolist():
+                target = os.path.realpath(os.path.join(out, m.filename))
+                if not target.startswith(os.path.realpath(out) + os.sep):
+                    raise RuntimeError(f"the archive has a file outside its folder: {m.filename}")
+            zf.extractall(out)
+        return out
+    arc = os.path.join(dest, "_archive.tar")
+    if kind == "rpm":
+        p = subprocess.run(["rpm2archive", "-"], input=data, capture_output=True)
+        if p.returncode != 0:
+            raise RuntimeError("rpm2archive failed: " + p.stderr.decode(errors="replace")[:200])
+        data = p.stdout
+    with open(arc, "wb") as fh:
+        fh.write(data)
+    out = os.path.join(dest, "x")
+    os.makedirs(out)
+    with tarfile.open(arc, "r:*") as tf:
+        tf.extractall(out, filter="tar")
+    os.unlink(arc)
+    return out
+
+
+# systemd
+def sysctl(*args, check=False):
+    if NO_SYSTEMCTL:
+        return 0
+    p = subprocess.run(["systemctl", *args], capture_output=True, text=True)
+    if check and p.returncode != 0:
+        raise RuntimeError(f"systemctl {' '.join(args)}: {p.stderr.strip()}")
+    return p.returncode
+
+
+def restorecon(path):
+    if shutil.which("restorecon") and not TESTING:
+        subprocess.run(["restorecon", "-RF", path], capture_output=True)
+
+
+def has_unit(r):
+    return "unit" in r
+
+
+def unit_name(r):
+    return r["unit"]["name"]
+
+
+def render(text, r):
+    return text.replace("{current}", os.path.join(pdir(r["name"]), "current"))
+
+
+def write_unit(r, extracted=None):
+    """(re)write the unit and its drop-in under /var/lib/quarkos/recipes/<name>/unit; the systemd generator turns them into units"""
+    name = r["name"]
+    u = r["unit"]
+    udir = os.path.join(pdir(name), "unit")
+    os.makedirs(udir, exist_ok=True)
+    if "from_package" in u:
+        src = os.path.join(extracted, u["from_package"]) if extracted else os.path.join(pdir(name), "current", "seed", "unit.orig")
+        with open(src) as fh:
+            text = fh.read()
+        for a, b in u.get("replace", []):
+            text = text.replace(a, b)
+    else:
+        text = u["text"]
+    path = os.path.join(udir, unit_name(r))
+    with open(path, "w") as fh:
+        fh.write(render(text, r))
+    os.chmod(path, 0o644)
+    dd = path + ".d"
+    os.makedirs(dd, exist_ok=True)
+    with open(os.path.join(dd, "10-quarkos-recipes.conf"), "w") as fh:
+        # before every start: put back default settings in /etc that an image rollback may have
+        # taken away (no systemctl: this runs inside the start job)
+        fh.write("[Service]\nExecStartPre=+/usr/bin/quarkos recipes sync\n")
+        if u.get("dropin"):
+            fh.write(render(u["dropin"], r))
+
+
+def seed_etc(r):
+    """copy the provider's default settings into /etc when they are missing (never overwrites)"""
+    seed = os.path.join(pdir(r["name"]), "current", "seed", "etc")
+    if not os.path.isdir(seed):
+        return
+    for dp, _, files in os.walk(seed):
+        for f in files:
+            rel = os.path.relpath(os.path.join(dp, f), seed)
+            dst = os.path.join(ETC, rel)
+            if not os.path.exists(dst):
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                # not copy2: that would carry the bin_t label of the /var copy
+                shutil.copyfile(os.path.join(dp, f), dst)
+                shutil.copymode(os.path.join(dp, f), dst)
+                restorecon(dst)
+
+
+def link_commands(r):
+    bindir = os.path.join(ROOT, "bin")
+    os.makedirs(bindir, exist_ok=True)
+    for cmd, rel in r.get("links", {}).items():
+        link = os.path.join(bindir, cmd)
+        if os.path.islink(link):
+            os.unlink(link)
+        os.symlink(os.path.join("..", r["name"], "current", rel), link)
+
+
+# install
+def missing_libraries(path):
+    """the libraries a program needs that this system does not have (ldd; nothing for a file that is not a program, or without ldd)"""
+    with open(path, "rb") as fh:
+        if fh.read(4) != b"\x7fELF":
+            return []
+    rc, out = run_out(["ldd", path], timeout=20)
+    return sorted({ln.split("=>")[0].strip() for ln in out.splitlines() if "not found" in ln})
+
+
+def stage(r, version, report=None):
+    """download and verify a version, put it in versions/<version>; returns (version dir, how it was verified).
+    report(how, level) is called as soon as the download is checked, before it is unpacked."""
+    name = r["name"]
+    data, kind, how, level = get_package(r, version)
+    if report:
+        report(how, level)
+    vdir = os.path.join(pdir(name), "versions", version)
+    tmp = tempfile.mkdtemp(prefix=".stage-", dir=os.path.join(ROOT))
+    try:
+        out = unpack(data, kind, tmp)
+        dst = os.path.join(tmp, "v")
+        os.makedirs(dst)
+        for member, rel in r["files"].items():
+            src = os.path.join(out, member)
+            if not os.path.isfile(src):
+                raise RuntimeError(f"the package does not contain {member}")
+            to = os.path.join(dst, rel)
+            os.makedirs(os.path.dirname(to), exist_ok=True)
+            shutil.copy2(src, to)
+            os.chmod(to, 0o755)
+            lacking = missing_libraries(to)
+            if lacking:
+                raise RuntimeError(f"{os.path.basename(to)} needs libraries that this system does not have: {', '.join(lacking)}")
+        for member, rel in r.get("seed", {}).items():
+            src = os.path.join(out, member)
+            if os.path.isfile(src):
+                to = os.path.join(dst, "seed", rel)
+                os.makedirs(os.path.dirname(to), exist_ok=True)
+                shutil.copy2(src, to)
+        up = r.get("unit", {}).get("from_package")
+        if up:
+            to = os.path.join(dst, "seed", "unit.orig")
+            os.makedirs(os.path.dirname(to), exist_ok=True)
+            shutil.copy2(os.path.join(out, up), to)
+        # the hashes of what was installed: `verify` compares the files on disk with them later
+        lines = []
+        for dp, _, files in os.walk(dst):
+            for f in sorted(files):
+                fp = os.path.join(dp, f)
+                with open(fp, "rb") as fh:
+                    lines.append(f"{sha256(fh.read())}  {os.path.relpath(fp, dst)}")
+        with open(os.path.join(dst, "manifest.sha256"), "w") as fh:
+            fh.write("\n".join(sorted(lines)) + "\n")
+        os.makedirs(os.path.dirname(vdir), exist_ok=True)
+        if os.path.exists(vdir):
+            shutil.rmtree(vdir)
+        shutil.move(dst, vdir)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return vdir, how, level
+
+
+def activate(r, version, how, level="", st=None):
+    name = r["name"]
+    cur = os.path.join(pdir(name), "current")
+    tmp = cur + ".new"
+    if os.path.islink(tmp):
+        os.unlink(tmp)
+    os.symlink(os.path.join("versions", version), tmp)
+    os.replace(tmp, cur)
+    st = st or {"name": name, "auto": False, "versions": []}
+    if st.get("version") and st["version"] != version:
+        st["previous"] = st["version"]
+    st["version"] = version
+    st["verified"] = how
+    st["level"] = level
+    st["updated"] = int(time.time())
+    st["versions"] = sorted(set(st.get("versions", [])) | {version}, key=vkey)
+    # keep the running version and the previous one, drop the rest
+    keep = {st["version"], st.get("previous")}
+    for v in list(st["versions"]):
+        if v not in keep:
+            shutil.rmtree(os.path.join(pdir(name), "versions", v), ignore_errors=True)
+            st["versions"].remove(v)
+    write_state(name, st)
+    link_commands(r)
+    seed_etc(r)
+    if has_unit(r):
+        write_unit(r)
+    restorecon(pdir(name))
+    return st
+
+
+# the Brave extension of a password manager
+def extension_of(r):
+    """(name, id) of the extension a recipe can install, or None"""
+    e = r.get("extension")
+    if not e or not re.fullmatch(r"[a-p]{32}", e.get("id", "")):
+        return None
+    return e.get("name", r.get("title", r["name"])), e["id"]
+
+
+def write_extension_policy():
+    """the Brave policy that force-installs the extensions the user chose: one file for all of them (a later policy
+    file replaces the list of an earlier one, so every recipe cannot have its own). No extension: no file."""
+    recipes = load_recipes()
+    ids = []
+    for n in installed_names():
+        st = read_state(n)
+        r = recipes.get(n)
+        ext = extension_of(r) if r else None
+        if st and st.get("extension") and ext:
+            ids.append(ext[1])
+    path = os.path.join(ETC, BRAVE_POLICY)
+    if not ids:
+        if os.path.exists(path):
+            os.unlink(path)
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".new"
+    with open(tmp, "w") as fh:
+        json.dump({"ExtensionInstallForcelist": [f"{i};{WEBSTORE}" for i in sorted(ids)]}, fh, indent=2)
+        fh.write("\n")
+    os.chmod(tmp, 0o644)  # Brave runs as the user and ignores a policy file it cannot read
+    os.replace(tmp, path)
+    restorecon(path)
+
+
+def ask_extension(r):
+    ext = extension_of(r)
+    result("note", "extension", f"the official {ext[0]} extension for Brave is installed by a Brave policy from the Chrome Web Store "
+           f"(id {ext[1]}), within seconds. Brave itself cannot remove it: quarkos recipes extension {r['name']} off does.")
+    return ui.ask(f"Install the official {ext[0]} extension in Brave?")
+
+
+def print_next(r):
+    """the next step after an install; for a VPN client also where its state shows"""
+    cmd, why = login_hint(r)
+    if cmd:
+        next_step(cmd, why)
+    if r.get("status", {}).get("driver"):
+        for line in wrap("The shield in the top bar is there now: grey until you are logged in, green when connected.", 2):
+            ui.muted(line, 2)
+
+
+def login_hint(r):
+    """(command, why) of the next step after an install: what a recipe says, or its own login verb"""
+    hint = r.get("after_install")
+    if not hint and r.get("commands", {}).get("login"):
+        hint = f"quarkos recipes login {r['name']}"
+    if not hint:
+        return "", ""
+    hint = re.sub(r"^run:\s*", "", hint)  # the form of a recipe written before the login verb
+    cmd, _, why = hint.partition("   (")
+    return cmd.strip(), why.rstrip(")")
+
+
+def recipe_command(argv):
+    """run a command of a recipe as root with the program of the recipe (an argument list, nothing goes through a shell)"""
+    exe = os.path.join(ROOT, "bin", argv[0])
+    if not os.path.exists(exe):
+        die(f"{argv[0]} is not there", "quarkos recipes sync")
+    sys.stdout.flush()  # what was printed comes before what the program prints, also in a pipe
+    return subprocess.run([exe] + list(argv[1:])).returncode
+
+
+def cmd_login(a):
+    """the vendor's login of a VPN client, run as root (it needs the socket of the service) with the terminal, so the login link prints"""
+    r = recipe_for(a.name)
+    if not read_state(a.name):
+        die(f"{a.name} is not installed", f"quarkos recipes install {a.name}")
+    line = r.get("commands", {}).get("login")
+    if not line:
+        cmd, _ = login_hint(r)
+        die(f"{r.get('title', a.name)} has no login that runs as root: its login is yours", cmd)
+    argv = shlex.split(line)
+    need_root()
+    head("login", a.name)
+    ui.muted(f"{line}  (as root, with the program of this recipe)")
+    print()
+    rc = recipe_command(argv)
+    print()
+    if rc == 0:
+        ui.ok("login", f"{line} finished")
+        ui.next("quarkos recipes status", "shows whether it is connected")
+    else:
+        ui.fail("login", f"{line} ended with status {rc}")
+    return rc
+
+
+def cmd_install(a):
+    r = recipe_for(a.name)
+    old = read_state(a.name)
+    if old:
+        die(f"{a.name} is already installed (version {old['version']})", f"quarkos recipes update {a.name}")
+    need_root()
+    title = r.get("title", a.name)
+    head("install", a.name)
+    with Lock():
+        if read_state(a.name):
+            die(f"{a.name} is already installed", f"quarkos recipes update {a.name}")
+        version = a.version or latest_version(r)
+        os.makedirs(pdir(a.name), exist_ok=True)
+
+        def report(how, level):
+            ui.ok("downloaded", f"{a.name} {version}")
+            result("warn" if level == "index" else "ok", "checked", how)
+
+        try:
+            vdir, how, level = stage(r, version, report)
+            st = activate(r, version, how, level)
+        except Exception:
+            if not read_state(a.name):  # a failed first install leaves nothing behind
+                shutil.rmtree(pdir(a.name), ignore_errors=True)
+            raise
+        if has_unit(r):
+            sysctl("daemon-reload")
+            rc = sysctl("start", unit_name(r))
+            st["enabled"] = True
+            write_state(a.name, st)
+            if rc == 0 and NO_SYSTEMCTL:  # the installer, in a chroot
+                result("ok", "installed", f"service {unit_name(r)} starts with the first boot")
+            elif rc == 0:
+                result("ok", "installed", f"service {unit_name(r)} started")
+            else:
+                result("warn", "installed", f"{title} {version}, but {unit_name(r)} did not start: systemctl status {unit_name(r)}")
+        else:
+            result("ok", "installed", f"{', '.join(r.get('links', {})) or title} on your PATH")
+        if extension_of(r):
+            want = a.extension if a.extension is not None else (ask_extension(r) if sys.stdin.isatty() else False)
+            if want:
+                st["extension"] = True
+                write_state(a.name, st)
+                write_extension_policy()
+                result("ok", "extension", f"{extension_of(r)[0]} for Brave, installed by policy; it shows in Brave within seconds")
+    print_next(r)
+
+
+def cmd_extension(a):
+    r = recipe_for(a.name)
+    ext = extension_of(r)
+    if not ext:
+        die(f"{a.name} has no Brave extension")
+    if not read_state(a.name):
+        die(f"{a.name} is not installed", f"quarkos recipes install {a.name}")
+    need_root()
+    head("extension", a.name)
+    with Lock():
+        st = read_state(a.name)
+        if not st:
+            die(f"{a.name} is not installed", f"quarkos recipes install {a.name}")
+        st["extension"] = a.mode == "on"
+        write_state(a.name, st)
+        write_extension_policy()
+    if a.mode == "on":
+        result("ok", "extension", f"{ext[0]} for Brave, installed by policy; it shows in Brave within seconds")
+    else:
+        result("ok", "extension", f"{ext[0]} for Brave, removed")
+
+
+def cmd_connect(a):
+    """turn a VPN client on (`up`) or off (`down`) with the command its recipe names: the program of the recipe, run as root"""
+    r = recipe_for(a.name)
+    argv = r.get("commands", {}).get(a.direction)
+    if not argv or not read_state(a.name):
+        die(f"{a.name} is not installed or has no `{a.direction}` command", f"quarkos recipes info {a.name}")
+    need_root()
+    word = "connect" if a.direction == "up" else "disconnect"
+    head(word, a.name)
+    rc = recipe_command(argv)
+    if rc == 0:
+        ui.ok("turned on" if a.direction == "up" else "turned off", r.get("title", a.name))
+    else:
+        ui.fail("failed", f"{' '.join(argv)} ended with status {rc}")
+    return rc
+
+
+def cmd_update(a):
+    recipes = load_recipes()
+    if a.name and not read_state(a.name):
+        die(f"{a.name} is not installed", f"quarkos recipes install {a.name}")
+    names = [a.name] if a.name else installed_names()
+    if not names:
+        head("update", a.name or "")
+        ui.note("nothing yet", "no recipe is installed; quarkos recipes list shows them")
+        return 0
+    if not a.check:
+        need_root()
+    head("update --check" if a.check else "update", a.name or "")
+    updates = read_updates() if os.path.isdir(ROOT) else {}
+    code = 0
+    waiting = False
+    for n in names:
+        st = read_state(n)
+        r = recipes.get(n)
+        if not st or not r:
+            result("fail", n, "not installed, or its recipe is gone")
+            code = 1
+            continue
+        try:
+            latest = latest_version(r)
+        except Exception as e:
+            updates[n] = {"checked": int(time.time()), "error": str(e)[:200]}
+            result("fail", n, f"could not check: {e}")
+            code = 1
+            continue
+        updates[n] = {"checked": int(time.time()), "latest": latest}
+        newer = vkey(latest) > vkey(st["version"])
+        if not newer:
+            ui.note(n, f"{st['version']} is the newest")
+            continue
+        if a.check or (a.auto and not st.get("auto")):
+            ui.warn(n, f"{latest} is available, this is {st['version']}")
+            waiting = True
+            continue
+        with Lock():
+            try:
+                vdir, how, level = stage(r, latest)
+            except Exception as e:
+                updates[n]["error"] = str(e)[:200]
+                result("fail", n, f"update failed, nothing changed: {e}")
+                code = 1
+                continue
+            old = st["version"]
+            st = activate(r, latest, how, level, read_state(n))
+            if has_unit(r):
+                sysctl("daemon-reload")
+                sysctl("restart", unit_name(r))
+        ui.ok(n, f"updated {old} to {latest}")
+        more(f"checked: {how}")
+    if os.path.isdir(ROOT) and os.access(ROOT, os.W_OK):
+        write_json(os.path.join(ROOT, "updates.json"), updates)
+    if waiting:
+        ui.next("quarkos recipes update" + (f" {a.name}" if a.name else ""), "install the newest release" if a.name else "install the newest releases")
+    return code
+
+
+def cmd_rollback(a):
+    r = recipe_for(a.name)
+    st = read_state(a.name)
+    if not st or not st.get("previous"):
+        die(f"{a.name} has no previous version to go back to" if st else f"{a.name} is not installed")
+    need_root()
+    head("rollback", a.name)
+    with Lock():
+        st = read_state(a.name)
+        if not st or not st.get("previous"):
+            die(f"{a.name} has no previous version to go back to")
+        prev, cur = st["previous"], st["version"]
+        if not os.path.isdir(os.path.join(pdir(a.name), "versions", prev)):
+            die(f"version {prev} is no longer on disk")
+        st["version"], st["previous"] = prev, cur
+        st["versions"] = sorted(set(st["versions"]) | {prev, cur}, key=vkey)
+        cp = os.path.join(pdir(a.name), "current")
+        os.symlink(os.path.join("versions", prev), cp + ".new")
+        os.replace(cp + ".new", cp)
+        # a rollback means the newest release was not good: do not walk straight back into it
+        st["auto"] = False
+        write_state(a.name, st)
+        if has_unit(r):
+            write_unit(r)
+            sysctl("daemon-reload")
+            sysctl("restart", unit_name(r))
+    ui.ok("rolled back", f"{a.name} {cur} to {prev}")
+    ui.note("auto-update", "switched off for it, so the bad release is not installed again")
+
+
+def cmd_auto(a):
+    if not read_state(a.name):
+        die(f"{a.name} is not installed", f"quarkos recipes install {a.name}")
+    need_root()
+    head("auto", a.name)
+    with Lock():
+        st = read_state(a.name)
+        if not st:
+            die(f"{a.name} is not installed", f"quarkos recipes install {a.name}")
+        st["auto"] = a.mode == "on"
+        write_state(a.name, st)
+    if a.mode == "on":
+        ui.ok("auto-update", f"{a.name} is updated by the daily timer by itself")
+    else:
+        ui.ok("auto-update", f"{a.name} is only updated when you say so")
+
+
+def cmd_remove(a):
+    if not read_state(a.name):
+        die(f"{a.name} is not installed", "quarkos recipes list")
+    need_root()
+    head("remove", a.name)
+    r = recipe_for(a.name) if a.name in load_recipes() else {"name": a.name}
+    # no recipe any more, but it was a service
+    if not has_unit(r) and os.path.isdir(os.path.join(pdir(a.name), "unit")):
+        r["unit"] = {"name": a.name + ".service"}
+    with Lock():
+        if not read_state(a.name):
+            die(f"{a.name} is not installed")
+        if has_unit(r):
+            sysctl("stop", unit_name(r))
+        bindir = os.path.join(ROOT, "bin")
+        for cmd in r.get("links", {}):
+            lp = os.path.join(bindir, cmd)
+            if os.path.islink(lp):
+                os.unlink(lp)
+        shutil.rmtree(pdir(a.name))
+        write_extension_policy()
+        if a.purge:
+            for p in r.get("purge", []):
+                if p.startswith("/") and len(p) > 5 and ".." not in p:
+                    shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else (os.path.exists(p) and os.unlink(p))
+        if has_unit(r):
+            sysctl("daemon-reload")  # the generator no longer finds the unit
+    ui.ok("removed", a.name)
+    if a.purge:
+        ui.ok("purged", "its settings and state")
+    elif r.get("purge"):
+        ui.note("kept", "its settings and state (remove --purge takes them too)")
+
+
+def cmd_sync(a):
+    """default settings in /etc (per image deployment, so a rollback can take them away) and the commands on PATH; touches no service. Silent: a service runs it before it starts."""
+    need_root()
+    recipes = load_recipes()
+    for n in installed_names():
+        r = recipes.get(n)
+        if r and read_state(n):
+            link_commands(r)
+            seed_etc(r)
+    return 0
+
+
+# status
+def run_out(cmd, timeout=3):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return p.returncode, p.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return 127, ""
+
+
+def probe_netbird(binpath):
+    rc, out = run_out([binpath, "status", "--json"])
+    try:
+        s = json.loads(out).get("daemonStatus", "")
+    except ValueError:
+        return "stopped", "daemon not answering"
+    return {"Connected": ("connected", "connected"), "Connecting": ("connecting", "connecting"),
+            "Idle": ("disconnected", "not connected"), "NeedsLogin": ("attention", "needs login (quarkos recipes login netbird)"),
+            "LoginFailed": ("attention", "login failed"), "SessionExpired": ("attention", "session expired, log in again")
+            }.get(s, ("disconnected", s or "unknown"))
+
+
+def probe_twingate(binpath):
+    if not os.path.exists("/run/twingate/auth.sock"):
+        return "disconnected", "not running or not set up (quarkos recipes login twingate)"
+    rc, out = run_out([binpath, "status"])
+    word = out.strip().split("\n")[0].strip().lower() if out.strip() else ""
+    if word == "online":
+        return "connected", "online"
+    if word in ("authenticating", "connecting"):
+        return "connecting", word
+    return "disconnected", word or "offline"
+
+
+def probe_tailscale(binpath):
+    rc, out = run_out([binpath, "status", "--json"])
+    try:
+        s = json.loads(out).get("BackendState", "")
+    except ValueError:
+        return "stopped", "daemon not answering"
+    return {"Running": ("connected", "connected"), "Starting": ("connecting", "connecting"),
+            "Stopped": ("disconnected", "not connected (quarkos recipes connect tailscale)"), "NeedsLogin": ("attention", "needs login (quarkos recipes login tailscale)"),
+            "NeedsMachineAuth": ("attention", "waiting for the admin to approve this machine")
+            }.get(s, ("disconnected", s or "unknown"))
+
+
+def probe_systemd(unit):
+    return ("connected", "service active") if sysctl("is-active", "--quiet", unit) == 0 else ("stopped", "service not running")
+
+
+def probe(r, st):
+    driver = r.get("status", {}).get("driver", "systemd")
+    cur = os.path.join(pdir(r["name"]), "current")
+    if not os.path.isdir(cur):
+        return "stopped", "files missing, run quarkos recipes sync"
+    if driver == "netbird":
+        return probe_netbird(os.path.join(ROOT, "bin", "netbird"))
+    if driver == "twingate":
+        return probe_twingate(os.path.join(ROOT, "bin", "twingate"))
+    if driver == "tailscale":
+        return probe_tailscale(os.path.join(ROOT, "bin", "tailscale"))
+    return probe_systemd(unit_name(r))
+
+
+def trust_of(r):
+    """how a recipe's downloads are checked, from its source: signed, checksum or index (see the top of this file)"""
+    src = r.get("source", {})
+    t = src.get("type")
+    if t == "rpm-repo":
+        return "signed" if src.get("gpg_key") else "index"
+    return "checksum"
+
+
+def gather():
+    recipes = load_recipes()
+    updates = read_updates()
+    rows = []
+    for n in installed_names():
+        r = recipes.get(n, {"name": n, "short": n[:2].upper()})
+        st = read_state(n)
+        if "status" in r or has_unit(r):
+            cls, text = probe(r, st)
+        else:
+            cls, text = "installed", "installed (a command, no service)"
+        up = updates.get(n, {})
+        newer = up.get("latest") if up.get("latest") and vkey(up["latest"]) > vkey(st["version"]) else None
+        rows.append({"name": n, "title": r.get("title", n), "short": r.get("short", n[:2].upper()), "state": cls, "detail": text,
+                     "version": st["version"], "auto": bool(st.get("auto")), "update": newer, "update_error": up.get("error"),
+                     "bar": "status" in r, "checked": st.get("verified", ""), "level": st.get("level", ""),
+                     "extension": bool(st.get("extension")), "up": bool(r.get("commands", {}).get("up")), "login": r.get("commands", {}).get("login", "")})
+    return rows
+
+
+BAR_GLYPH = {"all": "\U000F0565", "some": "\U000F0780", "attention": "\U000F0ECC", "none": "\U000F099C", "stopped": "\U000F099E"}
+STATE_WORDS = {"connected": "connected", "connecting": "connecting", "attention": "needs a login", "disconnected": "not connected",
+               "stopped": "service not running"}
+
+
+def bar_entry(rows):
+    """the one VPN button of the bar: a shield, and how many of the clients that are installed are connected"""
+    vpn = [x for x in rows if x["bar"]]
+    if not vpn:
+        return {"text": "", "class": "", "tooltip": ""}
+    up = sum(1 for x in vpn if x["state"] == "connected")
+    states = {x["state"] for x in vpn}
+    if "attention" in states:
+        cls = "attention"
+    elif "stopped" in states:
+        cls = "stopped"
+    elif up == len(vpn):
+        cls = "all"
+    elif up:
+        cls = "some"
+    else:
+        cls = "none"
+    width = max(len(x["title"]) for x in vpn)
+    tip = []
+    for x in vpn:
+        line = f"{x['title']:<{width}}  {STATE_WORDS.get(x['state'], x['detail'])}"
+        if x["update"]:
+            line += f"  (update {x['update']})"
+        tip.append(line)
+    count = f"{up}" if up == len(vpn) else f"{up}/{len(vpn)}"
+    return {"text": f"{BAR_GLYPH[cls]} {count}", "class": [cls] + (["update"] if any(x["update"] for x in vpn) else []), "tooltip": "\n".join(tip)}
+
+
+def source_words(r):
+    """where a recipe's software comes from, for `info`"""
+    src = r.get("source", {})
+    t = src.get("type")
+    if t == "github":
+        return f"the newest release of github.com/{src['repo']}"
+    if t == "github-digest":
+        return f"the newest release of github.com/{src['repo']} (tags {src.get('tag_prefix', 'v')}...)"
+    if t == "rpm-repo":
+        return f"the RPM repository {re.sub(r'^https://|/$', '', src['base'])}"
+    if t == "manifest":
+        return f"the manifest {re.sub(r'^https://', '', src['url'])}, which names the newest version and its download"
+    return "unknown"
+
+
+def check_words(r):
+    """how a recipe's downloads are checked, for `info` (the three levels of the top of this file)"""
+    src = r.get("source", {})
+    level = trust_of(r)
+    if level == "signed":
+        fpr = re.sub(r"\s", "", src["gpg_fingerprint"]).upper()[-16:]
+        return f"signed: the vendor's GPG signature on the repository index and on the package, against the key {fpr}, whose fingerprint the recipe pins"
+    if level == "index":
+        return "index: a SHA-256 chain from the repository index to the package; the index itself is unsigned, so the trust rests on HTTPS to the vendor"
+    return {"github": "checksum: the SHA-256 of the release's checksum file; the vendor publishes no signature",
+            "github-digest": "checksum: the SHA-256 GitHub records for the release file, and the vendor's own download link must lead to the same release; no signature",
+            "manifest": "checksum: the SHA-256 in the vendor's own manifest, over HTTPS; no signature"}.get(src.get("type"), "checksum")
+
+
+def kind_words(r):
+    if r.get("status", {}).get("driver"):
+        return "VPN client"
+    if extension_of(r):
+        return "password manager command line"
+    return "command line"
+
+
+def cmd_info(a):
+    r = recipe_for(a.name)
+    st = read_state(a.name)
+    title = r.get("title", a.name)
+    head("info", a.name)
+    kvw("what", f"{title}, a {kind_words(r)}" + (f", run by the service {unit_name(r)}" if has_unit(r) else ""))
+    kvw("source", source_words(r))
+    kvw("checked", check_words(r))
+    if st:
+        up = read_updates().get(a.name, {}).get("latest")
+        kvw("state", f"installed, version {st['version']}" + (f", newest {up}" if up and vkey(up) > vkey(st["version"]) else ""))
+        kvw("this install", st.get("verified") or "unknown")
+        kvw("updates", "by the daily timer, by itself" if st.get("auto") else "when you say so (quarkos recipes update)")
+    else:
+        kvw("state", "not installed")
+    if r.get("links"):
+        kvw("commands", ", ".join(r["links"]) + ("" if st else " (on your PATH once installed)"))
+    kvw("files", os.path.join(ROOT, a.name))
+    if r.get("purge"):
+        kvw("settings", ", ".join(r["purge"]) + " (kept by remove, taken by remove --purge)")
+    ext = extension_of(r)
+    if ext:
+        kvw("Brave", f"{ext[0]} extension available, " + ("on" if st and st.get("extension") else "off") + f" (id {ext[1]})")
+    kvw("recipe", r["_file"])
+    if not st:
+        next_step(f"quarkos recipes install {a.name}", "download, check and install it")
+    else:
+        cmd, why = login_hint(r)
+        if cmd:
+            next_step(cmd, why)
+    return 0
+
+
+def list_data():
+    recipes = load_recipes()
+    updates = read_updates()
+    out = []
+    for n in sorted(set(recipes) | set(installed_names())):
+        st = read_state(n)
+        r = recipes.get(n, {})
+        up = updates.get(n, {}).get("latest") or ""
+        newer = up if st and up and vkey(up) > vkey(st["version"]) else ""
+        desc = r.get("title", n) + (", VPN client" if r.get("status", {}).get("driver") else "")
+        if r and extension_of(r):
+            desc += f" {ui.GLYPHS['note']} Brave extension" + (" on" if st and st.get("extension") else "")
+        if st:
+            out.append({"name": n, "kind": "warn" if newer else "ok", "state": f"update {newer}" if newer else "installed",
+                        "version": st["version"], "level": st.get("level") or (trust_of(r) if r else ""), "desc": desc})
+        else:
+            out.append({"name": n, "kind": "note", "state": "not installed", "version": "", "level": "", "desc": desc})
+    return out
+
+
+def cmd_list(a):
+    data = list_data()
+    have = sum(1 for d in data if d["version"])
+    head("", f"{have} of {len(data)} installed")
+    widths = [max(len(d[k]) for d in data) for k in ("name", "state", "version", "level")] if data else [0] * 4
+    recs = [(d["name"].ljust(widths[0]), [d["state"].ljust(widths[1]), d["version"].ljust(widths[2]), d["level"].ljust(widths[3])], d["desc"]) for d in data]
+    wide = ui.record_fits(recs)
+    for d, (name, fields, note) in zip(data, recs):
+        ui.record(d["kind"], name, fields, note, wide)
+    if not data:
+        ui.note("no recipes", "none in /usr/share/quarkos/recipes or /etc/quarkos/recipes.d")
+    next_step("quarkos recipes info NAME", "what it is, where it comes from")
+    next_step("quarkos recipes install NAME", "download, check, install")
+    return 0
+
+
+def verify_one(n):
+    """(problems, count, state) of one installed recipe against the hashes taken when it was installed; problems is None without a record"""
+    st = read_state(n)
+    vdir = os.path.join(pdir(n), "versions", st["version"])
+    manifest = os.path.join(vdir, "manifest.sha256")
+    if not os.path.isfile(manifest):
+        return None, 0, st
+    problems = []
+    count = 0
+    with open(manifest) as fh:
+        for line in fh:
+            want, _, rel = line.rstrip("\n").partition("  ")
+            if not rel:
+                continue
+            count += 1
+            fp = os.path.join(vdir, rel)
+            if not os.path.isfile(fp):
+                problems.append(f"missing: {rel}")
+                continue
+            with open(fp, "rb") as g:
+                if sha256(g.read()) != want:
+                    problems.append(f"CHANGED: {rel}")
+    cur = os.path.realpath(os.path.join(pdir(n), "current"))
+    if cur != os.path.realpath(vdir):
+        problems.append(f"the current version points to {os.path.basename(cur)}, not to the recorded {st['version']}")
+    return problems, count, st
+
+
+def cmd_verify(a):
+    """compare the installed files with the SHA-256 taken when they were installed"""
+    names = [a.name] if a.name else installed_names()
+    head("verify", a.name or "")
+    bad = 0
+    if not names:
+        ui.note("nothing yet", "no recipe is installed; quarkos recipes list shows them")
+    for n in names:
+        if not read_state(n):
+            ui.fail(n, "not installed")
+            bad += 1
+            continue
+        problems, count, st = verify_one(n)
+        if problems is None:
+            result("fail", n, f"{st['version']}: no record of the hashes (installed before `verify` existed): update or reinstall to get one")
+            bad += 1
+        elif problems:
+            bad += 1
+            ui.fail(n, f"{st['version']}: NOT as installed")
+            for pr in problems:
+                more(pr)
+        else:
+            result("ok", n, f"{st['version']}: all {count} file(s) are as installed")
+            more(f"installed with: {st.get('verified', 'unknown')}")
+    return 1 if bad else 0
+
+
+def cmd_status(a):
+    rows = gather()
+    if a.bar:
+        print(json.dumps(bar_entry(rows), ensure_ascii=False))
+        return 0
+    if a.waybar is not None:
+        bar = [x for x in rows if x["bar"]]
+        i = a.waybar - 1
+        if i < 0 or i >= len(bar):
+            print(json.dumps({"text": "", "class": "", "tooltip": ""}))
+            return 0
+        x = bar[i]
+        tip = f"{x['title']} {x['version']}: {x['detail']}"
+        if x["update"]:
+            tip += f"\nupdate available: {x['update']} (quarkos recipes update {x['name']})"
+        if x["update_error"]:
+            tip += f"\nlast update check failed: {x['update_error']}"
+        print(json.dumps({"text": x["short"], "class": [x["state"]] + (["update"] if x["update"] else []), "tooltip": tip}))
+        return 0
+    if a.json:
+        print(json.dumps(rows, indent=1))
+        return 0
+    head("", f"{len(rows)} installed")
+    if not rows:
+        ui.note("nothing yet", "no recipe is installed; quarkos recipes list shows them")
+        return 0
+    ui.LABEL_W = max(ui.LABEL_W, max(len(x["name"]) for x in rows))
+    kinds = {"connected": "ok", "connecting": "warn", "attention": "warn", "stopped": "fail", "disconnected": "note", "installed": "ok"}
+    todo = []
+    dot = ui.GLYPHS["note"]
+    for x in rows:
+        words = STATE_WORDS.get(x["state"], "installed, a command" if x["state"] == "installed" else x["detail"])
+        result(kinds.get(x["state"], "note"), x["name"], f"{words} {dot} {x['version']}" + (f" {dot} update {x['update']} is available" if x["update"] else ""))
+        if x["state"] == "attention" and x["login"]:
+            todo.append((f"quarkos recipes login {x['name']}", "log in again"))
+        elif x["state"] == "disconnected" and x["up"]:
+            todo.append((f"quarkos recipes connect {x['name']}", "turn it on"))
+        if x["update"]:
+            todo.append((f"quarkos recipes update {x['name']}", f"install {x['update']}"))
+    for cmd, why in todo:
+        next_step(cmd, why)
+    return 0
+
+
+HELP_VERBS = [
+    ("list", "the recipes and what is installed"),
+    ("info NAME", "what it is, where it comes from"),
+    ("install NAME", "download, check, install"),
+    ("login NAME", "log in to a VPN client"),
+    ("status", "what is installed, and its state"),
+    ("verify [NAME]", "are the files as they were installed?"),
+    ("update [NAME]", "install the newest (--check: look)"),
+    ("rollback NAME", "back to the previous version"),
+    ("auto NAME on|off", "let the daily timer update it"),
+    ("extension NAME on|off", "the Brave extension (password managers)"),
+    ("remove NAME", "remove it (--purge: its settings too)"),
+    ("connect NAME", "turn a VPN client on"),
+    ("disconnect NAME", "turn a VPN client off"),
+    ("sync", "default settings and commands on PATH"),
+]
+
+
+def show_help():
+    ui.title("quarkos recipes", "software that is not in the image")
+    ui.usage("quarkos recipes VERB [NAME] [OPTIONS]")
+    ui.section("verbs")
+    for left, right in HELP_VERBS:
+        ui.row(left, right, 22)
+    print()
+    ui.section("examples")
+    ui.example("quarkos recipes install netbird")
+    ui.example("quarkos recipes login netbird")
+    ui.example("quarkos recipes update --check")
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        m = re.search(r"invalid choice: '([^']*)'", message)
+        if m and self.prog == "quarkos recipes":
+            ui.error(f"quarkos recipes has no verb {m.group(1)!r}", "quarkos recipes --help")
+        else:
+            ui.error(f"{self.prog}: {message}", "quarkos recipes --help")
+        sys.exit(2)
+
+
+def main():
+    # run0 opens a login session with the umask of login.defs (027): the folders and the state of a
+    # recipe would be unreadable to you, so the bar could not see the VPN client and the command
+    # could not be run. What is stored here is meant to be read by everyone.
+    os.umask(0o022)
+    args = sys.argv[1:]
+    if not args or args[0] == "help" or any(x in ("-h", "--help") for x in args):
+        show_help()
+        sys.exit(0)
+    ap = Parser(prog="quarkos recipes", add_help=False)
+    sub = ap.add_subparsers(dest="cmd", required=True, parser_class=lambda **kw: Parser(add_help=False, **kw))
+    sub.add_parser("list").set_defaults(fn=cmd_list)
+    p = sub.add_parser("info"); p.add_argument("name"); p.set_defaults(fn=cmd_info)
+    p = sub.add_parser("install"); p.add_argument("name"); p.add_argument("--version")
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--extension", dest="extension", action="store_const", const=True, default=None)
+    g.add_argument("--no-extension", dest="extension", action="store_const", const=False)
+    p.set_defaults(fn=cmd_install)
+    p = sub.add_parser("login"); p.add_argument("name"); p.set_defaults(fn=cmd_login)
+    p = sub.add_parser("extension"); p.add_argument("name"); p.add_argument("mode", choices=["on", "off"]); p.set_defaults(fn=cmd_extension)
+    p = sub.add_parser("verify"); p.add_argument("name", nargs="?"); p.set_defaults(fn=cmd_verify)
+    p = sub.add_parser("update"); p.add_argument("name", nargs="?"); p.add_argument("--check", action="store_true"); p.add_argument("--auto", action="store_true"); p.set_defaults(fn=cmd_update)
+    p = sub.add_parser("rollback"); p.add_argument("name"); p.set_defaults(fn=cmd_rollback)
+    p = sub.add_parser("auto"); p.add_argument("name"); p.add_argument("mode", choices=["on", "off"]); p.set_defaults(fn=cmd_auto)
+    p = sub.add_parser("remove"); p.add_argument("name"); p.add_argument("--purge", action="store_true"); p.set_defaults(fn=cmd_remove)
+    p = sub.add_parser("status"); p.add_argument("--json", action="store_true"); p.add_argument("--waybar", type=int); p.add_argument("--bar", action="store_true"); p.set_defaults(fn=cmd_status)
+    p = sub.add_parser("connect"); p.add_argument("name"); p.set_defaults(fn=cmd_connect, direction="up")
+    p = sub.add_parser("disconnect"); p.add_argument("name"); p.set_defaults(fn=cmd_connect, direction="down")
+    sub.add_parser("sync").set_defaults(fn=cmd_sync)
+    a = ap.parse_args(args)
+    try:
+        sys.exit(a.fn(a) or 0)
+    except RuntimeError as e:
+        die(str(e))
+    except KeyboardInterrupt:
+        die("interrupted", code=130)
+
+
+if __name__ == "__main__":
+    main()

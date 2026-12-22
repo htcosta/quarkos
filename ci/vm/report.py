@@ -144,9 +144,9 @@ def verdict(metrics):
         failures.append(f"disk unlock '{unlock}' was installed, but the LUKS volume has no TPM2 token")
     audit = metrics.get("audit")
     if audit is None:
-        failures.append("quarkos-audit did not report a result")
+        failures.append("quarkos check audit did not report a result")
     elif audit["fail"]:
-        failures.append(f"quarkos-audit: {audit['fail']} FAIL")
+        failures.append(f"quarkos check audit: {audit['fail']} FAIL")
     return failures
 
 
@@ -300,7 +300,7 @@ def render_report(metrics, failures, notes, files, details=None):
              f"| journal errors / warnings this boot | {metrics['journal']['errors']} / {metrics['journal']['warnings']} |",
              *([f"| encrypted volume | {metrics['luks']['keyslots']} key slots, TPM2 token {'yes' if metrics['luks']['tpm2_token'] else 'no'} |"]
                if metrics["luks"]["devices"] else []),
-             f"| quarkos-audit | {('%(ok)d OK, %(fail)d FAIL, %(skip)d SKIP' % metrics['audit']) if metrics['audit'] else 'no result'} |", ""]
+             f"| quarkos check audit | {('%(ok)d OK, %(fail)d FAIL, %(skip)d SKIP' % metrics['audit']) if metrics['audit'] else 'no result'} |", ""]
     if notes:
         lines += ["### To look at", ""] + [f"- {n}" for n in notes] + [""]
     known = [f"`{u}`: {why}" for u, why in EXPECTED_UNITS.items() if u in metrics["units"]["not_clean"]]

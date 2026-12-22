@@ -11,9 +11,9 @@ import (
 )
 
 // The settings of the Power section that are not the power profile: when the screen locks, switches
-// off and the computer suspends (a file in the user's own folder, read by quarkos-idle), and what
-// closing the lid, pressing the power button and the battery charge limit do (system files, written
-// through run0).
+// off and the computer suspends (a file in the user's own folder, read by the idle handler), and
+// what closing the lid, pressing the power button and the battery charge limit do (system files,
+// written through run0).
 
 // IdleConfig holds idle timeouts in seconds, 0 meaning never, for each power source.
 type IdleConfig struct {
@@ -23,7 +23,7 @@ type IdleConfig struct {
 	DimBattery, DimAC         int // the backlight goes down to 30 % after this long without input
 }
 
-// DefaultIdle is what quarkos-idle did before it could be configured.
+// DefaultIdle is what the idle handler did before it could be configured.
 var DefaultIdle = IdleConfig{LockBattery: 300, LockAC: 300, DisplayBattery: 600, DisplayAC: 600, DimBattery: 30}
 
 // IdlePath is overridable for tests.
@@ -83,7 +83,7 @@ func (c IdleConfig) Render() string {
 	}
 	sort.Strings(keys)
 	var b strings.Builder
-	b.WriteString("# Written by quarkos-control (Power). Seconds, 0 means never. quarkos-idle reads this file.\n")
+	b.WriteString("# Written by quarkos-control (Power). Seconds, 0 means never. the idle handler reads this file.\n")
 	for _, k := range keys {
 		fmt.Fprintf(&b, "%s=%d\n", k, *f[k])
 	}

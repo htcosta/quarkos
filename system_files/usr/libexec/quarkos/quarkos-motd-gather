@@ -1,5 +1,5 @@
 #!/bin/bash
-# quarkos-motd-gather: collects what quarkos-motd shows, on a systemd user timer
+# quarkos-motd-gather: collects what quarkos status shows, on a systemd user timer
 # (quarkos-motd.timer), never on shell start.
 # Ported from the dotfiles' gather-data-motd.sh with Debian's apt replaced by this system's own: rpm
 # (installed count) and bootc (is a newer image available: /var/lib/quarkos/os-status, written as
@@ -36,11 +36,35 @@ os_name="$(. /etc/os-release && echo "${PRETTY_NAME:-quarkos}")"
 rpm_installed="$(num "$(rpm -qa 2> /dev/null | wc -l)")"
 os_update="$(kv update)"; os_update="${os_update:-unknown}"
 os_checked="$(kv checked)"
-# /etc against the image (quarkos-etc-drift, a root timer writes the summary)
+# /etc against the image (quarkos check etc, a root timer writes the summary)
 etc_changed="$(num "$(sed -n 's/^changed=//p' "${ETC_DRIFT}" 2> /dev/null | head -n1)")"
 etc_watched="$(num "$(sed -n 's/^watched=//p' "${ETC_DRIFT}" 2> /dev/null | head -n1)")"
 [ -r "${ETC_DRIFT}" ] && etc_known=yes || etc_known=no
 os_version="$(kv version)"
+
+# On a home that has no state yet (the first login) write what is already known at once: the rest
+# (mise asks the network, the scans take minutes) used to be waited for, and the first terminals
+# of a new system showed no status for five minutes or more. The complete file replaces this one.
+if [ ! -s "${STATE_FILE}" ]; then
+    {
+        echo "timestamp=$(date -u +%FT%TZ)"
+        echo "disk_used=${disk_used}"
+        echo "disk_total=${disk_total}"
+        echo "disk_percent=${disk_percent}"
+        echo "os_name=${os_name}"
+        echo "os_version=${os_version}"
+        echo "os_update=${os_update}"
+        echo "os_checked=${os_checked}"
+        echo "rpm_installed=${rpm_installed}"
+        echo "etc_known=${etc_known}"
+        echo "etc_changed=${etc_changed}"
+        echo "etc_watched=${etc_watched}"
+        command -v grype > /dev/null && echo "grype_available=pending"
+        command -v betterleaks > /dev/null && echo "secrets_available=pending"
+    } > "${TMP_STATE}"
+    chmod 600 "${TMP_STATE}"
+    cp -f "${TMP_STATE}" "${STATE_FILE}.new" && mv -f "${STATE_FILE}.new" "${STATE_FILE}"
+fi
 
 mise_installed=0 mise_outdated=0 mise_missing=0
 if command -v mise > /dev/null; then
@@ -54,6 +78,24 @@ if command -v mise > /dev/null; then
     mise_json="$(mise outdated --json 2> /dev/null)"
     mise_outdated="$(num "$(jq '[to_entries[] | select(.value.current != null) | select((.value.current | split("~")[0]) != .value.latest)] | length' <<< "${mise_json}" 2> /dev/null)")"
     mise_missing="$(num "$(jq '[to_entries[] | select(.value.current == null)] | length' <<< "${mise_json}" 2> /dev/null)")"
+fi
+
+# Software that quarkos recipes installed (VPN clients, password manager CLIs): how many, and which
+# have a newer release (found by the daily check, recorded in updates.json)
+recipes_installed=0 recipes_updates=0 recipes_update_list=""
+RR="${QUARKOS_RECIPES_ROOT:-/var/lib/quarkos/recipes}"
+if [ -d "${RR}" ] && command -v jq > /dev/null; then
+    for sj in "${RR}"/*/state.json; do
+        [ -f "${sj}" ] || continue
+        rn="$(basename "$(dirname "${sj}")")"
+        recipes_installed=$((recipes_installed + 1))
+        cur="$(jq -r '.version // empty' "${sj}" 2> /dev/null)"
+        lat="$(jq -r --arg n "${rn}" '.[$n].latest // empty' "${RR}/updates.json" 2> /dev/null)"
+        if [ -n "${cur}" ] && [ -n "${lat}" ] && [ "${lat}" != "${cur}" ] && [ "$(printf '%s\n%s\n' "${cur}" "${lat}" | sort -V | tail -n1)" = "${lat}" ]; then
+            recipes_updates=$((recipes_updates + 1))
+            recipes_update_list="${recipes_update_list}${recipes_update_list:+, }${rn} ${lat}"
+        fi
+    done
 fi
 
 # What an older home is missing compared with this image: tools the mise lock file does not have
@@ -103,6 +145,9 @@ write_state() {
         echo "mise_outdated=${mise_outdated}"
         echo "mise_missing=${mise_missing}"
         echo "mise_unlocked=${mise_unlocked}"
+        echo "recipes_installed=${recipes_installed}"
+        echo "recipes_updates=${recipes_updates}"
+        echo "recipes_update_list=${recipes_update_list}"
         echo "grype_available=${grype_available}"
         echo "grype_high=${grype_high}"
         echo "grype_critical=${grype_critical}"
@@ -158,8 +203,8 @@ fi
 # leaves the machine), so keys that belong in ~/.ssh are excluded (secrets-exclude.txt, globs) and
 # more can be added in ~/.config/quarkos/motd-secrets-exclude. betterleaks has no --exclude option,
 # only a config file, so the globs are turned into path regexes in a temporary config that extends
-# the default rules. --redact keeps the secret values out of the report; only the file, the rule and
-# the line are stored.
+# the default rules (the prefilter). --redact keeps the secret values out of the report; only the
+# file, the rule and the line are stored.
 # the globs of the exclude files (** and *) as a regex that matches a path anywhere in it
 glob_to_regex() {
     local g="$1"
@@ -167,24 +212,28 @@ glob_to_regex() {
     printf '(^|/)%s(/|$)' "${g#.*/}"
 }
 if [ "${scan_fresh}" = false ] && [ "${secrets_available}" = pending ]; then
-    TMP_SECRETS="$(mktemp)" TMP_BL_CONFIG="$(mktemp)"
+    TMP_SECRETS="$(mktemp --suffix=.json)" TMP_BL_CONFIG="$(mktemp)"
+    # betterleaks 2 has no allowlists table: a `prefilter` expression (a top-level key, before the
+    # tables) says which paths are never read
     {
-        printf '[extend]\nuseDefault = true\n\n[[allowlists]]\ndescription = "quarkos MOTD excludes"\npaths = [\n'
+        printf "prefilter = '''\nmatchesAny(attributes[\"path\"], [\n"
         while IFS= read -r g; do
             case "${g}" in '' | \#*) continue ;; esac
-            printf "  '''%s''',\n" "$(glob_to_regex "${g}")"
+            printf '  `%s`,\n' "$(glob_to_regex "${g}")"
         done < <(cat "${EXCLUDES}" "${USER_EXCLUDES}" 2> /dev/null)
-        printf ']\n'
+        printf "])\n'''\n\n[extend]\nuseDefault = true\n"
     } > "${TMP_BL_CONFIG}"
-    nice -n 19 ionice -c3 timeout "${SECRETS_TIMEOUT:-20m}" betterleaks dir --no-banner --no-color --redact \
-        --report-format json --report-path "${TMP_SECRETS}" --config "${TMP_BL_CONFIG}" "${HOME}" > /dev/null 2>&1
+    # betterleaks 2: the `filesystem` command (`dir` is gone), the report is written with -o to a
+    # file that ends in .json, and holds {"findings": [...]}
+    nice -n 19 ionice -c3 timeout "${SECRETS_TIMEOUT:-20m}" betterleaks filesystem --no-banner --no-color --silent --redact \
+        -o "${TMP_SECRETS}" --config "${TMP_BL_CONFIG}" "${HOME}" > /dev/null 2>&1
     rc=$?
-    # exit 0 = nothing found (an empty or null report), 1 = findings; anything else (killed by the
-    # timeout, crashed) is a failed scan
-    if [ "${rc}" -le 1 ] && { [ ! -s "${TMP_SECRETS}" ] || jq -e '. == null or type == "array"' "${TMP_SECRETS}" > /dev/null 2>&1; }; then
+    # exit 0 = nothing found, 1 = findings; anything else (killed by the timeout, crashed, an
+    # option the program does not know) is a failed scan
+    if [ "${rc}" -le 1 ] && jq -e '.findings | type == "array"' "${TMP_SECRETS}" > /dev/null 2>&1; then
         secrets_available=true
-        secrets_findings="$(num "$(jq -r '(. // []) | length' "${TMP_SECRETS}" 2> /dev/null)")"
-        secrets_incidents="$(jq -r '(. // [])[] | [.File, .RuleID, (.StartLine | tostring), "unknown"] | @tsv' "${TMP_SECRETS}" 2> /dev/null || true)"
+        secrets_findings="$(num "$(jq -r '.findings | length' "${TMP_SECRETS}" 2> /dev/null)")"
+        secrets_incidents="$(jq -r '.findings[] | [.location.path, .rule_id, (.location.start_line | tostring), "unknown"] | @tsv' "${TMP_SECRETS}" 2> /dev/null || true)"
     else
         secrets_available=failed
     fi

@@ -4,7 +4,7 @@ ConditionPathExists=/run/ostree-booted
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/quarkos-etc-drift scan
+ExecStart=/usr/bin/quarkos check etc scan
 Nice=19
 IOSchedulingClass=idle
 PrivateTmp=yes

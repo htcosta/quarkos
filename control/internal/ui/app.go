@@ -55,6 +55,7 @@ func New(start string) *App {
 		{"wifi", "connect", []string{"wi-fi", "wlan"}, newWifi()},
 		{"bluetooth", "connect", []string{"bt"}, newBluetooth()},
 		{"network", "connect", []string{"dns", "ntp", "time", "host", "hostname", "ip", "ethernet"}, newNetwork()},
+		{"vpn", "connect", []string{"netbird", "tailscale", "twingate", "tunnel"}, newVPN()},
 		{"firewall", "connect", []string{"fw", "nftables", "ports"}, newFirewall()},
 		{"traffic", "connect", []string{"connections", "net", "dnsq", "ss"}, newTraffic()},
 		{"sound", "devices", []string{"audio", "volume"}, newSound()},

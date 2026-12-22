@@ -1,20 +1,44 @@
 ---
-title: "Verification: quarkos-audit"
+title: "Verification: quarkos check audit"
 description: "What the audit checks, the two ways it runs, how to read its output, and how to add a check."
 ---
 
-`quarkos-audit` checks that the image does what its documentation says. It is a read-only shell script, shipped in the image as `/usr/bin/quarkos-audit`, and it runs in two modes:
+`quarkos check audit` checks that the image does what its documentation says. It is a read-only shell script, shipped in the image as `/usr/libexec/quarkos/cmd/audit`, and it runs in two modes:
 
 | Mode | When | What it checks |
 |---|---|---|
-| `quarkos-audit --static` | at the end of every image build, and on the image the pipeline pushes (the `audit` stage) | the files of the image: each promised setting exists, is well formed and agrees with the others. A failure fails the build |
-| `quarkos-audit` | on a running system, as your user, or with `run0` for the checks that need root | the live state: the kernel command line, sysctl values, blocked modules, masked units, the firewall table, the resolver, the SELinux mode, the boot files, the service scores. A check that needs root is skipped when you are not root |
+| `quarkos check audit --static` | at the end of every image build, and on the image the pipeline pushes (the `audit` stage) | the files of the image: each promised setting exists, is well formed and agrees with the others. A failure fails the build |
+| `quarkos check audit` | on a running system, as your user, or with `--root` (it asks for the administrator password itself) for the checks that need root | the live state: the kernel command line, sysctl values, blocked modules, masked units, the firewall table, the resolver, the SELinux mode, the boot files, the service scores. A check that needs root is skipped when you are not root |
 
 `QUARKOS_ROOT=/path` points either mode at another file tree.
 
 ## Output
 
-One line per check, grouped by section: `OK`, `FAIL`, or `SKIP` for a check that does not apply in this mode or needs more rights. The last line is the total, in the form `N OK, N FAIL, N SKIP`. The exit status is 1 when anything failed. Colour is used only on a terminal and is off when `NO_COLOR` is set.
+The audit prints a title, a summary of three lines and then only what failed:
+
+```text
+Audit                                          the running system
+
+ok 302 passed
+! 2 skipped     some need root: quarkos check audit --root
+x 1 failed
+
+x /etc/brave/policies/managed/20-quarkos-defaults.json has no NewTabPageLocation
+  why   the layout of the home folder and what Brave may reach
+  fix   it is a file of the image: change it in the repository and rebuild
+
+next
+  quarkos check audit --all    every check, one line each
+```
+
+A failure gives its text, why the check exists and how to put it right (on a running system: what changed since the image, `quarkos check etc`; in the image build: the file to change). A skipped check does not apply in this mode or needs more rights. The exit status is 1 when anything failed. Colour is used only on a terminal and is off when `NO_COLOR` is set.
+
+| Option | What it does |
+|---|---|
+| `--all` | every check, one line each, grouped by section, before the summary |
+| `--root` | runs the audit again as root, after asking for the administrator password (a check that needs root is skipped otherwise) |
+| `--static` | the files of the image instead of the running system |
+| `--plain` | the list that programs read: `  OK`, `  FAIL` or `  SKIP` lines under the section names and a last line `N OK, N FAIL, N SKIP`, without colour. The `audit` stage of the pipeline greps ` 0 FAIL` in it, and `quarkos-control` reads it |
 
 ## No second list
 
@@ -32,9 +56,10 @@ The settings are read from the files that define them: the kernel arguments from
 | Packages | those that must be in the image, and those that must not (ModemManager, firewalld, Xwayland, LVM, mdadm, sudo, a fingerprint stack) |
 | Privilege | no setuid or setgid files, `run0` instead of `sudo` |
 | SELinux and USBGuard | the quarkos modules and booleans, the USB rules and their service |
-| Wi-Fi, VPN clients, backups | iwd instead of wpa_supplicant, the VPN clients and `op`, the backup key handling of `quarkos-control` |
+| Wi-Fi, backups | iwd instead of wpa_supplicant, the backup key handling of `quarkos-control` |
+| Recipes (`quarkos recipes`) | the tool, its recipes, the update timer and the unit generator are in place; every recipe parses and a recipe with a key names its fingerprint; the Brave extension ids have the shape Brave takes; the VPN clients and password manager command lines are **not** packages of the image; `/var/lib/quarkos/recipes` is labelled executable and, on a running system, belongs to root, and `quarkos recipes verify` finds every installed file as installed ([Recipes](/use/recipes/)) |
 | Boot files | the hashes and copies of the kernel and initramfs, the boot entries, Secure Boot, `bootupctl validate` ([Boot integrity](/build/boot-integrity/)) |
-| Tools | the five tools from their developers and `tools.lock.json`, the ten Fedora packages and the vendor packages ([Command-line tools](/build/tools/)) |
+| Tools | the five tools from their developers and `tools.lock.json`, the ten Fedora packages and the two vendor packages (Brave and mise) ([Command-line tools](/build/tools/)) |
 | Container image policy | the signature policy for the quarkos image |
 | Fresh install | what a first boot needs: tmpfiles entries, labels and folders that must exist |
 | Installer results | the keyboard layout the installer writes |
@@ -44,13 +69,13 @@ The letters in the section titles (A, B, C, G, H, I, F, J) refer to the entries 
 
 ## Add a check
 
-Each section is a block of shell that uses four helpers: `ok "text"`, `fail "text"`, `skip "text"` and `section "title"`. The rules:
+Each section is a block of shell that uses four helpers: `ok "text"`, `fail "text"`, `skip "text"` and `section "title"` (the audit keeps the results and prints them at the end; the `why` and the `fix` of a failure come from the title of its section, in `why_of` and `fix_of` at the top of the file). The rules:
 
 - Read the value from its defining file or from the system, never from a literal copy.
 - Do not use `cmd | grep -q`. With `pipefail`, a successful match can look like a failure when `grep` closes the pipe. Capture the output first.
 - A check that needs root or a running system is guarded (`[ "$STATIC" = 1 ]`, or a test for the right to read) and says `skip` when it cannot run, so one script serves both modes.
 - Put the check next to the others of its section. A check for the root of the tree must use `$ROOT`, so `QUARKOS_ROOT` keeps working.
-- The `lint` stage reports shellcheck findings for the audit. To see a new check pass, run the image build, or run `quarkos-audit` on a running system.
+- The `lint` stage reports shellcheck findings for the audit. To see a new check pass, run the image build, or run `quarkos check audit` on a running system (`--all` shows the passing lines too).
 
 ## What it does not prove
 

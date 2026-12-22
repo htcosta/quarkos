@@ -5,6 +5,8 @@
 set -u
 cd "$(dirname "$0")/.." || exit 1
 SF="$PWD/system_files"
+# the programs source ui.sh from the share folder of the image
+export QUARKOS_SHARE="${SF}/usr/share/quarkos"
 T="$(mktemp -d)"
 trap 'rm -rf "${T}"' EXIT
 fails=0 passes=0
@@ -16,7 +18,7 @@ check() { # check NAME CONDITION-COMMAND...
 has() { case "$1" in *"$2"*) return 0 ;; esac; return 1; }
 hasnt() { ! has "$1" "$2"; }
 
-# quarkos-idle: the swayidle arguments, on mains power and on battery
+# idle: the swayidle arguments, on mains power and on battery
 mkdir -p "${T}/bin"
 cat > "${T}/bin/swayidle" << 'X'
 #!/bin/sh
@@ -36,7 +38,7 @@ idle_args() { # idle_args mains|battery [idle.conf text] -> the arguments swayid
     [ -n "${2:-}" ] && printf '%s\n' "$2" > "${cfg}/quarkos/idle.conf"
     rm -f "${T}/args"
     QUARKOS_TEST_ARGS="${T}/args" QUARKOS_POWER_SUPPLY="${d}" QUARKOS_IDLE_POLL=1 XDG_CONFIG_HOME="${cfg}" XDG_RUNTIME_DIR="${T}" PATH="${T}/bin:${PATH}" \
-        timeout 10 bash "${SF}/usr/bin/quarkos-idle" > /dev/null 2>&1
+        timeout 10 bash "${SF}/usr/libexec/quarkos/idle" > /dev/null 2>&1
     tr '\n' ' ' < "${T}/args"
 }
 first_arg() { set -- $1; echo "$1"; }
@@ -45,15 +47,15 @@ mains="$(idle_args mains)"
 batt="$(idle_args battery)"
 check "idle: swayidle starts with -w (after a timeout it is read as a command and swayidle refuses to start)" [ "$(first_arg "${mains}")" = "-w" ]
 check "idle: -w first on battery too" [ "$(first_arg "${batt}")" = "-w" ]
-check "idle: mains power is recognised (a bash \$(< file 2> /dev/null) is always empty)" hasnt "${mains}" "quarkos-idle dim"
+check "idle: mains power is recognised (a bash \$(< file 2> /dev/null) is always empty)" hasnt "${mains}" "idle dim"
 check "idle: no dimming on mains power by default" hasnt "${mains}" "timeout 30 "
-check "idle: dim after 30 seconds on battery" has "${batt}" "timeout 30 quarkos-idle dim resume quarkos-idle undim"
-check "idle: lock after 300 seconds" has "${mains}" "timeout 300 quarkos-lock"
-check "idle: lock before sleep" has "${batt}" "before-sleep quarkos-lock"
-check "idle: dim=0 switches dimming off on battery" hasnt "$(idle_args battery 'dim_battery=0')" "quarkos-idle dim"
-check "idle: dim time from the file" has "$(idle_args battery 'dim_battery=45')" "timeout 45 quarkos-idle dim"
-check "idle: dimming can be switched on for mains power" has "$(idle_args mains 'dim_ac=20')" "timeout 20 quarkos-idle dim"
-check "idle: the lock time of mains power is used on mains" has "$(idle_args mains $'lock_ac=900\nlock_battery=60')" "timeout 900 quarkos-lock"
+check "idle: dim after 30 seconds on battery" has "${batt}" "timeout 30 ${SF}/usr/libexec/quarkos/idle dim resume ${SF}/usr/libexec/quarkos/idle undim"
+check "idle: lock after 300 seconds" has "${mains}" "timeout 300 quarkos lock"
+check "idle: lock before sleep" has "${batt}" "before-sleep quarkos lock"
+check "idle: dim=0 switches dimming off on battery" hasnt "$(idle_args battery 'dim_battery=0')" "idle dim"
+check "idle: dim time from the file" has "$(idle_args battery 'dim_battery=45')" "timeout 45 ${SF}/usr/libexec/quarkos/idle dim"
+check "idle: dimming can be switched on for mains power" has "$(idle_args mains 'dim_ac=20')" "timeout 20 ${SF}/usr/libexec/quarkos/idle dim"
+check "idle: the lock time of mains power is used on mains" has "$(idle_args mains $'lock_ac=900\nlock_battery=60')" "timeout 900 quarkos lock"
 check "idle: -w stays first when the lock is switched off" [ "$(first_arg "$(idle_args battery 'lock_battery=0')")" = "-w" ]
 
 # dim / undim with a fake brightnessctl
@@ -63,7 +65,7 @@ F="${QUARKOS_TEST_BRIGHT}"
 case "$1" in get) cat "$F" ;; max) echo 3000 ;; set) echo "$2" > "$F" ;; esac
 X
 chmod +x "${T}/bin/brightnessctl"
-idle_do() { PATH="${T}/bin:${PATH}" QUARKOS_TEST_BRIGHT="${T}/bright" XDG_RUNTIME_DIR="${T}" bash "${SF}/usr/bin/quarkos-idle" "$1"; }
+idle_do() { PATH="${T}/bin:${PATH}" QUARKOS_TEST_BRIGHT="${T}/bright" XDG_RUNTIME_DIR="${T}" bash "${SF}/usr/libexec/quarkos/idle" "$1"; }
 echo 3000 > "${T}/bright"
 idle_do dim
 check "idle: dim goes to 30 percent" [ "$(cat "${T}/bright")" = 900 ]
@@ -90,23 +92,33 @@ case "$1 $2" in
     "upgrade ") [ -e "$D/failup" ] && exit 1; echo staged > "$D/state"; echo up >> "$D/ups"; exit 0 ;;
     "status --json")
         case "$(cat "$D/state")" in
-            staged) echo '{"status":{"booted":{"image":{"image":{"image":"reg/q:1"},"version":"45.1","timestamp":"t"},"cachedUpdate":null},"staged":{"image":{"imageDigest":"sha256:abc","version":"45.2"}}}}' ;;
-            available) echo '{"status":{"booted":{"image":{"image":{"image":"reg/q:1"},"version":"45.1","timestamp":"t"},"cachedUpdate":{"x":1}},"staged":null}}' ;;
+            staged) echo '{"status":{"booted":{"image":{"image":{"image":"reg/q:1"},"version":"45.1","timestamp":"t"},"cachedUpdate":null},"staged":{"image":{"imageDigest":"sha256:abc","version":"20261223.1"}}}}' ;;
+            available) echo '{"status":{"booted":{"image":{"image":{"image":"reg/q:1"},"version":"45.1","timestamp":"t"},"cachedUpdate":{"version":"20261224.0"}},"staged":null}}' ;;
             *) echo '{"status":{"booted":{"image":{"image":{"image":"reg/q:1"},"version":"45.1","timestamp":"t"},"cachedUpdate":null},"staged":null}}' ;;
         esac ;;
 esac
 X
 printf '#!/bin/bash\necho "u $(cat "$(dirname "$0")/metered" 2>/dev/null || echo 2)"\n' > "${O}/busctl"
-chmod +x "${O}/bootc" "${O}/busctl"
+# a fake curl: records the address and writes release notes (or fails, or writes an empty file)
+cat > "${O}/curl" << 'X'
+#!/bin/bash
+D=$(dirname "$0")
+out="" url=""
+while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2 ;; http*) url="$1"; shift ;; *) shift ;; esac; done
+echo "$url" >> "$D/curl.log"
+[ -e "$D/nonotes" ] && exit 22
+printf 'quarkos `x`: image.\n\nDigest: `sha256:abc`\n\nChanges:\n- Fix one (abc1234)\n- Fix two (def5678)\n' > "$out"
+X
+chmod +x "${O}/bootc" "${O}/busctl" "${O}/curl"
 osrun() { # osrun STATE -> the summary on one line
     echo "$1" > "${O}/state"
-    QUARKOS_OS_STATUS="${O}/out" BOOTC="${O}/bootc" BUSCTL="${O}/busctl" QUARKOS_UPDATES_CONF="${O}/conf" bash "${SF}/usr/libexec/quarkos/quarkos-os-status"
+    QUARKOS_OS_STATUS="${O}/out" QUARKOS_OS_NOTES="${O}/notes" CURL="${O}/curl" QUARKOS_NOTES_BASE="https://example.test/dl" BOOTC="${O}/bootc" BUSCTL="${O}/busctl" QUARKOS_UPDATES_CONF="${O}/conf" bash "${SF}/usr/libexec/quarkos/quarkos-os-status"
     tr '\n' ' ' < "${O}/out"
 }
 rm -f "${O}/ups" "${O}/conf" "${O}/failup" "${O}/checkrc" "${O}/metered"
 r="$(osrun available)"
 check "os-status: a newer image is staged by itself" has "${r}" "update=staged"
-check "os-status: the staged digest and version are recorded" has "${r}" "staged=sha256:abc staged_version=45.2"
+check "os-status: the staged digest and version are recorded" has "${r}" "staged=sha256:abc staged_version=20261223.1"
 check "os-status: bootc upgrade ran once, without --apply" [ "$(wc -l < "${O}/ups")" = 1 ]
 rm -f "${O}/ups"
 r="$(osrun none)"
@@ -138,6 +150,22 @@ check "os-status: a failed check is unknown, never none" has "${r}" "update=unkn
 rm -f "${O}/checkrc"
 r="$(osrun staged)"
 check "os-status: an image that is already staged is reported" has "${r}" "update=staged"
+check "os-status: what is new is the part of the release notes under Changes" bash -c '[ "$(cat "$1/notes")" = "- Fix one (abc1234)"$'"'\n'"'"- Fix two (def5678)" ]' _ "${O}"
+check "os-status: the notes come from the release of the staged version" grep -qx 'https://example.test/dl/20261223.1/release-notes.md' "${O}/curl.log"
+check "os-status: the notes are world readable" [ "$(stat -c %a "${O}/notes")" = 644 ]
+r="$(osrun available)"
+check "os-status: an update that is only available has notes too, by its own version" grep -qx 'https://example.test/dl/20261224.0/release-notes.md' "${O}/curl.log"
+r="$(osrun none)"
+check "os-status: no newer image means no notes" [ ! -e "${O}/notes" ]
+touch "${O}/nonotes"
+r="$(osrun staged)"
+check "os-status: a release without notes (or no network) has no notes" [ ! -e "${O}/notes" ]
+rm -f "${O}/nonotes"
+sed -i 's/"version":"20261223.1"/"version":"dev-abc12345"/' "${O}/bootc"
+rm -f "${O}/curl.log"
+r="$(osrun staged)"
+check "os-status: a build that is not a release is not looked up" [ ! -e "${O}/curl.log" ]
+sed -i 's/"version":"dev-abc12345"/"version":"20261223.1"/' "${O}/bootc"
 
 # quarkos-update-notify: one notification per staged image
 N="${T}/nt"
@@ -162,7 +190,7 @@ notify false
 check "notify: a notification that failed is tried again later" [ "$(cat "${N}/state/update-notified")" = "sha256:bbb" ]
 
 
-# quarkos-osd: the volume, microphone and brightness keys, with a fake wpctl, brightnessctl and
+# osd: the volume, microphone and brightness keys, with a fake wpctl, brightnessctl and
 # notify-send
 W="${T}/osd"
 mkdir -p "${W}"
@@ -182,7 +210,7 @@ sed -i 's/set-volume) v=\$(cat "\$D\/\$K.vol"); case "\$3"/set-volume) a="${@: -
 printf '#!/bin/bash\necho "intel_backlight,backlight,1500,50%%,3000"\n' > "${W}/brightnessctl"
 printf '#!/bin/bash\nprintf "%%s|" "$@" >> "%s/log"; echo >> "%s/log"\n' "${W}" "${W}" > "${W}/notify"
 chmod +x "${W}/wpctl" "${W}/brightnessctl" "${W}/notify"
-osd() { NOTIFY="${W}/notify" WPCTL="${W}/wpctl" BRIGHTNESSCTL="${W}/brightnessctl" bash "${SF}/usr/bin/quarkos-osd" "$@"; }
+osd() { NOTIFY="${W}/notify" WPCTL="${W}/wpctl" BRIGHTNESSCTL="${W}/brightnessctl" bash "${SF}/usr/libexec/quarkos/osd" "$@"; }
 last() { tail -n1 "${W}/log"; }
 osd volume up
 check "osd: volume up shows the new level with a bar" has "$(last)" "Volume|67%"
@@ -333,46 +361,6 @@ wifi 60 "wifi:disconnected:" "wifi:connected:Home"
 check "wifi: the first connection after none is told" [ "$(wcount)" = 1 ]
 
 
-# quarkos-motd: the lines of the box are as long as its longest text line, and the hints have no
-# arrow
-M="${T}/motd"
-mkdir -p "${M}"
-cat > "${M}/state" << 'X'
-timestamp=2026-12-15T21:00:00Z
-disk_used=18G
-disk_total=237G
-disk_percent=8%
-os_update=staged
-os_name=quarkos 45
-os_version=45.20261209.0
-rpm_installed=767
-mise_installed=15
-mise_outdated=5
-mise_missing=2
-grype_available=true
-grype_high=0
-grype_critical=0
-secrets_available=true
-secrets_findings=83
-
-[secrets_incidents]
-a	b	1	unknown
-X
-motd() { COLUMNS="$1" TERM=xterm QUARKOS_MOTD_STATE="${M}/state" bash "${SF}/usr/bin/quarkos-motd" 2> /dev/null; }
-strip() { sed 's/\x1b\[[0-9;]*m//g'; }
-out="$(motd 120 | strip)"
-rule="$(printf '%s\n' "${out}" | head -n1)"
-longest=0
-while IFS= read -r l; do [ "${#l}" -gt "${longest}" ] && [ "${l:0:1}" != "─" ] && longest="${#l}"; done <<< "${out}"
-check "motd: the lines are longer than the longest text line" [ "${#rule}" -gt "${longest}" ]
-check "motd: and not much longer (the text line plus one cell)" [ "${#rule}" -le $((longest + 2)) ]
-check "motd: no arrow in the hints" hasnt "${out}" "->"
-check "motd: no arrow character either" hasnt "${out}" "→"
-check "motd: a hint is the key and the value" has "${out}" "details: "
-check "motd: the key of a hint is in the accent colour" grep -q -E $'\033\\[38;2;[0-9;]+mdetails:' <<< "$(motd 120)"
-check "motd: the box is not wider than the terminal" [ "$(motd 60 | strip | head -n1 | wc -m)" -le 61 ]
-
-
 # installer/flash.sh: writes the installer ISO to a stick only when the device is a safe target
 F="${T}/flash"
 mkdir -p "${F}/bin"
@@ -411,7 +399,7 @@ check "flash: the disk of the running system is refused" has "${out}" "holds the
 out="$(flash "x" --iso "${F}/q.iso")"
 check "flash: no device is an error, not a guess" has "${out}" "name the device"
 
-# quarkos-workspace-rename: the name goes after the number, and nothing odd reaches the sway command
+# quarkos workspace: the name goes after the number, and nothing odd reaches the sway command
 # (a fake swaymsg that lists one focused workspace and records the commands)
 RW="${T}/rename"
 mkdir -p "${RW}/bin"
@@ -427,7 +415,7 @@ rn() { # rn CURRENT-NAME NEW-NAME: prints the commands that were sent to sway
     printf '[{"num":3,"name":"%s","focused":true},{"num":1,"name":"1","focused":false}]\n' "$1" > "${RW}/ws.json"
     : > "${RW}/calls"
     QUARKOS_TEST_WS="${RW}/ws.json" QUARKOS_TEST_CALLS="${RW}/calls" PATH="${RW}/bin:${PATH}" \
-        "${SF}/usr/bin/quarkos-workspace-rename" "$2" > /dev/null 2>&1
+        "${SF}/usr/libexec/quarkos/cmd/workspace" "$2" > /dev/null 2>&1
     cat "${RW}/calls"
 }
 check "workspace-rename: the number stays in front" [ "$(rn 3 mail)" = 'rename workspace to "3: mail"' ]
@@ -438,8 +426,8 @@ check "workspace-rename: quotes, semicolons and commas are dropped" [ "$(rn 3 'a
 check "workspace-rename: spaces around the name are cut" [ "$(rn 3 '   x   ')" = 'rename workspace to "3: x"' ]
 check "workspace-rename: a name is cut to 24 characters" [ "$(rn 3 abcdefghijklmnopqrstuvwxyz0123)" = 'rename workspace to "3: abcdefghijklmnopqrstuvwx"' ]
 printf '' > "${RW}/ws.json"
-check "workspace-rename: no sway session is an error" bash -c '! QUARKOS_TEST_WS='"${RW}"'/ws.json PATH="'"${RW}"'/bin:${PATH}" "'"${SF}"'/usr/bin/quarkos-workspace-rename" x'
-check "sway config: Super+Shift+r renames the workspace" grep -q 'bindsym $mod+Shift+r exec quarkos-workspace-rename' "${SF}/usr/share/quarkos/sway/config"
+check "workspace-rename: no sway session is an error" bash -c '! QUARKOS_TEST_WS='"${RW}"'/ws.json PATH="'"${RW}"'/bin:${PATH}" "'"${SF}"'/usr/libexec/quarkos/cmd/workspace" x'
+check "sway config: Super+Shift+r renames the workspace" grep -q 'bindsym $mod+Shift+r exec quarkos workspace' "${SF}/usr/share/quarkos/sway/config"
 check "sway config: Super+3 goes by number, so a named workspace is still found" grep -q 'bindsym $mod+3 workspace number 3' "${SF}/usr/share/quarkos/sway/config"
 check "sway config: the rename window floats" grep -q 'app_id="quarkos-prompt"] floating enable' "${SF}/usr/share/quarkos/sway/config"
 
@@ -448,68 +436,289 @@ check "sway config: the rename window floats" grep -q 'app_id="quarkos-prompt"] 
 TH="${T}/theme"
 mkdir -p "${TH}/etc" "${TH}/share/themes" "${TH}/bin" "${TH}/home"
 cp "${SF}/usr/share/quarkos/theme-lib.sh" "${TH}/share/theme-lib.sh"
+cp "${SF}/usr/share/quarkos/ui.sh" "${SF}/usr/share/quarkos/ui.py" "${TH}/share/"
 for t in iris signal; do
     d="${TH}/share/themes/${t}"
     mkdir -p "${d}/wallpapers" "${d}/dark/gtk" "${d}/light/gtk"
     printf '{"name": "%s"}\n' "${t}" > "${d}/tokens.json"
     printf 'name = "%s"\nwallpaper = "haze"\n' "${t}" > "${d}/theme.toml"
+    printf '! quarkos brave search begin (written by quarkos theme, do not edit between the lines)\nrule-%s\n! quarkos brave search end\n' "${t}" > "${d}/brave-search.filters"
     for n in haze silk; do : > "${d}/wallpapers/${n}-dark.png"; : > "${d}/wallpapers/${n}-light.png"; done
     for m in dark light; do
-        for f in sway-colors.conf waybar.css mako.conf gtklock.css alacritty.toml sofka-skin.toml btop.theme helix.toml atuin.toml starship.toml; do
+        for f in sway-colors.conf waybar.css mako.conf gtklock.css alacritty.toml sofka-skin.toml btop.theme helix.toml atuin.toml starship.toml brave-policy.json; do
             printf '%s %s\n' "${t}" "${m}" > "${d}/${m}/${f}"
         done
     done
 done
+# the helper that switches Brave's policy as root, in the scratch folder
+mkdir -p "${TH}/libexec"
+printf '#!/bin/sh\necho "brave-theme $*" >> "${QUARKOS_TEST_LOG:-/dev/null}"\n' > "${TH}/libexec/brave-theme"
+chmod +x "${TH}/libexec/brave-theme"
 printf '#!/bin/sh\necho 0\n' > "${TH}/bin/id"
 printf '#!/bin/sh\ncase "$1" in get) echo "${QUARKOS_TEST_SCHEME:-'"'"'prefer-dark'"'"'}" ;; esac\n' > "${TH}/bin/gsettings"
-chmod +x "${TH}/bin/id" "${TH}/bin/gsettings"
-th() { # th SCRIPT ARGS...: a script of system_files/usr/bin on the scratch machine, as root
+printf '#!/bin/sh\nexit 1\n' > "${TH}/bin/pgrep"
+chmod +x "${TH}/bin/id" "${TH}/bin/gsettings" "${TH}/bin/pgrep"
+th() { # th NAME ARGS...: a program of libexec/quarkos/cmd on the scratch machine, as root
     local s="$1"
     shift
-    QUARKOS_ETC="${TH}/etc" QUARKOS_SHARE="${TH}/share" QUARKOS_RUN_DIR="${TH}/run" HOME="${TH}/home" PATH="${TH}/bin:${PATH}" \
-        "${SF}/usr/bin/${s}" "$@" 2>&1
+    QUARKOS_ETC="${TH}/etc" QUARKOS_SHARE="${TH}/share" QUARKOS_RUN_DIR="${TH}/run" HOME="${TH}/home" PATH="${QTEST_PREPATH:-}${TH}/bin:${PATH}" \
+        QUARKOS_LIBEXEC="${TH}/libexec" QUARKOS_BRAVE_POLICY="${TH}/brave-live.json" \
+        LC_ALL=C QUARKOS_UI_COLOR="${QTEST_COLOR:-0}" NO_COLOR=1 ${QTEST_WRAP:-} "${SF}/usr/libexec/quarkos/cmd/${s}" "$@" 2>&1
+}
+# the same, but as a user who is not root, with a run0 that records how it was called and then runs
+# the command as root (the fake id of ${TH}/bin)
+mkdir -p "${TH}/user"
+printf '#!/bin/sh\necho 1000\n' > "${TH}/user/id"
+cat > "${TH}/user/run0" << 'X'
+#!/bin/sh
+echo "$*" >> "${QUARKOS_TEST_RUN0}"
+while [ $# -gt 0 ]; do case "$1" in --*) shift ;; *) break ;; esac; done
+PATH="${QUARKOS_TEST_ROOTBIN}:${PATH}" exec "$@"
+X
+chmod +x "${TH}/user/id" "${TH}/user/run0"
+# runs a program under a pseudo terminal (QTEST_WRAP=...), for the steps that ask only with one
+cat > "${TH}/ptyrun.py" << 'X'
+import os, pty, sys
+sys.exit(os.waitstatus_to_exitcode(pty.spawn(sys.argv[1:])))
+X
+thu() { # thu NAME ARGS...: th as a user, the calls of run0 go to ${TH}/run0.log
+    local s="$1"
+    shift
+    QUARKOS_TEST_RUN0="${TH}/run0.log" QUARKOS_TEST_ROOTBIN="${TH}/bin" QTEST_PREPATH="${TH}/user:" th "${s}" "$@"
 }
 
-# quarkos-wallpaper: the two links name the dark and the light picture of one wallpaper of the theme
-# in use
+# quarkos theme wallpaper: the two links name the dark and the light picture of one wallpaper of
+# the theme in use
 check "wallpaper: with no setting the wallpaper is the theme's own" bash -c '. "'"${TH}"'/share/theme-lib.sh"; QUARKOS_ETC="'"${TH}"'/etc" QUARKOS_SHARE="'"${TH}"'/share"; link_wallpaper | grep -qx haze'
 check "wallpaper: the dark link names the dark picture" [ "$(readlink "${TH}/etc/background/dark.png")" = "${TH}/share/themes/iris/wallpapers/haze-dark.png" ]
 check "wallpaper: the light link names the light picture" [ "$(readlink "${TH}/etc/background/light.png")" = "${TH}/share/themes/iris/wallpapers/haze-light.png" ]
-th quarkos-wallpaper set silk > /dev/null
+th wallpaper set silk > /dev/null
 check "wallpaper: set links the dark picture for the dark theme" [ "$(readlink "${TH}/etc/background/dark.png")" = "${TH}/share/themes/iris/wallpapers/silk-dark.png" ]
 check "wallpaper: and the light picture for the light theme" [ "$(readlink "${TH}/etc/background/light.png")" = "${TH}/share/themes/iris/wallpapers/silk-light.png" ]
 check "wallpaper: the choice is in theme.conf" grep -qx 'wallpaper=silk' "${TH}/etc/theme.conf"
-check "wallpaper: current is the name" [ "$(th quarkos-wallpaper current)" = "silk" ]
-check "wallpaper: list marks the current one" has "$(th quarkos-wallpaper list)" "* silk"
-check "wallpaper: list names the other one without a mark" has "$(th quarkos-wallpaper list)" "  haze"
-check "wallpaper: an unknown name is refused" has "$(th quarkos-wallpaper set nosuch)" "no wallpaper named"
-check "wallpaper: the refused one changed nothing" [ "$(th quarkos-wallpaper current)" = "silk" ]
-check "wallpaper: --help is the usage, not the whole header" hasnt "$(th quarkos-wallpaper --help)" "Every wallpaper is a pair"
+check "wallpaper: current is the name" [ "$(th wallpaper current)" = "silk" ]
+check "wallpaper: list marks the current one" has "$(th wallpaper list)" "* silk"
+check "wallpaper: list names the other one without a mark" has "$(th wallpaper list)" "  haze"
+check "wallpaper: an unknown name is refused" has "$(th wallpaper set nosuch)" "no wallpaper named"
+check "wallpaper: the refused one changed nothing" [ "$(th wallpaper current)" = "silk" ]
+check "wallpaper: --help is the usage, not the whole header" hasnt "$(th wallpaper --help)" "Every wallpaper is a pair"
+check "wallpaper: --help reads as quarkos theme wallpaper" has "$(th wallpaper --help)" "quarkos theme wallpaper"
+check "wallpaper: --help has the examples" has "$(th wallpaper --help)" "quarkos theme wallpaper set silk"
+check "wallpaper: list is exactly the marked lines, for scripts" bash -c '[ "$(cat)" = "  haze
+* silk" ]' <<< "$(th wallpaper list)"
+check "wallpaper: with no word it is the list" [ "$(th wallpaper)" = "$(th wallpaper list)" ]
+check "wallpaper: set starts with the title and the theme" bash -c '[[ "$(head -n1)" == "quarkos theme wallpaper "*" iris" ]]' <<< "$(th wallpaper set silk)"
+check "wallpaper: set says what it did" has "$(th wallpaper set silk)" "ok wallpaper     silk"
+th wallpaper set > /dev/null; wrc=$?
+check "wallpaper: set with no name is a usage error, status 2" [ "${wrc}" = 2 ]
+check "wallpaper: a word it does not know is a usage error" has "$(th wallpaper nosuch)" "usage: quarkos theme wallpaper"
+check "wallpaper: forced colour draws the glyph in green" has "$(QTEST_COLOR=1 th wallpaper set silk)" $'\033[32m'
+: > "${TH}/run0.log"
+thu wallpaper set haze > "${TH}/out.txt"
+check "wallpaper: as a user the link step runs through run0, in the unit of the program" grep -qxF -- '--unit=quarkos-run-wallpaper --background= '"$(readlink -f "${SF}")"'/usr/libexec/quarkos/cmd/wallpaper _link haze' "${TH}/run0.log"
+check "wallpaper: and run0 is asked for once" [ "$(wc -l < "${TH}/run0.log")" = 1 ]
+check "wallpaper: the one line before the password is muted text, once" [ "$(grep -c 'asks for the administrator password' "${TH}/out.txt")" = 1 ]
+check "wallpaper: the choice reached the link" [ "$(readlink "${TH}/etc/background/dark.png")" = "${TH}/share/themes/iris/wallpapers/haze-dark.png" ]
+: > "${TH}/run0.log"
+thu wallpaper list > /dev/null; thu wallpaper current > /dev/null; thu wallpaper set nosuch > /dev/null
+check "wallpaper: reading, and a refused name, never ask for the password" [ ! -s "${TH}/run0.log" ]
+th wallpaper set silk > /dev/null
 
-# quarkos-theme: the list, the setting, the wallpaper that follows it and what it refuses
+# quarkos theme: the list, the setting, the wallpaper that follows it and what it refuses
 check "theme: list names the themes and marks the one in use" bash -c '[ "$(cat)" = "* iris
-  signal" ]' <<< "$(th quarkos-theme list)"
-check "theme: current is the name" [ "$(th quarkos-theme current)" = "iris" ]
-check "theme: path is the folder" [ "$(th quarkos-theme path signal)" = "${TH}/share/themes/signal" ]
-check "theme: an unknown theme is refused" has "$(th quarkos-theme set nosuch)" "no theme named"
-th quarkos-theme set signal > /dev/null
+  signal" ]' <<< "$(th theme list)"
+check "theme: current is the name" [ "$(th theme current)" = "iris" ]
+check "theme: path is the folder" [ "$(th theme path signal)" = "${TH}/share/themes/signal" ]
+check "theme: an unknown theme is refused" has "$(th theme set nosuch)" "no theme named"
+th theme set signal > /dev/null
 check "theme: set writes the setting" grep -qx 'theme=signal' "${TH}/etc/theme.conf"
 check "theme: and the wallpaper stays the one chosen, in the colours of the new theme" [ "$(readlink "${TH}/etc/background/dark.png")" = "${TH}/share/themes/signal/wallpapers/silk-dark.png" ]
-check "theme: current follows" [ "$(th quarkos-theme current)" = "signal" ]
+check "theme: current follows" [ "$(th theme current)" = "signal" ]
 check "theme: set also asked for the other setting to be kept" grep -qx 'wallpaper=silk' "${TH}/etc/theme.conf"
-check "theme: the theme in use cannot be removed" has "$(th quarkos-theme remove signal)" "cannot be removed"
-th quarkos-theme login light > /dev/null
-check "theme: login sets the look of the login screen" grep -qx 'login=light' "${TH}/etc/theme.conf"
-check "theme: login takes dark or light only" has "$(th quarkos-theme login blue)" "usage"
+check "theme: the theme in use cannot be removed" has "$(th theme remove signal)" "cannot be removed"
+check "theme: set makes the login screen follow the variant (dark here)" grep -qx 'login=dark' "${TH}/etc/theme.conf"
+th theme set signal --variant light > /dev/null
+check "theme: and the light variant makes it light" grep -qx 'login=light' "${TH}/etc/theme.conf"
+th theme set signal --variant dark > /dev/null
+check "theme: there is no verb for the login screen alone" has "$(th theme login light)" "usage"
+setlogin() { # setlogin dark|light: set login= of the scratch machine
+    { grep -v '^login=' "${TH}/etc/theme.conf" || true; printf 'login=%s\n' "$1"; } > "${TH}/etc/theme.conf.new"
+    mv "${TH}/etc/theme.conf.new" "${TH}/etc/theme.conf"
+}
+check "theme: the list is plain, one marked line, for scripts" bash -c '[ "$(cat)" = "  iris
+* signal" ]' <<< "$(th theme list)"
+check "theme: with no word it is the list" [ "$(th theme)" = "$(th theme list)" ]
+th theme set > /dev/null; trc=$?
+check "theme: set with no name is a usage error, status 2" [ "${trc}" = 2 ]
+check "theme: a word it does not know is a usage error" has "$(th theme nosuch)" "usage: quarkos theme"
+check "theme: --variant needs dark, light or toggle" has "$(th theme --variant blue)" "usage: quarkos theme --variant"
+check "theme: --help reads as quarkos theme" has "$(th theme --help)" "quarkos theme"
+check "theme: --help lists wallpaper as a verb" has "$(th theme --help)" "wallpaper"
+check "theme: --help has the examples" has "$(th theme --help)" "quarkos theme --variant toggle"
+check "theme: --help is the usage, not the whole header" hasnt "$(th theme --help)" "A theme is a small file"
+check "theme: --help fits 64 columns" bash -c '! awk "length > 64 { bad = 1 } END { exit !bad }"' <<< "$(COLUMNS=64 th theme --help)"
+check "wallpaper: --help fits 64 columns" bash -c '! awk "length > 64 { bad = 1 } END { exit !bad }"' <<< "$(COLUMNS=64 th wallpaper --help)"
 
-# quarkos-theme-switch: one link at the folder of the theme and the mode, and a link for each
+# ui_run_root: as root it only runs the command, as a user it says why once and goes through run0
+check "ui_run_root: as root it runs the command, with no note" bash -c '. "$1/share/ui.sh"; [ "$(PATH="$1/bin:$PATH" ui_run_root x echo hi)" = hi ]' _ "${TH}"
+: > "${TH}/run0.log"
+rootout=$(QUARKOS_TEST_RUN0="${TH}/run0.log" QUARKOS_TEST_ROOTBIN="${TH}/bin" NO_COLOR=1 PATH="${TH}/user:${PATH}" bash -c '. "$1/share/ui.sh"; ui_run_root nm echo hi' _ "${TH}")
+check "ui_run_root: as a user it says why, once, then runs the command" [ "${rootout}" = "this changes the system: it asks for the administrator password
+hi" ]
+check "ui_run_root: through run0, in a unit named after the program" [ "$(cat "${TH}/run0.log")" = "--unit=quarkos-run-nm --background= echo hi" ]
+check "ui_run_root: its status is the command's" bash -c '. "$1/share/ui.sh"; PATH="$1/user:$PATH" QUARKOS_TEST_RUN0=/dev/null QUARKOS_TEST_ROOTBIN="$1/bin" ui_run_root nm false > /dev/null; [ "$?" = 1 ]' _ "${TH}"
+
+# set: the steps, one line each (the login screen follows the variant)
+: > "${TH}/log.txt"
+setout=$(QUARKOS_TEST_LOG="${TH}/log.txt" th theme set iris --variant dark)
+check "theme: set starts with the title" bash -c '[[ "$(head -n1)" == "quarkos theme "*" iris" ]]' <<< "${setout}"
+check "theme: set says the theme and the variant" has "${setout}" "ok theme         iris, dark"
+check "theme: set says the wallpaper that follows" has "${setout}" "ok wallpaper     silk, in the colours of iris"
+check "theme: set says Brave was switched" has "${setout}" "ok Brave         theme extension switched"
+check "theme: set says the terminals follow" has "${setout}" "ok terminals     open windows recoloured"
+check "theme: set says the login screen follows" has "${setout}" "ok login screen  dark"
+check "theme: set has nothing left to do, so no next block" hasnt "${setout}" "next"
+check "theme: set leaves the boot menu alone, it has no theme" hasnt "${setout}" "boot menu"
+check "theme: and does not run the boot menu helper" bash -c '! grep -q grub "$1"' _ "${TH}/log.txt"
+check "theme: and Brave's, for the variant that was asked for" grep -qx 'brave-theme dark' "${TH}/log.txt"
+check "theme: the light variant says the login screen is light" has "$(th theme set iris --variant light)" "ok login screen  light"
+check "theme: set with a wrong variant is a usage error" has "$(th theme set iris --variant blue)" "usage: quarkos theme set"
+check "theme: set with an unknown theme says how to list them" has "$(th theme set nosuch)" "quarkos theme list"
+check "theme: forced colour draws the glyph in green" has "$(QTEST_COLOR=1 th theme set iris --variant light)" $'\033[32m'
+th theme set signal --variant dark > /dev/null
+
+# a user who is not root: the steps that write system state go through run0, once per command, in
+# the unit of the program, after one muted line
+: > "${TH}/run0.log"; : > "${TH}/log.txt"
+setout=$(QUARKOS_TEST_LOG="${TH}/log.txt" thu theme set iris --variant dark)
+check "theme: as a user, set calls run0 once" [ "$(wc -l < "${TH}/run0.log")" = 1 ]
+check "theme: in the unit quarkos-run-theme" grep -qF -- '--unit=quarkos-run-theme --background= ' "${TH}/run0.log"
+check "theme: for the internal step _set" grep -qF -- ' _set iris dark' "${TH}/run0.log"
+check "theme: the muted line is printed once" [ "$(grep -c 'asks for the administrator password' <<< "${setout}")" = 1 ]
+check "theme: Brave was switched in the same run, with no second password" grep -qx 'brave-theme dark' "${TH}/log.txt"
+check "theme: the steps still print as a user" has "${setout}" "ok theme         iris, dark"
+: > "${TH}/run0.log"
+thu theme list > /dev/null; thu theme current > /dev/null; thu theme path > /dev/null; thu theme --variant > /dev/null
+thu theme set nosuch > /dev/null; thu theme set iris --variant blue > /dev/null; thu theme remove iris > /dev/null
+check "theme: reading verbs and refused commands never ask for the password" [ ! -s "${TH}/run0.log" ]
+check "theme: set as a user also writes the login screen, in that one run" grep -qx 'login=dark' "${TH}/etc/theme.conf"
+th theme set signal > /dev/null
+setlogin light
+
+# The boot menu helper: the same neutral files whatever the theme and the look, written on /boot
+# and not touching what else custom.cfg holds. A scratch /boot and a scratch image root.
+GB="${T}/grub"
+mkdir -p "${GB}/boot/grub2" "${GB}/root/usr/share/quarkos/boot/grub" "${GB}/root/etc/quarkos"
+for f in theme.txt wordmark.png select_w.png; do printf 'boot %s\n' "${f}" > "${GB}/root/usr/share/quarkos/boot/grub/${f}"; done
+printf '# my own line\nset timeout=3\n' > "${GB}/boot/grub2/custom.cfg"
+printf 'theme=signal\nlogin=light\n' > "${GB}/root/etc/quarkos/theme.conf"
+mkdir -p "${GB}/boot/grub2/themes/quarkos"; printf 'old\n' > "${GB}/boot/grub2/themes/quarkos/leftover.png"
+check "grub theme: the helper runs" sh "${SF}/usr/libexec/quarkos/quarkos-grub-theme" "${GB}/boot" "${GB}/root"
+check "grub theme: the files are the neutral ones of the image" grep -qx 'boot theme.txt' "${GB}/boot/grub2/themes/quarkos/theme.txt"
+check "grub theme: a theme and a light look change nothing (signal, light)" [ "$(cat "${GB}/boot/grub2/themes/quarkos/wordmark.png")" = "boot wordmark.png" ]
+check "grub theme: a piece of an older theme is removed" [ ! -e "${GB}/boot/grub2/themes/quarkos/leftover.png" ]
+check "grub theme: custom.cfg keeps the lines that are not ours" grep -qx 'set timeout=3' "${GB}/boot/grub2/custom.cfg"
+check "grub theme: and has the theme block" grep -q 'set theme=\$prefix/themes/quarkos/theme.txt' "${GB}/boot/grub2/custom.cfg"
+cp "${GB}/boot/grub2/custom.cfg" "${GB}/first.cfg"
+printf 'theme=iris\nlogin=dark\n' > "${GB}/root/etc/quarkos/theme.conf"
+sh "${SF}/usr/libexec/quarkos/quarkos-grub-theme" "${GB}/boot" "${GB}/root"
+check "grub theme: a second run, with another theme, changes nothing" cmp -s "${GB}/first.cfg" "${GB}/boot/grub2/custom.cfg"
+check "grub theme: an image without the boot files is left alone" sh -c 'rm -rf "$1/root/usr/share/quarkos/boot" && sh "$2" "$1/boot" "$1/root"' _ "${GB}" "${SF}/usr/libexec/quarkos/quarkos-grub-theme"
+
+# the variant: the same lines, Brave's step last. With no terminal there is no prompt: Brave keeps
+# its other theme and the command says how to change it
+varout=$(th theme --variant dark)
+check "theme: --variant starts with the title" bash -c '[[ "$(head -n1)" == "quarkos theme "*" signal" ]]' <<< "${varout}"
+check "theme: --variant says the theme and the variant" has "${varout}" "ok theme         signal, dark"
+check "theme: --variant says the terminals follow" has "${varout}" "ok terminals     open windows recoloured"
+check "theme: --variant says which picture follows" has "${varout}" "ok wallpaper     silk, the dark picture"
+check "theme: --variant without a terminal leaves Brave in its other theme" has "${varout}" "! Brave         keeps its other theme"
+check "theme: and says how to switch it" has "${varout}" "quarkos theme sync"
+check "theme: --variant without a terminal leaves the login screen as it was" has "${varout}" "! login screen  stays light"
+check "theme: --variant toggle from dark goes to light" has "$(th theme --variant toggle)" "ok theme         signal, light"
+check "theme: toggle from light goes to dark" has "$(QUARKOS_TEST_SCHEME=default th theme --variant toggle)" "ok theme         signal, dark"
+check "theme: toggle prints the same shape as --variant dark" bash -c '[ "$(cat | sed 1d | wc -l)" = "$(echo "$1" | sed 1d | wc -l)" ]' <<< "$(QUARKOS_TEST_SCHEME=default th theme --variant toggle)" _ "${varout}"
+setlogin dark
+cp "${TH}/share/themes/signal/dark/brave-policy.json" "${TH}/brave-live.json"
+quietout=$(th theme --variant dark)
+check "theme: Brave already in the variant is a quiet line, no prompt" has "${quietout}" "- Brave         already in the dark theme"
+check "theme: and so is the login screen" has "${quietout}" "- login screen  already dark"
+rm -f "${TH}/brave-live.json"
+setlogin light
+check "theme: sync is a verb of its own" has "$(th theme sync)" "Brave"
+check "theme: forced colour draws the next block's command in bold" has "$(QTEST_COLOR=1 th theme --variant dark)" $'\033[1mquarkos theme sync'
+# with a terminal the password is asked, once, in the unit of the program
+: > "${TH}/run0.log"
+ptyout=$(QTEST_WRAP="python3 ${TH}/ptyrun.py" thu theme --variant dark < /dev/null)
+check "theme: with a terminal Brave's step goes through run0, once" [ "$(wc -l < "${TH}/run0.log")" = 1 ]
+check "theme: in the unit of the program, for the internal step _variant" grep -qF -- "--unit=quarkos-run-theme --background= ${SF}/usr/libexec/quarkos/cmd/theme _variant dark" "${TH}/run0.log"
+check "theme: and says the login screen and Brave switched" has "${ptyout}" "ok login screen  dark"
+check "theme: Brave too" has "${ptyout}" "ok Brave         theme extension switched"
+check "theme: the login screen is dark now" grep -qx 'login=dark' "${TH}/etc/theme.conf"
+check "theme: after one muted line" [ "$(grep -c 'asks for the administrator password' <<< "${ptyout}")" = 1 ]
+th theme --variant dark > /dev/null
+
+# the Brave Search colours: the block of the theme goes into the custom filters of the profile
+BSD="${TH}/home/.config/BraveSoftware/Brave-Origin"
+mkdir -p "${BSD}"
+printf '{"brave":{"origin":{"free_tier_accepted":true},"ad_block":{"custom_filters":"my own rule\\n"}}}' > "${BSD}/Local State"
+bsf() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["brave"]["ad_block"]["custom_filters"], end="")' "${BSD}/Local State"; }
+th theme set iris > /dev/null
+check "search: the block of the theme is written" has "$(bsf)" "rule-iris"
+check "search: the rule you added is still there" has "$(bsf)" "my own rule"
+check "search: the other keys of Local State are kept" grep -q free_tier_accepted "${BSD}/Local State"
+th theme set signal > /dev/null
+check "search: a theme change replaces the block" has "$(bsf)" "rule-signal"
+check "search: and leaves no second block" [ "$(bsf | grep -c 'brave search begin')" = 1 ]
+check "search: and not the old one" hasnt "$(bsf)" "rule-iris"
+check "search: a second run says nothing changed" has "$(th theme apply)" "already in the colours of signal"
+mkdir -p "${TH}/runbin"
+printf '#!/bin/sh\nexit 0\n' > "${TH}/runbin/pgrep"
+chmod +x "${TH}/runbin/pgrep"
+th theme set iris > /dev/null
+out=$(QTEST_PREPATH="${TH}/runbin:" th theme set signal)
+check "search: a running Brave is left alone" has "$(bsf)" "rule-iris"
+check "search: and the command says when it will follow" has "${out}" "colours follow once Brave is closed"
+th theme set signal > /dev/null
+
+# check, add and remove: a file that is not readable costs no password
+D="${PWD}/design"
+cp "${D}/themes/iris.toml" "${TH}/mine.toml"
+sed -i 's/^name = "iris"/name = "mine"/' "${TH}/mine.toml"
+sed 's/^name = "iris"/name = "dim"/; s/^text-muted = "#9FA1A7"/text-muted = "#2a2b30"/' "${D}/themes/iris.toml" > "${TH}/dim.toml"
+check "theme: check says a readable theme is readable" has "$(QUARKOS_DESIGN="${D}" th theme check "${TH}/mine.toml")" "ok readable"
+check "theme: and what to do next" has "$(QUARKOS_DESIGN="${D}" th theme check "${TH}/mine.toml")" "quarkos theme add"
+dimout=$(COLUMNS=64 QUARKOS_DESIGN="${D}" th theme check "${TH}/dim.toml"); drc=$?
+check "theme: check fails a theme that is not readable" [ "${drc}" = 1 ]
+check "theme: check says how many colours are not readable" has "${dimout}" "x not readable  6 colours are below their contrast floor"
+check "theme: and shows which colour, on which ground" has "${dimout}" "x dark text-muted on canvas"
+check "theme: with the measure" has "${dimout}" "#2a2b30 on #0D0E11 = 1.37, needs 4.5"
+check "theme: the report fits 64 columns" bash -c '! awk "length > 64 { bad = 1 } END { exit !bad }"' <<< "${dimout}"
+: > "${TH}/run0.log"
+QUARKOS_DESIGN="${D}" thu theme add "${TH}/dim.toml" > /dev/null
+check "theme: add refuses a theme that is not readable before any password" [ ! -s "${TH}/run0.log" ]
+check "theme: add refuses the name of a theme of the image" has "$(QUARKOS_DESIGN="${D}" th theme add "${D}/themes/iris.toml")" "name of a theme of the image"
+printf '#!/bin/sh\nmkdir -p "$1/wallpapers"\n' > "${TH}/libexec/theme-render"
+chmod +x "${TH}/libexec/theme-render"
+addout=$(QUARKOS_DESIGN="${D}" thu theme add "${TH}/mine.toml")
+check "theme: add builds the theme, through run0 as _add" grep -qF -- ' _add ' "${TH}/run0.log"
+check "theme: add says it was checked" has "${addout}" "ok checked"
+check "theme: and built" has "${addout}" "ok built"
+check "theme: and what to type next" has "${addout}" "quarkos theme set mine"
+check "theme: the added theme is in the list" has "$(th theme list)" "  mine"
+check "theme: path finds it" [ "$(th theme path mine)" = "${TH}/etc/themes/mine" ]
+check "theme: remove says it removed it" has "$(thu theme remove mine)" "ok removed       mine"
+check "theme: and it is gone" hasnt "$(th theme list)" "mine"
+check "theme: a theme of the image cannot be removed" has "$(th theme remove iris)" "cannot be removed"
+
+# quarkos-theme init: one link at the folder of the theme and the mode, and a link for each
 # program
-sw() { th quarkos-theme-switch "$@"; }
+sw() { th theme "$@"; }
 mkdir -p "${TH}/home/.config/helix" "${TH}/home/.config/btop" "${TH}/home/.config/atuin"
 printf 'theme = "quarkos-dark"\n' > "${TH}/home/.config/helix/config.toml"
 printf 'color_theme = "quarkos-dark"\n' > "${TH}/home/.config/btop/btop.conf"
 printf '[theme]\nname = "quarkos-light"\n' > "${TH}/home/.config/atuin/config.toml"
-sw --init
+sw init
 H="${TH}/home/.config"
 check "switch: the theme link names the dark folder of the theme in use" [ "$(readlink "${H}/quarkos/theme")" = "${TH}/share/themes/signal/dark" ]
 check "switch: Alacritty has a file link of its own" [ "$(readlink "${H}/quarkos/alacritty-theme.toml")" = "${TH}/share/themes/signal/dark/alacritty.toml" ]
@@ -524,12 +733,485 @@ check "switch: so is the btop one" grep -qx 'color_theme = "quarkos"' "${H}/btop
 check "switch: and the Atuin one" grep -qx 'name = "quarkos"' "${H}/atuin/config.toml"
 check "switch: the mode is written for the prompt" [ "$(cat "${TH}/run/theme_switcher.mode")" = "dark" ]
 check "switch: with the theme in the stamp" [ "$(cat "${TH}/run/theme_switcher.stamp")" = "signal-dark" ]
-QUARKOS_TEST_SCHEME=default sw --init
+QUARKOS_TEST_SCHEME=default sw init
 check "switch: the light scheme moves the link to the light folder" [ "$(readlink "${H}/quarkos/theme")" = "${TH}/share/themes/signal/light" ]
-check "switch: a user's own Helix theme is not touched" bash -c 'printf "theme = \"mine\"\n" > "'"${H}"'/helix/config.toml"; QUARKOS_ETC="'"${TH}"'/etc" QUARKOS_SHARE="'"${TH}"'/share" QUARKOS_RUN_DIR="'"${TH}"'/run" HOME="'"${TH}"'/home" PATH="'"${TH}"'/bin:$PATH" "'"${SF}"'/usr/bin/quarkos-theme-switch" --init; grep -qx "theme = \"mine\"" "'"${H}"'/helix/config.toml"'
-check "switch: the old name of the update command is kept and says why" has "$(sw --update-themes)" "nothing to copy"
+printf 'theme = "mine"\n' > "${H}/helix/config.toml"
+sw init
+check "switch: a user's own Helix theme is not touched" grep -qx 'theme = "mine"' "${H}/helix/config.toml"
+check "switch: update-themes says there is nothing to copy" has "$(sw update-themes)" "nothing to copy"
+check "switch: init prints nothing (it runs at login)" [ -z "$(sw init)" ]
+rm -f "${H}/quarkos/theme"; sw init
+check "switch: init makes the link again" [ -L "${H}/quarkos/theme" ]
+check "switch: --variant says which variant is in use" [ "$(QUARKOS_TEST_SCHEME=default sw --variant)" = "light" ]
+check "switch: --variant with a wrong word is refused" has "$(sw --variant blue 2>&1)" "usage"
 
-# quarkos-dns status: which links have DNS servers of their own, and which claims every name
+# quarkos view: the window is Brave in app mode on the viewer page; a fake browser records what it
+# was given
+V="${T}/view"
+mkdir -p "${V}/home/inbox" "${V}/home/data" "${V}/home/.cache/BraveSoftware" "${V}/bin"
+cat > "${V}/bin/browser" << 'X'
+#!/bin/sh
+printf '%s\n' "$@" > "${QUARKOS_TEST_ARGS}"
+for a in "$@"; do case "$a" in --user-data-dir=*) cp "${a#--user-data-dir=}/Local State" "${QUARKOS_TEST_ARGS}.state"; echo "${a#--user-data-dir=}" > "${QUARKOS_TEST_ARGS}.profile" ;; esac; done
+ls -A "${HOME}/inbox" > "${QUARKOS_TEST_ARGS}.inbox"
+X
+chmod +x "${V}/bin/browser"
+for n in a.png b.jpg c.pdf d.txt "e f%g#.png"; do : > "${V}/home/inbox/${n}"; done
+touch -d '2019-01-01' "${V}/home/inbox/e f%g#.png"
+touch -d '2020-01-01' "${V}/home/inbox/a.png"
+touch -d '2021-01-01' "${V}/home/inbox/b.jpg"
+touch -d '2022-01-01' "${V}/home/inbox/c.pdf"
+: > "${V}/home/data/out.mp4"
+view() { # view ARGS... -> runs quarkos view with the fake browser (its arguments land in ${V}/args)
+    rm -f "${V}/args"*
+    HOME="${V}/home" QUARKOS_VIEW_BROWSER="${V}/bin/browser" QUARKOS_VIEWER="${SF}/usr/share/quarkos/viewer" QUARKOS_TEST_ARGS="${V}/args" \
+        bash "${SF}/usr/libexec/quarkos/cmd/view" "$@" 2>&1
+}
+viewed() { grep -- '^--app=' "${V}/args" 2> /dev/null; }
+out="$(view)"
+check "view: no argument shows ~/inbox, the viewable files only" [ "$(viewed | grep -o 'f=' | wc -l)" = 4 ]
+check "view: newest first" has "$(viewed)" "f=file://${V}/home/inbox/c.pdf&f=file://${V}/home/inbox/b.jpg&f=file://${V}/home/inbox/a.png&f=file://${V}/home/inbox/e%2520f%2525g%2523.png"
+check "view: a name with a space, a % and a # is encoded twice" has "$(viewed)" "e%2520f%2525g%2523.png"
+check "view: the page is the viewer page of the image" has "$(viewed)" "--app=file://${SF}/usr/share/quarkos/viewer/index.html#i=0"
+check "view: the window is an app window with its own profile, no extensions and no network" \
+    has "$(cat "${V}/args")" "--disable-extensions"
+check "view: no network for the viewer" has "$(cat "${V}/args")" "--proxy-server=http://127.0.0.1:9"
+check "view: the new profile has accepted Brave Origin's free edition" has "$(cat "${V}/args.state")" '"free_tier_accepted":true'
+check "view: the profile is deleted when the window closes" [ ! -e "$(cat "${V}/args.profile")" ]
+out="$(view "${V}/home/inbox/b.jpg")"
+check "view: a file of ~/inbox starts at that file, the others of the folder follow" has "$(viewed)" "index.html#i=1&"
+out="$(view "${V}/home/data/out.mp4")"
+check "view: a file outside ~/inbox is copied into ~/inbox while it is shown" has "$(cat "${V}/args.inbox" 2> /dev/null)" ".viewing-"
+check "view: the copy of a file from elsewhere is what the window gets" has "$(viewed)" "/inbox/.viewing-"
+check "view: ... and it is removed when the window closes" [ -z "$(find "${V}/home/inbox" -maxdepth 1 -name '.viewing-*')" ]
+check "view: a file that is not an image, video or PDF is refused" has "$(view "${V}/home/inbox/d.txt")" "not an image, a video or a PDF"
+# with SELinux on and no browser named, the binary runs in the viewer domain (a fake runcon and a
+# fake selinuxenabled)
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "${QUARKOS_TEST_ARGS}.runcon"\n' > "${V}/bin/runcon"
+printf '#!/bin/sh\nexit 0\n' > "${V}/bin/selinuxenabled"
+printf '#!/bin/sh\n' > "${V}/bin/brave"
+chmod +x "${V}/bin/runcon" "${V}/bin/selinuxenabled" "${V}/bin/brave"
+rm -f "${V}/args"*
+HOME="${V}/home" PATH="${V}/bin:${PATH}" QUARKOS_VIEW_BRAVE="${V}/bin/brave" QUARKOS_VIEWER="${SF}/usr/share/quarkos/viewer" QUARKOS_TEST_ARGS="${V}/args" \
+    bash "${SF}/usr/libexec/quarkos/cmd/view" "${V}/home/inbox/a.png" > /dev/null 2>&1
+check "view: with SELinux on it runs the browser in quarkos_viewer_t" has "$(tr '\n' ' ' < "${V}/args.runcon")" "-t quarkos_viewer_t -- ${V}/bin/brave --app="
+mkdir -p "${V}/home/empty"
+check "view: a folder with nothing to show says so" has "$(view "${V}/home/empty")" "nothing to show"
+check "view: a missing file says so" has "$(view "${V}/home/nope.png")" "no such file"
+
+# quarkos system dns, disk and home: their output on the scratch machine of the theme tests (a fake
+# id says root; XB puts a fake id of an ordinary user in front, and a run0 that only writes its
+# arguments down, so the elevation can be seen without running anything)
+XB="${T}/xbin"
+XH="${T}/xhome"
+XDNS="${T}/resolved.conf.d"
+mkdir -p "${XB}" "${XH}" "${XDNS}"
+cat > "${TH}/bin/resolvectl" << 'X'
+#!/bin/sh
+printf 'Global\n       Protocols: -LLMNR -mDNS +DNSOverTLS DNSSEC=yes/supported\n'
+printf '       DNS Servers: 1.1.1.3#family.cloudflare-dns.com 9.9.9.9#dns.quad9.net\n        DNS Domain: ~.\n\nLink 2 (eth0)\n'
+X
+cat > "${TH}/bin/systemctl" << 'X'
+#!/bin/sh
+echo "systemctl $*" >> "${QUARKOS_TEST_LOG}"
+X
+printf '#!/bin/sh\necho "/dev/vda3 crypto_LUKS"\n' > "${TH}/bin/lsblk"
+cat > "${TH}/bin/mokutil" << 'X'
+#!/bin/sh
+echo "${QUARKOS_TEST_SB:-SecureBoot enabled}"
+X
+printf '#!/bin/sh\ncat "${QUARKOS_TEST_LUKS}"\n' > "${TH}/bin/cryptsetup"
+printf '#!/bin/sh\necho "cryptenroll $*" >> "${QUARKOS_TEST_LOG}"\n' > "${TH}/bin/systemd-cryptenroll"
+printf '#!/bin/sh\necho 1000\n' > "${XB}/id"
+printf '#!/bin/sh\necho "run0 $*" >> "${QUARKOS_TEST_LOG}"\n' > "${XB}/run0"
+# jq of this machine by its real path: a mise shim does not work with the fake HOME
+ln -sf "$(mise which jq 2> /dev/null || command -v jq)" "${TH}/bin/jq"
+chmod +x "${TH}/bin/"* "${XB}/id" "${XB}/run0"
+echo '{"tokens":{}}' > "${T}/luks-none.json"
+echo '{"tokens":{"0":{"type":"systemd-tpm2","tpm2-pin":true}}}' > "${T}/luks-pin.json"
+echo '{"tokens":{"0":{"type":"systemd-tpm2"}}}' > "${T}/luks-tpm.json"
+mkdir -p "${T}/tpm0"
+echo 2 > "${T}/tpm0/tpm_version_major"
+: > "${T}/tpmrm0"
+thx() { # thx NAME ARGS...: like th, as an ordinary user (XB: id 1000, run0 that logs), HOME in XH
+    local s="$1"
+    shift
+    QUARKOS_SHARE="${TH}/share" HOME="${XH}" PATH="${XB}:${TH}/bin:${PATH}" QUARKOS_RESOLVED_DIR="${XDNS}" QUARKOS_SKEL="${T}/skel" \
+        QUARKOS_UI_COLOR="${XCOLOR:-0}" NO_COLOR=1 QUARKOS_TEST_LOG="${T}/log" QUARKOS_TEST_LUKS="${T}/luks-none.json" \
+        QUARKOS_SYS_TPM="${T}/tpm0" QUARKOS_TPMRM="${T}/tpmrm0" "${SF}/usr/libexec/quarkos/cmd/${s}" "$@" 2>&1
+}
+tdns() { QUARKOS_RESOLVED_DIR="${XDNS}" QUARKOS_TEST_LOG="${T}/log" th dns "$@"; }
+tdisk() { QUARKOS_TEST_LOG="${T}/log" QUARKOS_SYS_TPM="${QUARKOS_SYS_TPM:-${T}/tpm0}" QUARKOS_TPMRM="${T}/tpmrm0" th disk "$@"; }
+: > "${T}/log"
+
+out="$(tdns)"
+check "dns: the state starts with the title and the mode" has "${out}" "quarkos system dns"
+check "dns: strict is the mode with no file" has "${out}" "strict"
+check "dns: the state shows the protocols and the servers of resolved" has "${out}" "protocols     -LLMNR -mDNS +DNSOverTLS"
+check "dns: the servers are listed one under the other" has "${out}" "9.9.9.9#dns.quad9.net"
+check "dns: strict has no next step" hasnt "${out}" "next"
+check "dns: current is the mode word and nothing else" [ "$(tdns current)" = strict ]
+out="$(tdns off)"
+check "dns: off writes the mode file" grep -qx 'DNSOverTLS=no' "${XDNS}/90-quarkos-mode.conf"
+check "dns: off restarts resolved" grep -q 'systemctl restart systemd-resolved.service' "${T}/log"
+check "dns: off says what it did and how to go back" has "${out}" "next"
+check "dns: off names the way back" has "${out}" "quarkos system dns strict"
+check "dns: current follows" [ "$(tdns current)" = off ]
+check "dns: the state of off has the way back" has "$(tdns status)" "quarkos system dns strict"
+tdns opportunistic > /dev/null
+check "dns: opportunistic is written" [ "$(tdns current)" = opportunistic ]
+tdns strict > /dev/null
+check "dns: strict removes the mode file" [ ! -e "${XDNS}/90-quarkos-mode.conf" ]
+check "dns: an unknown mode is refused with the fix" has "$(tdns sideways)" "no mode named 'sideways'"
+check "dns: the refused mode exits 2" [ "$(tdns sideways > /dev/null; echo $?)" = 2 ]
+out="$(tdns --help)"
+check "dns: --help has usage, modes and examples" bash -c '[[ "$1" == *usage* && "$1" == *modes* && "$1" == *examples* ]]' _ "${out}"
+check "dns: --help is short, not the header of the file" hasnt "${out}" "Writes or removes"
+: > "${T}/log"
+out="$(thx dns off)"
+check "dns: an ordinary user is sent to run0 with the unit of the command" has "$(cat "${T}/log")" "run0 --unit=quarkos-run-dns --background= ${SF}/usr/libexec/quarkos/cmd/dns off"
+check "dns: ... after one line that says why" has "${out}" "asks for the administrator password"
+check "dns: ... and nothing was written by the user" [ ! -e "${XDNS}/90-quarkos-mode.conf" ]
+: > "${T}/log"
+thx dns sideways > /dev/null
+check "dns: a typo costs no password" [ ! -s "${T}/log" ]
+thx dns > /dev/null
+thx dns current > /dev/null
+check "dns: showing the state never asks for root" [ ! -s "${T}/log" ]
+check "dns: colour is used when forced" has "$(XCOLOR=1 thx dns)" $'\033[32m'
+
+# disk: the TPM unlock
+: > "${T}/log"
+export QUARKOS_TEST_LUKS="${T}/luks-none.json"
+out="$(tdisk status)"
+check "disk: status shows the TPM, Secure Boot and how the disk unlocks" bash -c '[[ "$1" == *"TPM 2.0"*present* && "$1" == *"Secure Boot"*on* && "$1" == *"disk unlock"*passphrase* ]]' _ "${out}"
+check "disk: status names the volume" has "${out}" "volume        /dev/vda3"
+check "disk: status suggests the PIN way when the TPM can be used" has "${out}" "quarkos system disk enroll --pin"
+check "disk: status of a TPM and a PIN" has "$(QUARKOS_TEST_LUKS="${T}/luks-pin.json" tdisk status)" "the TPM and a PIN"
+check "disk: status of a sealed disk says PCR 7 and the recovery" has "$(QUARKOS_TEST_LUKS="${T}/luks-tpm.json" tdisk status)" "PCR 7"
+check "disk: status of a sealed disk has no next step" hasnt "$(QUARKOS_TEST_LUKS="${T}/luks-tpm.json" tdisk status)" "next"
+check "disk: status without Secure Boot warns" has "$(QUARKOS_TEST_SB="SecureBoot disabled" tdisk status)" "off: the TPM key would be sealed to nothing"
+check "disk: status without a TPM warns" has "$(QUARKOS_SYS_TPM="${T}/none" tdisk status)" "none: the TPM cannot unlock the disk here"
+: > "${T}/log"
+out="$(tdisk enroll --pin)"
+check "disk: enroll --pin seals to PCR 7 with a PIN, replacing the old slot" has "$(cat "${T}/log")" "cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7 --tpm2-with-pin=yes /dev/vda3"
+check "disk: enroll says what the next start does" has "${out}" "the next start unlocks with the TPM and your PIN"
+check "disk: enroll says the passphrase still works" has "${out}" "passphrase"
+: > "${T}/log"
+tdisk enroll > /dev/null
+check "disk: enroll has no PIN without --pin" hasnt "$(cat "${T}/log")" "with-pin"
+check "disk: enroll refuses when there is no TPM" has "$(QUARKOS_SYS_TPM="${T}/none" tdisk enroll)" "this computer has no TPM 2.0"
+check "disk: enroll refuses when Secure Boot is off" has "$(QUARKOS_TEST_SB="SecureBoot disabled" tdisk enroll)" "Secure Boot is off"
+check "disk: an unknown option is refused" has "$(tdisk enroll --nope)" "unknown option '--nope'"
+check "disk: an unknown verb is refused" has "$(tdisk sideways)" "no verb named 'sideways'"
+: > "${T}/log"
+out="$(tdisk remove)"
+check "disk: remove of a disk with no TPM key says there is nothing to do" has "${out}" "nothing to remove"
+check "disk: ... and removes nothing" [ ! -s "${T}/log" ]
+out="$(QUARKOS_TEST_LUKS="${T}/luks-pin.json" tdisk remove)"
+check "disk: remove wipes the TPM slot" has "$(cat "${T}/log")" "cryptenroll --wipe-slot=tpm2 /dev/vda3"
+check "disk: remove says the next start asks for the passphrase" has "${out}" "asks for the disk passphrase"
+out="$(tdisk --help)"
+check "disk: --help has the verbs and examples, not the header" bash -c '[[ "$1" == *verbs* && "$1" == *examples* && "$1" != *"PCR 7, the Secure Boot state"* ]]' _ "${out}"
+: > "${T}/log"
+thx disk enroll --nope > /dev/null
+check "disk: a wrong option costs no password" [ ! -s "${T}/log" ]
+out="$(thx disk enroll --pin)"
+check "disk: enroll starts itself again as root, with its own unit" has "$(cat "${T}/log")" "run0 --unit=quarkos-run-disk --background= ${SF}/usr/libexec/quarkos/cmd/disk enroll --pin"
+check "disk: ... after one line that says why" has "${out}" "asks for the administrator password"
+: > "${T}/log"
+thx disk remove > /dev/null
+check "disk: remove asks for root too" has "$(cat "${T}/log")" "quarkos-run-disk --background= ${SF}/usr/libexec/quarkos/cmd/disk remove"
+: > "${T}/log"
+thx disk status > /dev/null
+check "disk: status needs root to read the LUKS header" has "$(cat "${T}/log")" "disk status"
+unset QUARKOS_TEST_LUKS
+
+# home: the layout of an existing home folder, as the user, never root
+mkdir -p "${T}/skel/.config"
+printf 'XDG_DOWNLOAD_DIR="$HOME/inbox"\n' > "${T}/skel/.config/user-dirs.dirs"
+mkdir -p "${XH}/Documents" "${XH}/Music" "${XH}/Downloads" "${XH}/Pictures/Screenshots"
+: > "${XH}/Music/song.ogg"
+: > "${XH}/Downloads/paper.pdf"
+: > "${XH}/Pictures/Screenshots/shot.png"
+mkdir -p "${XH}/.config"
+printf 'old\n' > "${XH}/.config/user-dirs.dirs"
+: > "${T}/log"
+out="$(thx home)"
+check "home: the state starts with the title" has "${out}" "quarkos system home"
+# shellcheck disable=SC2088
+check "home: an old folder with files is listed with what to do" has "${out}" "~/Music"
+check "home: an empty old folder is said to be removed by apply" has "${out}" "empty, apply removes it"
+check "home: a missing inbox is said to be made by apply" has "${out}" "missing, apply makes it"
+check "home: a different user-dirs.dirs is named" has "${out}" "differs from /etc/skel"
+check "home: the next step is apply" has "${out}" "quarkos system home apply"
+out="$(thx home apply)"
+check "home: apply asks for no root" [ ! -s "${T}/log" ]
+check "home: apply replaces user-dirs.dirs and keeps the old one" bash -c 'cmp -s "$1/skel/.config/user-dirs.dirs" "$2/.config/user-dirs.dirs" && grep -qx old "$2/.config/user-dirs.dirs.bak"' _ "${T}" "${XH}"
+check "home: apply renames Downloads to inbox" [ -e "${XH}/inbox/paper.pdf" ]
+check "home: apply moves the screenshots" [ -e "${XH}/inbox/screenshots/shot.png" ]
+check "home: apply makes data" [ -d "${XH}/data" ]
+check "home: apply removes an empty old folder" [ ! -e "${XH}/Documents" ]
+check "home: apply keeps an old folder that has files" [ -e "${XH}/Music/song.ogg" ]
+check "home: apply says what it did" has "${out}" "renamed to ~/inbox"
+check "home: apply warns about the folder it kept" has "${out}" "kept, has files: move to ~/data"
+rm -f "${XH}/Music/song.ogg"
+thx home apply > /dev/null
+out="$(thx home apply)"
+check "home: apply on a home folder in the layout says so" has "${out}" "already as it should be"
+out="$(thx home)"
+check "home: the state of a home folder in the layout has no next step" hasnt "${out}" "next"
+check "home: the state of a home folder in the layout has ticks" has "${out}" "as in /etc/skel"
+check "home: an unknown verb is refused" has "$(thx home sideways)" "no verb named 'sideways'"
+check "home: --help has the verbs, not the header" hasnt "$(thx home --help)" "brings an EXISTING"
+check "home: no line is wider than 64 columns" bash -c 'COLUMNS=64; [ -z "$(printf "%s\n" "$1" | awk "length(\$0) > 64")" ]' _ "$(COLUMNS=64 thx home)"
+
+# quarkos status: the box of a new shell, from the state file only. It is built with the library
+# of the look (ui.sh) and adapts to the width of the terminal
+M="${T}/motd"
+mkdir -p "${M}"
+cat > "${M}/state" << 'X'
+timestamp=2026-12-15T21:00:00Z
+disk_used=18G
+disk_total=237G
+disk_percent=8%
+os_update=staged
+os_name=quarkos 45
+os_version=45.20261209.0
+rpm_installed=767
+etc_known=yes
+etc_changed=0
+etc_watched=0
+mise_installed=15
+mise_outdated=5
+mise_missing=2
+recipes_installed=1
+recipes_updates=2
+grype_available=true
+grype_high=0
+grype_critical=0
+secrets_available=true
+secrets_findings=83
+
+[secrets_incidents]
+a	b	1	unknown
+X
+# a state in which nothing needs a look
+sed -e 's/^os_update=.*/os_update=none/' -e 's/^mise_outdated=.*/mise_outdated=0/' -e 's/^mise_missing=.*/mise_missing=0/' \
+    -e 's/^recipes_updates=.*/recipes_updates=0/' -e 's/^secrets_findings=.*/secrets_findings=0/' "${M}/state" > "${M}/good"
+motd() { # motd COLUMNS [STATE-FILE-NAME]: the box, in plain text with the letters of the console
+    COLUMNS="$1" TERM=xterm QUARKOS_MOTD_STATE="${M}/${2:-state}" QUARKOS_TRASH_STAT="${M}/none" th status
+}
+motd_utf() { # motd_utf COLUMNS [COLOUR]: with the Unicode glyphs, and colour when asked
+    COLUMNS="$1" TERM=xterm LC_ALL=C.UTF-8 QUARKOS_UI_COLOR="${2:-0}" NO_COLOR=1 QUARKOS_SHARE="${SF}/usr/share/quarkos" HOME="${M}" \
+        QUARKOS_MOTD_STATE="${M}/state" QUARKOS_TRASH_STAT="${M}/none" bash "${SF}/usr/libexec/quarkos/cmd/status" 2> /dev/null
+}
+longest() { local n=0 l; while IFS= read -r l; do [ "${#l}" -gt "${n}" ] && n="${#l}"; done; echo "${n}"; }
+out="$(motd 64)"
+check "status: the box opens with a rule" [ "$(head -n1 <<< "${out}")" = "$(printf '%*s' 61 '' | tr ' ' -)" ]
+check "status: the title is quarkos and status, with the state at the right edge of the box" [ "$(sed -n 2p <<< "${out}")" = " quarkos  status                             needs attention " ]
+check "status: a rule under the title, and one that closes the box" bash -c '[ "$(sed -n 3p <<< "$1")" = "$(sed -n 1p <<< "$1")" ] && [ "$(tail -n1 <<< "$1")" = "$(sed -n 1p <<< "$1")" ]' _ "${out}"
+check "status: no line is longer than a 64 column terminal" [ "$(longest <<< "${out}")" -le 64 ]
+check "status: the labels are the rows of the canvas" bash -c 'for k in disk image rpm etc tools recipes grype secrets; do grep -q "^ $k " <<< "$1" || exit 1; done' _ "${out}"
+check "status: a row that does not fit goes on to the line under it, under the values" has "${out}" $'quarkos 45 (45.20261209.0)\n          ! update staged: reboot to apply'
+check "status: a state of its own is a glyph and a word" has "${out}" "x 83 finding(s)"
+check "status: the fix of a row is the command that fixes it" has "${out}" "! 2 not installed  mise install"
+check "status: the outdated tools have their fix" has "${out}" "mise upgrade"
+check "status: the recipes fix is the new command" has "${out}" "quarkos recipes update"
+check "status: no run0 quarkos in the box" hasnt "${out}" "run0 quarkos"
+check "status: no arrow" hasnt "${out}" "->"
+check "status: the details row names the state file" has "${out}" "details  ${M}/state"
+check "status: the age of the data" has "${out}" "checked"
+out="$(motd 100)"
+check "status: on a wide terminal the box stays as wide as its rows, not as the terminal" [ "$(longest <<< "${out}")" -le 64 ]
+check "status: and the rules are as wide as the box" [ "$(head -n1 <<< "${out}" | wc -c)" -le 65 ]
+out="$(motd 44)"
+check "status: on a narrow terminal the title keeps two spaces between its parts" has "$(sed -n 2p <<< "${out}")" "status  "
+check "status: and every state goes on a line of its own under the values" has "${out}" $'          ! 5 outdated  mise upgrade'
+out="$(motd 64 good)"
+check "status: nothing to look at is 'all good'" has "$(sed -n 2p <<< "${out}")" "all good"
+check "status: and its glyphs are ticks" has "${out}" "ok 0 findings"
+sed -e '/^etc_/d' "${M}/good" > "${M}/etc1"
+{ echo etc_known=yes; echo etc_changed=3; echo etc_watched=1; cat "${M}/etc1"; } > "${M}/etc2"
+out="$(motd 64 etc2)"
+check "status: a change of /etc where it matters is red, with the command that shows it" has "${out}" "x 3 changed, 1 where it matters  quarkos check etc"
+check "status: and the box needs attention" has "$(sed -n 2p <<< "${out}")" "needs attention"
+check "status: no state file by hand says so, with the command that makes one" has "$(QUARKOS_MOTD_STATE="${M}/none" th status)" "systemctl --user start quarkos-motd.service"
+check "status: and fails" bash -c '! QUARKOS_SHARE="$1/usr/share/quarkos" QUARKOS_MOTD_STATE=/nonexistent bash "$1/usr/libexec/quarkos/cmd/status" > /dev/null 2>&1' _ "${SF}"
+check "status: --quiet prints nothing without a state file" [ -z "$(QUARKOS_MOTD_STATE="${M}/none" th status --quiet)" ]
+check "status: and succeeds" bash -c 'QUARKOS_SHARE="$1/usr/share/quarkos" QUARKOS_MOTD_STATE=/nonexistent bash "$1/usr/libexec/quarkos/cmd/status" --quiet' _ "${SF}"
+check "status: the shell start asks for --quiet" grep -q 'quarkos status --quiet' "${SF}/etc/quarkos/zshrc"
+check "status: an option it does not know is a usage error" bash -c 'QUARKOS_SHARE="$1/usr/share/quarkos" bash "$1/usr/libexec/quarkos/cmd/status" --nope > /dev/null 2>&1; [ $? = 2 ]' _ "${SF}"
+check "status: --help is short, not the header of the file" [ "$(th status --help | wc -l)" -lt 14 ]
+out="$(motd_utf 64)"
+check "status: the Unicode glyphs are used where the terminal has them" has "${out}" "✗ 83 finding(s)"
+check "status: no colour code without a terminal" hasnt "${out}" $'\033'
+out="$(motd_utf 64 1)"
+check "status: with colour forced the state is the terminal's own red" has "${out}" $'\033[31mneeds attention'
+check "status: the accent is colour 16 of the 256 table, not a 24-bit colour" has "${out}" $'\033[1;38;5;16mquarkos'
+check "status: it has no colour codes of its own" bash -c '! grep -q "38;2\|\\\\e\[\|033\[[0-9]" "$1/usr/libexec/quarkos/cmd/status"' _ "${SF}"
+check "status: it only reads the state file, so it is quick" bash -c 'start=$(date +%s%N); QUARKOS_SHARE="$1/usr/share/quarkos" QUARKOS_MOTD_STATE="$2" bash "$1/usr/libexec/quarkos/cmd/status" > /dev/null; [ $(( ($(date +%s%N) - start) / 1000000 )) -lt 500 ]' _ "${SF}" "${M}/state"
+
+# quarkos check etc: the status, the baseline and the scan, against a fake ostree and a fake /etc
+EA="${T}/etcd"
+mkdir -p "${EA}/state" "${TH}/etc/pam.d"
+printf 'a\n' > "${TH}/etc/hosts"
+printf 'a\n' > "${TH}/etc/pam.d/system-auth"
+printf '#!/bin/sh\ncat "%s/changed"\n' "${EA}" > "${EA}/ostree"
+chmod +x "${EA}/ostree"
+printf 'M    hosts\nM    pam.d/system-auth\n' > "${EA}/changed"
+etc() { QUARKOS_STATE="${EA}/state" OSTREE="${EA}/ostree" th etc "$@"; }
+etcu() { QUARKOS_STATE="${EA}/state" OSTREE="${EA}/ostree" thu etc "$@"; }
+out="$(etc)"
+check "etc: before the first scan it says so, and shows the command" has "${out}" "no scan yet"
+check "etc: ... as a next step" has "${out}" "quarkos check etc scan"
+check "etc: the title is the first line" [ "$(head -n1 <<< "${out}" | cut -c1-3)" = "Etc" ]
+etc scan > /dev/null
+check "etc: the scan writes the summary the status box and quarkos-control read" [ "$(head -n1 "${EA}/state/etc-drift" | cut -c1-8)" = "checked=" ]
+check "etc: the first scan is the baseline: nothing changed" has "$(cat "${EA}/state/etc-drift")" $'changed=0\nwatched=0\n---'
+out="$(etc)"
+check "etc: no change is one tick line" has "${out}" "ok no change since the baseline"
+printf 'b\n' > "${TH}/etc/pam.d/system-auth"
+printf 'b\n' > "${TH}/etc/hosts"
+etc scan > /dev/null
+check "etc: the summary counts the changes and those in places that matter" has "$(cat "${EA}/state/etc-drift")" $'changed=2\nwatched=1\n---'
+check "etc: the list marks a file in a place that matters with a bang after the sign" has "$(cat "${EA}/state/etc-drift")" "~! pam.d/system-auth"
+check "etc: and the others without" has "$(cat "${EA}/state/etc-drift")" "~ hosts"
+out="$(etc)"
+check "etc: the status says how many changed and how many matter" has "${out}" "x 2 changed since the baseline, 1 in places that matter"
+check "etc: it lists the files" has "${out}" "! pam.d/system-auth (in a place that matters)"
+check "etc: ... the others quieter" has "${out}" "- hosts"
+check "etc: it names the command that accepts them" has "${out}" "quarkos check etc accept"
+check "etc: no line of it runs past 64 columns" [ "$(COLUMNS=64 etc | longest)" -le 64 ]
+: > "${TH}/run0.log"
+etcu > /dev/null
+check "etc: reading as a user never asks for the password" [ ! -s "${TH}/run0.log" ]
+etcu accept > /dev/null
+check "etc: accept as a user starts itself again as root in a unit that has a name" grep -qxF -- '--unit=quarkos-run-etc --background= '"$(readlink -f "${SF}")"'/usr/libexec/quarkos/cmd/etc accept' "${TH}/run0.log"
+out="$(etc)"
+check "etc: after accept nothing has changed" has "${out}" "no change since the baseline"
+: > "${TH}/run0.log"
+etcu scan > /dev/null
+check "etc: a scan by hand as a user asks for the password too" [ "$(wc -l < "${TH}/run0.log")" = 1 ]
+check "etc: a verb it does not know is a usage error" [ "$(etc nope > /dev/null; echo $?)" = 2 ]
+check "etc: --help is short and names the verbs" bash -c 'out="$1"; [ "$(wc -l <<< "$out")" -lt 16 ] && grep -q accept <<< "$out" && grep -q scan <<< "$out"' _ "$(etc --help)"
+check "etc: the daily timer's unit runs the dispatcher with the scan verb" grep -q '^ExecStart=/usr/bin/quarkos check etc scan$' "${SF}/usr/lib/systemd/system/quarkos-etc-drift.service"
+check "etc: and the dispatcher hands it to the program" grep -q 'etc) run etc' "${SF}/usr/bin/quarkos"
+
+# quarkos check audit: on an empty tree everything is missing, enough to see its shapes
+AU="${T}/audit"
+mkdir -p "${AU}/root"
+au() { # au ARGS...: the audit of the empty tree, plain text, the letters of the console
+    LC_ALL=C COLUMNS=64 TERM=xterm QUARKOS_UI_COLOR="${QUARKOS_UI_COLOR:-0}" NO_COLOR=1 QUARKOS_SHARE="${SF}/usr/share/quarkos" QUARKOS_ROOT="${AU}/root" \
+        bash "${SF}/usr/libexec/quarkos/cmd/audit" "$@" 2>&1
+}
+au --static > "${AU}/human"
+au --static --all > "${AU}/all"
+au --static --plain > "${AU}/plain"
+check "audit: the exit status is 1 when something fails" [ "$(au --static > /dev/null; echo $?)" = 1 ]
+check "audit: the first line is the title" [ "$(head -n1 "${AU}/human" | cut -c1-5)" = "Audit" ]
+check "audit: the summary has three lines: passed, skipped, failed" bash -c 'sed -n 3,5p "$1" | grep -q "^ok [0-9]* passed" && sed -n 3,5p "$1" | grep -q "skipped" && sed -n 3,5p "$1" | grep -q "^x [0-9]* failed"' _ "${AU}/human"
+check "audit: a failure gets its text, why and fix" bash -c 'grep -q "^x missing /" "$1" && grep -q "^  why   " "$1" && grep -q "^  fix   " "$1"' _ "${AU}/human"
+check "audit: nothing that passed is spelled out" bash -c '! grep -q "^ok [a-z/]" "$1"' _ "${AU}/human"
+check "audit: the default says how to see every check" has "$(cat "${AU}/human")" "quarkos check audit --all"
+check "audit: --all lists every check, one line each, so it is much longer" [ "$(wc -l < "${AU}/all")" -gt "$(($(wc -l < "${AU}/human") + 20))" ]
+check "audit: --all names the sections" has "$(cat "${AU}/all")" "Kernel arguments (A)"
+check "audit: no line is longer than 64 columns" [ "$(longest < "${AU}/human")" -le 64 ]
+check "audit: no line of --all is longer than 64 columns" [ "$(longest < "${AU}/all")" -le 64 ]
+check "audit: --plain is the old list: indented FAIL lines under section names" bash -c 'grep -q "^  FAIL  missing /" "$1" && grep -q "^Kernel arguments (A)$" "$1"' _ "${AU}/plain"
+check "audit: --plain ends with the line that quarkos-control and the CI read" bash -c 'tail -n1 "$1" | grep -qE "^[0-9]+ OK, [0-9]+ FAIL, [0-9]+ SKIP$"' _ "${AU}/plain"
+check "audit: --plain has nothing but section names, check lines and the total" bash -c '! grep -vE "^$|^  (OK|FAIL|SKIP)  |^[0-9]+ OK, |^[A-Za-z]" "$1"' _ "${AU}/plain"
+check "audit: --plain has no colour even when it is asked for" bash -c '! LC_ALL=C QUARKOS_UI_COLOR=1 QUARKOS_SHARE="$1/usr/share/quarkos" QUARKOS_ROOT="$2" bash "$1/usr/libexec/quarkos/cmd/audit" --static --plain | grep -q "$(printf "\033")"' _ "${SF}" "${AU}/root"
+check "audit: the CI grep for ' 0 FAIL' reads the total of the plain list" bash -c 'echo "12 OK, 0 FAIL, 3 SKIP" | grep -q " 0 FAIL" && ! echo "12 OK, 10 FAIL, 3 SKIP" | grep -q " 0 FAIL"'
+check "audit: the stage of the CI asks for the plain list" grep -q 'check audit --static --plain' "${SF}/../ci/stages/audit.sh"
+check "audit: it names no program that was renamed" bash -c '! grep -nE "usr/bin/quarkos-(dns|mise|recipes|tpm|etc-drift|wallpaper|theme|home)|run0 quarkos-audit" "$1"' _ "${SF}/usr/libexec/quarkos/cmd/audit"
+check "audit: an option it does not know is a usage error" [ "$(au --nope > /dev/null; echo $?)" = 2 ]
+check "audit: --help is short" [ "$(au --help | wc -l)" -lt 16 ]
+out="$(QUARKOS_UI_COLOR=1 au --static)"
+check "audit: with colour forced the failure is the terminal's red" has "${out}" $'\033[31mx\033[0m'
+: > "${TH}/run0.log"
+check "audit: --root asks for root once, in a unit that has a name, and runs the audit again" bash -c '
+    QUARKOS_TEST_RUN0="$1/run0.log" QUARKOS_TEST_ROOTBIN="$1/bin" PATH="$1/user:$1/bin:$PATH" LC_ALL=C QUARKOS_SHARE="$2/usr/share/quarkos" QUARKOS_ROOT="$3" \
+        bash "$2/usr/libexec/quarkos/cmd/audit" --root --static --plain > /dev/null 2>&1; grep -q -- "--unit=quarkos-run-audit --background= .*cmd/audit --root --static --plain" "$1/run0.log"' _ "${TH}" "${SF}" "${AU}/root"
+
+# the Brave starting point of a new account (a profile made from /etc/skel)
+BS="${SF}/etc/skel/.config/BraveSoftware/Brave-Origin"
+check "brave: a new profile has a First Run file, so Brave shows no welcome tour" [ -e "${BS}/First Run" ]
+check "brave: the bookmarks file is valid and has the quarkos docs in the bar" python3 -c '
+import json, sys
+b = json.load(open(sys.argv[1]))
+bar = b["roots"]["bookmark_bar"]["children"]
+assert [x["url"] for x in bar] == ["https://quarkos.org/start/what-is-quarkos/"], bar
+assert len({x["guid"] for x in bar} | {r["guid"] for r in b["roots"].values()}) == 4
+' "${BS}/Default/Bookmarks"
+check "brave: the bookmarks bar is hidden by a recommended policy, so Ctrl+Shift+B still works" python3 -c '
+import json, sys
+assert json.load(open(sys.argv[1])) == {"BookmarkBarEnabled": False}
+' "${SF}/etc/brave/policies/recommended/20-quarkos-defaults.json"
+check "brave: the open address box is the toolbar mixed toward the text, like the idle field" python3 - "${SF}" << 'X'
+import json, sys, zipfile, glob
+for crx in glob.glob(sys.argv[1] + "/usr/share/quarkos/themes/*/*/brave.crx"):
+    data = open(crx, "rb").read()
+    z = zipfile.ZipFile(__import__("io").BytesIO(data[data.index(b"PK\x03\x04"):]))
+    c = json.loads(z.read("manifest.json"))["theme"]["colors"]
+    # the toolbar mixed a little toward the text colour: between the two, nearer the toolbar
+    for o, t, x in zip(c["omnibox_background"], c["toolbar"], c["tab_text"]):
+        assert min(t, x) <= o <= max(t, x) and abs(o - t) < abs(o - x) and o != t, (crx, c)
+X
+check "build: q is a link to quarkos, next to qctl" grep -q '^ln -s quarkos /usr/bin/q$' "${SF}/../build_files/build.sh"
+
+# the sway title bars: tabs and stacks outlined, the title from the shell
+SC="${SF}/usr/share/quarkos/themes/iris/dark/sway-colors.conf"
+check "sway: the title bars are taller, outlined and aligned left" bash -c 'g="$1/usr/share/quarkos/sway/config"; grep -q "^titlebar_padding 12 6" "$g" && grep -q "^titlebar_border_thickness 1" "$g" && grep -q "^title_align left" "$g"' _ "${SF}"
+check "zsh: the title is the folder at the prompt and the command while it runs" bash -c 'z="$1/etc/quarkos/zshrc"; grep -q "precmd_functions+=(_quarkos_title_idle)" "$z" && grep -q "preexec_functions+=(_quarkos_title_run)" "$z"' _ "${SF}"
+
+# sway-focus-fade: the window in focus at full strength, the others at the level, hidden tabs too
+FD="${T}/fade"
+mkdir -p "${FD}/home"
+cat > "${FD}/swaymsg" << 'X'
+#!/bin/bash
+case "$*" in
+    "-t get_tree") cat "$(dirname "$0")/tree.json" ;;
+    "-m -t subscribe"*) exit 0 ;;
+    *) echo "$*" >> "$(dirname "$0")/cmds" ;;
+esac
+X
+chmod +x "${FD}/swaymsg"
+cat > "${FD}/tree.json" << 'X'
+{"type":"root","nodes":[{"type":"workspace","layout":"splith","focus":[11,20],"nodes":[
+  {"type":"con","id":10,"pid":100,"focused":false},
+  {"type":"con","id":11,"layout":"tabbed","focus":[13,12,14],"nodes":[
+    {"type":"con","id":12,"pid":120,"focused":false},
+    {"type":"con","id":13,"pid":130,"focused":true},
+    {"type":"con","id":14,"pid":140,"focused":false}]},
+  {"type":"con","id":20,"layout":"tabbed","focus":[21,22],"nodes":[
+    {"type":"con","id":21,"pid":210,"focused":false},
+    {"type":"con","id":22,"pid":220,"focused":false}]}],
+  "floating_nodes":[{"type":"floating_con","id":30,"pid":300,"focused":false}]}]}
+X
+fade() { rm -f "${FD}/cmds"; (cd "${FD}" && HOME="${FD}/home" SWAYMSG="${FD}/swaymsg" bash "${SF}/usr/libexec/quarkos/sway-focus-fade" < /dev/null > /dev/null 2>&1); cat "${FD}/cmds" 2> /dev/null; }
+out="$(fade)"
+check "fade: the window in focus is at full strength" has "${out}" "[con_id=13] opacity 1;"
+check "fade: a tile that is not in focus is at 0.6" has "${out}" "[con_id=10] opacity 0.6;"
+check "fade: a floating window too" has "${out}" "[con_id=30] opacity 0.6"
+check "fade: the front tab of a group that is not in focus fades" has "${out}" "[con_id=21] opacity 0.6;"
+check "fade: the tabs that are not shown stay at full strength, so their titles are readable" has "${out}" "[con_id=12] opacity 1; [con_id=13]"
+check "fade: and the hidden tab of the other group" has "${out}" "[con_id=22] opacity 1;"
+mkdir -p "${FD}/home/.config/quarkos"
+echo 0.8 > "${FD}/home/.config/quarkos/fade.conf"
+check "fade: the level comes from fade.conf" has "$(fade)" "[con_id=10] opacity 0.8;"
+echo 5 > "${FD}/home/.config/quarkos/fade.conf"
+check "fade: a value that is not a level is ignored" has "$(fade)" "[con_id=10] opacity 0.6;"
+echo 1 > "${FD}/home/.config/quarkos/fade.conf"
+check "fade: 1 switches it off" has "$(fade)" "[con_id=10] opacity 1;"
+check "sway config: the fade program is started" grep -q '^exec /usr/libexec/quarkos/sway-focus-fade' "${SF}/usr/share/quarkos/sway/config"
+SC="${SF}/usr/share/quarkos/themes/iris/dark/sway-colors.conf"
+check "sway: one normal line on every tab and window" bash -c '[ "$(grep -c "^client\.\(focused\|focused_inactive\|unfocused\|urgent\)  *#44464A " "$1")" = 4 ]' _ "${SC}"
+check "sway: the tab in focus is the solid accent with the text of the active workspace" grep -q '^client.focused  *#44464A #8E9AFF #0D0E11 ' "${SC}"
+check "sway: the other tabs have the fill of an inactive workspace button and full text" grep -q '^client.unfocused  *#44464A #16171A #E6E8EB ' "${SC}"
+check "sway: a bell gives the tab the soft error fill" grep -q '^client.urgent  *#44464A #2A1B19 #CD948F ' "${SC}"
+
+# quarkos system dns status: which links have DNS servers of their own, and which claims every name
 D="${T}/dns"
 mkdir -p "${D}/bin"
 cat > "${D}/bin/resolvectl" << 'X'
@@ -575,7 +1257,7 @@ Link 2 (enp0s3)
          Protocols: +DefaultRoute -LLMNR -mDNS DNSOverTLS=opportunistic
        DNS Servers: 192.168.1.1
 X
-dns_status() { QUARKOS_TEST_STATUS="$1" PATH="${D}/bin:${PATH}" bash "${SF}/usr/bin/quarkos-dns" status 2>&1; }
+dns_status() { QUARKOS_TEST_STATUS="$1" PATH="${D}/bin:${PATH}" bash "${SF}/usr/libexec/quarkos/cmd/dns" status 2>&1; }
 out="$(dns_status "${D}/status-vpn")"
 check "dns status: the links with servers of their own are listed" has "${out}" "links with DNS servers of their own"
 check "dns status: a network with a search domain shows its names" has "${out}" "enp0s3     servers 10.0.2.3  names home.lan"

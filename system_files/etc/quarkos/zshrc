@@ -21,7 +21,7 @@ autoload -Uz compinit && compinit
 # mise prints one warning per tool, each time it resolves the tool list (at the start of a shell,
 # after a cd, after a config change), when the lock file lacks a tool (a home that is older than the
 # image, a tool you added).
-# The hook keeps only its errors; the status box says once what to do (quarkos-mise lock). Runs
+# The hook keeps only its errors; the status box says once what to do (quarkos tools lock). Runs
 # before mise's own precmd hook, so it also applies when your own zshrc activated mise.
 _quarkos_mise_quiet() {
   if (( $+functions[_mise_hook] )) && [[ "${functions[_mise_hook]}" != *MISE_LOG_LEVEL* ]]; then
@@ -47,8 +47,8 @@ bindkey '^[[1;5D' backward-word
 # (its
 # --color options are fixed when it starts) and eza. They are files in ~/.config/quarkos/theme, a
 # link
-# that quarkos-theme-switch points at the dark or light folder of the theme in use (quarkos-theme).
-# What changed is what quarkos-theme-switch last wrote to /tmp/theme_switcher.stamp, read before
+# that quarkos theme points at the dark or light folder of the theme in use.
+# What changed is what quarkos theme last wrote to /tmp/theme_switcher.stamp, read before
 # every prompt without starting a process; until then the files as they are. A starship.toml, an
 # FZF_DEFAULT_OPTS or an EZA_COLORS of the user's own is left alone.
 _quarkos_user_fzf=false
@@ -86,13 +86,22 @@ _quarkos_theme_hook() {
 }
 _quarkos_apply_theme
 precmd_functions+=(_quarkos_theme_hook)
+
+# The window title (the tab or the row of the stack in sway): the folder while the prompt waits, the
+# command while it runs. Not on the Linux console, which has no title.
+if [[ $TERM != linux && $TERM != dumb ]]; then
+    _quarkos_title_idle() { print -Pn '\e]0;%~\a'; }
+    _quarkos_title_run() { print -rn -- $'\e]0;'"${(V)1[1,40]}"$'\a'; }
+    precmd_functions+=(_quarkos_title_idle)
+    preexec_functions+=(_quarkos_title_run)
+fi
 command -v starship >/dev/null && eval "$(starship init zsh)"
 command -v atuin >/dev/null && eval "$(atuin init zsh)"
 
 # The status box (disk, bootc image update, packages, scans): printed by every new interactive
-# shell, so by every new terminal window and tab. quarkos-motd only reads the file
+# shell, so by every new terminal window and tab. quarkos status only reads the file
 # quarkos-motd-gather wrote on its timer, so it costs nothing.
-[ -t 1 ] && [ "$EUID" != 0 ] && command -v quarkos-motd >/dev/null && quarkos-motd
+[ -t 1 ] && [ "$EUID" != 0 ] && command -v quarkos >/dev/null && quarkos status --quiet
 
 # Must stay last: zsh-syntax-highlighting installs a zle-line-pre-redraw hook, and hooks run in
 # registration order, so anything that binds keys or registers ZLE hooks (autosuggestions, starship,

@@ -1,5 +1,5 @@
-# Your provenance policy for the global mise tool list (checked by `quarkos-mise lock` and
-# `quarkos-mise audit`). It is yours: change it, mise and the image never rewrite it.
+# Your provenance policy for the global mise tool list (checked by `quarkos tools lock` and
+# `quarkos tools audit`). It is yours: change it, mise and the image never rewrite it.
 # What a lock entry can prove, strongest first:
 #   signed    a publisher signature or GitHub attestation that mise verified (cosign, minisign,
 #     slsa, github-attestations)
@@ -14,7 +14,7 @@ default = "signed"
 
 [tools]
 # signed by the publisher, nothing to list: sofka (GitHub attestation), fnox (packslip: the
-# publisher signs the release manifest), talosctl and openbao (cosign)
+# publisher signs the release manifest)
 
 # checksum only: the upstream project publishes no signature mise can verify
 "kubectl" = { min = "checksum", why = "dl.k8s.io publishes SHA-256 hashes (the registry lists cosign, mise did not record it in the lock)" }

@@ -19,6 +19,8 @@
 @define-color error rgba(205, 148, 143, 1.00);
 @define-color info rgba(141, 173, 215, 1.00);
 @define-color button_text rgba(159, 161, 167, 1.00);
+@define-color warning_soft rgba(34, 32, 18, 1.00);
+@define-color error_soft rgba(42, 27, 25, 1.00);
 @define-color button rgba(22, 23, 26, 0.86);
 
 * {
@@ -37,7 +39,7 @@ window#waybar {
 }
 /* workspace numbers, the VPN slots, the battery and the control center button are the same kind of
    button: square, with the same space around each */
-#workspaces button, #custom-control, #battery, #custom-vpn1, #custom-vpn2 {
+#workspaces button, #custom-control, #battery, #custom-vpn {
     padding: 0 11px;
     margin: 3px 3px;
     color: @button_text;
@@ -51,7 +53,7 @@ window#waybar {
     padding: 0 12px;
     font-size: 16px;
 }
-#workspaces button:hover, #custom-control:hover, #battery:hover, #custom-vpn1:hover, #custom-vpn2:hover {
+#workspaces button:hover, #custom-control:hover, #battery:hover, #custom-vpn:hover {
     background: @rule;
     color: @text;
     box-shadow: none;
@@ -80,7 +82,7 @@ window#waybar {
 }
 /* the battery and the VPN buttons: the text in the normal colour; the state only changes the colour
    of the text (the VPN states are below) */
-#battery, #custom-vpn1, #custom-vpn2 {
+#battery, #custom-vpn {
     color: @text;
 }
 /* the clock is one button (group/clockbox) holding two modules: the date and the time, both in the
@@ -99,23 +101,24 @@ window#waybar {
 #clock.time {
     color: @text;
 }
-/* the two VPN slots (quarkos-vpn status --waybar N): NetBird and Twingate, each in its own state.
-   connected: the accent colour; connecting: the normal text; needs attention (login, expired): the
-   warning tone; not connected: muted; service not running: the error tone. Only the last two leave
-   the accent and neutral colours, because they ask for something. */
-#custom-vpn1.connected, #custom-vpn2.connected {
+/* the one VPN button (quarkos recipes status --bar): a shield and how many of the VPN clients that are
+   installed are connected. It has the same background as every other button; only the shield and the
+   count take the colour of the state, and the shield changes shape too. All connected: the accent
+   colour; some: the normal text; none: muted; one needs a login: the warning tone; a service that is
+   not running: the error tone. */
+#custom-vpn.all {
     color: @accent;
 }
-#custom-vpn1.connecting, #custom-vpn2.connecting {
+#custom-vpn.some {
     color: @text;
 }
-#custom-vpn1.attention, #custom-vpn2.attention {
-    color: @warning;
-}
-#custom-vpn1.disconnected, #custom-vpn2.disconnected {
+#custom-vpn.none {
     color: @text_muted;
 }
-#custom-vpn1.stopped, #custom-vpn2.stopped {
+#custom-vpn.attention {
+    color: @warning;
+}
+#custom-vpn.stopped {
     color: @error;
 }
 #battery.warning {
@@ -127,10 +130,13 @@ window#waybar {
 #battery.charging {
     color: @accent;
 }
+/* the tooltips are the notifications: the window colour, a one pixel line, square, the text colour,
+   12 px of room */
 tooltip {
-    background: @raised;
+    background: @window;
     border: 1px solid @line_strong;
 }
 tooltip label {
     color: @text;
+    padding: 6px;
 }

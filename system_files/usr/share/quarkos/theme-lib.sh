@@ -4,9 +4,9 @@
 #
 # The theme is one setting of the machine, in /etc/quarkos/theme.conf:
 #   theme=iris         the name of the theme: a folder of /usr/share/quarkos/themes (the ones of the
-#                      image) or of /etc/quarkos/themes (the ones added with quarkos-theme add)
-#   login=dark         the look of the login screen and the boot menu: dark or light
-#   wallpaper=haze     the wallpaper, one of the names quarkos-wallpaper lists
+#                      image) or of /etc/quarkos/themes (the ones added with quarkos theme add)
+#   login=dark         the look of the login screen: dark or light
+#   wallpaper=haze     the wallpaper, one of the names quarkos theme wallpaper lists
 # The variables below are for trying the scripts in a scratch folder (the tests).
 QUARKOS_ETC=${QUARKOS_ETC:-/etc/quarkos}
 QUARKOS_SHARE=${QUARKOS_SHARE:-/usr/share/quarkos}
@@ -30,7 +30,7 @@ theme_name() {
     printf '%s\n' "$n"
 }
 
-# the folder of a theme: the machine's own (added with quarkos-theme add) before the image's
+# the folder of a theme: the machine's own (added with quarkos theme add) before the image's
 theme_dir() {
     valid_name "$1" || return 1
     for d in "$QUARKOS_ETC/themes/$1" "$QUARKOS_SHARE/themes/$1"; do
@@ -87,4 +87,11 @@ link_wallpaper() {
     ln -sfn "$dir/wallpapers/$w-dark.png" "$QUARKOS_ETC/background/dark.png"
     ln -sfn "$dir/wallpapers/$w-light.png" "$QUARKOS_ETC/background/light.png"
     printf '%s\n' "$w"
+}
+
+# wallpaper_current: the name of the wallpaper the links in /etc/quarkos/background name
+wallpaper_current() {
+    t=$(readlink "$QUARKOS_ETC/background/dark.png" 2> /dev/null) || return 1
+    t=${t##*/}
+    printf '%s\n' "${t%-dark.png}"
 }

@@ -40,7 +40,7 @@ for u in $(systemctl list-units --all --no-pager --plain --no-legend --state=fai
   journalctl -b -u "$u" --no-pager --quiet 2> /dev/null | cut -c1-200 | head -12
 done
 section dns
-quarkos-dns 2>&1 | head -20
+quarkos system dns 2>&1 | head -20
 resolvectl status --no-pager 2>&1 | head -40
 resolvectl query --no-pager example.com 2>&1 | head -6
 echo "-- which servers have been used, and how"
@@ -98,5 +98,5 @@ dmesg --level=err,warn 2> /dev/null | tail -40
 section bootc
 bootc status 2> /dev/null | head -30
 section audit
-quarkos-audit 2>&1
+quarkos check audit --plain 2>&1
 echo "collect-done"

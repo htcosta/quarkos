@@ -351,7 +351,7 @@ func (t *powerTab) change(d int) (tab, tea.Cmd) {
 		if err := backend.SaveIdle(cfg); err != nil {
 			return statusMsg{text: err.Error(), err: true}
 		}
-		return statusMsg{text: "Saved. quarkos-idle picks it up within a few seconds."}
+		return statusMsg{text: "Saved. The idle handler picks it up within a few seconds."}
 	}
 }
 
@@ -533,7 +533,7 @@ func (t *powerTab) settingsPanel(w, h int) string {
 			}
 			line += fit(txt, cw)
 		}
-		via := "quarkos-idle"
+		via := "idle handler"
 		if r.admin {
 			via = "logind, " + lipgloss.NewStyle().Foreground(lipgloss.Color("3")).Bold(true).Render("needs the password")
 		}

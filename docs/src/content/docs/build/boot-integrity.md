@@ -42,7 +42,7 @@ Secure Boot covers part of the chain: the firmware checks shim, shim checks GRUB
 
 ## What quarkos checks
 
-The section Boot files of `run0 quarkos-audit` ([Verification](/build/verification/)) reads the unencrypted part from the running system:
+The section Boot files of `quarkos check audit --root` ([Verification](/build/verification/)) reads the unencrypted part from the running system:
 
 - ostree names every boot folder after the SHA-256 of the kernel followed by the initramfs. The audit hashes each folder and compares the result with its name. A changed kernel or initramfs fails.
 - The kernel and initramfs that are running must be identical to the copies in `/usr/lib/modules/<version>/`, which ostree protects and a changed `/boot` does not touch.

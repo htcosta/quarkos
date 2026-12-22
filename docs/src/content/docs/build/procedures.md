@@ -21,7 +21,7 @@ v=dev-$(git rev-parse --short=8 HEAD)
 sudo podman build --no-cache --build-arg IMAGE_VERSION=$v -t localhost/quarkos:dev -f Containerfile .
 ```
 
-The build ends with `quarkos-audit --static` and `bootc container lint`. A failed audit prints its `FAIL` lines in the build log.
+The build ends with `quarkos check audit --static` and `bootc container lint`. A failed audit prints each failure in the build log, with why it matters and how to fix it.
 
 Export the image as an archive named with its version, with a checksum next to it. Keep archives outside the repository:
 
@@ -51,14 +51,14 @@ The script `installer/build-iso.sh` builds the installer program with Go, the li
 | `mise run installer-test` | gofmt, vet and unit tests of the installer |
 | `mise run installer-demo` | the installer interface with fake disks and a simulated install; it touches nothing |
 | `mise run script-test` | `tests/test_scripts.sh`, the shell scripts of the image against fake programs |
-| `python3 tests/test_vpn.py`, `python3 tests/test_fetch_tools.py` | the Python tests |
+| `python3 tests/test_recipes.py`, `python3 tests/test_tools.py`, `python3 tests/test_fetch_tools.py` | the Python tests |
 | `python3 design/palette.py NAME` | the contrast report of a theme (`iris` or `signal`) |
 
 A change is checked in three steps:
 
 1. `mise run verify`, before every push.
 2. The build's own audit ends with 0 FAIL: `mise run verify:image` does the build and the scan.
-3. Install the ISO in a virtual machine and run `run0 quarkos-audit` on the installed system, then use the changed feature on screen. A unit test is not enough. [Testing](/build/testing/) describes the loop.
+3. Install the ISO in a virtual machine and run `quarkos check audit --root` on the installed system, then use the changed feature on screen. A unit test is not enough. [Testing](/build/testing/) describes the loop.
 
 [Pipeline](/build/pipeline/) lists what each stage checks, and [Verification](/build/verification/) what the audit checks.
 
@@ -80,7 +80,7 @@ A change is checked in three steps:
 
 | Files | Command |
 |---|---|
-| every theme file of every theme: the terminal tools, the boot menu, the desktop, the lock and login screens, GTK, Brave, and the console colours and this site (of iris) | `python3 design/gen-all.py` (`gen-all.py signal` for one theme; the Brave step needs the signing keys, see [Generators](/design/generators/)) |
+| every theme file of every theme: the terminal tools, the desktop, the lock and login screens, GTK, Brave, and the neutral boot screens, the console colours and this site (of iris) | `python3 design/gen-all.py` (`gen-all.py signal` for one theme; the Brave step needs the signing keys, see [Generators](/design/generators/)) |
 | one kind of file of one theme | `QUARKOS_THEME=NAME python3 design/gen-theme.py` (or `gen-sway.py`, `gen-gtk.py`, `gen-brave.py`) |
 | the kernel module blacklist | `python3 scripts/gen-modprobe-blacklist.py <secureblue.conf>`, from secureblue's `modprobe.d/secureblue.conf` |
 | the lock file of the pipeline tools | `mise lock` |

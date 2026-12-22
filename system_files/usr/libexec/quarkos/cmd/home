@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# quarkos system home [status|apply]: brings an EXISTING home folder to the quarkos layout (a new
+# account gets it from /etc/skel). The layout: ~/inbox (with ~/inbox/screenshots inside) and ~/data,
+# and no Desktop, Documents, Music, Pictures, Public, Templates, Videos or Projects folder. `apply`
+# is careful:
+#   - ~/.config/user-dirs.dirs is replaced by the one from /etc/skel (the old one is kept as
+#     user-dirs.dirs.bak),
+#   - ~/downloads and ~/Downloads (the folders of earlier layouts) are renamed to ~/inbox (merged
+#     when both exist), ~/Pictures/Screenshots moves into ~/inbox/screenshots,
+#   - the old XDG folders are removed ONLY when they are empty; a folder with files in it is left
+#     alone and listed, move the files to ~/data yourself.
+# It works on the home folder of the user who runs it and never asks for root. QUARKOS_SKEL names
+# another folder than /etc/skel (the tests).
+# shellcheck disable=SC2034,SC2088
+set -euo pipefail
+# shellcheck source=/dev/null
+. "${QUARKOS_SHARE:-/usr/share/quarkos}/ui.sh"
+skel=${QUARKOS_SKEL:-/etc/skel}/.config/user-dirs.dirs
+old=(Desktop Documents Music Pictures Public Templates Videos Projects)
+UI_LABEL_W=24
+
+help() {
+    ui_title "quarkos system home" "the layout of your home folder"
+    ui_usage "quarkos system home [status|apply]"
+    ui_section verbs
+    UI_ROW_W=8
+    ui_row status "what differs from the layout (the default)"
+    ui_row apply "move this home folder to the layout, keeping every file"
+    printf '\n'
+    ui_section examples
+    ui_example "quarkos system home"
+    ui_example "quarkos system home apply"
+}
+
+# report: one line per folder that matters; the number of things apply would do is left in `todo`
+report() {
+    local d n
+    todo=0
+    for d in "${old[@]}" Downloads downloads; do
+        [ -d "${d}" ] || continue
+        if [ -z "$(ls -A "${d}")" ]; then
+            ui_note "~/${d}" "empty, apply removes it"
+            todo=$((todo + 1))
+            continue
+        fi
+        n=$(find "${d}" -type f | wc -l)
+        case "${d}" in
+            Downloads | downloads)
+                ui_warn "~/${d}" "has ${n} file(s), goes to ~/inbox"
+                todo=$((todo + 1))
+                ;;
+            *) ui_warn "~/${d}" "has ${n} file(s): move to ~/data" ;;
+        esac
+    done
+    for d in inbox inbox/screenshots data; do
+        if [ -d "${d}" ]; then
+            ui_ok "~/${d}" "present"
+        else
+            ui_warn "~/${d}" "missing, apply makes it"
+            todo=$((todo + 1))
+        fi
+    done
+    if cmp -s "${skel}" "${HOME}/.config/user-dirs.dirs" 2> /dev/null; then
+        ui_ok "~/.config/user-dirs.dirs" "as in /etc/skel"
+    else
+        ui_warn "~/.config/user-dirs.dirs" "differs from /etc/skel"
+        todo=$((todo + 1))
+    fi
+}
+
+case "${1:-status}" in
+    -h | --help | help) help; exit 0 ;;
+    status)
+        cd "${HOME}"
+        ui_title "quarkos system home" "the layout of your home folder"
+        report
+        [ "${todo}" -eq 0 ] || ui_next "quarkos system home apply" "move to the layout"
+        exit 0
+        ;;
+    apply) ;;
+    *) ui_error "no verb named '$1'" "quarkos system home --help"; exit 2 ;;
+esac
+
+[ -r "${skel}" ] || { ui_error "no ${skel}"; exit 1; }
+cd "${HOME}"
+ui_title "quarkos system home" "the layout of your home folder"
+did=0
+mkdir -p "${HOME}/.config"
+if ! cmp -s "${skel}" "${HOME}/.config/user-dirs.dirs" 2> /dev/null; then
+    [ ! -f "${HOME}/.config/user-dirs.dirs" ] || cp -f "${HOME}/.config/user-dirs.dirs" "${HOME}/.config/user-dirs.dirs.bak"
+    cp -f "${skel}" "${HOME}/.config/user-dirs.dirs"
+    ui_ok "~/.config/user-dirs.dirs" "written from /etc/skel"
+    did=1
+fi
+
+# the folders of earlier layouts become ~/inbox: renamed when there is no ~/inbox yet, otherwise
+# merged without overwriting (what cannot move, a name that exists, stays and is reported below)
+for from in downloads Downloads; do
+    [ -d "${from}" ] && [ ! -L "${from}" ] || continue
+    if [ ! -e inbox ]; then
+        if mv "${from}" inbox; then ui_ok "~/${from}" "renamed to ~/inbox"; did=1; fi
+    else
+        find "${from}" -mindepth 1 -maxdepth 1 -exec mv -n {} inbox/ \; 2> /dev/null || true
+        if rmdir "${from}" 2> /dev/null; then ui_ok "~/${from}" "merged into ~/inbox"; did=1; fi
+    fi
+done
+for d in inbox/screenshots data; do
+    [ -d "${d}" ] || { mkdir -p "${d}"; ui_ok "~/${d}" "made"; did=1; }
+done
+mkdir -p inbox/screenshots data .config/BraveSoftware .cache/BraveSoftware .local/share/pki
+if [ -d Pictures/Screenshots ]; then
+    find Pictures/Screenshots -mindepth 1 -maxdepth 1 -exec mv -n {} inbox/screenshots/ \; 2> /dev/null || true
+    if rmdir Pictures/Screenshots 2> /dev/null; then ui_ok "~/Pictures/Screenshots" "moved to ~/inbox/screenshots"; did=1; fi
+fi
+kept=0
+for d in "${old[@]}"; do
+    [ -d "${d}" ] || continue
+    if rmdir "${d}" 2> /dev/null; then
+        ui_ok "~/${d}" "removed, it was empty"
+        did=1
+    else
+        ui_warn "~/${d}" "kept, has files: move to ~/data"
+        kept=1
+    fi
+done
+# SELinux labels of the folders (inbox gets the label that nothing may be executed from)
+# (the Brave folders get the label of the Brave domain, see /usr/share/quarkos/selinux/quarkos.fc)
+if command -v restorecon > /dev/null 2>&1 && [ "$(getenforce 2> /dev/null)" != Disabled ]; then
+    restorecon -RF inbox data .config/BraveSoftware .cache/BraveSoftware .local/share/pki 2> /dev/null || true
+fi
+[ "${did}" = 1 ] || [ "${kept}" = 1 ] || ui_note "layout" "this home folder was already as it should be"
+if [ "${kept}" = 1 ]; then
+    ui_next "quarkos system home" "see what is left"
+fi

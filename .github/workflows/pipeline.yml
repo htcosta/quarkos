@@ -15,7 +15,7 @@
 #     ghcr.io/<owner>/<repository>:sha-<commit> (a pull request builds, pushes nothing)
 #   scan       SBOM (syft), vulnerabilities (grype), licences (grant) of the candidate; the findings
 #     go to the Security tab
-#   audit      the image's own audit (quarkos-audit) on the candidate
+#   audit      the image's own audit (quarkos check audit) on the candidate
 #   pages      only on main: the documentation site built by the docs job, published to GitHub Pages
 #     (https://quarkos.org). It waits for the docs job alone, not for the image
 #   posture    the settings of this repository (cnspec); a report

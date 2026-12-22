@@ -64,6 +64,9 @@ type (
 		jobsBad  int
 		lastBack time.Time
 	}
+	dashVPNMsg struct { // the installed VPN clients (none when quarkos recipes cannot say)
+		clients []backend.VPNClient
+	}
 	dashTickMsg     struct{ gen int }
 	dashSlowTickMsg struct{ gen int }
 	gotoMsg         struct{ name string } // open that section
@@ -92,6 +95,7 @@ type dashboard struct {
 	prevAt                  time.Time
 	slow                    dashSlowMsg
 	haveSlow                bool
+	vpn                     []backend.VPNClient
 	focus                   int
 	slowRuns                int
 	journal                 dashSlowMsg
@@ -102,23 +106,40 @@ type dashboard struct {
 
 func newDashboard() *dashboard { return &dashboard{cols: 3} }
 
+type dashTile struct{ title, goTo string }
+
 // the tiles in reading order, and the section each one opens
-var dashTiles = []struct{ title, goTo string }{
+var dashTiles = []dashTile{
 	{"CPU", "dashboard"}, {"Memory", "dashboard"}, {"Disk", "dashboard"},
-	{"Power", "power"}, {"Wi-Fi", "wifi"}, {"Traffic", "traffic"},
+	{"Power", "power"}, {"Wi-Fi", "wifi"}, {"VPN", "vpn"}, {"Traffic", "traffic"},
 	{"Firewall", "firewall"}, {"Updates", "updates"}, {"Security", "security"},
 	{"SELinux", "selinux"}, {"Logs", "logs"}, {"Backup", "backup"},
+}
+
+// tiles are the tiles that are drawn: all of dashTiles, except that VPN is there only when a VPN
+// client is installed (the grid closes up without it).
+func (t *dashboard) tiles() []dashTile {
+	if len(t.vpn) > 0 {
+		return dashTiles
+	}
+	var out []dashTile
+	for _, d := range dashTiles {
+		if d.title != "VPN" {
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 func (t *dashboard) Title() string     { return "Dashboard" }
 func (t *dashboard) Capturing() bool   { return false }
 func (t *dashboard) SelfPaneled() bool { return true }
-func (t *dashboard) Panels() int       { return len(dashTiles) }
+func (t *dashboard) Panels() int       { return len(t.tiles()) }
 
 // selectSection puts the focus on the tile that opens the named section (nothing happens when no
 // tile does).
 func (t *dashboard) selectSection(name string) {
-	for i, d := range dashTiles {
+	for i, d := range t.tiles() {
 		if d.goTo == name {
 			t.focus = i
 			return
@@ -248,6 +269,15 @@ func (t *dashboard) slowLoad() tea.Cmd {
 	}
 }
 
+// loadVPN asks quarkos recipes which VPN clients are installed. It has its own command because the
+// answer takes longer than the other slow ones (the recipe asks each client's own program).
+func (t *dashboard) loadVPN() tea.Cmd {
+	return func() tea.Msg {
+		cs, _ := backend.VPNClients()
+		return dashVPNMsg{cs}
+	}
+}
+
 func (t *dashboard) tick() tea.Cmd {
 	gen := t.gen
 	return tea.Tick(time.Second, func(time.Time) tea.Msg { return dashTickMsg{gen} })
@@ -270,7 +300,7 @@ func (t *dashboard) Update(msg tea.Msg) (tab, tea.Cmd) {
 	switch m := msg.(type) {
 	case focusMsg:
 		t.focused, t.gen = true, m.gen
-		return t, tea.Batch(t.fast(), t.slowLoad(), t.tick(), t.slowTick())
+		return t, tea.Batch(t.fast(), t.slowLoad(), t.loadVPN(), t.tick(), t.slowTick())
 	case blurMsg:
 		t.focused = false
 	case dashTickMsg:
@@ -279,8 +309,10 @@ func (t *dashboard) Update(msg tea.Msg) (tab, tea.Cmd) {
 		}
 	case dashSlowTickMsg:
 		if t.focused && m.gen == t.gen {
-			return t, tea.Batch(t.slowLoad(), t.slowTick())
+			return t, tea.Batch(t.slowLoad(), t.loadVPN(), t.slowTick())
 		}
+	case dashVPNMsg:
+		t.vpn = m.clients
 	case dashSlowMsg:
 		if m.journal {
 			t.journal = m
@@ -307,19 +339,21 @@ func (t *dashboard) Update(msg tea.Msg) (tab, tea.Cmd) {
 		t.prevRx, t.prevTx, t.prevAt = m.rx, m.tx, m.at
 		t.totalRx, t.totalTx = m.rx, m.tx
 	case tea.KeyMsg:
+		tiles := t.tiles()
+		t.focus = min(t.focus, len(tiles)-1) // the VPN tile can go away
 		switch m.String() {
 		case "tab", "right", "l":
-			t.focus = (t.focus + 1) % len(dashTiles)
+			t.focus = (t.focus + 1) % len(tiles)
 		case "shift+tab", "left", "h":
-			t.focus = (t.focus + len(dashTiles) - 1) % len(dashTiles)
+			t.focus = (t.focus + len(tiles) - 1) % len(tiles)
 		case "down", "j":
-			t.focus = min(t.focus+max(t.cols, 1), len(dashTiles)-1)
+			t.focus = min(t.focus+max(t.cols, 1), len(tiles)-1)
 		case "up", "k":
 			t.focus = max(t.focus-max(t.cols, 1), 0)
 		case "r":
-			return t, tea.Batch(t.fast(), t.slowLoad())
+			return t, tea.Batch(t.fast(), t.slowLoad(), t.loadVPN())
 		case "enter":
-			if g := dashTiles[t.focus].goTo; g != "dashboard" {
+			if g := tiles[t.focus].goTo; g != "dashboard" {
 				return t, func() tea.Msg { return gotoMsg{g} }
 			}
 		}
@@ -334,11 +368,11 @@ func dash(v string) string {
 	return v
 }
 
-func (t *dashboard) tile(i, w int) (title, note string, lines []string) {
+func (t *dashboard) tile(name string, w int) (title, note string, lines []string) {
 	in := w - 4
 	bar := min(in-6, 28)
-	switch i {
-	case 0: // CPU
+	switch name {
+	case "CPU":
 		title = "CPU"
 		lines = []string{
 			fmt.Sprintf("%s  %s", styBold.Render(fmt.Sprintf("%3.0f%%", t.cpu.Busy)), spark(t.cpuHist, 100, min(in-6, 30), styAccent)),
@@ -351,7 +385,7 @@ func (t *dashboard) tile(i, w int) (title, note string, lines []string) {
 			l += "   " + kv("temp", fmt.Sprintf("%.0f°C", t.temp))
 		}
 		lines = append(lines, l)
-	case 1: // Memory
+	case "Memory":
 		title = "Memory"
 		used, total := t.mem.Used(), t.mem.Total
 		pct := 0.0
@@ -366,7 +400,7 @@ func (t *dashboard) tile(i, w int) (title, note string, lines []string) {
 		if t.mem.SwapTotal > 0 {
 			lines = append(lines, kv("swap", humanBytes(t.mem.SwapTotal-t.mem.SwapFree)+" / "+humanBytes(t.mem.SwapTotal)))
 		}
-	case 2: // Disk
+	case "Disk":
 		title = "Disk"
 		for _, d := range t.disks {
 			pct := float64(d.Used) * 100 / float64(d.Total)
@@ -376,7 +410,7 @@ func (t *dashboard) tile(i, w int) (title, note string, lines []string) {
 		if t.trashN > 0 {
 			lines = append(lines, kv("trash", fmt.Sprintf("%d item(s) · %s", t.trashN, humanBytes(t.trashB))))
 		}
-	case 3: // Power
+	case "Power":
 		title, note = "Power", ""
 		b := t.bat
 		if !b.Present {
@@ -404,7 +438,7 @@ func (t *dashboard) tile(i, w int) (title, note string, lines []string) {
 		if b.StopLimit >= 0 {
 			lines = append(lines, kv("charge limit", fmt.Sprintf("stops at %d%%", b.StopLimit)))
 		}
-	case 4: // Network
+	case "Wi-Fi":
 		title, note = "Wi-Fi", ""
 		switch {
 		case !t.haveSlow:
@@ -418,7 +452,21 @@ func (t *dashboard) tile(i, w int) (title, note string, lines []string) {
 		default:
 			lines = []string{styGood.Render("●") + " " + styBold.Render(t.slow.ssid), meter(float64(t.slow.signal), min(bar, 16)) + "  " + fmt.Sprintf("%d%%", t.slow.signal)}
 		}
-	case 5: // Traffic
+	case "VPN":
+		title = "VPN"
+		up := 0
+		nw := 0
+		for _, c := range t.vpn {
+			nw = max(nw, lipgloss.Width(c.Label()))
+		}
+		for _, c := range t.vpn {
+			if c.State == "connected" {
+				up++
+			}
+			lines = append(lines, vpnDot(c.State)+" "+pad(c.Label(), nw+2)+vpnStyle(c.State).Render(vpnShortWords(c)))
+		}
+		note = fmt.Sprintf("%d of %d", up, len(t.vpn))
+	case "Traffic":
 		title = "Traffic"
 		g := min(in-14, 24)
 		lines = []string{
@@ -426,7 +474,7 @@ func (t *dashboard) tile(i, w int) (title, note string, lines []string) {
 			lipgloss.NewStyle().Foreground(lipgloss.Color("5")).Render("↑") + " " + styBold.Render(pad(humanRate(t.tx), 10)) + " " + spark(t.txHist, 0, g, lipgloss.NewStyle().Foreground(lipgloss.Color("5"))),
 			kv("since boot", "↓ "+humanBytes(t.totalRx)+"  ↑ "+humanBytes(t.totalTx)),
 		}
-	case 6: // Firewall
+	case "Firewall":
 		title, note = "Firewall", ""
 		switch {
 		case !t.haveSlow:
@@ -443,7 +491,7 @@ func (t *dashboard) tile(i, w int) (title, note string, lines []string) {
 				lines = append(lines, styWarn.Render(fmt.Sprintf("▲ %d of yours paused", t.slow.fwPaused)))
 			}
 		}
-	case 7: // Updates
+	case "Updates":
 		title, note = "Updates", ""
 		switch {
 		case !t.haveSlow:
@@ -457,7 +505,7 @@ func (t *dashboard) tile(i, w int) (title, note string, lines []string) {
 			}
 			lines = []string{kv("quarkos", state), kv("version ", dash(t.slow.os.Version)), kv("checked ", backend.Ago(t.slow.os.Checked, time.Now()))}
 		}
-	case 8: // Security
+	case "Security":
 		title, note = "Security", ""
 		if !t.haveSlow {
 			lines = []string{styMuted.Render("reading...")}
@@ -486,7 +534,7 @@ func (t *dashboard) tile(i, w int) (title, note string, lines []string) {
 			}
 			lines = append(lines, g)
 		}
-	case 9: // SELinux
+	case "SELinux":
 		title, note = "SELinux", ""
 		switch {
 		case !t.haveSlow || !t.slow.journal:
@@ -500,7 +548,7 @@ func (t *dashboard) tile(i, w int) (title, note string, lines []string) {
 			}
 			lines = []string{mode, kv("24 hours", denialsText(t.slow.denials, t.slow.expected)), kv("not reviewed", fmt.Sprint(t.slow.unseen))}
 		}
-	case 10: // Logs
+	case "Logs":
 		title, note = "Logs", ""
 		if !t.haveSlow || !t.slow.journal {
 			lines = []string{styMuted.Render("reading the journal...")}
@@ -513,7 +561,7 @@ func (t *dashboard) tile(i, w int) (title, note string, lines []string) {
 		if t.slow.errs+t.slow.warns == 0 {
 			lines = []string{styGood.Render("✓ no warnings or errors in 24 hours")}
 		}
-	case 11: // Backup
+	case "Backup":
 		title, note = "Backup", ""
 		switch {
 		case !t.haveSlow:
@@ -588,22 +636,22 @@ func (t *dashboard) devices() string {
 }
 
 // compactLine is the one line a tile shows when the window is too small for the full tile.
-func (t *dashboard) compactLine(i, w int) string {
+func (t *dashboard) compactLine(name string, w int) string {
 	dot := styMuted.Render(" · ")
-	switch i {
-	case 0: // CPU
+	switch name {
+	case "CPU":
 		l := styBold.Render(fmt.Sprintf("%.0f%%", t.cpu.Busy))
 		if t.temp > 0 {
 			l += dot + fmt.Sprintf("%.0f°C", t.temp)
 		}
 		return l + dot + fmt.Sprintf("load %.2f", t.load[0])
-	case 1: // Memory
+	case "Memory":
 		pct := 0.0
 		if t.mem.Total > 0 {
 			pct = float64(t.mem.Used()) * 100 / float64(t.mem.Total)
 		}
 		return humanBytes(t.mem.Used()) + " / " + humanBytes(t.mem.Total) + dot + styBold.Render(fmt.Sprintf("%.0f%%", pct))
-	case 2: // Disk
+	case "Disk":
 		if len(t.disks) == 0 {
 			return styMuted.Render("reading...")
 		}
@@ -613,7 +661,7 @@ func (t *dashboard) compactLine(i, w int) string {
 			l += dot + fmt.Sprintf("trash %s", humanBytes(t.trashB))
 		}
 		return l
-	case 3: // Power
+	case "Power":
 		b := t.bat
 		if !b.Present {
 			return styMuted.Render("no battery") + dot + kv("profile", dash(t.slow.profile))
@@ -623,11 +671,11 @@ func (t *dashboard) compactLine(i, w int) string {
 			l += dot + fmt.Sprintf("%.1f W", b.PowerW)
 		}
 		return l
-	case 5: // Traffic
+	case "Traffic":
 		return styAccent.Render("↓") + " " + styBold.Render(humanRate(t.rx)) + "  " + lipgloss.NewStyle().Foreground(lipgloss.Color("5")).Render("↑") + " " + styBold.Render(humanRate(t.tx))
 	}
 	// the others: the first two lines of the full tile that are not a meter
-	_, _, lines := t.tile(i, w)
+	_, _, lines := t.tile(name, w)
 	var keep []string
 	for _, l := range lines {
 		if strings.Contains(l, "█") || strings.Contains(l, "░") || strings.TrimSpace(l) == "" {
@@ -655,7 +703,7 @@ func (t *dashboard) layout(w, h int) (cols, th int, compact bool) {
 	default:
 		cols = 4
 	}
-	rowsN := (len(dashTiles) + cols - 1) / cols
+	rowsN := (len(t.tiles()) + cols - 1) / cols
 	if per := (h - 3) / rowsN; per >= 7 {
 		return cols, min(per, 11), false // taller windows get taller tiles
 	}
@@ -675,7 +723,9 @@ func (t *dashboard) View(w, h int) string {
 		}
 		return space / cols
 	}
-	rowsN := (len(dashTiles) + cols - 1) / cols
+	tiles := t.tiles()
+	t.focus = min(t.focus, len(tiles)-1)
+	rowsN := (len(tiles) + cols - 1) / cols
 	showDevices := rowsN*th+3 <= h
 	visible := rowsN // how many rows of tiles the window shows
 	first := 0
@@ -694,11 +744,11 @@ func (t *dashboard) View(w, h int) string {
 	var rows []string
 	for r := first; r < rowsN && r < first+visible; r++ {
 		var blocks []string
-		for c := 0; c < cols && r*cols+c < len(dashTiles); c++ {
+		for c := 0; c < cols && r*cols+c < len(tiles); c++ {
 			i, tw := r*cols+c, twOf(c)
-			title, note, lines := t.tile(i, tw)
+			title, note, lines := t.tile(tiles[i].title, tw)
 			if compact {
-				lines = []string{t.compactLine(i, tw)}
+				lines = []string{t.compactLine(tiles[i].title, tw)}
 			}
 			blocks = append(blocks, panel(title, note, strings.Join(lines, "\n"), tw, th, i == t.focus))
 		}

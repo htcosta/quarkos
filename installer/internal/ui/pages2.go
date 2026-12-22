@@ -374,7 +374,7 @@ func (p *dnsPage) update(m *model, msg tea.Msg) (bool, bool, tea.Cmd) {
 func (p *dnsPage) view(m *model, w int) string {
 	switch p.stage {
 	case 0:
-		lead := leadText(w, "Every name lookup goes to these servers over an encrypted connection (DNS over TLS), never to the network's own server.", "You can change this later with quarkos-dns.")
+		lead := leadText(w, "Every name lookup goes to these servers over an encrypted connection (DNS over TLS), never to the network's own server.", "You can change this later with quarkos system dns.")
 		return compose(lead, panel("DNS servers", "", p.preset.view(w-6), w, kFocus))
 	case 1:
 		return panel("Your DNS servers", "", p.custom.view(), w, kFocus)
@@ -483,6 +483,104 @@ func (p *timePage) view(m *model, w int) string {
 	return compose(lead, panel("Authenticated time", "", "Use NTS?  "+styBold.Render("[Y/n]"), w, kFocus))
 }
 
+// optional software
+
+const (
+	swPick = iota // which recipes
+	swExt         // which Brave extensions of the chosen password managers
+)
+
+type softwarePage struct {
+	stage int
+	pick  *checklist
+	ext   *checklist
+}
+
+func (*softwarePage) name() string { return "software" }
+func (p *softwarePage) enter(m *model) tea.Cmd {
+	p.stage = swPick
+	var items []Choice
+	for _, r := range answers.Recipes {
+		items = append(items, Choice{Value: r.Name, Label: r.Title, Desc: r.Desc})
+	}
+	p.pick = newChecklist(items, len(items), m.a.Software.Recipes)
+	return nil
+}
+func (p *softwarePage) hints() string {
+	if p.stage == swPick {
+		return "up/down: move    space: tick    enter: next (nothing ticked: skip)    esc: back"
+	}
+	return "up/down: move    space: tick    enter: next    esc: back"
+}
+
+// startExtensions builds the second question from the password managers that were ticked; it
+// returns false when there is none.
+func (p *softwarePage) startExtensions(m *model) bool {
+	var items []Choice
+	for _, n := range p.pick.values() {
+		if r, ok := answers.FindRecipe(n); ok && r.Extension {
+			items = append(items, Choice{Value: n, Label: strings.TrimSuffix(r.Title, " CLI"), Desc: "install its official extension in Brave"})
+		}
+	}
+	if len(items) == 0 {
+		return false
+	}
+	p.ext = newChecklist(items, len(items), m.a.Software.BraveExtensions)
+	return true
+}
+
+func (p *softwarePage) update(m *model, msg tea.Msg) (bool, bool, tea.Cmd) {
+	k, ok := msg.(tea.KeyMsg)
+	if !ok {
+		return false, false, nil
+	}
+	if p.stage == swExt {
+		switch k.String() {
+		case "esc":
+			p.stage = swPick
+		case "enter":
+			m.a.Software.BraveExtensions = p.ext.values()
+			return true, false, nil
+		default:
+			p.ext.key(k)
+		}
+		return false, false, nil
+	}
+	switch k.String() {
+	case "esc":
+		return false, true, nil
+	case "enter":
+		m.a.Software.Recipes = p.pick.values()
+		// an extension of something that is no longer chosen is not asked for any more
+		var keep []string
+		for _, n := range m.a.Software.BraveExtensions {
+			if m.a.Software.Has(n) {
+				keep = append(keep, n)
+			}
+		}
+		m.a.Software.BraveExtensions = keep
+		if p.startExtensions(m) {
+			p.stage = swExt
+			return false, false, nil
+		}
+		return true, false, nil
+	default:
+		p.pick.key(k)
+	}
+	return false, false, nil
+}
+
+func (p *softwarePage) view(m *model, w int) string {
+	if p.stage == swExt {
+		lead := leadText(w, "A password manager can also put its official extension in Brave. It is installed by a Brave policy from the Chrome Web Store, and only if you tick it here.")
+		return compose(lead, panel("Brave extensions", "", p.ext.view(w-6), w, kFocus))
+	}
+	lead := leadText(w,
+		"All of this is optional and is not part of the system image. It is downloaded from the vendors and checked at the end of the installation, so it needs a network connection.",
+		"Tick nothing to skip. Anything left out can be installed later with: quarkos recipes install NAME")
+	return compose(lead, panel("Software", "", p.pick.view(w-6), w, kFocus))
+}
+
 // summary
 
 type summaryPage struct {
@@ -530,7 +628,14 @@ func (p *summaryPage) view(m *model, w int) string {
 	var rows []string
 	for _, l := range m.a.Summary() {
 		k, v, _ := strings.Cut(l, "  ")
-		rows = append(rows, kvLine(k, strings.TrimSpace(v), 16))
+		// a long value (the software list) goes on under itself, not off the edge of the panel
+		for i, part := range wrap(strings.TrimSpace(v), w-6-16) {
+			if i == 0 {
+				rows = append(rows, kvLine(k, part, 16))
+			} else {
+				rows = append(rows, strings.Repeat(" ", 16)+part)
+			}
+		}
 	}
 	choices := panel("Your choices", "", strings.Join(rows, "\n"), w, kMuted)
 	if len(p.problems) > 0 {
@@ -709,12 +814,53 @@ func (*donePage) view(m *model, w int) string {
 	done := styGood.Bold(true).Render("The installation finished without errors.") + "\n\n" +
 		textIn(w, "Remove the installation medium, then restart the computer (or power off). "+unlockAtStart(m.result.Unlock)+" Then the login screen shows. Log in as "+m.a.User.Name+".")
 	parts = append(parts, panel("quarkos is installed", "", done, w, kGood))
+	if msgs := m.result.SoftwareMessages(); len(msgs) > 0 {
+		parts = append(parts, panel("Software not installed", "the system itself is complete", textIn(w, softwareNote(m.result)), w, kWarn))
+	}
 	set := kvLine("disk", m.a.Disk.Device+", encrypted, "+unlockName(m.result.Unlock), 12) + "\n" +
 		kvLine("account", m.a.User.Name+" (administrator)", 12) + "\n" +
-		kvLine("computer", m.a.Host.Name, 12) + "\n" +
-		kvLine("log", "/var/log/quarkos-install.log", 12)
+		kvLine("computer", m.a.Host.Name, 12) + "\n"
+	if inst := installedSoftware(m.a.Software, m.result.SoftwareFailed); inst != "" {
+		set += kvLine("software", inst, 12) + "\n"
+	}
+	set += kvLine("log", "/var/log/quarkos-install.log", 12)
 	parts = append(parts, panel("What was set up", "", set, w, kMuted))
 	return compose(parts...)
+}
+
+// softwareNote is what the last page says about software that was not installed. One piece of
+// software gets the engine's own sentence; several share one, so the panel stays short.
+func softwareNote(r engine.Result) string {
+	msgs := r.SoftwareMessages()
+	if len(msgs) == 1 {
+		return msgs[0]
+	}
+	var titles []string
+	for _, n := range r.SoftwareFailed {
+		if rc, ok := answers.FindRecipe(n); ok {
+			n = rc.Title
+		}
+		titles = append(titles, n)
+	}
+	return strings.Join(titles, ", ") + " could not be installed (no network?). Install each one later: quarkos recipes install NAME, where NAME is " + strings.Join(r.SoftwareFailed, ", ") + "."
+}
+
+// installedSoftware is the titles of the chosen software that did get installed.
+func installedSoftware(s answers.Software, failed []string) string {
+	var l []string
+	for _, r := range answers.Recipes {
+		if !s.Has(r.Name) {
+			continue
+		}
+		bad := false
+		for _, f := range failed {
+			bad = bad || f == r.Name
+		}
+		if !bad {
+			l = append(l, r.Title)
+		}
+	}
+	return strings.Join(l, ", ")
 }
 
 // unlockAtStart is what the computer does at its first start, in words.
