@@ -1,0 +1,221 @@
+"""tests of ci/vm/session.py: what is read from the sway config of the image, and what the keys are"""
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "ci", "vm"))
+import report  # noqa: E402
+import session  # noqa: E402
+import walk  # noqa: E402
+
+CONFIG = os.path.join(HERE, "..", "system_files", "usr", "share", "quarkos", "sway", "config")
+
+
+class FakeQmp:
+    def __init__(self):
+        self.sent = []
+
+    def send_keys(self, *keys):
+        self.sent.append(list(keys))
+
+
+class Keys(unittest.TestCase):
+    def test_a_combination_becomes_the_keys_of_the_machine(self):
+        self.assertEqual(session.qcodes("Mod4+space"), ["meta_l", "spc"])
+        self.assertEqual(session.qcodes("Mod4+Shift+l"), ["meta_l", "shift", "l"])
+        self.assertEqual(session.qcodes("Ctrl+Mod1+Return"), ["ctrl", "alt", "ret"])
+        self.assertEqual(session.qcodes("Print"), ["print"])
+        self.assertEqual(session.qcodes("Mod4+bracketleft"), ["meta_l", "bracket_left"])
+
+    def test_a_key_that_is_not_known_is_none_and_not_a_guess(self):
+        self.assertIsNone(session.qcodes("XF86AudioRaiseVolume"))
+        self.assertIsNone(session.qcodes("Mod4+nonsense"))
+
+    def test_typing_uses_shift_for_capitals_and_underscore(self):
+        q = FakeQmp()
+        session.type_text(q, "aB3-_\n", delay=0)
+        self.assertEqual(q.sent, [["a"], ["shift", "b"], ["3"], ["minus"], ["shift", "minus"], ["ret"]])
+
+    def test_a_character_that_cannot_be_typed_is_an_error(self):
+        with self.assertRaises(ValueError):
+            session.type_text(FakeQmp(), "pass word\x01", delay=0)
+
+    def test_what_a_command_and_an_address_need_can_be_typed(self):
+        q = FakeQmp()
+        session.type_text(q, "ps -e | wc -l", delay=0)
+        self.assertIn(["shift", "backslash"], q.sent)
+        q = FakeQmp()
+        session.type_text(q, "data:text/html,<h1>soak 7</h1>", delay=0)
+        for keys in (["shift", "comma"], ["shift", "dot"], ["shift", "semicolon"], ["slash"]):
+            self.assertIn(keys, q.sent)
+
+    def test_every_command_and_page_of_the_soak_can_be_typed(self):
+        import soak
+        q = FakeQmp()
+        for text in soak.TERMINAL_COMMANDS + [p.format(n=7) for p in soak.PAGES]:
+            session.type_text(q, text, delay=0)
+
+    def test_a_urlsafe_secret_can_always_be_typed(self):
+        import secrets
+        q = FakeQmp()
+        for _ in range(50):
+            session.type_text(q, secrets.token_urlsafe(18), delay=0)
+
+
+class Config(unittest.TestCase):
+    def test_the_variables_are_replaced_and_the_modes_are_left_out(self):
+        text = ('set $mod Mod4\nset $term foot\nbindsym $mod+space exec $term\n'
+                'mode "resize" {\n    bindsym Return exec evil\n}\n'
+                'bindsym --locked XF86AudioMute exec /usr/libexec/quarkos/osd volume mute\n'
+                'bindsym $mod+x exec --no-startup-id something\n')
+        b = session.parse_config(text)
+        self.assertEqual([x["combo"] for x in b], ["Mod4+space", "XF86AudioMute", "Mod4+x"])
+        self.assertEqual(b[0]["command"], "foot")
+        self.assertEqual(b[0]["keys"], ["meta_l", "spc"])
+        self.assertEqual(b[1]["flags"], ["--locked"])
+        self.assertEqual(b[2]["command"], "something")
+
+    def test_a_terminal_is_any_terminal_so_a_change_of_terminal_changes_nothing_here(self):
+        for term in ("kitty", "alacritty", "foot"):
+            b = session.parse_config(f"set $term {term}\nbindsym Mod4+space exec $term\n")[0]
+            self.assertEqual(session.classify(b)[0], "window", term)
+
+    def test_each_kind_of_binding_is_told_apart(self):
+        def kind(line):
+            return session.classify(session.parse_config("set $mod Mod4\n" + line + "\n")[0])[0]
+        self.assertEqual(kind("bindsym $mod+Return exec brave-origin"), "window")
+        self.assertEqual(kind("bindsym $mod+n exec kitty --class quarkos-control quarkos-control"), "window")
+        self.assertEqual(kind("bindsym $mod+Ctrl+l exec quarkos lock"), "lock")
+        self.assertEqual(kind("set $lock quarkos lock\nbindsym $mod+Ctrl+l exec $lock"), "lock")
+        self.assertEqual(kind("bindsym Shift+Print exec quarkos screenshot screen"), "screenshot")
+        self.assertEqual(kind("bindsym Print exec quarkos screenshot area"), "skip")
+        self.assertEqual(kind("bindsym --locked XF86AudioMute exec /usr/libexec/quarkos/osd volume mute"), "skip")
+        self.assertEqual(kind("bindsym $mod+Shift+t exec quarkos theme --variant toggle"), "skip")
+        self.assertEqual(kind("bindsym $mod+n exec quarkos control toggle"), "window")
+        self.assertEqual(kind("bindsym $mod+p exec some-new-thing"), "press")
+
+
+class RealConfig(unittest.TestCase):
+    """the sway config that ships in the image: if it moves away from what the session test understands, this fails here"""
+
+    def setUp(self):
+        with open(CONFIG, encoding="utf-8") as fh:
+            self.bindings = session.parse_config(fh.read())
+
+    def test_the_config_has_bindings_that_start_programs(self):
+        self.assertGreaterEqual(len(self.bindings), 5)
+
+    def test_the_terminal_the_browser_the_lock_and_the_screenshot_are_all_found(self):
+        kinds = {}
+        for b in self.bindings:
+            kinds.setdefault(session.classify(b)[0], []).append(b["combo"])
+        self.assertTrue(kinds.get("window"), "no key opens a window")
+        self.assertTrue(kinds.get("lock"), "no key locks the screen")
+        self.assertTrue(kinds.get("screenshot"), "no key makes a screenshot")
+
+    def test_every_key_that_is_pressed_is_one_the_test_can_press(self):
+        for b in self.bindings:
+            kind, why = session.classify(b)
+            if kind != "skip":
+                self.assertIsNotNone(b["keys"], f"{b['combo']} cannot be pressed")
+
+    def test_no_variable_is_left_in_a_command(self):
+        for b in self.bindings:
+            self.assertNotIn("$", b["command"], b["command"])
+            self.assertNotIn("$", b["combo"], b["combo"])
+
+
+STEPS = ("{a} Keyboard\n{b} Disk\n{c} Account\n{d} Encryption\n{e} Computer name\n{f} Time zone\n{g} Network\n"
+         "{h} DNS\n{i} Time\n{j} Summary")
+
+
+def screen(body, done=0):
+    """a page as the console shows it: the list of steps on the left, which names every step, and the page"""
+    marks = {k: "[x]" if i < done else "[ ]" for i, k in enumerate("abcdefghij")}
+    return "quarkos installer   welcome\n" + STEPS.format(**marks).replace("\n", "  |  ") + "\n" + body
+
+
+class Pages(unittest.TestCase):
+    def setUp(self):
+        self.rules = walk.pages("tester", "pw", "pp", "vda")
+
+    def name(self, text):
+        return walk.match(self.rules, text)[0]
+
+    def test_a_page_is_told_by_its_body_and_not_by_the_list_of_steps(self):
+        self.assertEqual(self.name(screen("Welcome to quarkos. This installs quarkos on this computer")), "welcome")
+        self.assertEqual(self.name(screen("step 1 of 10\nKeyboard layout\ntype to filter", 0)), "keyboard")
+        self.assertEqual(self.name(screen("step 3 of 10\nYour account\nUser name", 2)), "account")
+        self.assertEqual(self.name(screen("step 6 of 10\nTime zone\ntype to filter", 5)), "time zone")
+        self.assertEqual(self.name(screen("step 10 of 10\nSummary\nEverything on /dev/vda is erased", 9)), "summary")
+
+    def test_the_welcome_page_is_not_taken_for_a_page_that_it_names(self):
+        # the real page lists what will be asked, and so names the pages
+        welcome = ("Welcome to quarkos. This installs quarkos on this computer.\n"
+                   "You will be asked for: Keyboard layout, Name of the computer, The disk, Time zone, "
+                   "Your account, Network, How the disk unlocks, DNS and time")
+        self.assertEqual(self.name(screen(welcome)), "welcome")
+        self.assertEqual(walk.match(self.rules, screen(welcome))[1], ["enter"])
+
+    def test_the_list_of_steps_alone_is_no_page(self):
+        self.assertIsNone(self.name(screen("")))
+        self.assertIsNone(self.name(screen("installing the system ...", 9)))
+
+    def test_the_encryption_pages_and_the_last_page(self):
+        self.assertEqual(self.name(screen("Unlock the disk with\nPassphrase\nTPM", 3)), "unlock")
+        self.assertEqual(self.name(screen("Disk passphrase\n", 3)), "disk passphrase")
+        self.assertEqual(self.name(screen("Make a recovery key? (y/n)", 3)), "recovery key")
+        self.assertEqual(self.name(screen("quarkos is installed\nrecovery key 6C5V-DKH7-AB2C-D3EF-GH4J-K5MN-P6QR-S7TV", 10)), "done")
+
+    def test_the_account_page_types_the_name_and_the_password_twice(self):
+        keys = walk.match(self.rules, screen("Your account"))[1]
+        self.assertEqual([k for k in keys if isinstance(k, tuple)], [("type", "tester"), ("type", "pw"), ("type", "pw")])
+        self.assertEqual(keys.count("enter"), 3)
+
+    def test_the_recovery_key_is_found_on_the_last_page(self):
+        text = "quarkos is installed\nWrite this down once:\n  6C5V-DKH7-AB2C-D3EF-GH4J-K5MN-P6QR-S7TV\n"
+        self.assertEqual(walk.RECOVERY_KEY.search(text).group(0), "6C5V-DKH7-AB2C-D3EF-GH4J-K5MN-P6QR-S7TV")
+        self.assertIsNone(walk.RECOVERY_KEY.search("quarkos is installed on the disk vda-1234"))
+
+    def test_the_summary_asks_for_the_name_of_the_disk(self):
+        keys = walk.match(self.rules, screen("Summary"))[1]
+        self.assertEqual(keys[0], ("type", "vda"))
+
+
+class Reuse(unittest.TestCase):
+    def test_a_browser_that_is_open_takes_the_second_start_and_makes_no_window(self):
+        open_ = [{"id": 5, "app_id": "brave-origin", "name": "x", "pid": 9}]
+        self.assertTrue(session.reused_browser("brave-origin", open_))
+
+    def test_no_browser_open_means_a_window_must_come(self):
+        self.assertFalse(session.reused_browser("brave-origin", []))
+        self.assertFalse(session.reused_browser("brave-origin", None))
+        self.assertFalse(session.reused_browser("brave-origin", [{"id": 1, "app_id": "kitty", "pid": 2}]))
+
+    def test_a_terminal_is_never_taken_for_a_reused_instance(self):
+        self.assertFalse(session.reused_browser("kitty", [{"id": 5, "app_id": "brave-origin", "pid": 9}]))
+
+
+class SessionReport(unittest.TestCase):
+    def test_the_section_shows_each_step_and_the_screens(self):
+        s = {"user": "tester", "failures": [], "steps": [
+            {"name": "login at the greeter", "ok": True, "seconds": 7.5, "shot": "01-desktop.png"},
+            {"name": "Mod4+space -> kitty", "judged": True, "ok": True, "result": "a window opened: kitty", "seconds": 2.0, "shot": "02-x.png"},
+            {"name": "Mod4+p -> thing", "judged": False, "result": "pressed", "shot": "03-y.png"}]}
+        text = "\n".join(report.session_section(s))
+        for part in ("### The session", "login at the greeter", "a window opened: kitty", "`session/02-x.png`", "pressed"):
+            self.assertIn(part, text)
+        self.assertEqual(report.session_section(None), [])
+
+    def test_a_failure_of_the_session_fails_the_verdict(self):
+        m = {"boot": {"shell_ready_s": 1, "system_state": "running"}, "greetd": {"state": "active"},
+             "dns": {}, "luks": {"devices": 0, "tpm2_token": False},
+             "audit": {"fail": 0}, "session": {"failures": ["Mod4+space (kitty) opened no window"]}}
+        self.assertIn("session: Mod4+space (kitty) opened no window", report.verdict(m))
+        m["session"] = {"failures": []}
+        self.assertEqual(report.verdict(m), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

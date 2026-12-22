@@ -35,7 +35,7 @@ Internal zones must be claimed by their link, or they go to the public servers, 
 nmcli connection modify "<connection>" ipv4.dns-search '~example.internal'
 ```
 
-then reconnect. A VPN that claims `~.` takes over **all** lookups and bypasses DNS over TLS; `resolvectl status` shows who claims what.
+then reconnect. A VPN that claims `~.` takes over **all** lookups and bypasses DNS over TLS; `quarkos system dns` shows who claims what (a link that claims every name is flagged), and [Network, DNS and time](/security/network/#vpn-clients-and-dns) says what each client does.
 
 ## Brave cannot upload or save a file
 

@@ -100,7 +100,7 @@ The kernel command line carries the quarkos console palette, `enforcing=0`, `con
 On a release, the `iso` stage of the pipeline (`ci/stages/iso.sh`) runs after the release stage:
 
 1. it checks the signature of the released image against the key in the repository, and copies the image to an OCI folder with `skopeo`;
-2. it builds `quarkos-install` and runs `installer/build-iso.sh` with that folder as the payload (`INSTALLER_BIN`, `ISO_VERSION` and `PAYLOAD_MOVE=1` tell the script that the program is built and the payload is moved, not copied, to save disk);
+2. it builds `quarkos-install` and runs `installer/build-iso.sh` with that folder as the payload (`INSTALLER_BIN`, `ISO_VERSION` and `PAYLOAD_MOVE=1` tell the script that the program is built and the payload is moved, not copied, to save disk). Two more variables exist only for the [virtual machine test](/build/testing/#the-installer-in-the-pipeline) and a release never sets them: `ISO_EXTRA_CMDLINE` (more kernel arguments for the live system) and `LIVE_EXTRA_FILES` (a folder copied over the live root);
 3. it makes an image `FROM scratch` that holds `/quarkos-installer.iso`, its checksum and `/flash.sh`, and pushes it as `ghcr.io/htcosta/quarkos-installer:candidate-<version>`. The layer is the ISO as it is, stored uncompressed: a registry layer can be up to 10 GB and the ISO is about 2.7 GB;
 4. it signs that image with the release key, verifies the signature, and only then sets the tags `<version>` and `stable`;
 5. the release page gets the checksum of the ISO and the commands that get the ISO and write it to a stick ([Install](/start/install/)).

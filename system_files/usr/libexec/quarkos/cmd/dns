@@ -8,7 +8,9 @@
 #     on a captive portal or when port 853 is blocked, then go back to strict
 # Writes or removes 90-quarkos-mode.conf in /etc/systemd/resolved.conf.d and restarts
 # systemd-resolved. QUARKOS_RESOLVED_DIR names another folder (the tests).
-# `current` prints the mode word and nothing else, for programs (the audit reads it).
+# `current` prints the mode word and nothing else, for programs (the audit reads it). `status` also
+# lists the links that have DNS servers of their own and the names that each claims, so that a VPN
+# that takes over every name can be seen.
 # shellcheck disable=SC2034
 set -euo pipefail
 # shellcheck source=/dev/null
@@ -41,8 +43,35 @@ global_value() {
     resolvectl status 2> /dev/null | sed -n '/^Global/,/^Link/p' | sed -n "s/^ *$1: *//p" | head -n1
 }
 
+# The links that have DNS servers of their own (a network, a VPN client) and the names that each
+# claims. The DoT servers answer every name that nobody claims; a link is asked for its own names
+# only, unless it claims every name (the routing domain "~."), as a VPN can: then it takes over all
+# lookups, and they do not go over TLS.
+claims() {
+    resolvectl status --no-pager 2> /dev/null | awk '
+        function flush() {
+            if (link != "" && servers != "") {
+                note = ""
+                if (domains ~ /(^| )~\.( |$)/) note = "  CLAIMS EVERY NAME: not over the DoT servers, not over TLS"
+                else if (route == 1 && domains == "") note = "  default route, asked for no name unless it claims it"
+                printf "  %-10s servers %s  names %s%s\n", link, servers, (domains == "" ? "-" : domains), note
+            }
+            servers = ""; domains = ""; route = 0
+        }
+        /^Link [0-9]+/ { flush(); link = $3; gsub(/[()]/, "", link); cur = ""; next }
+        /^Global/ { flush(); link = ""; next }
+        link == "" { next }
+        /^ *Protocols:/ { cur = ""; route = ($0 ~ /\+DefaultRoute/) ? 1 : 0; next }
+        /^ *DNS Servers:/ { cur = "s"; sub(/^ *DNS Servers: */, ""); servers = $0; next }
+        /^ *DNS Domain:/ { cur = "d"; sub(/^ *DNS Domain: */, ""); domains = $0; next }
+        /^ *[A-Za-z ]+:/ { cur = ""; next }
+        /^ +[^ ]/ { line = $0; gsub(/^ +/, "", line); gsub(/ +/, " ", line)
+            if (cur == "s") servers = servers " " line; else if (cur == "d") domains = domains " " line; next }
+        END { flush() }'
+}
+
 cmd_status() {
-    local mode servers s first=1 v
+    local mode servers s first=1 v links
     mode=$(mode_now)
     ui_title "quarkos system dns" "how names are resolved"
     case "${mode}" in
@@ -64,6 +93,12 @@ cmd_status() {
     fi
     v=$(global_value "DNS Domain")
     [ -z "${v}" ] || ui_kv domain "${v}"
+    links="$(claims)"
+    if [ -n "${links}" ]; then
+        printf '\n'
+        ui_section "links with DNS servers of their own"
+        printf '%s\n' "${links}"
+    fi
     if [ "${mode}" != strict ]; then
         ui_next "quarkos system dns strict" "back to the default"
     fi

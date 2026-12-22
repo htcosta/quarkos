@@ -1,6 +1,7 @@
 #!/bin/bash
 # The shell scripts in system_files, against fake programs, quarkos recipes, fetch-tools, the vendor
-# repository files and the check of the accepted Go findings.
+# repository files, the check of the accepted Go findings and the library of the virtual machine
+# test.
 # tools: jq
 # apk: python-3.14 gpg gpg-agent coreutils findutils grep sed gawk diffutils util-linux openssl
 # shellcheck source=../lib.sh
@@ -12,4 +13,8 @@ gate recipes bash -c 'python3 tests/test_recipes.py > /dev/null'
 gate fetch-tools bash -c 'python3 tests/test_fetch_tools.py > /dev/null'
 gate vendor-repos bash -c 'python3 tests/test_vendor_repos.py > /dev/null'
 gate grype-evidence bash -c 'python3 tests/test_grype_evidence.py > /dev/null'
+gate vm-lib bash -c 'python3 tests/test_vm_lib.py > /dev/null'
+gate vm-session bash -c 'python3 tests/test_vm_session.py > /dev/null'
+gate vm-update bash -c 'python3 tests/test_vm_update.py > /dev/null'
+gate vm-soak bash -c 'python3 tests/test_vm_soak.py > /dev/null'
 finish

@@ -7,7 +7,10 @@
 # WORK (scratch, default /var/tmp/quarkos-isowork), OUTDIR (where the ISO is written, default the
 # current folder). For the pipeline: INSTALLER_BIN (a quarkos-install that is already built),
 # ISO_VERSION (the version in the file name when the payload is a folder), PAYLOAD_MOVE=1 (move the
-# payload folder into the ISO tree instead of copying it, to save disk).
+# payload folder into the ISO tree instead of copying it, to save disk). For the virtual machine
+# test (ci/stages/vminstall.sh): ISO_EXTRA_CMDLINE (more kernel arguments for the live system) and
+# LIVE_EXTRA_FILES (a folder that is copied over the root of the live system). A release sets
+# neither.
 # Boots on UEFI only, with Secure Boot: Fedora's signed shim and GRUB, and the signed Fedora kernel
 # of the live root. Written to a stick with dd it boots too (the ISO carries a GPT with the EFI
 # partition).
@@ -41,6 +44,7 @@ mkdir -p "$WORK/livefs" "$WORK/stage/boot" "$WORK/stage/LiveOS" "$WORK/stage/qua
 cid="$($PODMAN create localhost/quarkos-live:45 /bin/true)"
 $PODMAN export "$cid" | $SUDO tar -x -C "$WORK/livefs"
 $PODMAN rm "$cid" > /dev/null
+if [ -n "${LIVE_EXTRA_FILES:-}" ]; then $SUDO cp -a "$LIVE_EXTRA_FILES"/. "$WORK/livefs/"; fi
 kver="$(ls "$WORK/livefs/usr/lib/modules" | head -1)"
 $SUDO cp "$WORK/livefs/boot/vmlinuz-$kver" "$WORK/stage/boot/vmlinuz"
 $SUDO cp "$WORK/livefs/boot/initramfs-live.img" "$WORK/stage/boot/initrd.img"
@@ -63,6 +67,7 @@ fi
 VT=$(grep -o 'vt.default_[a-z]*=[0-9,]*' "$HERE/../system_files/usr/lib/bootc/kargs.d/10-quarkos.toml" | tr '\n' ' ')
 test -n "$VT" || { echo "no console palette in kargs.d/10-quarkos.toml" >&2; exit 1; }
 CMDLINE="root=live:CDLABEL=$LABEL rd.live.image rd.overlay ro quiet loglevel=3 rd.udev.log_level=3 systemd.show_status=false rd.systemd.show_status=false consoleblank=0 enforcing=0 systemd.firstboot=off vconsole.font=latarcyrheb-sun32 $VT"
+CMDLINE="$CMDLINE ${ISO_EXTRA_CMDLINE:-}"
 # The boot menu is the one of the installed system (the neutral one, the same files
 # quarkos-grub-theme puts on /boot): the theme sits next to grub.cfg in the EFI partition, the one
 # GRUB started from. ($root is that partition until the search below; under Secure Boot neither

@@ -1,0 +1,2 @@
+# the kernel console on the serial port, so that the harness has a console to log in on
+kargs = ["console=tty0", "console=ttyS0,115200n8"]

@@ -22,10 +22,10 @@ Inside a stage, each tool runs as a gate (a failure fails the stage) or as a rep
 | Trigger | What happens |
 |---|---|
 | pull request | the quick stages, `tools` and `build`. The build pushes nothing, and no scan, audit or release runs |
-| push to `main` | everything up to the audit, with a candidate image `sha-<commit>` pushed. Nothing is released |
-| Monday, 04:17 UTC | the same as a push to `main`: `main` is built and tested on the current Fedora packages, so a release can be cut when it is green |
-| a tag `YYYYMMDD.N` | the same, with that version in the image, and then the release stage and the iso stage |
-| manual (`workflow_dispatch`) | the same as a push to `main` |
+| push to `main` | everything up to the audit and the virtual machine tests (`vmtest`, `vminstall`, `vmupdate`), with a candidate image `sha-<commit>` pushed. Nothing is released, and the three-hour soak does not run |
+| Monday, 04:17 UTC | the same as a push to `main`, and the soak: `main` is built and tested on the current Fedora packages, so a release can be cut when it is green |
+| a tag `YYYYMMDD.N` | the same, with that version in the image and the soak, and then the release stage and the iso stage |
+| manual (`workflow_dispatch`) | the same as a push to `main`, and the soak, for as many minutes as the input `soak_minutes` says (180 by default) |
 
 The quick stages run at once, and `build` waits for all of them and for `tools`, so a lint error does not cost a build.
 
@@ -38,12 +38,16 @@ The quick stages run at once, and `build` waits for all of them and for `tools`,
 | `sast` | xgrep's built-in rules, no account and no upload | a finding of level error. A false positive gets an inline `# nosemgrep: <rule>` on its line, with the reason in a comment above it: xgrep ignores the marker when text follows the rule name |
 | `deps` | osv-scanner on `control/go.mod`, `installer/go.mod` and `docs/pnpm-lock.yaml`, govulncheck (only vulnerabilities whose function is called), and the SBOM and licences of the source (reported) | CVSS 7 or more; a reachable Go vulnerability |
 | `test-go` | `go vet` and `go test` in `control/` and `installer/` | a failure |
-| `test-scripts` | `tests/test_scripts.sh`, `tests/test_recipes.py`, `tests/test_tools.py`, `tests/test_fetch_tools.py`, `tests/test_vendor_repos.py`, `tests/test_grype_evidence.py` | a failure |
+| `test-scripts` | `tests/test_scripts.sh`, `tests/test_recipes.py`, `tests/test_tools.py`, `tests/test_fetch_tools.py`, `tests/test_vendor_repos.py`, `tests/test_grype_evidence.py`, `tests/test_vm_lib.py` | a failure |
 | `docs` | every internal link and anchor of the documentation resolves (`tests/test_docs_links.py`; the site build does not check links), the page of accepted scan findings names the findings of `ci/policy/grype.yaml` (`tests/test_known_findings.py`), then `design/gen-theme.py` and the site build | a broken link; a difference between the page and `grype.yaml`; a failure |
 | `tools` | fetches and verifies the newest release of each command-line tool ([Command-line tools](/build/tools/)) and writes `tools-out/` | a failed check |
 | `build` | buildah builds the image with `--no-cache` and the version as a build argument. The build runs `quarkos check audit --static` and `bootc container lint`. The base image's digest and the commit go into the image labels. On a push the candidate is pushed as `sha-<commit>` | the build or its audit |
 | `scan` | syft makes the SBOM of the pushed candidate, grype reads it with `ci/policy/grype.yaml`, grant reports the licences | a Critical vulnerability with a fix; a High one with a fix in a Fedora package; the guards of the kernel exceptions (the kernel is not older than 6.7.12, and `smc`, `rose` and `jfs` stay blocked); an accepted Go finding in a program from its developer whose vulnerable function govulncheck finds in that binary (see below). A vulnerability with no fix does not fail it |
 | `audit` | `quarkos check audit --static --plain` run on the pushed image, not on the one that was built | any FAIL |
+| `vmtest` | on `main` and on tags: the pushed candidate installed to a disk with `bootc`, booted in QEMU with KVM and Secure Boot on, measured and photographed ([Testing](/build/testing/#the-same-test-in-the-pipeline)) | no shell on the serial console, greetd not active, systemd not settling, a FAIL of `quarkos check audit`, a name that a network or a VPN claims that does not reach it, an unsigned image or an image of another registry that the installed system accepts as an update, a `stable` image that the key in the image does not verify. The release waits for it |
+| `vminstall` | on `main` and on tags, six times: an installer ISO built from the candidate, installed with `quarkos-install` in a virtual machine (each way of unlocking the disk, with and without Secure Boot, and once through the pages of the interface on the keyboard), the installed disk booted and measured, and in one of the five a user session: the login at the greeter and the keys of the sway config ([Testing](/build/testing/#the-installer-in-the-pipeline)) | the install failing, no shell, greetd not active, a FAIL of `quarkos check audit`, no LUKS volume or no TPM token where one was asked, a TPM that releases the key with Secure Boot off, a TPM way that the installer does not refuse without Secure Boot, a session that does not start, a launcher without a window, a lock that does not unlock, an interface page that refuses an answer, a recovery key that does not unlock. The release waits for it |
+| `vmupdate` | on `main` and on tags: a machine installed from a test image follows a tag of a registry on the runner; the tag is moved to an unsigned image and to one signed with another key (both must be rejected by the policy), then to a signed one (it is staged), the machine reboots into it and rolls back ([Testing](/build/testing/#the-upgrade-in-the-pipeline)) | an upgrade that the policy accepts when it should not, a signed one that it rejects, a reboot that does not end in the upgraded image, a rollback that does not return. The release waits for it |
+| `vmsoak` | on a release tag, on the Monday build and by hand: the TPM case of `vminstall`, logged in, and the session used at random for three hours (a seed makes the order; `soak_minutes` of the manual run shortens it), sampled every minute and photographed every five ([Testing](/build/testing/#the-soak-in-the-pipeline)) | sway, waybar, mako or greetd gone, a kernel BUG or OOM kill, a unit that failed, memory almost gone, a coredump of the session, a lock that does not unlock. The release waits for it |
 | `posture` | cnspec on the repository's own settings (branch protection, secret scanning, workflow permissions) | nothing: it is a report |
 | `release` | see below | no signing key; a signature that does not verify; a tag that is not on `main`; a version that already exists |
 | `pages` | on `main` only: publishes the documentation site that the docs job built to GitHub Pages, at <https://quarkos.org>. It waits for the docs job alone, so a failing image build does not hold the documentation back | a failed deployment |
@@ -86,7 +90,7 @@ mise run release -- --push    # cuts the tag YYYYMMDD.N on main and pushes it
 
 The script refuses unless you are on `main`, with nothing uncommitted and at the same commit as `origin/main`. Pushing the tag starts the pipeline on it. Check first that the pipeline of that commit on `main` is green: the tag builds the commit again, on the packages of that moment.
 
-The image is built with that version, tested, scanned and audited. Then the `release` stage:
+The image is built with that version, tested, scanned, audited, booted in a virtual machine, installed from the installer ISO in virtual machines, upgraded and rolled back, and used at random for three hours. Then the `release` stage:
 
 1. signs the candidate with cosign and verifies the signature the way a machine does;
 2. attaches the SBOM as a signed CycloneDX attestation;
