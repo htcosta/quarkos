@@ -912,6 +912,11 @@ done
 if command -v getcap >/dev/null 2>&1; then
   getcap "$ROOT/usr/bin/fusermount3" 2>/dev/null | grep -q cap_sys_admin && ok "fusermount3 has cap_sys_admin" || fail "fusermount3 lacks its capability"
   getcap "$ROOT/usr/sbin/unix_chkpwd" 2>/dev/null | grep -q cap_dac_read_search && ok "unix_chkpwd has cap_dac_read_search" || fail "unix_chkpwd lacks its capabilities (the lock screen cannot check the password)"
+  # the whole set, not only the two above: a package update that brings a file with a capability
+  # (gst-ptp-helper and arping did) is a decision, not something that slips in
+  CAPS_WANT="/usr/bin/fusermount3 /usr/bin/newgidmap /usr/bin/newuidmap /usr/bin/sway /usr/sbin/unix_chkpwd"
+  caps_have=$(getcap -r "$ROOT/usr" 2>/dev/null | sed -e "s|^$ROOT||" -e 's| .*||' | sort | tr '\n' ' ' | sed 's/ $//')
+  [ "$caps_have" = "$CAPS_WANT" ] && ok "only five files under /usr keep a file capability (fusermount3, newgidmap, newuidmap, sway, unix_chkpwd)" || fail "files with a capability: ${caps_have:-none}, expected: $CAPS_WANT"
 else skip "getcap not found"; fi
 if [ "$STATIC" = 1 ]; then
   [ -e "$ROOT/etc/systemd/system/sockets.target.wants/polkit-agent-helper.socket" ] && ok "polkit-agent-helper.socket enabled" || fail "polkit-agent-helper.socket is not enabled"
