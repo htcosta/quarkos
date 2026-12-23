@@ -1219,6 +1219,81 @@ check "audit: the real policy sources have the bootupd rules" grep -q "OK    SEL
 sed -i '/allow bootupd_t default_t:file/d' "${AR}/usr/share/quarkos/selinux/quarkos.te"
 aur > "${AR}/out-aleph-bad"
 check "audit: a policy without the rule for the aleph file fails" grep -q "FAIL  quarkos.te lacks the rules for what bootupd does" "${AR}/out-aleph-bad"
+# every promise of the docs that used to have no check, and the checks that passed for a weaker
+# reason than their text: a copy of the whole tree, the audit of it, then one setting taken out at a
+# time
+AN="${T}/audit-all"
+cp -a "${SF}" "${AN}"
+mkdir -p "${AN}/etc/systemd/system/sockets.target.wants" "${AN}/etc/systemd/system/timers.target.wants" \
+    "${AN}/etc/systemd/system/multi-user.target.wants" "${AN}/etc/systemd/user/timers.target.wants"
+for l in sockets.target.wants/pcscd.socket timers.target.wants/quarkos-os-status.timer multi-user.target.wants/quarkos-setup.service; do
+    ln -s /dev/null "${AN}/etc/systemd/system/${l}"
+done
+ln -s /dev/null "${AN}/etc/systemd/user/timers.target.wants/quarkos-motd.timer"
+mkdir -p "${AN}/etc/selinux"
+printf '%s\n' 'SELINUX=enforcing' 'SELINUXTYPE=targeted' > "${AN}/etc/selinux/config"
+aun() { # the audit of that tree, plain
+    LC_ALL=C COLUMNS=64 TERM=xterm QUARKOS_UI_COLOR=0 NO_COLOR=1 QUARKOS_SHARE="${SF}/usr/share/quarkos" QUARKOS_ROOT="${AN}" \
+        bash "${SF}/usr/libexec/quarkos/cmd/audit" --static --plain 2>&1
+}
+aun > "${AN}/out-good"
+for want in "OK    pcscd.socket enabled" "OK    quarkos-os-status.timer is enabled" "OK    quarkos-setup.service is enabled" \
+    "OK    quarkos-motd.timer is enabled for users" "OK    chrony: 3 NTS sources, no plain NTP" "OK    chrony: at least two sources must agree" \
+    "OK    chrony: no log of the clients" "OK    resolved: no fallback servers" "OK    resolved: DNSSEC is checked" \
+    "OK    nftables.service reloads and stops only the quarkos table" "OK    input chain policy is drop" \
+    "OK    faillock: 10 failures in 15 minutes" "OK    pwquality: 14 characters" "OK    the session and the greeter set GTK_A11Y=none" \
+    "OK    quarkos status collects its data under MemoryHigh=400M" "OK    the slow scans of quarkos status run at most once in 23 hours" \
+    "OK    mise: paranoid mode" "OK    mise: nothing is installed by itself" "OK    NetworkManager leaves the Wi-Fi MAC address to iwd" \
+    "OK    sway opens quarkos-control with Super+n" "OK    the global mise list is small (4 tools)" "OK    needed modules are allowed"; do
+    check "audit: the real files pass: ${want#OK    }" grep -qF "${want}" "${AN}/out-good"
+done
+# the settings, taken out one at a time
+sed -i 's/policy drop;/policy accept;/; 1i # policy drop' "${AN}/etc/nftables/quarkos.nft"
+printf 'ExecStop=/usr/sbin/nft flush ruleset\n' >> "${AN}/usr/lib/systemd/system/nftables.service.d/quarkos.conf"
+printf 'wifi.cloned-mac-address=stable-ssid\n' >> "${AN}/usr/lib/NetworkManager/conf.d/40-quarkos.conf"
+sed -i '/ptbtime1/d; /nts.time.nl/d; /^minsources/d; /^noclientlog/d' "${AN}/etc/chrony.conf"
+sed -i '/^FallbackDNS=/d; /^DNSSEC=/d' "${AN}/usr/lib/systemd/resolved.conf.d/20-quarkos-dot.conf"
+sed -i '/^bindsym \$mod+n /d' "${AN}/usr/share/quarkos/sway/config"
+sed -i '/^paranoid/d; /^minimum_release_age/d' "${AN}/etc/mise/config.toml"
+printf 'a1 = "1.0"\na2 = "1.0"\na3 = "1.0"\na4 = "1.0"\na5 = "1.0"\n' >> "${AN}/etc/skel/.config/mise/config.toml"
+sed -i 's/^deny = 10/deny = 3/' "${AN}/etc/security/faillock.conf"
+sed -i 's/^minlen = 14/minlen = 8/' "${AN}/etc/security/pwquality.conf.d/10-quarkos.conf"
+sed -i 's/ GTK_A11Y=none//' "${AN}/usr/libexec/quarkos/sway-session"
+sed -i '/^MemoryHigh=/d' "${AN}/usr/lib/systemd/user/quarkos-motd.service"
+sed -i 's/:-82800/:-0/' "${AN}/usr/libexec/quarkos/quarkos-motd-gather"
+rm "${AN}/etc/systemd/system/sockets.target.wants/pcscd.socket" "${AN}/etc/systemd/system/timers.target.wants/quarkos-os-status.timer" \
+    "${AN}/etc/systemd/system/multi-user.target.wants/quarkos-setup.service" "${AN}/etc/systemd/user/timers.target.wants/quarkos-motd.timer"
+mkdir -p "${AN}/usr/lib/modprobe.d"
+printf 'install uvcvideo /bin/false\n' >> "${AN}/usr/lib/modprobe.d/quarkos-blacklist.conf"
+aun > "${AN}/out-bad"
+for want in "FAIL  the input chain of ${AN}/etc/nftables/quarkos.nft does not have 'policy drop'" \
+    "FAIL  nftables.service.d/quarkos.conf is missing or can flush other tables" "FAIL  the Wi-Fi MAC address is not left to iwd" \
+    "FAIL  chrony.conf: 1 NTS sources (three promised)" "FAIL  chrony.conf lacks minsources 2" "FAIL  chrony.conf lacks noclientlog" \
+    "FAIL  20-quarkos-dot.conf lacks an empty FallbackDNS=" "FAIL  20-quarkos-dot.conf lacks DNSSEC=allow-downgrade" \
+    "FAIL  the sway config does not bind Super+n" "FAIL  /etc/mise/config.toml lacks paranoid = true" \
+    "FAIL  the global mise list has 9 tools" "FAIL  faillock.conf lacks deny = 10" "FAIL  pwquality 10-quarkos.conf lacks minlen = 14" \
+    "FAIL  GTK_A11Y=none is missing" "FAIL  quarkos-motd.service lacks MemoryHigh=400M" "FAIL  quarkos-motd-gather does not limit its scans" \
+    "FAIL  pcscd.socket is not enabled" "FAIL  quarkos-os-status.timer is not enabled" "FAIL  quarkos-setup.service is not enabled" \
+    "FAIL  quarkos-motd.timer is not enabled for users" "FAIL  uvcvideo must not be blocked"; do
+    check "audit: taken out, it fails: ${want#FAIL  }" grep -qF -- "${want}" "${AN}/out-bad"
+done
+check "audit: a failed module check is not followed by a green line about the modules" bash -c '! grep -q "OK    needed modules are allowed" "$1"' _ "${AN}/out-bad"
+# a stable-ssid line next to preserve is a contradiction, the old check passed on it
+check "audit: the dead stable-ssid line is gone from the real file" bash -c '! grep -q "^wifi.cloned-mac-address=" "$1"' _ "${SF}/usr/lib/NetworkManager/conf.d/40-quarkos.conf"
+# rpm that cannot answer: one SKIP, no green line for a package that was never looked for
+mkdir -p "${AN}/rpm-blind" "${AN}/rpm-ok"
+printf '#!/bin/bash\nexit 127\n' > "${AN}/rpm-blind/rpm"
+printf '%s\n' '#!/bin/bash' 'for a in "$@"; do [ "$a" = -a ] && { echo somepkg-1.0-1; exit 0; }; done' \
+    'pkg="${*: -1}"; [ "$pkg" = wpa_supplicant ] && { echo "$pkg-2.0"; exit 0; }; exit 1' > "${AN}/rpm-ok/rpm"
+chmod +x "${AN}/rpm-blind/rpm" "${AN}/rpm-ok/rpm"
+PATH="${AN}/rpm-blind:${PATH}" aun > "${AN}/out-blind"
+PATH="${AN}/rpm-ok:${PATH}" aun > "${AN}/out-rpm"
+check "audit: when rpm cannot answer, the package checks are a SKIP" grep -q "SKIP  rpm cannot read the package database" "${AN}/out-blind"
+check "audit: when rpm cannot answer, no package is reported as absent" bash -c '! grep -q "OK    package .* is not in the image" "$1"' _ "${AN}/out-blind"
+check "audit: when rpm answers, a package that is there fails" grep -q "FAIL  package wpa_supplicant is in the image" "${AN}/out-rpm"
+check "audit: when rpm answers, a package that is not there passes" grep -q "OK    package passim is not in the image" "${AN}/out-rpm"
+check "audit: a resolver in opportunistic or off mode is a failure, not a skip" bash -c 'grep -q "opportunistic | off) fail" "$1"' _ "${SF}/usr/libexec/quarkos/cmd/audit"
+check "audit: no section is called Phase 2a" bash -c '! grep -q "Phase 2a" "$1"' _ "${SF}/usr/libexec/quarkos/cmd/audit"
 check "audit: the stage of the CI asks for the plain list" grep -q 'check audit --static --plain' "${SF}/../ci/stages/audit.sh"
 check "audit: it names no program that was renamed" bash -c '! grep -nE "usr/bin/quarkos-(dns|mise|recipes|tpm|etc-drift|wallpaper|theme|home)|run0 quarkos-audit" "$1"' _ "${SF}/usr/libexec/quarkos/cmd/audit"
 check "audit: an option it does not know is a usage error" [ "$(au --nope > /dev/null; echo $?)" = 2 ]
