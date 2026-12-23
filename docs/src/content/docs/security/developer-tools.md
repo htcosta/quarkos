@@ -101,3 +101,16 @@ Project configs (a `mise.toml` in a repository) are not locked or audited unless
 :::
 
 The image build checks that the shipped lock, tool list and policy agree, and `quarkos check audit` checks the files and the `locked` settings.
+
+## Toolchains and the temporary folder
+
+`/tmp` and `/var/tmp` allow no programs ([G20](/security/hardening/)): a file copied there cannot be run from there, and a library there cannot be mapped as code. A tool that builds something and runs it from the temporary folder fails with "permission denied". What was tried on the image:
+
+| Tool | Result |
+|---|---|
+| Go | `go run` and `go test` run what they build from the temporary folder. `/etc/mise/config.toml` sets `GOTMPDIR` to `~/.cache/go-tmp` (on disk, because a big build writes gigabytes), so they work through mise: in the shell, the shims, tasks and the language server. A `go` that is not started by mise needs `export GOTMPDIR=~/.cache/go-tmp` |
+| Rust | `rustup-init` refuses to run. Make a folder and install with `TMPDIR=~/.cache/tmp mise install`. The image has no C compiler, so `cargo` cannot link anything until you add one (in a container, for example) |
+| Node | works: `npm install` runs its scripts from `node_modules`, and `npx` keeps its files in `~/.npm` |
+| Python | works: `python3 -m venv` in `/tmp` runs the interpreter it links to |
+
+A script is not affected: `bash /tmp/x.sh` runs, `/tmp/x.sh` does not. To run a program that sits in a temporary folder once, copy it to your home folder first.

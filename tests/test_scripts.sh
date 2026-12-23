@@ -1144,6 +1144,46 @@ aur > "${AR}/out-bad"
 check "audit: a kernel argument taken out of the file fails" grep -q "FAIL  kernel argument lockdown=integrity is not in the image's list" "${AR}/out-bad"
 check "audit: a setting taken out of the file fails" grep -q "FAIL  setting kernel.io_uring_disabled=2 is not in the image's list" "${AR}/out-bad"
 check "audit: SELinux set to permissive fails" grep -q "FAIL  /etc/selinux/config does not say SELINUX=enforcing" "${AR}/out-bad"
+# the file capabilities under /usr: exactly five files, with a fake getcap that reads a list
+mkdir -p "${AR}/fake"
+printf '%s\n' "${AR}/usr/bin/fusermount3 cap_sys_admin=ep" "${AR}/usr/bin/newgidmap cap_setgid=ep" \
+    "${AR}/usr/bin/newuidmap cap_setuid=ep" "${AR}/usr/bin/sway cap_sys_nice=ep" \
+    "${AR}/usr/bin/unix_chkpwd cap_dac_read_search,cap_audit_write=ep" > "${AR}/fake/caps.txt"
+cat > "${AR}/fake/getcap" << 'X'
+#!/bin/bash
+f="$(dirname "$0")/caps.txt"
+if [ "$1" = -r ]; then cat "$f"; else grep "^${1/\/sbin\//\/bin\/} " "$f"; fi
+X
+chmod +x "${AR}/fake/getcap"
+aurc() { PATH="${AR}/fake:${PATH}" aur; }
+aurc > "${AR}/out-caps-good"
+check "audit: the five known files with a capability pass" grep -q "OK    only five files under /usr keep a file capability" "${AR}/out-caps-good"
+echo "${AR}/usr/bin/arping cap_net_raw=p" >> "${AR}/fake/caps.txt"
+aurc > "${AR}/out-caps-bad"
+check "audit: a sixth file with a capability fails and is named" grep -q "FAIL  files with a capability: .*/usr/bin/arping .*expected" "${AR}/out-caps-bad"
+# the temporary folders: the real unit files pass, and a mount without noexec fails
+mkdir -p "${AR}/usr/lib/systemd/system" "${AR}/usr/share/user-tmpfiles.d" "${AR}/etc/mise" "${AR}/etc/systemd/system/sysinit.target.wants"
+cp -a "${SF}/usr/lib/systemd/system/tmp.mount.d" "${SF}/usr/lib/systemd/system/var-tmp.mount" "${AR}/usr/lib/systemd/system/"
+cp "${SF}/usr/share/user-tmpfiles.d/quarkos-go-tmp.conf" "${AR}/usr/share/user-tmpfiles.d/"
+cp "${SF}/etc/mise/config.toml" "${AR}/etc/mise/"
+ln -s "${AR}/usr/lib/systemd/system/var-tmp.mount" "${AR}/etc/systemd/system/sysinit.target.wants/var-tmp.mount"
+aur > "${AR}/out-tmp-good"
+check "audit: the real tmp.mount drop-in and var-tmp.mount pass" bash -c 'grep -q "OK    tmp.mount mounts /tmp nosuid and noexec" "$1" && grep -q "OK    var-tmp.mount mounts /var/tmp nosuid, nodev and noexec" "$1" && grep -q "OK    var-tmp.mount is enabled" "$1" && grep -q "OK    Go has a folder of its own" "$1"' _ "${AR}/out-tmp-good"
+sed -i 's/,noexec//' "${AR}/usr/lib/systemd/system/var-tmp.mount" "${AR}/usr/lib/systemd/system/tmp.mount.d/50-quarkos-noexec.conf"
+sed -i '/^GOTMPDIR/d' "${AR}/etc/mise/config.toml"
+rm "${AR}/etc/systemd/system/sysinit.target.wants/var-tmp.mount"
+aur > "${AR}/out-tmp-bad"
+check "audit: a /tmp or /var/tmp mount without noexec fails" bash -c 'grep -q "FAIL  the tmp.mount drop-in does not say nosuid and noexec" "$1" && grep -q "FAIL  var-tmp.mount is missing or lacks its options" "$1"' _ "${AR}/out-tmp-bad"
+check "audit: var-tmp.mount that is not enabled fails" grep -q "FAIL  var-tmp.mount is not enabled" "${AR}/out-tmp-bad"
+check "audit: no GOTMPDIR fails" grep -q "FAIL  GOTMPDIR or its tmpfiles line is missing" "${AR}/out-tmp-bad"
+# the bootupd rules: the real policy sources pass, and without the rule for the aleph file it fails
+mkdir -p "${AR}/usr/share/quarkos"
+cp -a "${SF}/usr/share/quarkos/selinux" "${AR}/usr/share/quarkos/"
+aur > "${AR}/out-aleph-good"
+check "audit: the real policy sources have the bootupd rules" grep -q "OK    SELinux: bootupd may read the file bootc writes at install time and mount the EFI partition" "${AR}/out-aleph-good"
+sed -i '/allow bootupd_t default_t:file/d' "${AR}/usr/share/quarkos/selinux/quarkos.te"
+aur > "${AR}/out-aleph-bad"
+check "audit: a policy without the rule for the aleph file fails" grep -q "FAIL  quarkos.te lacks the rules for what bootupd does" "${AR}/out-aleph-bad"
 check "audit: the stage of the CI asks for the plain list" grep -q 'check audit --static --plain' "${SF}/../ci/stages/audit.sh"
 check "audit: it names no program that was renamed" bash -c '! grep -nE "usr/bin/quarkos-(dns|mise|recipes|tpm|etc-drift|wallpaper|theme|home)|run0 quarkos-audit" "$1"' _ "${SF}/usr/libexec/quarkos/cmd/audit"
 check "audit: an option it does not know is a usage error" [ "$(au --nope > /dev/null; echo $?)" = 2 ]

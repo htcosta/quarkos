@@ -90,6 +90,7 @@ why_of() {
     "USB"*) echo "an unknown USB device is blocked until you allow it" ;;
     "SELinux"*) echo "SELinux confines what a program can do, even as your user" ;;
     "Privilege"*) echo "no setuid programs: run0 asks for the password, sudo is gone" ;;
+    "Temporary folders"*) echo "a file dropped in /tmp or /var/tmp cannot be run from there" ;;
     *) echo "the hardening of the image promises this" ;;
   esac
 }
@@ -435,6 +436,7 @@ grep -q '^EnableNetworkConfiguration=false' "$ROOT/etc/iwd/main.conf" 2>/dev/nul
 grep -q 'iwd_exec_t' "$ROOT/usr/share/quarkos/selinux/quarkos.fc" 2>/dev/null && ok "SELinux: iwd has its own domain (iwd_t)" || fail "quarkos.fc has no iwd_exec_t rule"
 grep -q 'bluetooth_t iwd_t' "$ROOT/usr/share/quarkos/selinux/quarkos-sockets.cil" 2>/dev/null && ok "SELinux: AF_ALG is allowed for bluetooth_t and iwd_t only" || fail "quarkos-sockets.cil does not name iwd_t for AF_ALG"
 grep -q 'allow unconfined_service_t self:capability2 mac_admin' "$ROOT/usr/share/quarkos/selinux/quarkos.te" 2>/dev/null && grep -q 'allow initrc_t self:capability2 mac_admin' "$ROOT/usr/share/quarkos/selinux/quarkos.te" 2>/dev/null && ok "SELinux: bootc may write labels of types a new image introduces (mac_admin)" || fail "quarkos.te does not give unconfined_service_t mac_admin (updates adding SELinux types would fail)"
+grep -q 'allow bootupd_t default_t:file' "$ROOT/usr/share/quarkos/selinux/quarkos.te" 2>/dev/null && grep -q 'allow bootupd_t dosfs_t:filesystem' "$ROOT/usr/share/quarkos/selinux/quarkos.te" 2>/dev/null && ok "SELinux: bootupd may read the file bootc writes at install time and mount the EFI partition (no denials)" || fail "quarkos.te lacks the rules for what bootupd does (/sysroot/.bootc-aleph.json, the EFI partition)"
 if grep -q '^permissive ' "$ROOT/usr/share/quarkos/selinux/quarkos.te" 2>/dev/null; then fail "quarkos.te still has a permissive domain"; else ok "no permissive domain in quarkos.te"; fi
 if [ "$STATIC" != 1 ]; then
   # Fedora's own policy lists a few permissive types of its own ("Builtin Permissive Types"); what
@@ -900,6 +902,20 @@ fi
 
 [ "$(readlink "$ROOT/usr/bin/brave-origin-stable" 2>/dev/null)" = /usr/libexec/quarkos/brave-origin ] && ok "Brave starts through the quarkos launcher" || fail "/usr/bin/brave-origin-stable is not the quarkos launcher"
 
+section "Temporary folders: nothing runs from /tmp or /var/tmp (G20)"
+grep -q '^Options=.*nosuid.*noexec' "$ROOT/usr/lib/systemd/system/tmp.mount.d/50-quarkos-noexec.conf" 2>/dev/null && ok "tmp.mount mounts /tmp nosuid and noexec" || fail "the tmp.mount drop-in does not say nosuid and noexec"
+grep -q '^Options=bind,nosuid,nodev,noexec$' "$ROOT/usr/lib/systemd/system/var-tmp.mount" 2>/dev/null && ok "var-tmp.mount mounts /var/tmp nosuid, nodev and noexec" || fail "var-tmp.mount is missing or lacks its options"
+if [ "$STATIC" = 1 ]; then
+  [ -e "$ROOT/etc/systemd/system/sysinit.target.wants/var-tmp.mount" ] && ok "var-tmp.mount is enabled" || fail "var-tmp.mount is not enabled"
+else
+  for d in /tmp /var/tmp; do
+    o=$(findmnt -no OPTIONS "$d" 2>/dev/null)
+    if [[ ",$o," == *,noexec,* && ",$o," == *,nosuid,* ]]; then ok "$d is mounted nosuid and noexec"
+    else fail "$d allows programs or setuid files: ${o:-not a mount point}"; fi
+  done
+fi
+grep -q '^GOTMPDIR = ' "$ROOT/etc/mise/config.toml" 2>/dev/null && [ -e "$ROOT/usr/share/user-tmpfiles.d/quarkos-go-tmp.conf" ] && ok "Go has a folder of its own to run what it builds" || fail "GOTMPDIR or its tmpfiles line is missing: go run and go test fail in a noexec /tmp"
+
 section "Privilege: no setuid files, run0 instead of sudo (D1 D2 D3)"
 if [ "$STATIC" = 1 ] || [ -d "$ROOT/usr" ]; then
   bad=$(find "$ROOT/usr" -xdev -type f -perm /6000 ! -path "$ROOT/usr/libexec/qemu-bridge-helper" 2>/dev/null | head -5)
@@ -912,6 +928,11 @@ done
 if command -v getcap >/dev/null 2>&1; then
   getcap "$ROOT/usr/bin/fusermount3" 2>/dev/null | grep -q cap_sys_admin && ok "fusermount3 has cap_sys_admin" || fail "fusermount3 lacks its capability"
   getcap "$ROOT/usr/sbin/unix_chkpwd" 2>/dev/null | grep -q cap_dac_read_search && ok "unix_chkpwd has cap_dac_read_search" || fail "unix_chkpwd lacks its capabilities (the lock screen cannot check the password)"
+  # the whole set, not only the two above: a package update that brings a file with a capability
+  # (gst-ptp-helper and arping did) is a decision, not something that slips in
+  CAPS_WANT="/usr/bin/fusermount3 /usr/bin/newgidmap /usr/bin/newuidmap /usr/bin/sway /usr/bin/unix_chkpwd"
+  caps_have=$(getcap -r "$ROOT/usr" 2>/dev/null | sed -e "s|^$ROOT||" -e 's| .*||' -e 's|^/usr/sbin/|/usr/bin/|' | sort | tr '\n' ' ' | sed 's/ $//')
+  [ "$caps_have" = "$CAPS_WANT" ] && ok "only five files under /usr keep a file capability (fusermount3, newgidmap, newuidmap, sway, unix_chkpwd)" || fail "files with a capability: ${caps_have:-none}, expected: $CAPS_WANT"
 else skip "getcap not found"; fi
 if [ "$STATIC" = 1 ]; then
   [ -e "$ROOT/etc/systemd/system/sockets.target.wants/polkit-agent-helper.socket" ] && ok "polkit-agent-helper.socket enabled" || fail "polkit-agent-helper.socket is not enabled"

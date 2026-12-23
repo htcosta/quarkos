@@ -698,7 +698,17 @@ rm -f /usr/bin/su /usr/bin/pkexec /usr/bin/chsh /usr/bin/chfn
 find /usr -type f -perm /6000 ! -path /usr/libexec/qemu-bridge-helper -print -exec chmod ug-s {} +
 setcap cap_sys_admin=ep /usr/bin/fusermount3
 setcap cap_dac_read_search,cap_audit_write=ep /usr/sbin/unix_chkpwd
+# Three more files come with a capability that nothing here uses: gst-ptp-helper (GStreamer's PTP
+# clock: cap_net_bind_service, cap_net_admin, cap_sys_nice) and arping and clockdiff (cap_net_raw;
+# ping needs none, and root can still run them with run0). The audit lists every file under /usr
+# that keeps one, so a package update that adds another stops the build.
+for f in /usr/libexec/gstreamer-1.0/gst-ptp-helper /usr/bin/arping /usr/bin/clockdiff; do
+  [ ! -e "${f}" ] || setcap -r "${f}"
+done
 systemctl enable polkit-agent-helper.socket
+# - G20: nothing runs from /tmp or /var/tmp. /tmp gets noexec from a drop-in of tmp.mount, /var/tmp
+#   from the mount unit var-tmp.mount, which is enabled here
+systemctl enable var-tmp.mount
 # - systemd-homed is masked (G1); dbus would still try to start it when something asks for
 #   org.freedesktop.home1 (every login does) and log an error each time.
 #   Without the activation file the name is simply unknown.
