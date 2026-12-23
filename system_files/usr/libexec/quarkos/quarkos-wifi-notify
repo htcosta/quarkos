@@ -6,12 +6,14 @@
 #
 # Not told: the network that is already connected when it starts (that is not news), and a return to
 # the same network within a minute (a roaming or a short drop).
-# NMCLI, NOTIFY, QUARKOS_WIFI_QUIET and QUARKOS_WIFI_ONCE override nmcli, notify-send, the quiet
-# time in seconds and "stop when nmcli monitor ends" (used by the tests).
+# NMCLI, NOTIFY, QUARKOS_WIFI_QUIET, QUARKOS_WIFI_ONCE and QUARKOS_WIFI_RETRY override nmcli,
+# notify-send, the quiet time in seconds, "stop when nmcli monitor ends" and the seconds to wait
+# before it is started again (used by the tests).
 set -u
 NMCLI="${NMCLI:-nmcli}"
 NOTIFY="${NOTIFY:-notify-send}"
 QUIET="${QUARKOS_WIFI_QUIET:-60}"
+RETRY="${QUARKOS_WIFI_RETRY:-10}"
 
 # the connection of the first Wi-Fi device that is connected, or nothing
 current() {
@@ -29,20 +31,22 @@ lasttime=0
 [ -n "${last}" ] && lasttime="$(date +%s)"
 prev="${last}" # the network that was connected before it was lost
 while true; do
-    "${NMCLI}" monitor 2> /dev/null | while read -r _; do
+    # (no pipe into the loop: a loop in a pipe is a subshell, and what it remembers is lost when
+    # nmcli monitor ends and is started again, which told the same network twice)
+    while read -r _; do
         # a burst of events is one change: wait until it is quiet, then look
         while read -r -t 1 _; do :; done
         now_conn="$(current)"
         if [ -n "${now_conn}" ] && [ "${now_conn}" != "${last}" ]; then
             t="$(date +%s)"
             if [ "${now_conn}" != "${prev}" ] || [ $((t - lasttime)) -ge "${QUIET}" ]; then
-                "${NOTIFY}" --app-name=quarkos --icon=network-wireless "Wi-Fi connected" "$(ssid_of "${now_conn}" | tr -cd '[:print:]' | cut -c1-60)" || true
+                "${NOTIFY}" --app-name=quarkos --icon=network-wireless -- "Wi-Fi connected" "$(ssid_of "${now_conn}" | tr -cd '[:print:]' | cut -c1-60)" || true
             fi
             lasttime="${t}"
         fi
         [ -n "${now_conn}" ] && prev="${now_conn}"
         last="${now_conn}"
-    done
+    done < <("${NMCLI}" monitor 2> /dev/null)
     [ -n "${QUARKOS_WIFI_ONCE:-}" ] && exit 0
-    sleep 10 # NetworkManager was not there or stopped: try again
+    sleep "${RETRY}" # NetworkManager was not there or stopped: try again
 done

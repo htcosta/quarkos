@@ -59,7 +59,11 @@ alias rm="trash-it"
 alias mkdir="mkdir -p"
 alias ln="ln -ivs"
 alias df="df -H"
-alias du="du -h -x -s -- * | sort -r -h | head -20"
+# `du` alone sums up the folders of the present one, biggest first. With arguments it is the real
+# du: the alias this replaces put every argument after `head`, so `du -sh dir` failed.
+du() {
+  if [ "$#" -eq 0 ]; then command du -h -x -s -- * | sort -r -h | head -20; else command du "$@"; fi
+}
 alias ls="eza --group-directories-first -l"
 alias lsa="eza --group-directories-first -la"
 alias ll="ls"

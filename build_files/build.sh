@@ -624,7 +624,7 @@ systemctl --global enable quarkos-usbguard-notify.service
 # units come from a systemd generator (nothing to enable here); the timer looks for new releases
 # daily (updates only for those switched on with `auto`)
 systemctl enable quarkos-recipes-update.timer
-systemctl enable quarkos-setup.service quarkos-grub-theme.service
+systemctl enable quarkos-grub-theme.service
 systemctl enable quarkos-os-status.timer quarkos-etc-drift.timer
 # a user timer, started in every user's session (the quarkos status data)
 systemctl --global enable quarkos-motd.timer

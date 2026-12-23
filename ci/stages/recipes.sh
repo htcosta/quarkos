@@ -28,7 +28,8 @@ one() {
     bin="$QUARKOS_RECIPES_ROOT/bin/$cmd"
     if [ ! -x "$bin" ]; then failed "$name" "the command $cmd is not where the recipe says"; return 1; fi
     # not every program answers --version: only noted, the install and the signature are the test
-    timeout 20 "$bin" --version 2>&1 | head -n 3 || echo "$cmd did not answer --version (noted, not a failure)"
+    # (the status of a pipe is head's: the program's own status is asked first)
+    if out=$(timeout 20 "$bin" --version 2>&1); then printf '%s\n' "$out" | head -n 3; else echo "$cmd did not answer --version (noted, not a failure)"; fi
   done
 }
 for file in "$share"/recipes/*.toml; do

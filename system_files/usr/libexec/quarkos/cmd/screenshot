@@ -21,10 +21,22 @@ case "${1:-area}" in
 esac
 dir="$(xdg-user-dir DOWNLOAD 2>/dev/null || echo "${HOME}/inbox")/screenshots"
 mkdir -p "${dir}"
-file="${dir}/$(date +%F_%H-%M-%S).png"
+# one second is not enough to tell two shots apart: a second one in the same second gets -2, -3
+base="${dir}/$(date +%F_%H-%M-%S)"
+file="${base}.png"
+n=1
+while [ -e "${file}" ]; do n=$((n + 1)); file="${base}-${n}.png"; done
 case "${1:-area}" in
-    area) grim -g "$(slurp -b '#13110e99' -c '#8e9aff' -w 2)" "${file}" ;;
-    window) grim -g "$(swaymsg -t get_tree | jq -r '.. | select(.focused? == true) | .rect | "\(.x),\(.y) \(.width)x\(.height)"')" "${file}" ;;
+    area)
+        # Esc at slurp is a refusal, not an error: nothing is taken, nothing is said
+        geometry="$(slurp -b '#13110e99' -c '#8e9aff' -w 2)" || exit 0
+        grim -g "${geometry}" "${file}"
+        ;;
+    window)
+        geometry="$(swaymsg -t get_tree | jq -r '.. | select(.focused? == true) | .rect | "\(.x),\(.y) \(.width)x\(.height)"')"
+        [ -n "${geometry}" ] || { ui_error "no window has the focus" "quarkos screenshot screen"; exit 1; }
+        grim -g "${geometry}" "${file}"
+        ;;
     screen) grim "${file}" ;;
 esac
 wl-copy < "${file}"

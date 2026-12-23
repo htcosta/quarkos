@@ -50,7 +50,7 @@ The settings are read from the files that define them: the kernel arguments from
 |---|---|
 | Kernel arguments, kernel settings, blocked modules | every argument is on the command line, every sysctl value is set, every module is blocked (on a running system `modprobe -c` is asked for each one, and the first install line of a module is the one that counts) |
 | Disk unlock and the initramfs | the TPM token plugin and libraries, the Plymouth label plugin and font, and no `lvm`, `mdraid` or `dmraid` dracut module (`lsinitrd -m`) |
-| Masked and disabled units | the lists under `usr/share/quarkos/hardening`, and that `pcscd.socket`, `quarkos-os-status.timer`, `quarkos-motd.timer` and `quarkos-setup.service` are enabled |
+| Masked and disabled units | the lists under `usr/share/quarkos/hardening`, and that `pcscd.socket`, `quarkos-os-status.timer`, and `quarkos-motd.timer` are enabled |
 | Firewall, name resolution, DNS over TLS, time | the input chain's `policy drop` on its own line, the `nftables.service` drop-in that keeps other tables, resolved and NetworkManager settings (no fallback servers, `Domains=~.`, `DNSSEC=allow-downgrade`), three NTS time sources, `minsources 2` and `noclientlog` |
 | Home folder layout, accounts | the starting folders, Brave's confinement, the account rules, the values of `faillock` (10 failures, 15 minutes) and `pwquality` (14 characters, root too) |
 | mise provenance | the lock file and policy of a new account, `paranoid`, the 7 day release age, no automatic installs, a global list of at most eight tools whether pinned or `latest` |
