@@ -5,9 +5,11 @@ lock the policy refuses is put back. Run: python3 tests/test_tools.py (also run 
 stage)."""
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -19,7 +21,9 @@ SHARE = os.path.join(ROOT, "system_files", "usr", "share", "quarkos")
 FAKE_MISE = """#!/bin/sh
 case "$*" in
     "lock --check --json --global") cat "$FAKE_JSON" ;;
-    "lock --global"*) [ -z "$FAKE_LOCK" ] || printf '%s\\n' "$FAKE_LOCK" > "$HOME/.config/mise/mise.lock"; echo "mise locked" ;;
+    "lock --global"*) [ -z "$FAKE_LOCK" ] || printf '%s\\n' "$FAKE_LOCK" > "$HOME/.config/mise/mise.lock"; echo "mise locked"
+        # the test stops the program here: the new lock file is written and nothing has checked it
+        [ -z "$FAKE_PAUSE" ] || { touch "$HOME/.written"; sleep "$FAKE_PAUSE"; } ;;
     *) echo "fake mise: $*" >&2; exit 1 ;;
 esac
 """
@@ -158,6 +162,91 @@ class Tools(unittest.TestCase):
         self.assertIn("quarkos tools policy", out)
         with open(path) as f:
             self.assertEqual(f.read(), '[tools.sofka]\nversion = "0.3.0"\n')
+
+    # a lock that is stopped half way must not leave a lock file that no policy has seen
+    OLD = '[tools.sofka]\nversion = "0.3.0"\n'
+    NEW = '[tools.kubectl]\nversion = "1.36.3"'
+
+    def spawn_lock(self, json_text=None, tools=(SIGNED, SUMMED)):
+        data = os.path.join(self.tmp.name, "tools.json")
+        with open(data, "w") as f:
+            f.write(json_text if json_text is not None else json.dumps(list(tools)))
+        env = {
+            "HOME": self.home, "PATH": self.bin + ":/usr/bin:/bin", "QUARKOS_SHARE": SHARE, "QUARKOS_UI_COLOR": "0",
+            "NO_COLOR": "1", "COLUMNS": "64", "LANG": "C.UTF-8", "FAKE_JSON": data, "FAKE_LOCK": self.NEW, "FAKE_PAUSE": "30",
+        }
+        marker = os.path.join(self.home, ".written")
+        if os.path.exists(marker):
+            os.remove(marker)
+        proc = subprocess.Popen([sys.executable, "-I", SCRIPT, "lock"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                text=True, start_new_session=True)
+        for _ in range(100):
+            if os.path.exists(marker):
+                return proc
+            time.sleep(0.1)
+        proc.kill()
+        self.fail("the fake mise never wrote the lock file")
+
+    def lock_text(self):
+        with open(os.path.join(self.cfg, "mise.lock")) as f:
+            return f.read()
+
+    def put_old_lock(self):
+        with open(os.path.join(self.cfg, "mise.lock"), "w") as f:
+            f.write(self.OLD)
+
+    def leftovers(self):
+        return sorted(n for n in os.listdir(self.cfg) if n.startswith("mise.lock") and n != "mise.lock")
+
+    def test_a_lock_stopped_by_a_signal_puts_the_old_lock_file_back(self):
+        for sig, code in ((signal.SIGINT, 130), (signal.SIGTERM, 130), (signal.SIGHUP, 130)):
+            self.put_old_lock()
+            proc = self.spawn_lock()
+            self.assertEqual(self.lock_text().strip(), self.NEW, "the new lock file is in place until the policy has seen it")
+            proc.send_signal(sig)
+            out, _ = proc.communicate(timeout=20)
+            self.assertEqual(proc.returncode, code, sig)
+            self.assertEqual(self.lock_text(), self.OLD, f"{sig.name}: the old lock file is back")
+            self.assertEqual(self.leftovers(), [], f"{sig.name}: no note and no half written file is left")
+            self.assertIn("interrupted: the lock file is back as it was", out)
+
+    def test_a_lock_that_fails_after_mise_puts_the_old_lock_file_back(self):
+        self.put_old_lock()
+        data = os.path.join(self.tmp.name, "tools.json")
+        with open(data, "w") as f:
+            f.write("this is not json")  # garbage where the audit expects data: it raises
+        env = {
+            "HOME": self.home, "PATH": self.bin + ":/usr/bin:/bin", "QUARKOS_SHARE": SHARE, "QUARKOS_UI_COLOR": "0",
+            "NO_COLOR": "1", "COLUMNS": "64", "LANG": "C.UTF-8", "FAKE_JSON": data, "FAKE_LOCK": self.NEW, "FAKE_PAUSE": "",
+        }
+        r = subprocess.run([sys.executable, "-I", SCRIPT, "lock"], env=env, capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(self.lock_text(), self.OLD, "the lock file of a run that ended in an error is the old one")
+        self.assertEqual(self.leftovers(), [])
+
+    def test_a_killed_lock_leaves_a_note_that_audit_reports_and_the_next_lock_uses(self):
+        self.put_old_lock()
+        proc = self.spawn_lock()
+        os.killpg(proc.pid, signal.SIGKILL)
+        proc.communicate(timeout=20)
+        self.assertEqual(self.lock_text().strip(), self.NEW, "nothing could put the file back")
+        self.assertEqual(self.leftovers(), ["mise.lock.quarkos-pending"])
+        code, out, _ = self.run_tools("audit", tools=[SIGNED])
+        self.assertEqual(code, 1, "the audit does not pass while an unchecked lock file may be in place")
+        self.assertIn("a lock was stopped before it was checked", out)
+        # the next lock puts the saved file back first, then locks again and is accepted
+        code, out, _ = self.run_tools("lock", tools=[SIGNED], lock='[tools.sofka]\nversion = "0.4.0"')
+        self.assertEqual(code, 0, out)
+        self.assertIn("an earlier lock was stopped", out)
+        self.assertIn("0.3.0 -> 0.4.0", out, "the changes are measured against the saved file, not the unchecked one")
+        self.assertEqual(self.leftovers(), [])
+
+    def test_a_lock_is_written_whole_or_not_at_all(self):
+        self.put_old_lock()
+        code, out, _ = self.run_tools("lock", tools=[SIGNED, SUMMED], lock=self.NEW)
+        self.assertEqual(code, 1)
+        self.assertEqual(self.lock_text(), self.OLD)
+        self.assertEqual(self.leftovers(), [], "the file written through is not left behind")
 
     def test_unknown_verb_and_option_are_usage_errors(self):
         for args in (("bogus",), ("lock", "--bum"), ("policy", "x"), ("audit", "a", "b")):
