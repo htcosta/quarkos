@@ -9,6 +9,7 @@
 gate scripts bash tests/test_scripts.sh
 gate ui bash -c 'python3 tests/test_ui.py > /dev/null'
 gate tools bash -c 'python3 tests/test_tools.py > /dev/null'
+gate greeter bash -c 'python3 tests/test_greeter.py > /dev/null'
 gate recipes bash -c 'python3 tests/test_recipes.py > /dev/null'
 gate fetch-tools bash -c 'python3 tests/test_fetch_tools.py > /dev/null'
 gate vendor-repos bash -c 'python3 tests/test_vendor_repos.py > /dev/null'

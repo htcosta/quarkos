@@ -76,8 +76,9 @@ def build(scheme):
         key = os.path.join(HERE, "brave", stem + ("" if scheme == "dark" else "-light") + ".pem")
     if not os.path.exists(key):
         os.makedirs(os.path.dirname(key), exist_ok=True)
-        open(key, "wb").write(openssl("genrsa", "2048"))
-        os.chmod(key, 0o600)
+        # private from the first byte: a private key must never exist with the mode of the umask
+        with os.fdopen(os.open(key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as fh:
+            fh.write(openssl("genrsa", "2048"))
     pub_der = openssl("rsa", "-in", key, "-pubout", "-outform", "DER")
     crx_id_bytes = hashlib.sha256(pub_der).digest()[:16]
     ext_id = "".join(chr(ord("a") + int(c, 16)) for c in crx_id_bytes.hex())

@@ -69,6 +69,9 @@ else
 fi
 [ -f "${page}" ] || die "no viewer page at ${page}"
 mkdir -p "${inbox}"
+# copies left by a viewer that was killed (SIGKILL, a power cut): the trap that removes them did not
+# run. Nobody is looking at a copy of a day old.
+find "${inbox}" -maxdepth 1 -type d -name '.viewing-*' -mmin +1440 -exec rm -rf -- {} + 2> /dev/null || true
 
 # the files to show, one path per line, newest first inside a folder
 list_folder() {

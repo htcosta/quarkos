@@ -36,6 +36,7 @@ greetd starts on the first virtual terminal as the unprivileged `greetd` user an
 
 - It remembers no user name by default. `remember_user = true` in `/etc/greetd/greeter.conf` fills in the last name (kept in `/var/lib/greetd/last-user`) and puts the cursor in the password field.
 - It is styled by the `greeter.css` of the theme in use and the variant of the last change (`/usr/share/quarkos/themes/NAME/MODE/greeter.css`, chosen by `quarkos-greeter-session` from `/etc/quarkos/theme.conf`), and scales with the panel width, because cage does not scale its clients.
+- Each step of the conversation with greetd has 60 seconds. If greetd stops answering, the box says "Login service not available" and the fields work again, instead of waiting for good.
 - Account lockout applies here too: after 10 wrong passwords within 15 minutes the account is locked for 15 minutes (`faillock --user <name>` shows the state).
 
 ## The session

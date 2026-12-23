@@ -13,7 +13,7 @@ Notifications are small square boxes at the top right (mako), in the theme colou
 | **Secrets found in your files** | after the scan, when the number of findings goes up | yes |
 | **Vulnerabilities in installed software** | after the scan, when the numbers of critical and high findings change; a change to none is told once, normally | yes (not when none) |
 | **Disk 90 % full**, **Disk almost full** (95 %) | after a data collection; once each, again only after the disk was below 85 % | at 95 % |
-| **Wi-Fi connected** | when the computer joins a network, with its name. Not for the network already connected when the session starts, nor for a return to the same network within a minute | no |
+| **Wi-Fi connected** | when the computer joins a network, with its name. Not for the network already connected when the session starts, nor for a return to the same network within a minute (also when NetworkManager restarts and the watch starts again) | no |
 | **Theme: dark / light** | when the theme switches | no |
 | **Update downloaded** | once for each system image that was downloaded and waits for a restart; it stays a minute | no |
 | **USB device blocked** | USBGuard stopped a device it does not know; the notification names the commands to allow it | yes |

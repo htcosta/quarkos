@@ -38,6 +38,7 @@ fix_fstab() {
     awk '$1 !~ /^#/ && NF >= 2 && $2 == "/" { print "# quarkos-setup: disabled, the image mounts / itself: " $0; next } { print }' "${FSTAB}" > "${tmp}"
     # cat into the existing file keeps its permissions and SELinux label
     cat "${tmp}" > "${FSTAB}"
+    rm -f "${tmp}"
     log "commented out the / line in ${FSTAB}"
     systemctl reset-failed systemd-remount-fs.service > /dev/null 2>&1 || true
 }
@@ -48,6 +49,18 @@ wipe() {
     local size
     size="$(du -sh "$1" 2> /dev/null | cut -f1)"
     rm -rf -- "$1" && log "removed $1 (${size:-?})"
+}
+
+# wipe HOME RELATIVE-PATH: the same, but only when no folder on the way is a symlink. The home
+# folder belongs to the account, and this runs as root: a ~/.local made into a link elsewhere
+# must not lead the deletion out of the home folder.
+wipe_in() {
+    local p="$1" c
+    for c in ${2//\// }; do
+        p="${p}/${c}"
+        [ ! -L "${p}" ] || return 0
+    done
+    wipe "${p}"
 }
 
 cleanup_flatpak() {
@@ -61,8 +74,8 @@ cleanup_flatpak() {
         [ -d "${root}" ] && [ ! -L "${root}" ] || continue
         for home in "${root}"/*; do
             [ -d "${home}" ] && [ ! -L "${home}" ] || continue
-            wipe "${home}/.local/share/flatpak"
-            wipe "${home}/.var/app"
+            wipe_in "${home}" .local/share/flatpak
+            wipe_in "${home}" .var/app
             rmdir "${home}/.var" 2> /dev/null || true
         done
     done

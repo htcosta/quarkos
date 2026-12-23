@@ -35,8 +35,16 @@ OUT="$STATE/etc-drift"
 # the places where a change decides how the machine behaves
 WATCH='^(pam\.d|security|ssh|sudoers|polkit-1|systemd|ld\.so|profile\.d|cron|modprobe\.d|sysctl\.d|selinux|usbguard|crypto-policies|containers|nftables|dracut\.conf\.d|NetworkManager/conf\.d|environment|passwd|shadow|group|gshadow|fstab|crypttab|ostree|shells|brave)'
 
-snapshot() { # one line per changed file: status, path, content hash
-    "$OSTREE" admin config-diff 2> /dev/null | while IFS= read -r line; do
+# a line is "status path hash": the path is what lies between the first and the last word, so it may
+# hold spaces
+path_of() { awk '{ print substr($0, length($1) + 2, length($0) - length($1) - length($NF) - 2) }'; }
+
+snapshot() { # one line per changed file: status, path, content hash; fails when ostree does
+    local diff
+    # ostree runs first and alone: in a pipe its failure would be the status of sort, and an empty
+    # list would be kept as "nothing differs"
+    diff="$("$OSTREE" admin config-diff 2> /dev/null)" || return 1
+    printf '%s\n' "$diff" | while IFS= read -r line; do
         st="${line%%[[:space:]]*}"
         path="${line#"$st"}"
         path="${path#"${path%%[![:space:]]*}"}"
@@ -53,16 +61,22 @@ differences() { # lines of CUR not in BASE (new or changed), and paths of BASE n
     # comm wants whole-line order, and the files are ordered by path (older ones too): sort here
     local base cur
     base="$(LC_ALL=C sort "$BASE")" cur="$(LC_ALL=C sort "$CUR")"
-    LC_ALL=C comm -13 <(printf '%s\n' "$base") <(printf '%s\n' "$cur") | awk '{print "~ " $2}'
-    LC_ALL=C comm -23 <(printf '%s\n' "$base") <(printf '%s\n' "$cur") | awk '{print $2}' | LC_ALL=C sort > "$STATE/.gone"
-    awk '{print $2}' "$CUR" | LC_ALL=C sort | LC_ALL=C comm -23 "$STATE/.gone" - | awk '{print "- " $1}'
+    LC_ALL=C comm -13 <(printf '%s\n' "$base") <(printf '%s\n' "$cur") | path_of | sed 's/^/~ /'
+    LC_ALL=C comm -23 <(printf '%s\n' "$base") <(printf '%s\n' "$cur") | path_of | LC_ALL=C sort > "$STATE/.gone"
+    path_of < "$CUR" | LC_ALL=C sort | LC_ALL=C comm -23 "$STATE/.gone" - | sed 's/^/- /'
     rm -f "$STATE/.gone"
 }
 
 scan() {
     [ "$(id -u)" = 0 ] || ui_need_root etc scan
     mkdir -p "$STATE"; umask 022
-    snapshot > "$CUR.new" && mv "$CUR.new" "$CUR"
+    if ! snapshot > "$CUR.new"; then
+        # the old snapshot and baseline stay: an empty list must never become the baseline
+        rm -f "$CUR.new"
+        ui_error "ostree could not list the changes of /etc" "quarkos check etc scan"
+        return 1
+    fi
+    mv "$CUR.new" "$CUR"
     [ -f "$BASE" ] || cp "$CUR" "$BASE"
     # one line per file: "~ path" (changed or new) or "- path" (removed), with a "!" after the sign
     # when the path is in a place that matters
@@ -119,7 +133,12 @@ accept() {
     local n
     ui_need_root etc accept
     mkdir -p "$STATE"
-    snapshot > "$BASE.new" && mv "$BASE.new" "$BASE"
+    if ! snapshot > "$BASE.new"; then
+        rm -f "$BASE.new"
+        ui_error "ostree could not list the changes of /etc: the baseline was not changed" "quarkos check etc accept"
+        return 1
+    fi
+    mv "$BASE.new" "$BASE"
     scan
     n="$(wc -l < "$BASE")"
     ui_ok baseline "the present state of /etc is the new baseline ($n files differ from the image)"

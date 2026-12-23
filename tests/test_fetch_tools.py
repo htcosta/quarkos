@@ -70,6 +70,22 @@ class Refusals(unittest.TestCase):
         with self.assertRaises(SystemExit):
             ft.members(tar_gz({"../evil": (b"x", 0o644)}), "t.tar.gz")
 
+    def test_a_zip_keeps_the_dot_of_a_dot_file_and_refuses_a_path_with_dots(self):
+        def zipped(names):
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w") as zf:
+                for n in names:
+                    zf.writestr(n, b"x")
+            return buf.getvalue()
+        out = ft.members(zipped(["./bin/tool", ".hidden", "dir/.config"]), "t.zip")
+        self.assertIn(".hidden", out)
+        self.assertIn("bin/tool", out)
+        self.assertIn("dir/.config", out)
+        with self.assertRaises(SystemExit):
+            ft.members(zipped(["../evil"]), "t.zip")
+        with self.assertRaises(SystemExit):
+            ft.members(zipped(["./../evil"]), "t.zip")
+
     def test_two_matches_are_refused(self):
         with self.assertRaises(SystemExit):
             ft.one({"a/LICENSE": (b"", 0), "b/LICENSE": (b"", 0)}, "*/LICENSE", "t")

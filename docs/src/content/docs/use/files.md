@@ -16,7 +16,7 @@ A home folder follows one rule: `inbox` for what arrives and `data` for what you
 
 - A new account gets the layout from `/etc/skel`. `~/.config/user-dirs.dirs` says where `XDG_DOWNLOAD_DIR` (`~/inbox`) and `XDG_DOCUMENTS_DIR` (`~/data`) are; every other directory is "not set".
 - `xdg-user-dirs` is switched off: `/etc/xdg/user-dirs.conf` has `enabled=False`, and the sway session does not call `xdg-user-dirs-update`.
-- Screenshots are saved to `~/inbox/screenshots`.
+- Screenshots are saved to `~/inbox/screenshots`, named by the second they were taken; a second shot in the same second gets `-2`, `-3`. Esc while dragging the rectangle takes nothing and says nothing.
 - **Nothing runs from `~/inbox`.** A program or a script made executable there fails with "Permission denied" (an SELinux rule, [SELinux](/security/selinux/#nothing-runs-from-inbox)); copy it out first. `sh file.sh` still works.
 - **Brave may use only `~/inbox` and its own profile.** It runs in its own SELinux domain (see [SELinux](/security/selinux/)). Files you want to upload go into `~/inbox`.
 - The files you get from `/etc/skel` are yours from then on: the system never rewrites them. The colours of the desktop and the terminal are not among them: they are links into the image ([Look](/use/look/)).
@@ -72,7 +72,7 @@ view ~/inbox/trip     # the files of a folder
 A click on a picture shows it at its real size and back; the arrows at the edges of the window do what the keys do. A PDF has its own controls: click in it to scroll and turn its pages with the arrow keys, and click outside it (or use the arrows at the edge of the window) to go to the next file.
 
 - **Nothing of your own is touched.** The window uses a profile that is made for it and deleted when it closes: no extensions, no sync, no history, no saved settings. It has **no network at all**: it runs in its own SELinux domain, `quarkos_viewer_t`, which cannot create a network socket, so a PDF or an SVG that asks for a remote picture gets nothing, and `~/inbox` is read only for it ([SELinux](/security/selinux/#the-viewer)).
-- **The browser can only read `~/inbox`** ([SELinux](/security/selinux/)). A file from anywhere else is copied into `~/inbox/.viewing-…` while the window is open and the copy is deleted when it closes; a big video takes a moment to copy. A file that is already in `~/inbox` is shown where it is.
+- **The browser can only read `~/inbox`** ([SELinux](/security/selinux/)). A file from anywhere else is copied into `~/inbox/.viewing-…` while the window is open and the copy is deleted when it closes (and a copy left by a window that was killed is swept away at the next start once it is a day old); a big video takes a moment to copy. A file that is already in `~/inbox` is shown where it is.
 - **Formats.** PNG, JPEG, GIF, WebP, AVIF, BMP, SVG and ICO; MP4, M4V, WebM, MKV, MOV and OGV; MP3, FLAC, Ogg, Opus, M4A, WAV and AAC; PDF. Whatever Brave cannot play (a codec it lacks) shows an error in the window.
 
 ## The trash
