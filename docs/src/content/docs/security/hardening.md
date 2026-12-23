@@ -81,7 +81,7 @@ A few modules are compiled into Fedora's kernel and cannot be blocked this way (
 
 | ID | Item | Cost or effect |
 |---|---|---|
-| E1 | Not applied: hardened_malloc (GrapheneOS allocator) for every process. It makes heap overflows and use-after-free bugs in C and C++ programs crash instead of becoming exploits, and costs 10 to 30 percent speed on Node-style workloads and more memory. `build_files/optional/hardened-malloc.sh` builds it from a pinned tag; `build.sh` does not call it | none |
+| E1 | Not applied: hardened_malloc (GrapheneOS allocator) for every process. It makes heap overflows and use-after-free bugs in C and C++ programs crash instead of becoming exploits, and costs 10 to 30 percent speed on Node-style workloads and more memory. Nothing in the repository builds it | none |
 
 ## F. SELinux
 
@@ -104,7 +104,7 @@ The units that the image masks are listed in `/usr/share/quarkos/hardening/maske
 |---|---|
 | G1 | `systemd-homed`, `systemd-homed-activate`, `systemd-homed-firstboot` are masked, and the D-Bus activation file of `org.freedesktop.home1` is removed so that nothing logs an error trying to start it |
 | G2 | `rpm-ostree-countme.timer` and `.service` (Fedora's anonymous usage counter) are masked |
-| G3 | The systemd telemetry and notification sockets are masked: `systemd-report*.socket` (eight), `systemd-sysupdate-notify-*.socket` (three) and `systemd-journalctl-metrics.socket` |
+| G3 | The systemd telemetry and notification sockets are masked: `systemd-report*.socket` (seven), `systemd-sysupdate-notify-*.socket` (three) and `systemd-journalctl-metrics.socket` |
 | G4 | LVM and software RAID are not installed (`lvm2`, `mdadm` and the monitors), and the initramfs is built without the `lvm`, `mdraid` and `dmraid` modules. The installer lays out LUKS and btrfs on one disk |
 | G5 | Core dumps are off: `DumpCore=no` for the system and the user managers (`system.conf.d` and `user.conf.d`), `core 0` in `limits.d`, `systemd-coredump.socket` and `systemd-coredump@.service` masked (with B9) |
 | G6 | The modem stack is not installed (ModemManager's libraries, `libqmi`, `libmbim`, `qcom-wwan-firmware`). A phone is used as a hotspot over Wi-Fi |
@@ -133,7 +133,7 @@ Emergency and rescue shells (`emergency.service`, `rescue.service`) and `systemd
 | H3 | Wi-Fi: a random MAC address while scanning, and a different one on every network, the same one on the same network (iwd's `AddressRandomization=network`). Wired keeps its real MAC address |
 | H4 | LLMNR and mDNS are off, in systemd-resolved (`resolved.conf.d/10-quarkos.conf`) and on every NetworkManager connection |
 | H5 | Not applied: a sandbox drop-in for `NetworkManager.service` (`ProtectSystem=strict`, syscall filters), because it can break the VPN plugins and dispatcher scripts |
-| H6 | DNS over TLS with `systemd-resolved`: Cloudflare's family servers, then Quad9, strict mode, DNSSEC validation, no plain fallback (`resolved.conf.d/20-quarkos-dot.conf`, `quarkos system dns`) |
+| H6 | DNS over TLS with `systemd-resolved`: Cloudflare's family servers, then Quad9, strict mode, DNSSEC when the server offers it (`allow-downgrade`), no plain fallback (`resolved.conf.d/20-quarkos-dot.conf`, `quarkos system dns`) |
 | H7 | Time over NTS only: `time.cloudflare.com`, `ptbtime1.ptb.de`, `nts.time.nl`, at least two must agree (`minsources 2`), no command port, no client log (`/etc/chrony.conf`) |
 | H8 | The crypto policy is `FUTURE:RSA2048`: TLS 1.2 or newer, SHA-2 signatures only, no SHA-1 certificates, AES-256 and ChaCha20 only, RSA keys from 2048 bits (the module `RSA2048.pmod` relaxes FUTURE's 3072-bit minimum, which many certificate chains do not meet yet) |
 

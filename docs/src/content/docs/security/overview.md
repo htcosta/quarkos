@@ -29,7 +29,7 @@ Some protections are not in the image, each for a stated reason:
 - **Network sysctls (B1)** such as strict `rp_filter` and ARP filtering: they can break the return path of the VPN clients you can install as [recipes](/use/recipes/) (NetBird, Twingate, Tailscale).
 - **Strict IOMMU mode (A8)**: it has device-specific quirks, so the kernel default stays.
 - **SMT stays on (A4)**: turning off hyperthreading halves the thread count.
-- **hardened_malloc (E1)**: 10 to 30 percent slower on typical workloads. The build script is in the repository (`build_files/optional/hardened-malloc.sh`) and is not run.
+- **hardened_malloc (E1)**: 10 to 30 percent slower on typical workloads. Nothing in the repository builds it.
 - **A sandbox for NetworkManager (H5)**: it can break the VPN plugins and dispatcher scripts.
 - **Bluetooth, Thunderbolt, squashfs, udf, 9p and joydev** stay allowed, because headsets, docks, AppImages, UDF sticks, virtual machine shares and game controllers need them.
 - **The modem stack (ModemManager)** is not installed: a phone is used as a hotspot over Wi-Fi.
