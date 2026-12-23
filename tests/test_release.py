@@ -50,8 +50,9 @@ class Release(unittest.TestCase):
         os.makedirs(os.path.join(self.work, "system_files/etc/pki/containers"))
         for f in ("ci/lib.sh", "ci/stages/release.sh"):
             shutil.copy(os.path.join(ROOT, f), os.path.join(self.work, f))
-        with open(os.path.join(self.work, "system_files/etc/pki/containers/quarkos-cosign.pub"), "w") as fh:
-            fh.write("key")
+        for pub in ("quarkos-cosign.pub", "quarkos-cosign-testing.pub"):
+            with open(os.path.join(self.work, "system_files/etc/pki/containers", pub), "w") as fh:
+                fh.write("key")
         commit(self.work, "one")
         git(self.work, "tag", "20260101.1")
         commit(self.work, "two")
@@ -69,7 +70,7 @@ class Release(unittest.TestCase):
         with open(os.path.join(self.out, "image.cdx.json"), "w") as fh:
             fh.write("{}")
 
-    def run_stage(self, have="", sbom=True, key="k"):
+    def run_stage(self, have="", sbom=True, key="k", channel=None):
         if not sbom:
             os.remove(os.path.join(self.out, "image.cdx.json"))
         env = dict(os.environ, PATH=self.bin + ":" + os.environ["PATH"], HOME=self.tmp, CALLS=self.calls, FAKE_HAVE=have,
@@ -78,7 +79,10 @@ class Release(unittest.TestCase):
                    COSIGN_PASSWORD="p", GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
         env.pop("CI", None)
         env.pop("GITHUB_STEP_SUMMARY", None)
-        git(self.work, "tag", "20260102.1")
+        env.pop("CHANNEL", None)
+        if channel:
+            env["CHANNEL"] = channel
+        git(self.work, "tag", "-f", "20260102.1")
         p = subprocess.run(["bash", "ci/stages/release.sh"], cwd=self.work, env=env, capture_output=True, text=True)
         calls = []
         if os.path.exists(self.calls):
@@ -141,6 +145,56 @@ class Release(unittest.TestCase):
         copies = [c for c in calls if c.startswith("skopeo copy")]
         self.assertEqual(len(copies), 1)
         self.assertTrue(copies[0].endswith(":stable"))
+
+
+    def test_a_candidate_is_signed_with_the_testing_key_and_put_on_testing_never_on_stable(self):
+        rc, calls, out = self.run_stage(channel="testing")
+        self.assertEqual(rc, 0, out)
+        copies = [c for c in calls if c.startswith("skopeo copy")]
+        self.assertTrue(copies[0].endswith("registry.example/quarkos:20260102.1"))
+        self.assertTrue(copies[1].endswith("registry.example/quarkos:testing"))
+        self.assertFalse([c for c in calls if ":stable" in c], calls)
+        verifies = [c for c in calls if c.startswith("cosign verify")]
+        self.assertTrue(verifies)
+        for c in verifies:
+            self.assertIn("system_files/etc/pki/containers/quarkos-cosign-testing.pub", c)
+            self.assertNotIn("quarkos-cosign.pub", c)
+        with open(os.path.join(self.out, "release-tag")) as fh:
+            self.assertEqual(fh.read().strip(), "20260102.1")
+
+    def test_a_candidate_says_so_in_its_notes_and_the_stable_notes_stay_as_they_were(self):
+        self.run_stage(channel="testing")
+        with open(os.path.join(self.out, "release-notes.md")) as fh:
+            candidate = fh.read()
+        self.assertIn("a candidate", candidate)
+        self.assertIn("bootc switch registry.example/quarkos:testing", candidate)
+        self.run_stage()
+        with open(os.path.join(self.out, "release-notes.md")) as fh:
+            stable = fh.read()
+        self.assertNotIn("candidate", stable)
+        self.assertIn("the tag `stable` follows it", stable)
+        self.assertIn("bootc switch registry.example/quarkos:stable", stable)
+
+    def test_the_stable_release_verifies_with_the_stable_key_only(self):
+        rc, calls, out = self.run_stage()
+        self.assertEqual(rc, 0, out)
+        for c in [c for c in calls if c.startswith("cosign verify")]:
+            self.assertIn("quarkos-cosign.pub", c)
+            self.assertNotIn("testing.pub", c)
+
+    def test_a_candidate_is_refused_like_a_release_when_the_commit_is_not_on_main(self):
+        git(self.work, "checkout", "-q", "-b", "other")
+        commit(self.work, "three")
+        rc, calls, out = self.run_stage(channel="testing")
+        self.assertNotEqual(rc, 0)
+        self.assertIn("not on main", out)
+        self.assertFalse([c for c in calls if c.startswith("cosign sign")], calls)
+
+    def test_a_channel_that_is_neither_is_refused_before_anything_is_done(self):
+        rc, calls, out = self.run_stage(channel="beta")
+        self.assertNotEqual(rc, 0)
+        self.assertIn("CHANNEL is stable or testing", out)
+        self.assertEqual(calls, [])
 
 
 if __name__ == "__main__":

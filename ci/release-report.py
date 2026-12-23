@@ -140,6 +140,16 @@ def recipes_line(runs):
     return f"The last test of the recipes (`recipes-watch`) {r.get('conclusion') or r.get('status')} on {str(r.get('created_at'))[:10]}: {r.get('html_url', '')}"
 
 
+def outcome(version, tag, channels):
+    """what the run does at its end, in words: a release that waits for the approval, a candidate, or nothing"""
+    if not tag:
+        return "nothing: this run does not release"
+    if channels:
+        return (f"a candidate, with no approval: the image is signed with the testing key, `{version}` and `testing` are set on it "
+                "(never `stable`), and a pre-release page is made; it becomes the release when it is promoted")
+    return f"after the approval, the image is signed with the quarkos key, `{version}` and `stable` are set on it, and the release page is published"
+
+
 def render(c):
     """the page, from a dict of what was collected; each value may be None when it could not be"""
     ok, lines = c["verdict"]
@@ -253,8 +263,7 @@ def main(argv):
          "verdict": verdict,
          "approve": [("version", f"`{version}`" + (" (a release tag)" if tag else "")), ("commit", f"`{e('SHA', '')[:12]}`"),
                      ("image", f"`{e('DIGEST') or 'unknown'}`"), ("`stable` points to now", f"`{stable or 'unknown'}`"),
-                     ("after the approval", "the image is signed with the quarkos key, `" + version + "` and `stable` are set on it, "
-                      "and the release page is published" if tag else "nothing: this run does not release"),
+                     ("what this run does at its end", outcome(version, tag, e("CHANNELS") == "true")),
                      ("previous release", f"`{prev}`" if prev else "none")],
          "changes": attempt("changes", lambda: changes_text(prev), "unavailable"),
          "gates": gates_table(jobs) if jobs else None,

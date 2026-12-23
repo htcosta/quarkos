@@ -6,6 +6,7 @@
 #   IMAGE, DIGEST, VERSION   the released image (the digest the release stage signed), its version
 #   INSTALLER_IMAGE          where the installer goes (default $IMAGE-installer)
 #   COSIGN_PRIVATE_KEY, COSIGN_PASSWORD   the signing key
+#   CHANNEL   stable (the default) or testing, as in release.sh: the key and tag of the installer
 #   REGISTRY, REGISTRY_USER, REGISTRY_TOKEN
 # Writes iso-out/quarkos-installer-<version>.iso.sha256 (the checksum of the ISO, a release file),
 # ci-out/installer-digest and ci-out/installer-notes.md (what the release page says about it).
@@ -15,7 +16,12 @@
 . "$(dirname "$0")/../lib.sh"
 : "${IMAGE:?}" "${DIGEST:?}" "${VERSION:?}"
 INSTALLER_IMAGE="${INSTALLER_IMAGE:-$IMAGE-installer}"
-PUB=system_files/etc/pki/containers/quarkos-cosign.pub
+CHANNEL="${CHANNEL:-stable}"
+case "$CHANNEL" in
+  stable) PUB=system_files/etc/pki/containers/quarkos-cosign.pub ;;
+  testing) PUB=system_files/etc/pki/containers/quarkos-cosign-testing.pub ;;
+  *) echo "CHANNEL is stable or testing, not '$CHANNEL'"; exit 1 ;;
+esac
 WORK="${WORK:-/mnt/isowork}"
 OUT=iso-out
 ISO="$OUT/quarkos-installer-$VERSION.iso"
@@ -77,12 +83,12 @@ tags() {
   cosign verify --key "$PUB" --insecure-ignore-tlog=true "$INSTALLER_IMAGE@$(cat "$CI_OUT/installer-digest")" > /dev/null \
     || { echo "the installer image is not signed with the quarkos key: no tag is set"; return 1; }
   skopeo copy --authfile ~/.docker/config.json --preserve-digests "$d" "docker://$INSTALLER_IMAGE:$VERSION"
-  skopeo copy --authfile ~/.docker/config.json --preserve-digests "$d" "docker://$INSTALLER_IMAGE:stable"
-  cosign verify --key "$PUB" --insecure-ignore-tlog=true "$INSTALLER_IMAGE:stable" > /dev/null
+  skopeo copy --authfile ~/.docker/config.json --preserve-digests "$d" "docker://$INSTALLER_IMAGE:$CHANNEL"
+  cosign verify --key "$PUB" --insecure-ignore-tlog=true "$INSTALLER_IMAGE:$CHANNEL" > /dev/null
 }
 notes() {
   {
-    echo "Installer: image \`$INSTALLER_IMAGE:$VERSION\` (the tag \`stable\` follows it), signed with the same key as the system image."
+    echo "Installer: image \`$INSTALLER_IMAGE:$VERSION\` (the tag \`$CHANNEL\` follows it), signed with the same key as the system image."
     echo
     echo "Get the ISO and write it to a USB stick (Linux, with podman):"
     echo

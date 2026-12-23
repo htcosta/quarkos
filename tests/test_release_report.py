@@ -85,6 +85,23 @@ class Pieces(unittest.TestCase):
         self.assertIn("No run", rr.recipes_line([]))
 
 
+class Outcome(unittest.TestCase):
+    def test_a_run_that_is_not_a_tag_releases_nothing(self):
+        self.assertIn("nothing", rr.outcome("dev-abc", None, True))
+        self.assertIn("nothing", rr.outcome("dev-abc", None, False))
+
+    def test_a_tag_with_the_channels_makes_a_candidate_and_never_stable_and_needs_no_approval(self):
+        text = rr.outcome("20261229.0", "20261229.0", True)
+        self.assertIn("a candidate, with no approval", text)
+        self.assertIn("testing key", text)
+        self.assertIn("never `stable`", text)
+
+    def test_a_tag_without_the_channels_is_a_release_that_waits_for_the_approval(self):
+        text = rr.outcome("20261229.0", "20261229.0", False)
+        self.assertIn("after the approval", text)
+        self.assertIn("`stable` are set", text)
+
+
 class Page(unittest.TestCase):
     def collected(self, ok):
         return {"title": "quarkos 20261222.1", "verdict": (ok, ["ok   build: success"] if ok else ["FAIL vmsoak: failure"]),
