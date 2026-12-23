@@ -123,13 +123,20 @@ func TrashAction(action, name string) error {
 	return err
 }
 
-// RootTrashCommand is the run0 command that writes root's report to out, a file in the caller's own
-// runtime folder that is handed over to uid, so the answer does not depend on how run0 treats the
-// terminal. The caller runs it with the interface suspended (the password prompt), reads out and
-// removes it.
-func RootTrashCommand(out string, uid int) *exec.Cmd {
-	script := `umask 077; /usr/bin/trash-it --report > "$1" && chown "$2" "$1"`
-	return exec.Command("run0", "--background=", "/bin/sh", "-c", script, "sh", out, strconv.Itoa(uid))
+// RootTrashReportPath is where root's report is left for the account with this uid. It is in /run,
+// which only root may write to, so no process of the account can plant a link there.
+func RootTrashReportPath(uid int) string {
+	return fmt.Sprintf("/run/quarkos-trash-report-%d", uid)
+}
+
+// RootTrashCommand is the run0 command that writes root's report to RootTrashReportPath(uid) and
+// hands the file to that account, so the answer does not depend on how run0 treats the terminal.
+// The file is made under a temporary name and moved into place, in a folder that no account but
+// root can write to: root never opens a path that another account could have made. The caller runs
+// it with the interface suspended (the password prompt) and reads the file.
+func RootTrashCommand(uid int) *exec.Cmd {
+	script := `set -e; umask 077; rm -f "$1.new"; /usr/bin/trash-it --report > "$1.new"; chown "$2" "$1.new"; mv -f "$1.new" "$1"`
+	return exec.Command("run0", "--background=", "/bin/sh", "-c", script, "sh", RootTrashReportPath(uid), strconv.Itoa(uid))
 }
 
 // RootTrashActionCommand is the run0 command for one action on root's trash: "restore" and "purge"

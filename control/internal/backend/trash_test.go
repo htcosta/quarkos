@@ -81,13 +81,17 @@ func TestTrashActionsRefuseBadNames(t *testing.T) {
 }
 
 func TestRootTrashCommands(t *testing.T) {
-	c := RootTrashCommand("/run/user/1000/x", 1000)
-	if c.Args[0] != "run0" || c.Args[1] != "--background=" || c.Args[2] != "/bin/sh" || c.Args[len(c.Args)-2] != "/run/user/1000/x" || c.Args[len(c.Args)-1] != "1000" {
+	c := RootTrashCommand(1000)
+	if c.Args[0] != "run0" || c.Args[1] != "--background=" || c.Args[2] != "/bin/sh" || c.Args[len(c.Args)-2] != "/run/quarkos-trash-report-1000" || c.Args[len(c.Args)-1] != "1000" {
 		t.Fatal(c.Args)
 	}
-	// the path is an argument, never in the script text
-	if !strings.Contains(c.Args[4], "chown") || strings.Contains(c.Args[3], "/run/user") {
+	// the path is an argument, never in the script text, and it is in /run: root never opens a path
+	// that the account could have made
+	if !strings.Contains(c.Args[4], "chown") || !strings.Contains(c.Args[4], "mv -f") || strings.Contains(c.Args[4], "/run/") {
 		t.Fatal(c.Args[4])
+	}
+	if !strings.HasPrefix(RootTrashReportPath(1000), "/run/") || strings.Contains(RootTrashReportPath(1000), "user") {
+		t.Fatal(RootTrashReportPath(1000))
 	}
 	if _, err := RootTrashActionCommand("purge", "a/b"); err == nil {
 		t.Fatal("a path is not a name")
