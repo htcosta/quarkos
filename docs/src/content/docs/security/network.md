@@ -27,7 +27,7 @@ The input chain includes every file of that folder. `quarkos-control` (Firewall)
 
 ## DNS over TLS
 
-`systemd-resolved` sends every lookup over TLS (port 853) to **Cloudflare's family resolvers** (`1.1.1.3`, `1.0.0.3` and their IPv6 twins), which validate DNSSEC and refuse malware and adult content. If Cloudflare does not answer, it uses **Quad9** (`9.9.9.9`, `149.112.112.112` and their IPv6 twins), which validates DNSSEC and refuses known malware and phishing domains. There is no other fallback, and never plain DNS. The servers come from `/usr/lib/systemd/resolved.conf.d/20-quarkos-dot.conf`.
+`systemd-resolved` sends every lookup over TLS (port 853) to **Cloudflare's family resolvers** (`1.1.1.3`, `1.0.0.3` and their IPv6 twins), which validate DNSSEC and refuse malware and adult content. If Cloudflare does not answer, it uses **Quad9** (`9.9.9.9`, `149.112.112.112` and their IPv6 twins), which validates DNSSEC and refuses known malware and phishing domains. There is no other fallback, and never plain DNS. The local resolver asks for DNSSEC data and checks it when a server offers it, and does not fail when a server cannot (`DNSSEC=allow-downgrade`). The servers come from `/usr/lib/systemd/resolved.conf.d/20-quarkos-dot.conf`.
 
 The default mode is **strict**: if TLS does not work on a network, there is no DNS. NetworkManager passes the setting on to every connection (`connection.dns-over-tls=1`, which is *opportunistic*: 2 would be strict), for the names that a network's own DNS servers are asked for (below).
 
@@ -64,7 +64,7 @@ nmcli connection modify <name> ipv4.dns-search '~example.internal'
 
 ## VPN clients and DNS
 
-The VPN clients (NetBird, Twingate and Tailscale) are not in the image: `quarkos recipes install NAME` installs one from its vendor ([Recipes](/use/recipes/)). Each sets DNS on its own interface, and not through NetworkManager. `quarkos dns` lists every link that has DNS servers of its own, the names that each claims, and flags the one that claims every name (the routing domain `~.`).
+The VPN clients (NetBird, Twingate and Tailscale) are not in the image: `quarkos recipes install NAME` installs one from its vendor ([Recipes](/use/recipes/)). Each sets DNS on its own interface, and not through NetworkManager. `quarkos system dns` lists every link that has DNS servers of its own, the names that each claims, and flags the one that claims every name (the routing domain `~.`).
 
 - **A client that keeps to its own domains** gets those names and nothing else; everything else goes to the DoT servers as before. This is the default of NetBird (without a primary nameserver group) and of Tailscale (MagicDNS and split DNS: the tailnet domain and the split-DNS suffixes).
 - **A client that claims every name** (`~.` and the default route) takes over **all** lookups, and they do not go over TLS: the virtual machine test confirms that resolved gives it every name. This is the choice of whoever administers the VPN, never the default. NetBird does it when its administrator marks a nameserver group as primary, and Tailscale when the tailnet administrator turns on "Override DNS servers" (a user can opt out with `tailscale set --accept-dns=false`). Both set `DNSOverTLS=no` on their link, and NetBird's own source says that the names it does not handle are then forwarded to the DNS servers of the machine's other default-route links, which is the network's server, in plain DNS.
