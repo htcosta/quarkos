@@ -9,3 +9,5 @@ HOME_DIR/\.local/share/pki(/.*)?	gen_context(system_u:object_r:brave_home_t,s0)
 # iwd (Wi-Fi), see quarkos.te
 /usr/libexec/iwd	--	gen_context(system_u:object_r:iwd_exec_t,s0)
 /var/lib/iwd(/.*)?	gen_context(system_u:object_r:iwd_var_lib_t,s0)
+# the file bootc writes at install time into the top of the system partition, read by bootupd
+/sysroot/\.bootc-aleph\.json	--	gen_context(system_u:object_r:quarkos_aleph_t,s0)
