@@ -11,7 +11,9 @@
 # tests).
 set -u
 PS="${QUARKOS_POWER_SUPPLY:-/sys/class/power_supply}"
-STATE="${QUARKOS_BATTERY_STATE:-${XDG_RUNTIME_DIR:-/tmp}/quarkos-battery}"
+STATE="${QUARKOS_BATTERY_STATE:-${XDG_RUNTIME_DIR:+${XDG_RUNTIME_DIR}/quarkos-battery}}"
+# no runtime folder, no private place to remember what was told: say nothing rather than use /tmp
+[ -n "${STATE}" ] || exit 0
 NOTIFY="${NOTIFY:-notify-send}"
 
 # the lowest battery that is discharging: "capacity status"

@@ -208,6 +208,7 @@ systemd can run a service with most of the system hidden from it: no access to h
 | `dbus-broker` | no `NoNewPrivileges`: it starts the bus daemon with a change of identity and SELinux domain |
 | `systemd-ask-password-console`, `-plymouth`, `-wall` | the password request folder and the terminal |
 | `plymouth-start` | the display, the terminal and `/sys` (it switches the console cursor) |
+| `quarkos-os-status` | it runs as root and talks to the registry and to GitHub (release notes, over https only, also through a redirect). Homes, the kernel and the clock are closed, and so are address families other than the network ones. `/sysroot`, `/boot` and namespaces are left open: bootc needs them to stage an image |
 
 ### What cannot be sandboxed
 

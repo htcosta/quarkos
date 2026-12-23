@@ -12,6 +12,8 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import urllib.error
+import urllib.request
 import tempfile
 import unittest
 import zipfile
@@ -932,7 +934,7 @@ class GithubTokenTests(unittest.TestCase):
 
         def urlopen(req, timeout=0):
             seen.append(req)
-            return mock.MagicMock(__enter__=lambda s: mock.MagicMock(read=lambda: b"{}"), __exit__=lambda *a: False)
+            return mock.MagicMock(__enter__=lambda s: mock.MagicMock(read=lambda *a: b"{}"), __exit__=lambda *a: False)
 
         env = {"GITHUB_TOKEN": token} if token else {}
         with mock.patch.dict(os.environ, env), mock.patch("urllib.request.urlopen", urlopen):
@@ -955,6 +957,82 @@ class GithubTokenTests(unittest.TestCase):
     def test_without_a_token_nothing_is_sent(self):
         req = self.request_for("https://api.github.com/repos/o/r/releases", "")
         self.assertEqual(req.unredirected_hdrs, {})
+
+
+class DownloadTests(unittest.TestCase):
+    """what fetch does with a redirect to http, a huge answer, a missing page and a busy server"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.m = load(os.path.join(self.tmp, "state"), self.tmp)
+        self.calls = []
+
+    def urlopen_raising(self, exc):
+        def urlopen(req, timeout=0):
+            self.calls.append(req.full_url)
+            raise exc
+        return urlopen
+
+    def http_error(self, code):
+        import urllib.error
+        return urllib.error.HTTPError("https://x.test/f", code, "x", {}, None)
+
+    def test_a_page_that_is_not_there_is_asked_once(self):
+        with mock.patch("urllib.request.urlopen", self.urlopen_raising(self.http_error(404))), mock.patch("time.sleep") as sleep:
+            with self.assertRaises(RuntimeError):
+                self.m.fetch("https://x.test/f")
+        self.assertEqual(len(self.calls), 1)
+        sleep.assert_not_called()
+
+    def test_a_server_that_is_broken_or_busy_is_asked_again(self):
+        for code in (500, 503, 429):
+            self.calls.clear()
+            with mock.patch("urllib.request.urlopen", self.urlopen_raising(self.http_error(code))), mock.patch("time.sleep"):
+                with self.assertRaises(RuntimeError):
+                    self.m.fetch("https://x.test/f")
+            self.assertEqual(len(self.calls), 3, code)
+
+    def test_a_network_error_is_asked_again(self):
+        with mock.patch("urllib.request.urlopen", self.urlopen_raising(OSError("reset"))), mock.patch("time.sleep"):
+            with self.assertRaises(RuntimeError):
+                self.m.fetch("https://x.test/f")
+        self.assertEqual(len(self.calls), 3)
+
+    def test_an_address_that_is_not_https_is_refused_before_anything_is_sent(self):
+        with mock.patch("urllib.request.urlopen", self.urlopen_raising(OSError("never"))):
+            for url in ("http://x.test/f", "file:///etc/passwd", "ftp://x.test/f"):
+                with self.assertRaises(RuntimeError):
+                    self.m.fetch(url)
+        self.assertEqual(self.calls, [])
+
+    def test_a_redirect_to_http_is_refused_and_not_asked_again(self):
+        handler = self.m.HttpsOnlyRedirects()
+        req = urllib.request.Request("https://x.test/f")
+        with self.assertRaises(self.m.Refused):
+            handler.redirect_request(req, None, 302, "Found", {}, "http://x.test/g")
+        self.assertIsNotNone(handler.redirect_request(req, mock.MagicMock(), 302, "Found", {}, "https://y.test/g"))
+        with mock.patch("urllib.request.urlopen", self.urlopen_raising(self.m.Refused("to http"))), mock.patch("time.sleep") as sleep:
+            with self.assertRaises(RuntimeError) as ctx:
+                self.m.fetch("https://x.test/f")
+        self.assertIn("refused", str(ctx.exception))
+        self.assertEqual(len(self.calls), 1)
+        sleep.assert_not_called()
+
+    def test_an_answer_over_the_cap_is_refused_and_only_the_cap_is_read(self):
+        asked = []
+
+        def urlopen(req, timeout=0):
+            def read(n=-1):
+                asked.append(n)
+                return b"x" * (min(n, 16) if n >= 0 else 16)
+            return mock.MagicMock(__enter__=lambda s: mock.MagicMock(read=read), __exit__=lambda *a: False)
+
+        self.m.MAX_BYTES = 8
+        with mock.patch("urllib.request.urlopen", urlopen):
+            with self.assertRaises(RuntimeError) as ctx:
+                self.m.fetch("https://x.test/f")
+        self.assertIn("bigger than", str(ctx.exception))
+        self.assertEqual(asked, [9])
 
 
 if __name__ == "__main__":

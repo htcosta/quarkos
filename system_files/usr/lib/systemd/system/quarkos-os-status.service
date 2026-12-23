@@ -11,3 +11,16 @@ Nice=10
 IOSchedulingClass=idle
 CPUWeight=20
 ExecStart=/usr/libexec/quarkos/quarkos-os-status
+# It runs as root and talks to the network. What bootc needs to stage an image (the whole of
+# /sysroot and /boot, namespaces of its own) is left alone; the rest is closed.
+PrivateTmp=yes
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native

@@ -51,7 +51,7 @@ bash flash.sh /dev/sdb
 
 - **The ISO as a file.** `bash flash.sh --extract-only` leaves `quarkos-installer.iso` in the current folder, for any tool that writes an ISO to a stick. With `dd`: `sudo dd if=quarkos-installer.iso of=/dev/sdb bs=4M conv=fsync status=progress`.
 - **Another version.** `bash flash.sh --image ghcr.io/htcosta/quarkos-installer:<version> /dev/sdb`. The versions are the release tags, and `stable` is the newest.
-- **Check the signature.** `cosign verify --key cosign.pub --insecure-ignore-tlog=true ghcr.io/htcosta/quarkos-installer:stable`. The public key is `etc/pki/containers/quarkos-cosign.pub` in the repository and in every installed system, and a quarkos machine checks it by itself when it pulls the image.
+- **Check the signature.** `flash.sh` does it itself when `cosign` is installed, with the key of the channel in the image reference (`--key FILE` for another key); without `cosign` it says that the signature was not checked, because the checksum of the ISO comes out of the same image and catches a damaged copy, not a replaced one. By hand: `cosign verify --key cosign.pub --insecure-ignore-tlog=true ghcr.io/htcosta/quarkos-installer:stable`. The public key is `etc/pki/containers/quarkos-cosign.pub` in the repository and in every installed system, and a quarkos machine checks it by itself when it pulls the image.
 - **Build it yourself.** From an image archive, see [The installer](/build/installer/).
 
 ## The eleven questions

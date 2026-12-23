@@ -36,6 +36,11 @@ set -uo pipefail
 OUT="${QUARKOS_OS_STATUS:-/var/lib/quarkos/os-status}"
 NOTES="${QUARKOS_OS_NOTES:-/var/lib/quarkos/os-notes}"
 CURL="${CURL:-curl}"
+# the temporary files of a run are removed when it ends, also when it is stopped half way
+NOTES_TMP="" OUT_TMP=""
+cleanup() { rm -f "${NOTES_TMP}" "${NOTES_TMP}.body" "${OUT_TMP}"; }
+trap cleanup EXIT
+trap 'exit 143' TERM INT
 BOOTC="${BOOTC:-bootc}"
 mkdir -p "$(dirname "${OUT}")"
 
@@ -107,7 +112,9 @@ write_notes() {
         esac
     fi
     tmp="$(mktemp "${NOTES}.XXXXXX")"
-    if timeout 40 "${CURL}" -fsSL --max-time 30 --max-filesize 200000 -A quarkos-os-status -o "${tmp}" "${base}/${ver}/release-notes.md" 2> /dev/null && [ -s "${tmp}" ]; then
+    NOTES_TMP="${tmp}"
+    # https only, also through a redirect: the notes come from the release page of the project
+    if timeout 40 "${CURL}" -fsSL --proto '=https' --proto-redir '=https' --max-time 30 --max-filesize 200000 -A quarkos-os-status -o "${tmp}" "${base}/${ver}/release-notes.md" 2> /dev/null && [ -s "${tmp}" ]; then
         # the part under "Changes:" when there is one (above it: the digest and how to verify)
         if grep -q '^Changes:' "${tmp}"; then sed -n '/^Changes:/,$p' "${tmp}" | sed '1d' > "${tmp}.body"; mv -f "${tmp}.body" "${tmp}"; fi
         chmod 0644 "${tmp}" && mv -f "${tmp}" "${NOTES}"
@@ -118,6 +125,7 @@ write_notes() {
 write_notes
 
 tmp="$(mktemp "${OUT}.XXXXXX")"
+OUT_TMP="${tmp}"
 {
     echo "checked=$(date -u +%FT%TZ)"
     echo "update=${update}"

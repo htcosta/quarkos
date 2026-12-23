@@ -11,7 +11,7 @@ The design system is code in `design/`. A theme is a small file of colours, `des
 |---|---|
 | `themes/iris.toml`, `themes/signal.toml` | the two themes of the image: the grounds, the text colours and the accent of each mode. [Your own theme](/use/your-own-theme/) explains the format |
 | `palette.py` | the palette engine: reads a theme file, derives every other colour (the selection, the lines, the second accent, the terminal and status colours, the button colours), fits each text colour to its contrast floor and prints the contrast report (`python3 design/palette.py NAME`) |
-| `earth.py` | the colour maths of the engine (OKLCH and the contrast fit) |
+| `oklch.py` | the colour maths of the engine (OKLCH and the contrast fit) |
 | `wordmark.json` | the outlined `quarkos` wordmark |
 | `make-wordmark.py` | outlines the wordmark from Inter SemiBold into `wordmark.json`. It needs fontTools, uharfbuzz and the font, and the result is committed, so it is run by hand and only when the wordmark changes |
 | `wallpapers.py` | the six wallpapers (haze, contours, layers, silk, veil and shock), drawn in the colours of any theme, one SVG for each mode, with no random numbers |
