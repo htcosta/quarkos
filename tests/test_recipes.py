@@ -11,6 +11,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 import zipfile
@@ -153,6 +154,127 @@ class RecipeTests(unittest.TestCase):
         self.assertFalse(os.path.lexists(os.path.join(self.m.ROOT, "bin", "demo")))
 
 
+class HostileInputTests(unittest.TestCase):
+    """a vendor, or whoever sits behind its HTTPS, controls the version string and the archive; the
+    program runs as root and makes and removes paths from the first and unpacks the second"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.recipes = os.path.join(self.tmp, "recipes")
+        os.makedirs(self.recipes)
+        with open(os.path.join(self.recipes, "demo.toml"), "w") as fh:
+            fh.write('name = "demo"\ntitle = "Demo"\n[source]\ntype = "fake"\n[files]\n"demo" = "bin/demo"\n[links]\ndemo = "bin/demo"\n')
+        self.root = os.path.join(self.tmp, "state")
+        self.m = load(self.root, self.recipes)
+        self.latest = "1.0.0"
+        self.asked = []
+
+        def get(src, v):
+            self.asked.append(v)
+            return zip_of({"demo": b"#!/bin/sh\necho one\n"}), "zip", "a test source", "checksum"
+
+        self.m.SOURCES["fake"] = (lambda src: self.latest, get)
+
+    def test_a_version_that_leaves_the_folder_is_refused_and_nothing_is_made(self):
+        for bad in ("../../../../etc/x", "1.0/../..", "/etc", "1.0 ", "1.0\x1b[2J", "", ".hidden", "a" * 80):
+            self.latest = bad
+            with self.assertRaises(RuntimeError, msg=repr(bad)):
+                self.m.cmd_install(Args(name="demo"))
+            self.assertEqual(self.asked, [], "nothing was even downloaded")
+            self.assertFalse(os.path.exists(os.path.join(self.root, "demo")), "no folder was made for it")
+
+    def test_a_version_given_on_the_command_line_is_checked_too(self):
+        with self.assertRaises(RuntimeError):
+            self.m.cmd_install(Args(name="demo", version="../../x"))
+        self.assertEqual(self.asked, [])
+
+    def test_a_plain_version_is_accepted(self):
+        for ok in ("1.0.0", "2026.239.6882", "0.85.1-rc1", "1.2.3+build5", "1.2~beta"):
+            self.assertEqual(self.m.check_version(ok), ok)
+
+    def test_stage_checks_the_version_itself(self):
+        r = self.m.load_recipes()["demo"]
+        with self.assertRaises(RuntimeError):
+            self.m.stage(r, "../../escape")
+        self.assertEqual(self.asked, [])
+
+    def test_update_check_reports_a_bad_version_and_goes_on(self):
+        self.m.cmd_install(Args(name="demo"))
+        self.latest = "../../etc"
+        rc, out = capture(self.m.cmd_update, Args(check=True))
+        self.assertEqual(rc, 1)
+        self.assertIn("could not check", out)
+        self.assertEqual(self.m.read_state("demo")["version"], "1.0.0")
+
+    def test_a_name_that_is_not_a_recipe_name_is_never_a_path(self):
+        for bad in ("../x", "..", "a/b", "A", ".stage-x", "x" * 40, ""):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                self.m.pdir(bad)
+            self.assertIsNone(self.m.read_state(bad))
+
+    def test_remove_of_a_path_name_says_not_installed_and_removes_nothing(self):
+        victim = os.path.join(self.tmp, "victim")
+        os.makedirs(victim)
+        with open(os.path.join(victim, "state.json"), "w") as fh:
+            fh.write("{}")
+        os.makedirs(self.root, exist_ok=True)
+        rc, out = capture(self.m.cmd_remove, Args(name="../victim"))
+        self.assertEqual(rc, 1)
+        self.assertTrue(os.path.exists(os.path.join(victim, "state.json")))
+
+    def test_the_list_of_installed_ignores_the_folders_that_are_not_recipes(self):
+        self.m.cmd_install(Args(name="demo"))
+        os.makedirs(os.path.join(self.root, ".stage-abc"))
+        self.assertEqual(self.m.installed_names(), ["demo"])
+
+
+class UnpackTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.m = load(os.path.join(self.tmp, "state"), os.path.join(self.tmp, "r"))
+
+    def tar_of(self, members):
+        b = io.BytesIO()
+        with tarfile.open(fileobj=b, mode="w") as tf:
+            for name, kind, payload in members:
+                ti = tarfile.TarInfo(name)
+                if kind == "file":
+                    ti.size = len(payload)
+                    ti.mode = 0o4755
+                    tf.addfile(ti, io.BytesIO(payload))
+                elif kind == "link":
+                    ti.type = tarfile.SYMTYPE
+                    ti.linkname = payload
+                    tf.addfile(ti)
+        return b.getvalue()
+
+    def unpack(self, members):
+        dest = os.path.join(self.tmp, "w")
+        os.makedirs(dest, exist_ok=True)
+        return self.m.unpack(self.tar_of(members), "tar", dest)
+
+    def test_a_link_to_a_file_of_the_system_is_left_out(self):
+        out = self.unpack([("bin/netbird", "link", "/etc/shadow"), ("bin/ok", "file", b"x"), ("up", "link", "../../../etc/passwd")])
+        self.assertTrue(os.path.isfile(os.path.join(out, "bin", "ok")))
+        self.assertFalse(os.path.lexists(os.path.join(out, "bin", "netbird")), "the absolute link is not unpacked")
+        self.assertFalse(os.path.lexists(os.path.join(out, "up")), "nor the one that climbs out")
+
+    def test_a_member_outside_the_folder_stops_the_unpacking(self):
+        with self.assertRaises(RuntimeError):
+            self.unpack([("../escape", "file", b"x")])
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "escape")))
+
+    def test_the_setuid_bit_is_not_kept(self):
+        out = self.unpack([("bin/x", "file", b"x")])
+        self.assertEqual(os.stat(os.path.join(out, "bin", "x")).st_mode & 0o7000, 0)
+
+    def test_a_link_inside_the_folder_is_kept(self):
+        out = self.unpack([("lib/a.so.1", "file", b"x"), ("lib/a.so", "link", "a.so.1")])
+        self.assertTrue(os.path.islink(os.path.join(out, "lib", "a.so")))
+
+
 class GithubDigestTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -281,6 +403,20 @@ class LibraryCheckTests(unittest.TestCase):
             fh.write(b"\x7fELF....")
         self.m.run_out = lambda cmd, timeout=3: (0, "\tlibnl-route-3.so.200 => not found\n\tlibc.so.6 => /lib64/libc.so.6 (0x1)\n")
         self.assertEqual(self.m.missing_libraries(prog), ["libnl-route-3.so.200"])
+
+    def test_the_loader_lists_the_libraries_and_ldd_is_never_run(self):
+        prog = os.path.join(self.tmp, "prog")
+        with open(prog, "wb") as fh:
+            fh.write(b"\x7fELF....")
+        seen = []
+        self.m.LOADER = "/bin/sh"  # any file that exists: the command is what is checked
+        self.m.run_out = lambda cmd, timeout=3: (seen.append(cmd), (0, ""))[1]
+        self.m.missing_libraries(prog)
+        self.assertEqual(seen, [["/bin/sh", "--list", prog]])
+
+    @unittest.skipUnless(os.path.exists("/lib64/ld-linux-x86-64.so.2") and os.path.exists("/bin/true"), "needs glibc's loader")
+    def test_the_real_loader_finds_nothing_missing_for_a_system_program(self):
+        self.assertEqual(self.m.missing_libraries("/bin/true"), [])
 
     def test_a_script_is_not_checked(self):
         script = os.path.join(self.tmp, "s")
