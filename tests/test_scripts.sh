@@ -815,7 +815,24 @@ cat > "${TH}/bin/systemctl" << 'X'
 #!/bin/sh
 echo "systemctl $*" >> "${QUARKOS_TEST_LOG}"
 X
-printf '#!/bin/sh\necho "/dev/vda3 crypto_LUKS"\n' > "${TH}/bin/lsblk"
+# the disk of the test computer: /var is on /dev/mapper/luks-x, which sits on the LUKS partition
+# /dev/vda3. The flat listing has a LUKS stick (/dev/sda1) in front of it, as lsblk sorts them
+cat > "${TH}/bin/lsblk" << 'X'
+#!/bin/sh
+if [ "$1" = -nrpso ]; then
+    echo "/dev/mapper/luks-x btrfs"
+    [ -n "${QUARKOS_TEST_PLAINVAR:-}" ] || echo "/dev/vda3 crypto_LUKS"
+    echo "/dev/vda "
+elif [ -n "${QUARKOS_TEST_ONELUKS:-}" ]; then
+    echo "/dev/vda3 crypto_LUKS"
+else
+    printf '%s\n' "/dev/sda1 crypto_LUKS" "/dev/vda3 crypto_LUKS"
+fi
+X
+cat > "${TH}/bin/findmnt" << 'X'
+#!/bin/sh
+[ -n "${QUARKOS_TEST_NOVAR:-}" ] || echo "/dev/mapper/luks-x[/ostree/deploy/default/var]"
+X
 cat > "${TH}/bin/mokutil" << 'X'
 #!/bin/sh
 echo "${QUARKOS_TEST_SB:-SecureBoot enabled}"
@@ -887,6 +904,17 @@ out="$(tdisk status)"
 check "disk: status shows the TPM, Secure Boot and how the disk unlocks" bash -c '[[ "$1" == *"TPM 2.0"*present* && "$1" == *"Secure Boot"*on* && "$1" == *"disk unlock"*passphrase* ]]' _ "${out}"
 check "disk: status names the volume" has "${out}" "volume        /dev/vda3"
 check "disk: status suggests the PIN way when the TPM can be used" has "${out}" "quarkos system disk enroll --pin"
+check "disk: the volume is the one under /var, not the first LUKS device (a stick sorts first)" has "$(tdisk status)" "volume        /dev/vda3"
+check "disk: enroll names the volume under /var" has "$(tdisk enroll)" "disk key of /dev/vda3"
+: > "${T}/log"
+tdisk enroll > /dev/null
+check "disk: enroll seals the volume under /var and never the stick" bash -c 'grep -q "cryptenroll .* /dev/vda3$" "$1" && ! grep -q "/dev/sda1" "$1"' _ "${T}/log"
+check "disk: when /var is not on LUKS there is no volume, whatever is plugged in" has "$(QUARKOS_TEST_PLAINVAR=1 tdisk status)" "no encrypted volume found"
+: > "${T}/log"
+QUARKOS_TEST_PLAINVAR=1 QUARKOS_TEST_LUKS="${T}/luks-tpm.json" tdisk remove > /dev/null
+check "disk: remove with /var not on LUKS touches nothing" bash -c '! grep -q cryptenroll "$1"' _ "${T}/log"
+check "disk: without a mount of /var two LUKS devices are refused" has "$(QUARKOS_TEST_NOVAR=1 tdisk status)" "no encrypted volume found"
+check "disk: without a mount of /var a single LUKS device is taken" has "$(QUARKOS_TEST_NOVAR=1 QUARKOS_TEST_ONELUKS=1 tdisk status)" "volume        /dev/vda3"
 check "disk: status of a TPM and a PIN" has "$(QUARKOS_TEST_LUKS="${T}/luks-pin.json" tdisk status)" "the TPM and a PIN"
 check "disk: status of a sealed disk says PCR 7 and the recovery" has "$(QUARKOS_TEST_LUKS="${T}/luks-tpm.json" tdisk status)" "PCR 7"
 check "disk: status of a sealed disk has no next step" hasnt "$(QUARKOS_TEST_LUKS="${T}/luks-tpm.json" tdisk status)" "next"
