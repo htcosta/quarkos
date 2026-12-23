@@ -36,8 +36,14 @@ var (
 
 func init() { applyMode(readMode()) }
 
-// ThemeModeFile is where quarkos theme records "dark" or "light".
-var ThemeModeFile = "/tmp/theme_switcher.mode"
+// ThemeModeFile is where quarkos theme records "dark" or "light": the runtime folder of the
+// session. Without one it is empty, and the mode is dark.
+var ThemeModeFile = func() string {
+	if d := os.Getenv("XDG_RUNTIME_DIR"); d != "" {
+		return d + "/theme_switcher.mode"
+	}
+	return ""
+}()
 
 func readMode() string {
 	b, err := os.ReadFile(ThemeModeFile)

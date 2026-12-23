@@ -136,6 +136,7 @@ A hash says the download is what the vendor published; it does not say the versi
 
 - **The version** is a plain version number (letters, digits, `.`, `_`, `+`, `~`, `-`, at most 64 characters, starting with a letter or digit), whether it comes from the vendor's manifest, from GitHub, from a repository index or from `--version`. Anything else (`../../etc`, a space, a control character) is refused before anything is downloaded or made. A recipe name is checked the same way before it becomes a folder.
 - **The archive** is unpacked with Python's `data` filter: no file outside the folder, no device file, no setuid bit. A link that points outside the folder (`bin/netbird -> /etc/shadow`) is left out, and the recipe then says the package does not contain that file. An rpm's absolute links are dropped for the same reason.
+- **The download** is https only, also through a redirect (a redirect to plain http is refused), and no more than 300 MB are read. A page that is not there (404) is asked once; only a busy or broken server (429, 408, 5xx) or a network error is asked again, three times.
 - **The libraries** a program needs are listed with the loader's `--list`, which does not run the program (`ldd` does on some systems).
 
 ### After the install: `quarkos recipes verify`

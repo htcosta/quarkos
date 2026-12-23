@@ -48,9 +48,9 @@ bindkey '^[[1;5D' backward-word
 # --color options are fixed when it starts) and eza. They are files in ~/.config/quarkos/theme, a
 # link
 # that quarkos theme points at the dark or light folder of the theme in use.
-# What changed is what quarkos theme last wrote to /tmp/theme_switcher.stamp, read before
-# every prompt without starting a process; until then the files as they are. A starship.toml, an
-# FZF_DEFAULT_OPTS or an EZA_COLORS of the user's own is left alone.
+# What changed is what quarkos theme last wrote to $XDG_RUNTIME_DIR/theme_switcher.stamp, read
+# before every prompt without starting a process; until then the files as they are. A
+# starship.toml, an FZF_DEFAULT_OPTS or an EZA_COLORS of the user's own is left alone.
 _quarkos_user_fzf=false
 _quarkos_user_eza=false
 _quarkos_theme_dir="$HOME/.config/quarkos/theme"
@@ -77,8 +77,8 @@ _quarkos_apply_theme() {
 }
 _quarkos_stamp=""
 _quarkos_theme_hook() {
-    local s
-    [ -r /tmp/theme_switcher.stamp ] && read -r s < /tmp/theme_switcher.stamp
+    local s f="${XDG_RUNTIME_DIR:-/nonexistent}/theme_switcher.stamp"
+    [ -r "${f}" ] && read -r s < "${f}"
     if [ "${s}" != "${_quarkos_stamp}" ]; then
         _quarkos_stamp="${s}"
         _quarkos_apply_theme
