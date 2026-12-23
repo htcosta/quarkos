@@ -58,6 +58,8 @@ In zsh these aliases come from `/etc/quarkos/zsh-aliases.zsh`; put your own in `
 
 `sudo`, `su`, `pkexec`, `chsh` and `chfn` are removed. Use `run0`, which asks for your password in the terminal. In zsh, `sudo` is an alias for `run0`. `passwd` is not setuid either, so changing a password is `run0 passwd <user>`.
 
+The `quarkos` commands that need the administrator ask for it themselves, through `run0`, in a unit named after the command and a number of its own (`quarkos-run-theme-1a2b3c4d`): the number is new each time, so a key that starts one while another still waits for its password does not meet "unit already exists".
+
 ```bash
 quarkos system dns off             # captive portal: use the network's DNS for a while (asks for the password itself)
 run0 bootc upgrade          # fetch the next OS image

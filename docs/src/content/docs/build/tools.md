@@ -31,7 +31,7 @@ The checks a description file can name, strongest first: `sigstore` (the release
 
 ### How it works
 
-1. The `tools` stage runs `build_files/fetch-tools.py`. It takes the newest release of each project (GitHub's "latest", never a pre-release), downloads the file, verifies it, and lays the files out in their place in `tools-out/`. A failed check stops the stage and so the build. Nothing unverified is used.
+1. The `tools` stage runs `build_files/fetch-tools.py`. It takes the newest release of each project (GitHub's "latest", never a pre-release), downloads the file, verifies it, and lays the files out in their place in `tools-out/`. A failed check stops the stage and so the build. Nothing unverified is used. Every download is over https, and a redirect to plain http is refused: each check below rests on the connection to the project.
 2. The `Containerfile` mounts `tools-out/`, and `build.sh` copies it into `/usr`, then checks that every program starts and that Helix finds its runtime folder.
 3. `/usr/share/quarkos/tools.lock.json` in the image records, for every tool, the version, the URL, the SHA-256 and how it was checked. It lists the five tools from their developers. The same file is an artifact of the pipeline run.
 4. `quarkos check audit` checks that all programs are there, that the nine Fedora packages of the eight tools and the two vendor packages are installed, that the five others are not packages (two copies would hide which one runs), and that the lock file lists the five.

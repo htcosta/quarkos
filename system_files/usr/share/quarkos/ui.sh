@@ -166,15 +166,21 @@ ui_ask() {
     case "${a:-$def}" in y | Y | yes | YES) return 0 ;; *) return 1 ;; esac
 }
 
+# ui_unit NAME: the name of the unit run0 starts for NAME: quarkos-run-NAME-1a2b3c4d. The name says
+# what it is (the polkit text shows it) and the number is new each time: two elevations of the same
+# program at once (a key that toggles the theme while a password prompt of the theme is still open)
+# would otherwise be refused with "unit already exists", and a key has no terminal to say so in.
+ui_unit() { printf 'quarkos-run-%s-%04x%04x' "$1" "$RANDOM" "$RANDOM"; }
+
 # ui_need_root NAME ARGS...: when this is not root, say so in one line and start the same command
-# again as root through run0. The unit has a name that says what it is (the polkit text shows it).
+# again as root through run0, in a unit of ui_unit.
 # Call it with "$0" "$@" in place: ui_need_root theme "$@"
 ui_need_root() {
     local name=$1
     shift
     [ "$(id -u)" -eq 0 ] && return 0
     ui_root_note
-    exec run0 --unit="quarkos-run-$name" --background= "$(readlink -f "$0")" "$@"
+    exec run0 --unit="$(ui_unit "$name")" --background= "$(readlink -f "$0")" "$@"
 }
 
 ui_root_note() {
@@ -191,7 +197,7 @@ ui_run_root() {
         "$@"
     else
         ui_root_note
-        run0 --unit="quarkos-run-$name" --background= "$@"
+        run0 --unit="$(ui_unit "$name")" --background= "$@"
     fi
 }
 

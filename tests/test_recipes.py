@@ -875,7 +875,9 @@ class ElevationTests(unittest.TestCase):
             capture(self.m.cmd_install, Args(name="netbird"))
         file, argv = self.calls[0]
         self.assertEqual(file, "run0")
-        self.assertEqual(argv[:3], ["run0", "--unit=quarkos-run-recipes", "--background="])
+        self.assertEqual(argv[0], "run0")
+        self.assertRegex(argv[1], r"^--unit=quarkos-run-recipes-[0-9a-f]{8}$")
+        self.assertEqual(argv[2], "--background=")
         self.assertEqual(argv[3:], [os.path.realpath("/usr/libexec/quarkos/cmd/recipes"), "install", "netbird"])
 
     def test_it_says_why_in_one_line(self):
@@ -907,7 +909,7 @@ class ElevationTests(unittest.TestCase):
             self.calls.clear()
             with self.assertRaises(self.Elevated, msg=fn.__name__), contextlib.redirect_stdout(io.StringIO()):
                 fn(a)
-            self.assertEqual(self.calls[0][1][1], "--unit=quarkos-run-recipes", fn.__name__)
+            self.assertRegex(self.calls[0][1][1], r"^--unit=quarkos-run-recipes-[0-9a-f]{8}$", fn.__name__)
 
     def test_the_reading_verbs_never_ask(self):
         self.m.installed_names = lambda: []

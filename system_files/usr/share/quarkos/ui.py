@@ -19,6 +19,7 @@ is coloured when NO_COLOR is set or the output is not a terminal; QUARKOS_UI_COL
 (the tests). Every state has a glyph as well, and on the Linux console the glyphs are letters.
 """
 import os
+import secrets
 import shutil
 import sys
 
@@ -164,13 +165,19 @@ def ask(question, default="n"):
     return (answer or default) in ("y", "yes")
 
 
+def unit(name):
+    """the name of the unit run0 starts for NAME: quarkos-run-NAME-1a2b3c4d. The number is new each
+    time, so two elevations of the same program at once do not meet "unit already exists"."""
+    return f"quarkos-run-{name}-{secrets.token_hex(4)}"
+
+
 def need_root(name):
     """when this is not root: say so in one line and start the same command again as root"""
     if os.geteuid() == 0:
         return
     c = _c(sys.stdout)
     print(f"{c['mute']}this changes the system: it asks for the administrator password{c['reset']}", flush=True)
-    os.execvp("run0", ["run0", f"--unit=quarkos-run-{name}", "--background=", os.path.realpath(sys.argv[0])] + sys.argv[1:])
+    os.execvp("run0", ["run0", f"--unit={unit(name)}", "--background=", os.path.realpath(sys.argv[0])] + sys.argv[1:])
 
 
 def run_root(name, *cmd):
@@ -180,7 +187,7 @@ def run_root(name, *cmd):
     if os.geteuid() != 0:
         c = _c(sys.stdout)
         print(f"{c['mute']}this changes the system: it asks for the administrator password{c['reset']}", flush=True)
-        cmd = ("run0", f"--unit=quarkos-run-{name}", "--background=") + cmd
+        cmd = ("run0", f"--unit={unit(name)}", "--background=") + cmd
     return subprocess.call(list(cmd))
 
 

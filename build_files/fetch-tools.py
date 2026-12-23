@@ -27,6 +27,7 @@ import tarfile
 import tempfile
 import time
 import tomllib
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -37,8 +38,26 @@ KEYS = os.path.join(HERE, "tools", "keys")
 TIMEOUT = 60
 
 
+class Refused(Exception):
+    """A download that is refused for good: it is not tried again"""
+
+
+class HttpsOnlyRedirects(urllib.request.HTTPRedirectHandler):
+    """Every check of a tool rests on HTTPS to its project: a redirect to plain http would end it"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not newurl.lower().startswith("https://"):
+            raise Refused(f"{req.full_url} redirects to {newurl}, which is not https")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+urllib.request.install_opener(urllib.request.build_opener(HttpsOnlyRedirects))
+
+
 def fetch(url, binary=True):
-    """a download, tried three times: network errors are retried, then reported"""
+    """a download, tried three times: network errors are retried, then reported. Only https."""
+    if not url.lower().startswith("https://"):
+        raise RuntimeError(f"download of {url} refused: it is not https")
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     last = None
     for attempt in range(3):
@@ -46,6 +65,8 @@ def fetch(url, binary=True):
             with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
                 data = resp.read()
             return data if binary else data.decode()
+        except Refused as e:
+            raise RuntimeError(f"download of {url} refused: {e}") from None
         except Exception as e:
             last = e
             time.sleep(2 * (attempt + 1))

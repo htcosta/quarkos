@@ -86,6 +86,48 @@ class Refusals(unittest.TestCase):
         with self.assertRaises(SystemExit):
             ft.members(zipped(["./../evil"]), "t.zip")
 
+    @staticmethod
+    def fresh():
+        """the module as it is on disk: other tests replace fetch in the shared one"""
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return m
+
+    def test_an_address_that_is_not_https_is_refused_before_anything_is_sent(self):
+        calls = []
+        ft = self.fresh()
+
+        def urlopen(req, timeout=0):
+            calls.append(req.full_url)
+            raise OSError("never")
+        import unittest.mock as mock
+        with mock.patch("urllib.request.urlopen", urlopen):
+            for url in ("http://x.test/f", "file:///etc/passwd", "ftp://x.test/f"):
+                with self.assertRaises(RuntimeError):
+                    ft.fetch(url)
+        self.assertEqual(calls, [])
+
+    def test_a_redirect_to_http_is_refused_and_not_asked_again(self):
+        import unittest.mock as mock
+        import urllib.request
+        ft = self.fresh()
+        handler = ft.HttpsOnlyRedirects()
+        req = urllib.request.Request("https://x.test/f")
+        with self.assertRaises(ft.Refused):
+            handler.redirect_request(req, None, 302, "Found", {}, "http://x.test/g")
+        self.assertIsNotNone(handler.redirect_request(req, mock.MagicMock(), 302, "Found", {}, "https://y.test/g"))
+        calls = []
+
+        def urlopen(r, timeout=0):
+            calls.append(r.full_url)
+            raise ft.Refused("to http")
+        with mock.patch("urllib.request.urlopen", urlopen), mock.patch("time.sleep") as sleep:
+            with self.assertRaises(RuntimeError) as ctx:
+                ft.fetch("https://x.test/f")
+        self.assertIn("refused", str(ctx.exception))
+        self.assertEqual(len(calls), 1)
+        sleep.assert_not_called()
+
     def test_two_matches_are_refused(self):
         with self.assertRaises(SystemExit):
             ft.one({"a/LICENSE": (b"", 0), "b/LICENSE": (b"", 0)}, "*/LICENSE", "t")
