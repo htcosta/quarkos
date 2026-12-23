@@ -231,6 +231,14 @@ if [ ! -f "$SYSCTL" ]; then fail "missing $SYSCTL"; else
   fi
 fi
 
+# unblocked_modules LIST CONFIG: the modules of LIST (lines "install M /bin/false") whose install
+# command in CONFIG (the output of modprobe -c) is not /bin/false. modprobe uses the FIRST install
+# line of a module, and prints the names with underscores whatever the list says.
+unblocked_modules() {
+  awk 'NR == FNR { if ($1 == "install" && $3 == "/bin/false") { n = $2; gsub("-", "_", n); want[n] = 1 } next }
+    $1 == "install" { n = $2; gsub("-", "_", n); if (!(n in seen)) { seen[n] = 1; c = $3; for (i = 4; i <= NF; i++) c = c " " $i; cmd[n] = c } }
+    END { for (n in want) if (cmd[n] != "/bin/false") print n }' "$1" "$2" | sort | tr '\n' ' ' | sed 's/ $//'
+}
 section "Blocked kernel modules (C)"
 if [ ! -f "$MODS" ]; then fail "missing $MODS"; else
   total=$(entries "$MODS" | grep -c '^install .* /bin/false$')
@@ -250,12 +258,8 @@ if [ ! -f "$MODS" ]; then fail "missing $MODS"; else
     if command -v modprobe >/dev/null 2>&1; then
       # each module of this file, not a count of every "install ... /bin/false" of every folder: an
       # extra block list somewhere else would hide a missing entry here
-      active_list=$(modprobe -c 2>/dev/null | grep '^install .* /bin/false$')
-      unblocked=""
-      while IFS= read -r m; do
-        printf '%s\n' "$active_list" | grep -qxF -- "install $m /bin/false" || unblocked="$unblocked $m"
-      done < <(entries "$MODS" | sed -n 's|^install \(.*\) /bin/false$|\1|p')
-      [ -z "$unblocked" ] && ok "all $total modules of the list are blocked" || fail "modules of the list that modprobe does not block:$unblocked"
+      unblocked=$(unblocked_modules <(entries "$MODS") <(modprobe -c 2> /dev/null))
+      [ -z "$unblocked" ] && ok "all $total modules of the list are blocked" || fail "modules of the list that modprobe does not block: $unblocked"
     else skip "modprobe not found"; fi
   fi
 fi
@@ -770,6 +774,13 @@ if command -v lsinitrd > /dev/null 2>&1; then
     if [ -z "$lst" ]; then skip "the initramfs is readable by root only (quarkos check audit --root)"
     elif grep -q libcryptsetup-token-systemd-tpm2.so <<< "$lst" && grep -q libtss2-esys.so <<< "$lst" && grep -q libtss2-tcti-device.so <<< "$lst"; then ok "the initramfs can unlock the disk with the TPM (token plugin and TPM libraries)"; else fail "the initramfs lacks the tpm2 token plugin or the TPM libraries"; fi
     if [ -n "$lst" ]; then
+      # G4: no LVM or software RAID in the initramfs (build.sh leaves the three modules out)
+      imods=$(lsinitrd -m "$initrd" 2> /dev/null)
+      raid=""
+      for m in lvm mdraid dmraid; do grep -qx "$m" <<< "$imods" && raid="$raid $m"; done
+      if [ -z "$imods" ]; then skip "lsinitrd did not list the dracut modules of the initramfs"
+      elif [ -z "$raid" ]; then ok "the initramfs is built without the lvm, mdraid and dmraid modules"
+      else fail "the initramfs holds dracut modules that the image leaves out:$raid"; fi
       if grep -q plymouth/label-freetype.so <<< "$lst" && grep -q usr/share/fonts/Plymouth.ttf <<< "$lst"; then ok "the initramfs can say what the disk screen asks for (Plymouth label plugin and font)"; else fail "the initramfs lacks the Plymouth label plugin or its font (the passphrase screen would not say passphrase or PIN)"; fi
     fi
   fi

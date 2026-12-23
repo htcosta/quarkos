@@ -1280,6 +1280,26 @@ done
 check "audit: a failed module check is not followed by a green line about the modules" bash -c '! grep -q "OK    needed modules are allowed" "$1"' _ "${AN}/out-bad"
 # a stable-ssid line next to preserve is a contradiction, the old check passed on it
 check "audit: the dead stable-ssid line is gone from the real file" bash -c '! grep -q "^wifi.cloned-mac-address=" "$1"' _ "${SF}/usr/lib/NetworkManager/conf.d/40-quarkos.conf"
+# the per-module check of a running system: modprobe uses the first install line of a module and
+# prints names with underscores
+eval "$(sed -n '/^unblocked_modules() {/,/^}/p' "${SF}/usr/libexec/quarkos/cmd/audit")"
+printf '%s\n' 'install n-hdlc /bin/false' 'install sctp /bin/false' 'install dccp /bin/false' 'install tipc /bin/false' > "${AN}/list.txt"
+printf '%s\n' 'install n_hdlc /bin/false' 'install sctp /bin/true' 'install sctp /bin/false' 'install dccp /bin/false' 'install other /bin/false' > "${AN}/config.txt"
+check "audit: a module with a first install line that is not /bin/false is unblocked, and a missing one too" [ "$(unblocked_modules "${AN}/list.txt" "${AN}/config.txt")" = "sctp tipc" ]
+check "audit: hyphens and underscores are the same module" [ "$(unblocked_modules "${AN}/list.txt" "${AN}/config.txt" | grep -c n_hdlc)" = 0 ]
+printf '%s\n' 'install n_hdlc /bin/false' 'install sctp /bin/false' 'install sctp /bin/true' 'install dccp /bin/false' 'install tipc /bin/false' > "${AN}/config.txt"
+check "audit: a later install line does not matter, modprobe uses the first" [ -z "$(unblocked_modules "${AN}/list.txt" "${AN}/config.txt")" ]
+# the initramfs: a fake lsinitrd lists its dracut modules, with and without the three left out
+mkdir -p "${AN}/fake-initrd" "${AN}/usr/lib/modules/6.0.0"
+: > "${AN}/usr/lib/modules/6.0.0/initramfs.img"
+printf '%s\n' '#!/bin/bash' 'if [ "$1" = -m ]; then cat "$(dirname "$0")/mods.txt"; else printf "%s\n" libcryptsetup-token-systemd-tpm2.so libtss2-esys.so libtss2-tcti-device.so plymouth/label-freetype.so usr/share/fonts/Plymouth.ttf; fi' > "${AN}/fake-initrd/lsinitrd"
+chmod +x "${AN}/fake-initrd/lsinitrd"
+printf 'dracut modules:\nsystemd\nbtrfs\ncrypt\n' > "${AN}/fake-initrd/mods.txt"
+PATH="${AN}/fake-initrd:${PATH}" aun > "${AN}/out-initrd-good"
+printf 'lvm\n' >> "${AN}/fake-initrd/mods.txt"
+PATH="${AN}/fake-initrd:${PATH}" aun > "${AN}/out-initrd-bad"
+check "audit: an initramfs without lvm, mdraid and dmraid passes" grep -q "OK    the initramfs is built without the lvm, mdraid and dmraid modules" "${AN}/out-initrd-good"
+check "audit: an initramfs with the lvm module fails and names it" grep -q "FAIL  the initramfs holds dracut modules that the image leaves out: lvm" "${AN}/out-initrd-bad"
 # rpm that cannot answer: one SKIP, no green line for a package that was never looked for
 mkdir -p "${AN}/rpm-blind" "${AN}/rpm-ok"
 printf '#!/bin/bash\nexit 127\n' > "${AN}/rpm-blind/rpm"
