@@ -387,22 +387,6 @@ usbn Device.PolicyApplied allow "x"
 check "usbguard-notify: an allowed device is not told" [ ! -e "${U}/args" ]
 
 
-# quarkos-setup: the cleanup of Flatpak never leaves the home folder through a link, and the
-# fstab rewrite leaves no temporary file
-S="${T}/setup"
-mkdir -p "${S}/state" "${S}/homes/ana/.local/share/flatpak/x" "${S}/homes/ana/.var/app/y" "${S}/homes/bob/.var" \
-    "${S}/outside/share/flatpak/keep" "${S}/outside2/app/keep" "${S}/tmp"
-ln -s "${S}/outside" "${S}/homes/bob/.local"
-ln -s "${S}/outside2" "${S}/homes/bob/.var/app"
-printf '/dev/x / ext4 defaults 0 1\n/dev/y /boot ext4 defaults 0 2\n' > "${S}/fstab"
-: > "${S}/booted"
-setup() { TMPDIR="${S}/tmp" QUARKOS_FSTAB="${S}/fstab" QUARKOS_STATE="${S}/state" QUARKOS_OSTREE_BOOTED="${S}/booted" QUARKOS_FLATPAK_DIR="${S}/flatpak" QUARKOS_HOME_ROOTS="${S}/homes" PATH="${S}/nobin:/usr/bin:/bin" bash "${SF}/usr/libexec/quarkos/quarkos-setup"; }
-setup > "${S}/out" 2>&1
-check "setup: the flatpak folders of a home folder are removed" bash -c '[ ! -e "$1/homes/ana/.local/share/flatpak" ] && [ ! -e "$1/homes/ana/.var/app" ]' _ "${S}"
-check "setup: a link on the way out of the home folder is not followed" bash -c '[ -d "$1/outside/share/flatpak/keep" ] && [ -d "$1/outside2/app/keep" ]' _ "${S}"
-check "setup: the / line of fstab is commented out" grep -q '^# quarkos-setup: disabled' "${S}/fstab"
-check "setup: the fstab rewrite leaves no temporary file" [ -z "$(ls -A "${S}/tmp")" ]
-
 # quarkos screenshot: two shots in one second, Esc at slurp, and no focused window
 SH="${T}/shot"
 mkdir -p "${SH}/bin" "${SH}/home/inbox"
@@ -1334,7 +1318,7 @@ AN="${T}/audit-all"
 cp -a "${SF}" "${AN}"
 mkdir -p "${AN}/etc/systemd/system/sockets.target.wants" "${AN}/etc/systemd/system/timers.target.wants" \
     "${AN}/etc/systemd/system/multi-user.target.wants" "${AN}/etc/systemd/user/timers.target.wants"
-for l in sockets.target.wants/pcscd.socket timers.target.wants/quarkos-os-status.timer multi-user.target.wants/quarkos-setup.service; do
+for l in sockets.target.wants/pcscd.socket timers.target.wants/quarkos-os-status.timer; do
     ln -s /dev/null "${AN}/etc/systemd/system/${l}"
 done
 ln -s /dev/null "${AN}/etc/systemd/user/timers.target.wants/quarkos-motd.timer"
@@ -1345,7 +1329,7 @@ aun() { # the audit of that tree, plain
         bash "${SF}/usr/libexec/quarkos/cmd/audit" --static --plain 2>&1
 }
 aun > "${AN}/out-good"
-for want in "OK    pcscd.socket enabled" "OK    quarkos-os-status.timer is enabled" "OK    quarkos-setup.service is enabled" \
+for want in "OK    pcscd.socket enabled" "OK    quarkos-os-status.timer is enabled" \
     "OK    quarkos-motd.timer is enabled for users" "OK    chrony: 3 NTS sources, no plain NTP" "OK    chrony: at least two sources must agree" \
     "OK    chrony: no log of the clients" "OK    resolved: no fallback servers" "OK    resolved: DNSSEC is checked" \
     "OK    nftables.service reloads and stops only the quarkos table" "OK    input chain policy is drop" \
@@ -1370,7 +1354,7 @@ sed -i 's/ GTK_A11Y=none//' "${AN}/usr/libexec/quarkos/sway-session"
 sed -i '/^MemoryHigh=/d' "${AN}/usr/lib/systemd/user/quarkos-motd.service"
 sed -i 's/:-82800/:-0/' "${AN}/usr/libexec/quarkos/quarkos-motd-gather"
 rm "${AN}/etc/systemd/system/sockets.target.wants/pcscd.socket" "${AN}/etc/systemd/system/timers.target.wants/quarkos-os-status.timer" \
-    "${AN}/etc/systemd/system/multi-user.target.wants/quarkos-setup.service" "${AN}/etc/systemd/user/timers.target.wants/quarkos-motd.timer"
+    "${AN}/etc/systemd/user/timers.target.wants/quarkos-motd.timer"
 mkdir -p "${AN}/usr/lib/modprobe.d"
 printf 'install uvcvideo /bin/false\n' >> "${AN}/usr/lib/modprobe.d/quarkos-blacklist.conf"
 aun > "${AN}/out-bad"
@@ -1381,7 +1365,7 @@ for want in "FAIL  the input chain of ${AN}/etc/nftables/quarkos.nft does not ha
     "FAIL  the sway config does not bind Super+n" "FAIL  /etc/mise/config.toml lacks paranoid = true" \
     "FAIL  the global mise list has 9 tools" "FAIL  faillock.conf lacks deny = 10" "FAIL  pwquality 10-quarkos.conf lacks minlen = 14" \
     "FAIL  GTK_A11Y=none is missing" "FAIL  quarkos-motd.service lacks MemoryHigh=400M" "FAIL  quarkos-motd-gather does not limit its scans" \
-    "FAIL  pcscd.socket is not enabled" "FAIL  quarkos-os-status.timer is not enabled" "FAIL  quarkos-setup.service is not enabled" \
+    "FAIL  pcscd.socket is not enabled" "FAIL  quarkos-os-status.timer is not enabled" \
     "FAIL  quarkos-motd.timer is not enabled for users" "FAIL  uvcvideo must not be blocked"; do
     check "audit: taken out, it fails: ${want#FAIL  }" grep -qF -- "${want}" "${AN}/out-bad"
 done

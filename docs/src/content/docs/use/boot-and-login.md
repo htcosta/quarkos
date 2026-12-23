@@ -56,7 +56,6 @@ A `~/.config/sway/config` of your own replaces the system configuration entirely
 
 | Unit | What it does |
 |---|---|
-| `quarkos-setup.service` | machine-state fixes that an image cannot carry; safe to repeat. It comments out a live `/` line in `/etc/fstab` (the image mounts `/` itself) and removes leftover Flatpak data once |
 | `quarkos-usbguard-init.service` | before the USBGuard daemon, on the first boot only: writes the rules that allow every USB device connected at that moment, see [USBGuard](/security/usbguard/) |
 | `nftables.service` | loads the firewall table `inet quarkos` |
 | `quarkos-os-status.timer` | 3 minutes after boot and then daily: asks bootc whether a newer image exists, see [Updates](/use/updates/) |
