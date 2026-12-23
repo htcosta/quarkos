@@ -1148,11 +1148,11 @@ check "audit: SELinux set to permissive fails" grep -q "FAIL  /etc/selinux/confi
 mkdir -p "${AR}/fake"
 printf '%s\n' "${AR}/usr/bin/fusermount3 cap_sys_admin=ep" "${AR}/usr/bin/newgidmap cap_setgid=ep" \
     "${AR}/usr/bin/newuidmap cap_setuid=ep" "${AR}/usr/bin/sway cap_sys_nice=ep" \
-    "${AR}/usr/sbin/unix_chkpwd cap_dac_read_search,cap_audit_write=ep" > "${AR}/fake/caps.txt"
+    "${AR}/usr/bin/unix_chkpwd cap_dac_read_search,cap_audit_write=ep" > "${AR}/fake/caps.txt"
 cat > "${AR}/fake/getcap" << 'X'
 #!/bin/bash
 f="$(dirname "$0")/caps.txt"
-if [ "$1" = -r ]; then cat "$f"; else grep "^$1 " "$f"; fi
+if [ "$1" = -r ]; then cat "$f"; else grep "^${1/\/sbin\//\/bin\/} " "$f"; fi
 X
 chmod +x "${AR}/fake/getcap"
 aurc() { PATH="${AR}/fake:${PATH}" aur; }
