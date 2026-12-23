@@ -104,7 +104,7 @@ The full list is in [Hardening](/security/hardening/) and the [overview](/securi
 - Is a graphics driver needed in the initramfs where the firmware offers only a low-resolution framebuffer? If so, `amdgpu` is the candidate, and for the whole image.
 - Does a recent NVIDIA card need a Vulkan driver, and is a second GPU powered down when idle?
 - Can a signed unified kernel image with a verified composefs root replace the current boot chain once Fedora signs such images, and which file systems does it need?
-- Is the release key safe from a tag on a commit that is not on `main`? The release stage now refuses such a commit before it uses the key, but the key is still in the job's environment from the start. A tag ruleset on GitHub (only the owner creates `[0-9]*.[0-9]*`, no update or delete) and a second reviewer on the `release` environment would close it; both are settings of the repository, not files.
+- Can the release key be reached by someone other than you? Release tags can only be created by a repository admin and can no longer be moved or deleted (two rulesets on GitHub), the stage refuses a commit that is not on `main` before it uses the key, and the environment `release` waits for your approval. What is left: the approval is yours alone (`prevent_self_review` is off, because a second person is needed to turn it on), and the job runs the workflow of the tagged commit, so a second reviewer is the only thing that would stop you from approving a tag that was made carelessly. It needs a second account.
 
 ### The icon
 
