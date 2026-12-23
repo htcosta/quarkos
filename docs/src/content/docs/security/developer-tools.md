@@ -76,6 +76,8 @@ quarkos tools policy                # show the policy
 
 `quarkos tools lock` writes the lock and then audits it. **If any tool is weaker than the policy allows, the old lock is put back exactly as it was** and the command fails, naming the tool. To add a tool: add it to `config.toml`, add an entry to `provenance.toml` if it is not signed, run `quarkos tools lock`, then `mise install`.
 
+The old lock is also put back when the command is stopped before the audit has run: Ctrl+C, a closed terminal, `kill`, or an error. The new lock file is in place while `mise lock` works and is written whole or not at all, so nothing can see half a file. If the process is killed in a way nothing can catch (`kill -9`, the power going), the unchecked lock file stays and a note of the old one stays next to it (`~/.config/mise/mise.lock.quarkos-pending`): `quarkos tools audit` then fails and says so, and the next `quarkos tools lock` puts the saved file back before it starts.
+
 The audit prints one line per tool: a tick when the policy accepts it at the level it asks for, a `!` when it is accepted only because your `provenance.toml` makes an exception (with the reason you wrote under it), a cross when it is weaker than the policy allows. A name too long for the line takes a line of its own. Then one line counts them:
 
 ```text

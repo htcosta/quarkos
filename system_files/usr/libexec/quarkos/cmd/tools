@@ -28,6 +28,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import tempfile
 import subprocess
 import sys
@@ -41,6 +42,10 @@ CFG = os.path.expanduser("~/.config/mise")
 LOCK = os.path.join(CFG, "mise.lock")
 # the dependency graphs (uv.lock, ...) that the lock file holds a digest of
 LOCKS = os.path.join(CFG, "locks")
+# written before `lock` changes the lock file and removed when it is done: a copy of the lock file
+# as it was. It is still there only when `lock` was killed in a way nothing can catch (SIGKILL, the
+# power), and then the lock file in place was never checked against the policy.
+PENDING = os.path.join(CFG, "mise.lock.quarkos-pending")
 POLICY = os.path.join(CFG, "provenance.toml")
 RANK = {"signed": 3, "checksum": 2, "none": 1}
 SIGNED = {"cosign", "minisign", "slsa", "github-attestations", "github-attestation", "slsa-provenance"}
@@ -232,8 +237,34 @@ def mise_output(text):
 
 
 def lock(bump):
+    if recover():
+        ui.warn("an earlier lock was stopped", "its lock file was never checked, so the one it saved is back")
     old_raw, old = read_lock()
     snap = snapshot_locks()
+    write_pending(old_raw)
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, leave)
+    accepted = False
+    try:
+        accepted = lock_and_check(bump, old_raw, old, snap)
+    except KeyboardInterrupt:
+        restore(old_raw, snap)
+        ui.fail("interrupted: the lock file is back as it was")
+        sys.exit(130)
+    finally:
+        # whatever ended the run (an error, a kill signal), the lock file stays only when the policy
+        # accepted it: mise installs from exactly that file
+        if not accepted:
+            restore(old_raw, snap)
+        try:
+            os.remove(PENDING)
+        except OSError:
+            pass
+    report_changes(old)
+
+
+def lock_and_check(bump, old_raw, old, snap):
+    """run `mise lock`, then the policy; True when the new lock file was accepted (a refusal puts the old one back and exits)"""
     env_unlocked = dict(os.environ, MISE_LOCKED="0")
     cmd = ["mise", "lock", "--global"] + (["--bump"] if bump else [])
     title("lock")
@@ -273,6 +304,10 @@ def lock(bump):
         sys.exit(1)
     if snap is not None:  # accepted: the old graphs are not needed any more
         shutil.rmtree(os.path.dirname(snap), ignore_errors=True)
+    return True
+
+
+def report_changes(old):
     _, new = read_lock()
     changed = [t for t in sorted(set(old) | set(new)) if old.get(t) != new.get(t)]
     if not changed:
@@ -286,17 +321,52 @@ def lock(bump):
     ui.next("mise install", "install what is locked")
 
 
+def write_atomic(path, data):
+    """the whole file or the old one, never half: a kill during the write must not leave a cut lock file"""
+    tmp = path + ".new"
+    with open(tmp, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
 def restore(raw, snap=None):
+    """put the lock file (and the graphs next to it) back as they were; it can be called twice"""
     if raw is None:
         if os.path.exists(LOCK):
             os.remove(LOCK)
     else:
-        with open(LOCK, "wb") as f:
-            f.write(raw)
-    if snap is not None:  # the graphs go back with the lock file, with their modes
+        write_atomic(LOCK, raw)
+    if snap is not None and os.path.isdir(snap):
+        # the graphs go back with the lock file, with their modes
         shutil.rmtree(LOCKS, ignore_errors=True)
         shutil.copytree(snap, LOCKS, symlinks=True)
         shutil.rmtree(os.path.dirname(snap), ignore_errors=True)
+
+
+def write_pending(raw):
+    write_atomic(PENDING, b"absent\n" if raw is None else b"present\n" + raw)
+
+
+def recover():
+    """after a `lock` that was killed: put back the lock file it saved. True when there was one."""
+    try:
+        with open(PENDING, "rb") as f:
+            data = f.read()
+    except OSError:
+        return False
+    if data.startswith(b"present\n"):
+        write_atomic(LOCK, data[len(b"present\n"):])
+    elif os.path.exists(LOCK):
+        os.remove(LOCK)
+    os.remove(PENDING)
+    return True
+
+
+def leave(signum, frame):
+    """a closed terminal or a kill stops `lock` the way Ctrl+C does, so that the lock file goes back"""
+    raise KeyboardInterrupt
 
 
 def help():
@@ -347,7 +417,14 @@ def main(argv):
     if cmd == "lock":
         lock("--bump" in args)
     elif cmd == "audit":
-        sys.exit(1 if audit(args[0] if args else None) else 0)
+        stopped = not args and os.path.exists(PENDING)
+        bad = audit(args[0] if args else None)
+        if stopped:
+            print()
+            ui.fail("a lock was stopped before it was checked")
+            ui.muted("the lock file in place may never have been checked against the policy.", 2)
+            ui.next("quarkos tools lock", "puts back the lock file it saved, then locks again")
+        sys.exit(1 if bad or stopped else 0)
     else:
         policy()
 
