@@ -153,6 +153,8 @@ Then the `release` stage:
 
 These steps are one gate and the first that fails stops the rest, so `stable` only moves when all of them passed (`tests/test_release.py` runs the stage on a scratch repository with a fake cosign and skopeo). Then the workflow creates the GitHub release page and attaches the notes to it as the file `release-notes.md`, which quarkos-control downloads to show "what is new" before an update is applied.
 
+Who can make a release is also set in the repository, not only in the files. Two rulesets cover the tags that match `[0-9]*.[0-9]*`: `release-tags-create` lets only a repository admin create one, and `release-tags-immutable` refuses to move or delete one, for everyone, so a version never changes. Correcting a wrong tag means turning that ruleset off first, on purpose. The environment `release` has a required reviewer and accepts only these tags. The rulesets and the environment are settings of the repository, not files, so a recreated repository needs them made again.
+
 The tag `stable` therefore never points at an image that was not tested and signed: the release stage checks the signature again before it sets any tag, so a step that failed earlier cannot leave a tag on an unsigned image.
 
 When the release stage has passed, the `iso` stage builds the installer from the released image, signs it with the same key and attaches its checksum and the commands to get it to the release page.
