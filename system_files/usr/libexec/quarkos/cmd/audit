@@ -914,7 +914,7 @@ else
     else fail "$d allows programs or setuid files: ${o:-not a mount point}"; fi
   done
 fi
-grep -q '^GOTMPDIR = ' "$ROOT/etc/mise/config.toml" 2>/dev/null && [ -e "$ROOT/usr/lib/user-tmpfiles.d/quarkos-go-tmp.conf" ] && ok "Go has a folder of its own to run what it builds" || fail "GOTMPDIR or its tmpfiles line is missing: go run and go test fail in a noexec /tmp"
+grep -q '^GOTMPDIR = ' "$ROOT/etc/mise/config.toml" 2>/dev/null && [ -e "$ROOT/usr/share/user-tmpfiles.d/quarkos-go-tmp.conf" ] && ok "Go has a folder of its own to run what it builds" || fail "GOTMPDIR or its tmpfiles line is missing: go run and go test fail in a noexec /tmp"
 
 section "Privilege: no setuid files, run0 instead of sudo (D1 D2 D3)"
 if [ "$STATIC" = 1 ] || [ -d "$ROOT/usr" ]; then
