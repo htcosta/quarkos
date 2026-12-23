@@ -91,7 +91,7 @@ The full list is in [Hardening](/security/hardening/) and the [overview](/securi
 
 ## Open items
 
-- Do `rp_filter=1`, `arp_ignore` and `arp_filter` break routed traffic through a NetBird or Tailscale peer, Twingate or podman bridges? The safe half of the network sysctls (no redirects, no source routes) waits for the answer too.
+- Do `rp_filter=1`, `arp_ignore` and `arp_filter` break routed traffic through a NetBird or Tailscale peer, Twingate or podman bridges? The safe half of the network sysctls (no redirects, loose `rp_filter`, `log_martians`, `bpf_jit_harden`) is applied; strict `rp_filter` and the ARP settings wait for the answer.
 - What does strict IOMMU (`intel_iommu=on`, `iommu.strict=1`) cost in disk speed, suspend and resume, docks and displays?
 - Does a NetworkManager service sandbox work with Wi-Fi, rfkill, a shared-mode hotspot and the VPN clients? It works with wired and WireGuard connections and is not in the image.
 - Does anything use 9p? If not, its modules move out of the allowed list.
