@@ -50,8 +50,10 @@ def install(args, out, secrets_):
     varsfile = args.vars if args.keep_vars else os.path.join(work, "vars.fd")
     if not args.keep_vars:
         shutil.copy(args.vars, varsfile)
-    vm = vmlib.Vm(args.disk, work, args.code, varsfile, args.memory, args.cpus, args.tpm_socket, cdrom=args.iso, iso_as=args.iso_as)
-    facts, poller = {"ok": False, "iso_as": args.iso_as}, None
+    # the update test uses this function too, with arguments of its own: it keeps the CD
+    iso_as = getattr(args, "iso_as", "cdrom")
+    vm = vmlib.Vm(args.disk, work, args.code, varsfile, args.memory, args.cpus, args.tpm_socket, cdrom=args.iso, iso_as=iso_as)
+    facts, poller = {"ok": False, "iso_as": iso_as}, None
     try:
         vm.start()
         poller = vmlib.FramePoller(vm.qmp, os.path.join(out, "frames-install"), vm.t0, interval=3)
