@@ -1223,6 +1223,58 @@ check "audit: --root asks for root once, in a unit that has a name, and runs the
     QUARKOS_TEST_RUN0="$1/run0.log" QUARKOS_TEST_ROOTBIN="$1/bin" PATH="$1/user:$1/bin:$PATH" LC_ALL=C QUARKOS_SHARE="$2/usr/share/quarkos" QUARKOS_ROOT="$3" \
         bash "$2/usr/libexec/quarkos/cmd/audit" --root --static --plain > /dev/null 2>&1; grep -q -- "--unit=quarkos-run-audit --background= .*cmd/audit --root --static --plain" "$1/run0.log"' _ "${TH}" "${SF}" "${AU}/root"
 
+# trash-it: the trash of a scratch folder; a dot file is an item like any other
+TR="${T}/trash"
+TW="${T}/trashwork"
+mkdir -p "${TW}"
+tr_() { QUARKOS_TRASH="${TR}" QUARKOS_TRASH_HOME="${TW}" "${SF}/usr/bin/trash-it" "$@" 2>&1; }
+tr_name() { tr_ --report | awk -F'\t' -v w="$1" '$1 == "item" && index($2, w) == 1 {print $2; exit}'; }
+printf 'plain\n' > "${TW}/plain.txt"
+printf 'SECRET=1\n' > "${TW}/.env"
+mkdir -p "${TW}/.git/objects" "${TW}/with space"
+printf 'x\n' > "${TW}/.git/objects/a"
+printf 'y\n' > "${TW}/with space/f"
+check "trash-it: an ordinary file moves to the trash and says so" has "$(tr_ "${TW}/plain.txt")" "Trashed"
+check "trash-it: the file is gone from where it was" [ ! -e "${TW}/plain.txt" ]
+tr_ "${TW}/.env" > /dev/null
+tr_ -r "${TW}/.git" > /dev/null
+tr_ -r "${TW}/with space" > /dev/null
+out="$(tr_ --list)"
+check "trash-it: --list shows an ordinary file with where it came from" has "${out}" "plain.txt_"
+check "trash-it: --list shows a trashed dot file (it was invisible)" has "${out}" ".env_"
+check "trash-it: --list shows a trashed dot folder" has "${out}" ".git_"
+check "trash-it: --list shows a name with a space" has "${out}" "with space_"
+check "trash-it: the list does not show the bookkeeping folders" bash -c '! grep -qE "[ ](\.info|\.stat)( |$)" <<< "$1"' _ "${out}"
+check "trash-it: --size counts the dot items too" has "$(tr_ --size)" "4 items"
+check "trash-it: --report has the total with the dot items" bash -c 'grep -q "^total	[0-9]*	4$" <<< "$1"' _ "$(tr_ --report)"
+check "trash-it: --report has one item line per item with the original path" bash -c '[ "$(grep -c "^item	" <<< "$1")" = 4 ] && grep -q "	${2}/.env$" <<< "$1"' _ "$(tr_ --report)" "${TW}"
+env_name="$(tr_name .env_)"
+check "trash-it: a dot item is found by name" [ -n "${env_name}" ]
+tr_ --restore "${env_name}" > /dev/null
+check "trash-it: --restore puts a dot file back where it was, with its content" [ "$(cat "${TW}/.env" 2> /dev/null)" = "SECRET=1" ]
+check "trash-it: ... and it is no longer in the trash" hasnt "$(tr_ --list)" ".env_"
+git_name="$(tr_name .git_)"
+tr_ --restore "${git_name}" > /dev/null
+check "trash-it: a dot folder is restored whole" [ "$(cat "${TW}/.git/objects/a" 2> /dev/null)" = x ]
+printf 'new\n' > "${TW}/plain.txt"
+check "trash-it: --restore does not overwrite what is there" has "$(tr_ --restore "$(tr_name plain.txt_)")" "exists already"
+check "trash-it: --restore of the bookkeeping folder is refused" has "$(tr_ --restore .info)" "is not in the trash"
+check "trash-it: --restore of a path is refused" has "$(tr_ --restore ../x)" "is not in the trash"
+tr_ "${TW}/.env" > /dev/null
+purge_name="$(tr_name .env_)"
+check "trash-it: the dot item to purge is found" [ -n "${purge_name}" ]
+tr_ --purge "${purge_name}" > /dev/null
+check "trash-it: --purge deletes a dot item for good" [ ! -e "${TR}/${purge_name}" ]
+tr_ -r "${TW}/.git" > /dev/null 2>&1
+tr_ --empty -y > /dev/null
+left="$(find "${TR}" -mindepth 1 -maxdepth 1 ! -name .info ! -name .stat -printf '%f\n')"
+check "trash-it: --empty -y deletes everything, dot items too" [ -z "${left}" ]
+check "trash-it: after --empty the count is zero" has "$(tr_ --size)" "0 items"
+check "trash-it: the home folder is refused" has "$(tr_ "${TW}")" "too important"
+check "trash-it: a top level system folder is refused" has "$(tr_ /etc)" "too important"
+check "trash-it: a missing file is an error with a message" bash -c 'out=$(QUARKOS_TRASH="$1" "$2" "$3/nope" 2>&1); rc=$?; [ "$rc" = 1 ] && grep -q "No such file" <<< "$out"' _ "${TR}" "${SF}/usr/bin/trash-it" "${TW}"
+check "trash-it: rm -f of a missing file says nothing and succeeds" bash -c 'out=$(QUARKOS_TRASH="$1" "$2" -f "$3/nope" 2>&1); [ -z "$out" ]' _ "${TR}" "${SF}/usr/bin/trash-it" "${TW}"
+
 # the Brave starting point of a new account (a profile made from /etc/skel)
 BS="${SF}/etc/skel/.config/BraveSoftware/Brave-Origin"
 check "brave: a new profile has a First Run file, so Brave shows no welcome tour" [ -e "${BS}/First Run" ]

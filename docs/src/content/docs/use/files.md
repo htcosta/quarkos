@@ -98,7 +98,7 @@ trash-it --empty [--older-than 30]   delete everything, or what is older than 30
 trash-it --size                      "12 items, 2.3MB in /home/alice/.trash"
 ```
 
-An item is named `NAME_YYYYMMDD_HHMMSS` (a counter is added when two land in the same second). A small file in `~/.trash/.info` keeps its original path and time, and `~/.trash/.stat` keeps the total, so that the status box never has to walk the folder.
+An item is named `NAME_YYYYMMDD_HHMMSS` (a counter is added when two land in the same second). A dot file or folder (`.env`, `.git`, `.ssh`) is an item like any other, named `.env_YYYYMMDD_HHMMSS`: it is listed, restored, purged and counted, and `--empty` deletes it. (Before this was fixed the listing skipped every name that began with a dot, so such items stayed on the disk, unseen by `--empty` and by the size; they show up now and can be restored or purged.) A small file in `~/.trash/.info` keeps its original path and time, and `~/.trash/.stat` keeps the total, so that the status box never has to walk the folder.
 
 **What it refuses to move**, with a message: `/`, `.`, `..`, your home folder, the top level system folders (`/etc`, `/usr`, `/var` and so on), the trash itself and what is already in it (use `--purge` or `--empty`), and names with a line break in them (use `\rm`). `--no-preserve-root` is not accepted. Moving to another file system copies and then removes, which is slow for something big.
 
