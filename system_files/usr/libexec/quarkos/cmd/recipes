@@ -56,6 +56,13 @@ TESTING = bool(os.environ.get("QUARKOS_RECIPES_ROOT"))
 UA = "quarkos-recipes"
 TIMEOUT = 60
 CLASSES = ("connected", "connecting", "attention", "disconnected", "stopped")
+# what a recipe name and a version may look like: both become part of a path that this program, as
+# root, creates and removes, and the version also comes from the network. A vendor's manifest that
+# said "../../etc" must not be able to point it anywhere.
+NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,30}")
+VERSION_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+~-]{0,63}")
+# the dynamic loader: `ld.so --list FILE` says what FILE needs without running FILE
+LOADER = "/lib64/ld-linux-x86-64.so.2"
 
 
 def die(msg, fix="", code=1):
@@ -148,7 +155,17 @@ def recipe_for(name):
 
 # state
 def pdir(name):
+    """the folder of a recipe; a name that load_recipes() would not accept never becomes a path"""
+    if not NAME_RE.fullmatch(str(name)):
+        raise ValueError(f"{name!r} is not the name of a recipe")
     return os.path.join(ROOT, name)
+
+
+def check_version(version):
+    """the version if it is a plain version number; a RuntimeError otherwise (a path is made from it)"""
+    if not isinstance(version, str) or not VERSION_RE.fullmatch(version):
+        raise RuntimeError(f"{str(version)[:40]!r} is not a plain version number, nothing was installed")
+    return version
 
 
 def state_path(name):
@@ -180,7 +197,7 @@ def installed_names():
     out = []
     if os.path.isdir(ROOT):
         for n in sorted(os.listdir(ROOT)):
-            if os.path.isfile(state_path(n)):
+            if NAME_RE.fullmatch(n) and os.path.isfile(state_path(n)):
                 out.append(n)
     return out
 
@@ -477,7 +494,7 @@ SOURCES = {"github": (github_latest, github_get), "rpm-repo": (rpm_latest, rpm_g
 
 
 def latest_version(r):
-    return SOURCES[r["source"]["type"]][0](r["source"])
+    return check_version(SOURCES[r["source"]["type"]][0](r["source"]))
 
 
 def get_package(r, version):
@@ -512,10 +529,24 @@ def unpack(data, kind, dest):
         fh.write(data)
     out = os.path.join(dest, "x")
     os.makedirs(out)
-    with tarfile.open(arc, "r:*") as tf:
-        tf.extractall(out, filter="tar")
+    try:
+        with tarfile.open(arc, "r:*") as tf:
+            tf.extractall(out, filter=safe_member)
+    except tarfile.TarError as e:
+        raise RuntimeError(f"the archive is not safe to unpack: {e}") from e
     os.unlink(arc)
     return out
+
+
+def safe_member(member, path):
+    """tarfile's own "data" filter (no file outside the folder, no device, no setuid bit), except that
+    a link pointing outside the folder is left out instead of stopping everything: an rpm has
+    absolute links. A link that points at a root file (bin/netbird -> /etc/shadow) then is no file
+    of the package, and the recipe says it is missing."""
+    try:
+        return tarfile.data_filter(member, path)
+    except (tarfile.AbsoluteLinkError, tarfile.LinkOutsideDestinationError):
+        return None
 
 
 # systemd
@@ -602,11 +633,14 @@ def link_commands(r):
 
 # install
 def missing_libraries(path):
-    """the libraries a program needs that this system does not have (ldd; nothing for a file that is not a program, or without ldd)"""
+    """the libraries a program needs that this system does not have (the loader's --list; nothing for a
+    file that is not a program). Not ldd: on some systems ldd runs the program it is asked about."""
     with open(path, "rb") as fh:
         if fh.read(4) != b"\x7fELF":
             return []
-    rc, out = run_out(["ldd", path], timeout=20)
+    if not os.path.exists(LOADER):
+        return []
+    rc, out = run_out([LOADER, "--list", path], timeout=20)
     return sorted({ln.split("=>")[0].strip() for ln in out.splitlines() if "not found" in ln})
 
 
@@ -614,6 +648,7 @@ def stage(r, version, report=None):
     """download and verify a version, put it in versions/<version>; returns (version dir, how it was verified).
     report(how, level) is called as soon as the download is checked, before it is unpacked."""
     name = r["name"]
+    check_version(version)
     data, kind, how, level = get_package(r, version)
     if report:
         report(how, level)
@@ -802,7 +837,7 @@ def cmd_install(a):
     with Lock():
         if read_state(a.name):
             die(f"{a.name} is already installed", f"quarkos recipes update {a.name}")
-        version = a.version or latest_version(r)
+        version = check_version(a.version) if a.version else latest_version(r)
         os.makedirs(pdir(a.name), exist_ok=True)
 
         def report(how, level):

@@ -130,6 +130,14 @@ Every recipe is shown by `quarkos recipes list` with one of three levels, and ev
 
 Choose the stricter source yourself if you want one: the recipe is a plain text file, see [Adding or changing a recipe](#adding-or-changing-a-recipe).
 
+### What else is checked on the way in
+
+A hash says the download is what the vendor published; it does not say the version number or the archive are harmless, and this program runs as root, so it checks both:
+
+- **The version** is a plain version number (letters, digits, `.`, `_`, `+`, `~`, `-`, at most 64 characters, starting with a letter or digit), whether it comes from the vendor's manifest, from GitHub, from a repository index or from `--version`. Anything else (`../../etc`, a space, a control character) is refused before anything is downloaded or made. A recipe name is checked the same way before it becomes a folder.
+- **The archive** is unpacked with Python's `data` filter: no file outside the folder, no device file, no setuid bit. A link that points outside the folder (`bin/netbird -> /etc/shadow`) is left out, and the recipe then says the package does not contain that file. An rpm's absolute links are dropped for the same reason.
+- **The libraries** a program needs are listed with the loader's `--list`, which does not run the program (`ldd` does on some systems).
+
 ### After the install: `quarkos recipes verify`
 
 Every install stores a SHA-256 of each installed file next to it. `verify` compares the files on disk with them and says `all N file(s) are as installed` or names what is `CHANGED` or missing, with a non-zero exit status. It also prints how the install was checked. It catches corruption and any change made without root; whoever has root can change the record as well, which no file on the same machine can prevent.
