@@ -620,8 +620,14 @@ for scope, reqs in docker.items():
     for r in reqs:
         if r.get("type") == "insecureAcceptAnything":
             bad.append("registry " + scope + " accepts unsigned images")
-        if r.get("type") == "sigstoreSigned" and not os.path.exists(root + r.get("keyPath", "/nonexistent")):
-            bad.append("the signing key " + r.get("keyPath", "?") + " of " + scope + " is missing")
+        if r.get("type") == "sigstoreSigned":
+            # one key (keyPath) or several, any of which may have signed (keyPaths)
+            keys = [r["keyPath"]] if "keyPath" in r else list(r.get("keyPaths", []))
+            if not keys:
+                bad.append("the scope " + scope + " names no signing key")
+            for k in keys:
+                if not os.path.exists(root + k):
+                    bad.append("the signing key " + k + " of " + scope + " is missing")
 if not any(any(r.get("type") == "sigstoreSigned" for r in reqs) for reqs in docker.values()):
     bad.append("no registry is allowed by a signature")
 print("; ".join(bad) if bad else "ok")

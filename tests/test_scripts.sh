@@ -1157,6 +1157,10 @@ AR="${T}/audit-real"
 mkdir -p "${AR}/usr/lib" "${AR}/etc/selinux"
 cp -a "${SF}/usr/lib/bootc" "${SF}/usr/lib/sysctl.d" "${AR}/usr/lib/"
 printf 'SELINUX=enforcing\nSELINUXTYPE=targeted\n' > "${AR}/etc/selinux/config"
+# the signature policy and the keys it names, as they are in the image
+mkdir -p "${AR}/etc/containers" "${AR}/etc/pki"
+cp -a "${SF}/etc/containers/policy.json" "${SF}/etc/containers/registries.d" "${AR}/etc/containers/"
+cp -a "${SF}/etc/pki/containers" "${AR}/etc/pki/"
 aur() { # the audit of that tree, plain
     LC_ALL=C COLUMNS=64 TERM=xterm QUARKOS_UI_COLOR=0 NO_COLOR=1 QUARKOS_SHARE="${SF}/usr/share/quarkos" QUARKOS_ROOT="${AR}" \
         bash "${SF}/usr/libexec/quarkos/cmd/audit" --static --plain 2>&1
@@ -1164,13 +1168,16 @@ aur() { # the audit of that tree, plain
 aur > "${AR}/out-good"
 check "audit: the real kernel arguments pass, all promised ones are in the list" grep -q "OK    all 17 promised arguments are in the list" "${AR}/out-good"
 check "audit: the real sysctl settings pass, all promised ones are in the list" grep -q "OK    all 34 promised settings are in the list" "${AR}/out-good"
+check "audit: the real container policy passes, with the key lists of the testing tags" grep -q "OK    container policy: default reject" "${AR}/out-good"
 check "audit: SELinux set to enforcing and targeted passes" bash -c 'grep -q "OK    SELinux is set to enforcing" "$1" && grep -q "OK    the SELinux policy is targeted" "$1"' _ "${AR}/out-good"
 sed -i '/lockdown=integrity/d' "${AR}/usr/lib/bootc/kargs.d/20-quarkos-hardening.toml"
 sed -i '/kernel.io_uring_disabled/d' "${AR}/usr/lib/sysctl.d/55-quarkos-hardening.conf"
 printf 'SELINUX=permissive\nSELINUXTYPE=targeted\n' > "${AR}/etc/selinux/config"
+rm -f "${AR}/etc/pki/containers/quarkos-cosign-testing.pub"
 aur > "${AR}/out-bad"
 check "audit: a kernel argument taken out of the file fails" grep -q "FAIL  kernel argument lockdown=integrity is not in the image's list" "${AR}/out-bad"
 check "audit: a setting taken out of the file fails" grep -q "FAIL  setting kernel.io_uring_disabled=2 is not in the image's list" "${AR}/out-bad"
+check "audit: a key of a key list that is missing fails, and names the file and the scope" grep -q "FAIL  container policy: the signing key /etc/pki/containers/quarkos-cosign-testing.pub of ghcr.io/htcosta/quarkos:testing is missing" "${AR}/out-bad"
 check "audit: SELinux set to permissive fails" grep -q "FAIL  /etc/selinux/config does not say SELINUX=enforcing" "${AR}/out-bad"
 # the file capabilities under /usr: exactly five files, with a fake getcap that reads a list
 mkdir -p "${AR}/fake"
