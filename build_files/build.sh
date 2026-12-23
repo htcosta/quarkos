@@ -706,6 +706,9 @@ for f in /usr/libexec/gstreamer-1.0/gst-ptp-helper /usr/bin/arping /usr/bin/cloc
   [ ! -e "${f}" ] || setcap -r "${f}"
 done
 systemctl enable polkit-agent-helper.socket
+# - G20: nothing runs from /tmp or /var/tmp. /tmp gets noexec from a drop-in of tmp.mount, /var/tmp
+#   from the mount unit var-tmp.mount, which is enabled here
+systemctl enable var-tmp.mount
 # - systemd-homed is masked (G1); dbus would still try to start it when something asks for
 #   org.freedesktop.home1 (every login does) and log an error each time.
 #   Without the activation file the name is simply unknown.

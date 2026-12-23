@@ -42,3 +42,11 @@ lockfile_platforms = ["linux-x64"]
 # wait for the 7 day rule and get their own mise.lock.
 locked = true
 locked_scopes = ["global"]
+
+[env]
+# /tmp and /var/tmp allow no programs (docs/src/content/docs/security/hardening.md G20), and Go
+# runs what it builds from a temporary folder (`go run`, `go test`): it fails with "permission
+# denied" there. This folder is in the user's cache, on disk (a big build writes gigabytes), and
+# user-tmpfiles.d/quarkos-go-tmp.conf makes it at login. Every way of running `go` through mise
+# (the shell, shims, tasks, an editor's language server) gets it.
+GOTMPDIR = "{{ env.HOME }}/.cache/go-tmp"
