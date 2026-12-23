@@ -1,0 +1,221 @@
+#!/usr/bin/python3 -I
+"""quarkos update channel: which channel of the system image this machine follows, and a way to change it.
+
+    quarkos update channel                  the channel this machine follows
+    quarkos update channel testing          follow the candidate of the next release (the tag testing)
+    quarkos update channel stable           follow the release (the tag stable)
+    options:  --yes (do not ask)   --apply (restart into the image when it is ready)
+
+The image is one repository with two tags: stable, which is what a machine follows by default, and testing,
+which holds the candidate of the next release while it is tried (two days at least, then it is promoted
+to stable: the same image, signed again with the stable key). A machine follows the tag it was switched to:
+its updates come from there. Changing channel is `bootc switch` to the other tag of the SAME repository.
+
+Going from testing back to stable can be a step back to an older image, because testing is ahead of stable:
+the command says so, with the versions when it can read them, and asks. Your files in /home and /var stay,
+but software that was upgraded may not like data that a newer one changed: this is at your own risk.
+
+Following testing needs an image that carries the testing key and a policy that accepts it. A machine that
+does not has to update on stable first, and the command says so.
+
+Environment (tests): QUARKOS_SHARE, QUARKOS_ROOT (prefix of the key files), QUARKOS_POLICY, QUARKOS_OS_STATUS,
+QUARKOS_BOOTC, QUARKOS_SKOPEO, QUARKOS_CHANNEL_TEST (not root, do not elevate).
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+# the python programs run with -I, which leaves the folder of the library off the path
+sys.path.insert(0, os.environ.get("QUARKOS_SHARE", "/usr/share/quarkos"))
+import ui
+
+CHANNELS = ("stable", "testing")
+ROOT = os.environ.get("QUARKOS_ROOT", "")
+POLICY = os.environ.get("QUARKOS_POLICY", "/etc/containers/policy.json")
+SUMMARY = os.environ.get("QUARKOS_OS_STATUS", "/var/lib/quarkos/os-status")
+BOOTC = os.environ.get("QUARKOS_BOOTC", "bootc")
+SKOPEO = os.environ.get("QUARKOS_SKOPEO", "skopeo")
+TESTING = bool(os.environ.get("QUARKOS_CHANNEL_TEST"))
+# registry/path, then :tag, then @digest (each of the last two may be missing)
+REF = re.compile(r"^(?:docker://)?([^/@:]+(?::\d+)?/[^@:]+?)(?::([^/@:]+))?(?:@sha256:[0-9a-f]+)?$")
+VERSION = re.compile(r"^(\d{8})\.(\d+)$")
+
+
+def parse_ref(ref):
+    """(repository, tag) of an image reference, or None when it is not a registry reference. The tag is None
+    for a reference by digest"""
+    m = REF.match((ref or "").strip())
+    return (m.group(1), m.group(2)) if m else None
+
+
+def version_key(text):
+    """(YYYYMMDD, N) of a version such as 20261218.0, or None"""
+    m = VERSION.match((text or "").strip())
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+def read_summary(path=None):
+    """the key=value lines that quarkos-os-status writes (a normal user may read them)"""
+    out = {}
+    try:
+        with open(path or SUMMARY, encoding="utf-8") as fh:
+            for line in fh:
+                key, _, value = line.rstrip("\n").partition("=")
+                if key:
+                    out[key] = value
+    except OSError:
+        pass
+    return out
+
+
+def run_out(cmd, timeout=60):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return 1, ""
+    return p.returncode, p.stdout
+
+
+def following():
+    """(the reference this machine follows, the version it runs, what is staged) from bootc when this is root,
+    else from the summary that the daily check writes"""
+    if os.geteuid() == 0 or TESTING:
+        rc, text = run_out([BOOTC, "status", "--json"])
+        if rc == 0:
+            try:
+                s = json.loads(text)
+                booted = (s.get("status") or {}).get("booted") or {}
+                follows = ((s.get("spec") or {}).get("image") or {}).get("image") or (booted.get("image") or {}).get("image", {}).get("image")
+                staged = (s.get("status") or {}).get("staged") or {}
+                return follows, (booted.get("image") or {}).get("version", ""), (staged.get("image") or {}).get("version", "")
+            except (ValueError, AttributeError):
+                pass
+    s = read_summary()
+    return s.get("image", ""), s.get("version", ""), s.get("staged_version", "")
+
+
+def policy_allows(repo, channel):
+    """(True, "") or (False, why): this machine's container policy must accept the tag, with a key file that is
+    there. The testing tag has a scope of its own (the stable key or the testing key); an image without that
+    scope refuses a candidate, and the switch would only fail later"""
+    try:
+        with open(POLICY, encoding="utf-8") as fh:
+            docker = json.load(fh)["transports"]["docker"]
+    except (OSError, ValueError, KeyError):
+        return False, f"the container policy ({POLICY}) cannot be read"
+    scope = f"{repo}:{channel}" if f"{repo}:{channel}" in docker else (repo if channel == "stable" else None)
+    if not scope or scope not in docker:
+        if channel == "testing":
+            return False, "the policy of this image has no rule for the tag testing: it does not carry the testing key yet"
+        return False, f"the policy of this image has no rule for {repo}"
+    for rule in docker[scope]:
+        if rule.get("type") != "sigstoreSigned":
+            return False, f"the rule for {scope} is not a signature rule"
+        keys = [rule["keyPath"]] if "keyPath" in rule else list(rule.get("keyPaths", []))
+        for key in keys:
+            if not os.path.exists(ROOT + key):
+                return False, f"the key {key} that the policy names is not in this image"
+    return True, ""
+
+
+def version_of(ref):
+    """the version label of the image on a tag, read from the registry, or ''"""
+    rc, text = run_out([SKOPEO, "inspect", "--format", '{{index .Labels "org.opencontainers.image.version"}}', f"docker://{ref}"], 40)
+    return text.strip() if rc == 0 else ""
+
+
+def show():
+    ui.title("update channel", "which image this machine follows")
+    ref, version, staged = following()
+    parsed = parse_ref(ref)
+    if not ref:
+        ui.warn("not known yet", "the daily check has not run: run0 quarkos update channel asks bootc itself")
+        return 0
+    channel = parsed[1] if parsed and parsed[1] in CHANNELS else None
+    if channel:
+        ui.kv("channel", channel)
+    else:
+        ui.kv("channel", f"none: it follows {parsed[1] if parsed and parsed[1] else 'a fixed image'}")
+    ui.kv("follows", ref)
+    if version:
+        ui.kv("runs", version)
+    if staged:
+        ui.kv("staged", f"{staged}: restart to use it")
+    if parsed:
+        other = "testing" if channel != "testing" else "stable"
+        ui.next(f"quarkos update channel {other}", "follow the candidate of the next release" if other == "testing"
+                else "follow the release again (may be a step back)")
+    return 0
+
+
+def switch(channel, yes, apply):
+    ref, version, _ = following()
+    parsed = parse_ref(ref)
+    if not parsed:
+        ui.error(f"this machine follows '{ref or 'nothing known'}', which is not an image of a registry: there is no channel to change",
+                 "bootc switch IMAGE")
+        return 1
+    repo, tag = parsed
+    if tag == channel:
+        ui.ok("nothing to change", f"this machine already follows {repo}:{channel}")
+        return 0
+    allowed, why = policy_allows(repo, channel)
+    if not allowed:
+        ui.error(why, "update on stable first: run0 bootc upgrade --apply")
+        return 1
+    target = f"{repo}:{channel}"
+    if channel == "testing":
+        ui.warn("testing is the candidate of the next release", "it is tried for two days at least and may break; you can come back")
+    else:
+        theirs = version_of(target)
+        step_back = version_key(version) and version_key(theirs) and version_key(version) > version_key(theirs)
+        if step_back:
+            ui.warn("this is a step back", f"you run {version}, stable has {theirs}: an older image, your files stay")
+        else:
+            ui.warn("testing may be ahead of stable", f"you run {version or 'a candidate'}, stable has {theirs or 'an unknown version'}: it can be an older image")
+        ui.muted("software that was upgraded may not like data that a newer one changed: at your own risk", indent=2)
+    if not yes and not ui.ask(f"follow {target}?", "n"):
+        ui.note("not changed", "nothing was asked of bootc" + ("" if sys.stdin.isatty() else " (not a terminal: use --yes)"))
+        return 1
+    cmd = [BOOTC, "switch"] + (["--apply"] if apply else []) + [target]
+    rc = subprocess.call(cmd)
+    if rc != 0:
+        hint = "an image on that tag that is not signed with a key this machine trusts is refused; the tag may be empty"
+        ui.error(f"bootc switch failed (status {rc}): the machine still follows {ref}", hint)
+        return 1
+    ui.ok("following", target)
+    if not apply:
+        ui.next("run0 systemctl reboot", "start the image that was downloaded")
+    return 0
+
+
+def main(argv):
+    yes = apply = False
+    words = []
+    for a in argv:
+        if a in ("-h", "--help", "help"):
+            print(__doc__.split("Environment (tests)")[0].rstrip())
+            return 0
+        if a in ("-y", "--yes"):
+            yes = True
+        elif a == "--apply":
+            apply = True
+        elif a.startswith("-"):
+            ui.error(f"unknown option {a}", "quarkos update channel --help")
+            return 2
+        else:
+            words.append(a)
+    if len(words) > 1 or (words and words[0] not in CHANNELS):
+        ui.error(f"the channels are {' and '.join(CHANNELS)}, not '{' '.join(words)}'", "quarkos update channel --help")
+        return 2
+    if not words:
+        return show()
+    if not TESTING:
+        ui.need_root("channel")
+    return switch(words[0], yes, apply)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
