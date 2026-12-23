@@ -24,7 +24,7 @@ In this order:
 
 1. **Trim the base.** Removes what a workstation does not need: firmware for radios and an NPU the image does not support, emulation, directory services, network file systems, the TPM tooling of other unlock schemes, LVM and software RAID, server and cloud tooling, and unused editors and file systems. The trimming runs first so a removal cannot take a package installed later with it.
 2. **Copy `system_files/` onto `/`.** File modes are normalised, and the empty folders that git does not keep (the starting folders of a new account, the folders Brave is confined to) are made.
-3. **Install the Fedora packages.** The sway desktop, the network and radio stack, camera and diagnostic tools, graphics and power management, QEMU/KVM, the shell, the ten command-line tools listed in [Command-line tools](/build/tools/), and the YubiKey tools. Weak dependencies are off, so everything the session needs is listed.
+3. **Install the Fedora packages.** The sway desktop, the network and radio stack, camera and diagnostic tools, graphics and power management, QEMU/KVM, the shell, the eight command-line tools listed in [Command-line tools](/build/tools/), and the YubiKey tools. Weak dependencies are off, so everything the session needs is listed.
 4. **Install the vendor packages.** Brave and mise from their repositories. The libraries that Twingate's daemon needs (installed on the machine later, as a [recipe](/use/recipes/)) from Fedora, and USBGuard from Fedora.
 5. **Build the SELinux policy.** Compiles the quarkos module with `selinux-policy-devel`, loads it with the five CIL modules (sockets, user namespaces, Brave, inbox, viewer), checks that six `quarkos` modules are loaded, and removes the compiler packages again.
 6. **Lay in the tool tree.** Copies `tools-out/` into `/usr`, then starts every installed tool and checks that Helix finds its runtime folder. A tool that does not run fails the build.
@@ -43,7 +43,7 @@ In this order:
 
 - It does not take anything unchecked where a check exists: Fedora packages and the Brave and mise packages are checked by rpm against their keys, the five tools by the `tools` stage, the font by a fixed SHA-256, the Go modules by `go.sum`. The VPN clients and the password manager command lines are not in the image: [recipes](/use/recipes/) check them on the machine.
 - It does not leave a compiler, `make` or a Go toolchain in the image. Nothing in the image builds from source.
-- It does not run `build_files/optional/hardened-malloc.sh`: the script is kept, but `build.sh` never calls it.
+- It does not build hardened_malloc: nothing in the repository does ([Hardening](/security/hardening/), E1).
 - It does not sign or publish. A pipeline run builds, scans and audits a candidate image; signing and the `stable` tag happen only when a release is cut ([Pipeline](/build/pipeline/)).
 
 :::note
