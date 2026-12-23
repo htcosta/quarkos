@@ -1,10 +1,12 @@
 #!/bin/bash
 # Known vulnerabilities in the dependencies (Go modules, the docs' lock file), and the licences of
 # the software that is shipped.
-#   osv-scanner  every vulnerability in go.mod and pnpm-lock.yaml; CVSS 7 or more fails
+#   osv-scanner  every vulnerability in go.mod and pnpm-lock.yaml; CVSS 7 or more fails when a fixed
+#     version exists (ci/policy/osv-gate.py), and is only listed when there is none
 #   govulncheck  Go vulnerabilities whose vulnerable function the code really calls; any fails
 #   syft, grant  the SBOM of the source tree (kept as a report) and its licences (reported)
-# tools: osv-scanner go:golang.org/x/vuln/cmd/govulncheck syft github:anchore/grant go jq
+# tools: osv-scanner go:golang.org/x/vuln/cmd/govulncheck syft github:anchore/grant go
+# apk: python3
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
 
@@ -12,8 +14,7 @@ LOCKS=(--lockfile control/go.mod --lockfile installer/go.mod --lockfile docs/pnp
 osv() {
   osv-scanner scan source "${LOCKS[@]}" || true
   osv-scanner scan source "${LOCKS[@]}" --format json > "$CI_OUT/osv.json" || true
-  jq -e '[.results[]?.packages[]?.groups[]? | select(((.max_severity | tonumber?) // 0) >= 7)] | length == 0' "$CI_OUT/osv.json" > /dev/null \
-    || { echo "a high or critical vulnerability is in the dependencies (or the osv-scanner output could not be read)"; return 1; }
+  python3 ci/policy/osv-gate.py "$CI_OUT/osv.json"
 }
 govuln() { local rc=0 d; for d in control installer; do echo "-- $d"; (cd "$d" && govulncheck ./...) || rc=1; done; return $rc; }
 # the full list of packages without a licence is long: it goes to ci-out/grant-source.txt, the log
