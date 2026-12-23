@@ -727,7 +727,12 @@ rm -f /etc/xdg/autostart/xdg-user-dirs.desktop
 rm -f /etc/skel/.bashrc /etc/skel/.bash_profile /etc/skel/.bash_logout
 # - mise: the lock file and policy a new account gets must agree with its tool list and with each
 #   other (a copy of /etc/skel is the home for this check, mise writes state files into $HOME)
-SKELHOME="$(mktemp -d)" && cp -a /etc/skel/. "${SKELHOME}/" && HOME="${SKELHOME}" /usr/bin/quarkos tools audit && rm -rf "${SKELHOME}"
+#   Separate commands, not one `&&` list: under `set -e` a failing command in the middle of a list
+#   does not stop the script, so the audit could fail and the build would go on.
+SKELHOME="$(mktemp -d)"
+cp -a /etc/skel/. "${SKELHOME}/"
+HOME="${SKELHOME}" /usr/bin/quarkos tools audit
+rm -rf "${SKELHOME}"
 # - fail the build when any of it is missing (the same check runs on the booted system:
 #   quarkos check audit)
 # /usr/local is a real folder of the image (not a link to /var), and
