@@ -17,7 +17,10 @@ exit 0
 """
 SKOPEO = """#!/bin/sh
 case "$1" in
-  inspect) [ -n "$FAKE_HAVE" ] && { echo "$FAKE_HAVE"; exit 0; }; exit 1 ;;
+  inspect)
+    [ -n "$FAKE_ERR" ] && { echo "$FAKE_ERR" >&2; exit 1; }
+    [ -n "$FAKE_HAVE" ] && { echo "$FAKE_HAVE"; exit 0; }
+    echo "FATA[0000] Error parsing image name: reading manifest in registry.example: manifest unknown" >&2; exit 1 ;;
   login) cat > /dev/null; echo "skopeo login" >> "$CALLS" ;;
   copy) echo "skopeo copy $*" >> "$CALLS" ;;
 esac
@@ -70,10 +73,10 @@ class Release(unittest.TestCase):
         with open(os.path.join(self.out, "image.cdx.json"), "w") as fh:
             fh.write("{}")
 
-    def run_stage(self, have="", sbom=True, key="k", channel=None):
+    def run_stage(self, have="", sbom=True, key="k", channel=None, err=""):
         if not sbom:
             os.remove(os.path.join(self.out, "image.cdx.json"))
-        env = dict(os.environ, PATH=self.bin + ":" + os.environ["PATH"], HOME=self.tmp, CALLS=self.calls, FAKE_HAVE=have,
+        env = dict(os.environ, PATH=self.bin + ":" + os.environ["PATH"], HOME=self.tmp, CALLS=self.calls, FAKE_HAVE=have, FAKE_ERR=err,
                    IMAGE="registry.example/quarkos", DIGEST=DIGEST, VERSION="20260102.1", CI_OUT=self.out,
                    REGISTRY="registry.example", REGISTRY_USER="u", REGISTRY_TOKEN="t", COSIGN_PRIVATE_KEY=key,
                    COSIGN_PASSWORD="p", GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
@@ -137,6 +140,18 @@ class Release(unittest.TestCase):
         self.assertNotEqual(rc, 0)
         self.assertIn("already exists", out)
         self.assertFalse([c for c in calls if c.startswith("skopeo copy")], calls)
+
+    def test_a_registry_that_cannot_be_asked_does_not_mean_the_version_is_free(self):
+        for err in ("dial tcp: lookup registry.example: no such host", "unauthorized: authentication required",
+                    "context deadline exceeded"):
+            rc, calls, out = self.run_stage(err=err)
+            self.assertNotEqual(rc, 0, err)
+            self.assertIn("cannot tell whether version", out)
+            self.assertFalse([c for c in calls if c.startswith("skopeo copy")], calls)
+
+    def test_a_version_that_does_not_exist_is_free(self):
+        rc, calls, out = self.run_stage(err="FATA[0000] reading manifest 20260102.1 in registry.example/quarkos: manifest unknown")
+        self.assertEqual(rc, 0, out)
 
     def test_the_same_image_under_the_same_version_can_be_released_again(self):
         # a release that stopped before "stable" moved is repaired by running it again

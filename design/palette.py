@@ -1,7 +1,7 @@
 # The palette engine: turns a theme file (design/themes/NAME.toml) into the design tokens that every
 # generator reads. A theme gives the grounds, the text colours and the accent of each mode; the
 # engine derives the rest (the selection, the lines, the second accent, the terminal colours) and
-# fits every text colour to its contrast floor with the same OKLCH routine as earth.fit, so a theme
+# fits every text colour to its contrast floor with the same OKLCH routine as oklch.fit, so a theme
 # that passes `python3 design/palette.py NAME` is readable by construction.
 #
 #   python3 design/palette.py [NAME|FILE]   print the tokens and the contrast report
@@ -15,7 +15,7 @@ import tomllib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import earth as e  # noqa: E402  (lch, fit and cr: the OKLCH colour maths)
+import oklch as e  # noqa: E402  (lch, fit and cr: the OKLCH colour maths)
 
 lch, fit, cr = e.lch, e.fit, e.cr
 MODES = ("dark", "light")

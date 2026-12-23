@@ -66,7 +66,16 @@ tags() {
     || { echo "the image is not signed with the quarkos key: no tag is set"; return 1; }
   # a version that exists is never replaced; the same image under the same version is accepted, so
   # a release that stopped before "stable" moved can be run again
-  have=$(skopeo inspect --authfile ~/.docker/config.json --format '{{.Digest}}' "docker://$IMAGE:$tag" 2> /dev/null || true)
+  # (only "there is no such manifest" means the version is free: a registry that cannot be reached
+  # or refuses the login says nothing about it, and the copy below would replace a version that
+  # exists)
+  if have=$(skopeo inspect --authfile ~/.docker/config.json --format '{{.Digest}}' "docker://$IMAGE:$tag" 2>&1); then :
+  else
+    case "$have" in
+      *"manifest unknown"* | *"name unknown"* | *"not found"* | *"404"*) have="" ;;
+      *) echo "cannot tell whether version $tag exists, no tag is set: $have"; return 1 ;;
+    esac
+  fi
   if [ -z "$have" ]; then
     skopeo copy --authfile ~/.docker/config.json --preserve-digests "docker://$IMAGE@$DIGEST" "docker://$IMAGE:$tag"
   elif [ "$have" = "$DIGEST" ]; then

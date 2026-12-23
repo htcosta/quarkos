@@ -32,9 +32,9 @@
 # not touched.
 #
 # The variant is the one of GNOME's color scheme (the dconf key org.gnome.desktop.interface
-# color-scheme), which is also written to /tmp/theme_switcher.mode for the prompt and the programs
-# that cannot read dconf; /tmp/theme_switcher.stamp names the theme and the variant, and starship,
-# fzf and eza follow through it.
+# color-scheme), which is also written to $XDG_RUNTIME_DIR/theme_switcher.mode for the prompt and
+# the programs that cannot read dconf; $XDG_RUNTIME_DIR/theme_switcher.stamp names the theme and the
+# variant, and starship, fzf and eza follow through it.
 # UI_ROW_W is read by ui.sh
 # shellcheck disable=SC2034
 set -euo pipefail
@@ -149,7 +149,9 @@ show_report() { # show_report REPORT
 
 CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
 # where the mode and the stamp are written (QUARKOS_RUN_DIR is for the tests)
-RUN="${QUARKOS_RUN_DIR:-/tmp}"
+# the runtime folder of the session, not /tmp: a name there is shared by every account, and the
+# first one to write it owns it
+RUN="${QUARKOS_RUN_DIR:-${XDG_RUNTIME_DIR:-}}"
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
 # the folder of the theme in use; iris if the setting names a theme that is gone
 theme_root() {
@@ -288,6 +290,7 @@ current_mode() {
 # the mode file: read by the zsh prompt (starship, fzf and eza colors), quarkos status and
 # quarkos-control before they draw
 write_mode() {
+  [ -n "$RUN" ] || return 0
   mkdir -p "$RUN"
   printf "%s" "$1" >"$RUN/theme_switcher.mode"
   # what the zsh prompt looks at to know the colours changed: the theme and the mode

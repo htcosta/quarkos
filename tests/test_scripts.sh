@@ -103,9 +103,11 @@ printf '#!/bin/bash\necho "u $(cat "$(dirname "$0")/metered" 2>/dev/null || echo
 cat > "${O}/curl" << 'X'
 #!/bin/bash
 D=$(dirname "$0")
-out="" url=""
+out="" url="" all="$*"
 while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2 ;; http*) url="$1"; shift ;; *) shift ;; esac; done
 echo "$url" >> "$D/curl.log"
+echo "$all" >> "$D/curl.args"
+[ -e "$D/hang" ] && sleep 30
 [ -e "$D/nonotes" ] && exit 22
 printf 'quarkos `x`: image.\n\nDigest: `sha256:abc`\n\nChanges:\n- Fix one (abc1234)\n- Fix two (def5678)\n' > "$out"
 X
@@ -152,6 +154,7 @@ r="$(osrun staged)"
 check "os-status: an image that is already staged is reported" has "${r}" "update=staged"
 check "os-status: what is new is the part of the release notes under Changes" bash -c '[ "$(cat "$1/notes")" = "- Fix one (abc1234)"$'"'\n'"'"- Fix two (def5678)" ]' _ "${O}"
 check "os-status: the notes come from the release of the staged version" grep -qx 'https://example.test/dl/20261223.1/release-notes.md' "${O}/curl.log"
+check "os-status: the release notes are fetched over https only, redirects included" has "$(cat "${O}/curl.args")" "--proto =https --proto-redir =https"
 check "os-status: the notes are world readable" [ "$(stat -c %a "${O}/notes")" = 644 ]
 r="$(osrun available)"
 check "os-status: an update that is only available has notes too, by its own version" grep -qx 'https://example.test/dl/20261224.0/release-notes.md' "${O}/curl.log"
@@ -166,6 +169,12 @@ rm -f "${O}/curl.log"
 r="$(osrun staged)"
 check "os-status: a build that is not a release is not looked up" [ ! -e "${O}/curl.log" ]
 sed -i 's/"version":"dev-abc12345"/"version":"20261223.1"/' "${O}/bootc"
+# stopped while the notes are being fetched: no temporary file stays behind
+touch "${O}/hang"
+echo staged > "${O}/state"
+QUARKOS_OS_STATUS="${O}/out" QUARKOS_OS_NOTES="${O}/notes" CURL="${O}/curl" QUARKOS_NOTES_BASE="https://example.test/dl" BOOTC="${O}/bootc" BUSCTL="${O}/busctl" QUARKOS_UPDATES_CONF="${O}/conf" timeout -s TERM 2 bash "${SF}/usr/libexec/quarkos/quarkos-os-status" > /dev/null 2>&1 || true
+check "os-status: stopped half way, it leaves no temporary file" [ -z "$(find "${O}" -maxdepth 1 \( -name 'notes.*' -o -name 'out.*' \))" ]
+rm -f "${O}/hang"
 
 # quarkos-update-notify: one notification per staged image
 N="${T}/nt"
@@ -240,6 +249,29 @@ check "osd: brightness bar" has "$(last)" "int:value:50"
 osd bogus > /dev/null 2>&1
 check "osd: an unknown command is refused" [ "$?" = 2 ]
 
+
+# with no runtime folder the dim state, the lock layout and the battery state do not go to /tmp
+mkdir -p "${T}/noxdg/bin"
+printf '#!/bin/sh\necho "$*" > "%s/gtklock.args"\n' "${T}/noxdg" > "${T}/noxdg/bin/gtklock"
+chmod +x "${T}/noxdg/bin/gtklock"
+lock_before="$(stat -c '%Y' /tmp/quarkos-gtklock.ui 2>&1)"
+env -u XDG_RUNTIME_DIR PATH="${T}/noxdg/bin:${PATH}" HOME="${T}/noxdg" QUARKOS_SHARE="${SF}/usr/share/quarkos" bash "${SF}/usr/libexec/quarkos/cmd/lock" > /dev/null 2>&1
+check "lock: with no runtime folder it locks with the layout as shipped" has "$(cat "${T}/noxdg/gtklock.args")" "--layout /usr/share/quarkos/sway/gtklock.ui"
+check "lock: ... and writes nothing in /tmp" [ "$(stat -c '%Y' /tmp/quarkos-gtklock.ui 2>&1)" = "${lock_before}" ]
+echo 3000 > "${T}/bright"
+dim_before="$(stat -c '%Y' /tmp/quarkos-dim 2>&1)"
+env -u XDG_RUNTIME_DIR PATH="${T}/bin:${PATH}" QUARKOS_TEST_BRIGHT="${T}/bright" bash "${SF}/usr/libexec/quarkos/idle" dim
+check "idle: with no runtime folder nothing is dimmed and nothing is written in /tmp" bash -c '[ "$(cat "$1/bright")" = 3000 ] && [ "$(stat -c "%Y" /tmp/quarkos-dim 2>&1)" = "$2" ]' _ "${T}" "${dim_before}"
+
+BB="${T}/bat-noxdg"
+mkdir -p "${BB}/ps/BAT0"
+echo 5 > "${BB}/ps/BAT0/capacity"
+echo Discharging > "${BB}/ps/BAT0/status"
+printf '#!/bin/bash\necho "$*" >> "%s/log"\n' "${BB}" > "${BB}/notify"
+chmod +x "${BB}/notify"
+bat_before="$(stat -c '%Y' /tmp/quarkos-battery 2>&1)"
+env -u XDG_RUNTIME_DIR -u QUARKOS_BATTERY_STATE QUARKOS_POWER_SUPPLY="${BB}/ps" NOTIFY="${BB}/notify" bash "${SF}/usr/libexec/quarkos/quarkos-battery-notify"
+check "battery: with no place to remember what was told it says nothing and uses no file in /tmp" bash -c '[ ! -e "$1/log" ] && [ "$(stat -c "%Y" /tmp/quarkos-battery 2>&1)" = "$2" ]' _ "${BB}" "${bat_before}"
 
 # quarkos-battery-notify: two urgent notifications per discharge
 B="${T}/bat"
@@ -417,6 +449,7 @@ check "screenshot: a window shot with no focused window says so" bash -c '[ "$2"
 check "gen-brave: the signing key is created with mode 0600, not chmod-ed after" bash -c 'grep -q "os.O_EXCL, 0o600" "$1" && ! grep -q "os.chmod(key" "$1"' _ "${SF}/../design/gen-brave.py"
 check "recipes stage: a program that does not answer --version is noted" grep -qF 'if out=$(timeout 20 "$bin" --version' "${SF}/../ci/stages/recipes.sh"
 
+check "design: oklch.py is the colour maths and nothing of the old palette" bash -c 'cd "$1/design" && python3 -c "import oklch; assert callable(oklch.lch) and callable(oklch.fit) and callable(oklch.cr); assert not hasattr(oklch, \"HUES\") and not hasattr(oklch, \"build\")" && [ ! -e earth.py ]' _ "${SF}/.."
 # installer/flash.sh: writes the installer ISO to a stick only when the device is a safe target
 F="${T}/flash"
 mkdir -p "${F}/bin"
@@ -449,6 +482,33 @@ echo 1000 > "${F}/size"
 echo "/media/stick" > "${F}/mounted"
 out="$(flash "${F}/stick" --iso "${F}/q.iso" "${F}/stick")"
 check "flash: a mounted device is refused" has "${out}" "mounted file system"
+# the signature of the installer image: checked with the key of the channel when cosign is there
+rm -f "${F}/mounted"
+printf '%s\n' '#!/bin/sh' 'case "$1" in' \
+    '  pull) echo "podman pull $2" >> "$(dirname "$0")/../calls" ;;' \
+    '  create) echo ctr ;;' \
+    '  cp) case "$2" in *.sha256) (cd "$(dirname "$0")/.." && sha256sum q.iso | sed "s| q.iso| quarkos-installer.iso|" > "$3") ;; *) cp "$(dirname "$0")/../q.iso" "$3" ;; esac ;;' \
+    '  rm) ;;' 'esac' > "${F}/bin/podman"
+printf '%s\n' '#!/bin/sh' 'echo "cosign $*" >> "$(dirname "$0")/../calls"' \
+    'key=""; while [ $# -gt 0 ]; do [ "$1" = --key ] && key="$2"; shift; done' \
+    'cp "$key" "$(dirname "$0")/../usedkey"' '[ -e "$(dirname "$0")/../badsig" ] && exit 1' 'exit 0' > "${F}/bin/cosign"
+chmod +x "${F}/bin/podman" "${F}/bin/cosign"
+: > "${F}/calls"
+out="$(flash "${F}/stick" "${F}/stick")"
+check "flash: a pulled image is checked with cosign and the stable key" bash -c 'grep -q "^cosign verify --key .* --insecure-ignore-tlog=true ghcr.io/htcosta/quarkos-installer:stable$" "$1/calls" && cmp -s "$1/usedkey" "$2"' _ "${F}" "${SF}/etc/pki/containers/quarkos-cosign.pub"
+check "flash: and then written" has "$(cat "${F}/calls")" "dd if="
+: > "${F}/calls"
+out="$(flash "${F}/stick" --image ghcr.io/htcosta/quarkos-installer:testing "${F}/stick")"
+check "flash: a reference that ends in :testing is checked with the testing key" cmp -s "${F}/usedkey" "${SF}/etc/pki/containers/quarkos-cosign-testing.pub"
+: > "${F}/calls"
+touch "${F}/badsig"
+out="$(flash "${F}/stick" "${F}/stick")"
+check "flash: a signature that is not valid writes nothing" bash -c '! grep -q "dd if=" "$1/calls"' _ "${F}"
+check "flash: and says so" has "${out}" "signature of ghcr.io/htcosta/quarkos-installer:stable is not valid"
+rm -f "${F}/badsig"
+: > "${F}/calls"
+out="$(QUARKOS_COSIGN=no-such-cosign flash "${F}/stick" "${F}/stick")"
+check "flash: without cosign it says the signature was not checked, and goes on" bash -c 'grep -q "signature was NOT checked" <<< "$1" && grep -q "dd if=" "$2/calls"' _ "${out}" "${F}"
 rm -f "${F}/mounted"
 out="$(flash "/dev/sda" --iso "${F}/q.iso" /dev/sda)"
 check "flash: the disk of the running system is refused" has "${out}" "holds the running system"
@@ -517,7 +577,7 @@ chmod +x "${TH}/bin/id" "${TH}/bin/gsettings" "${TH}/bin/pgrep"
 th() { # th NAME ARGS...: a program of libexec/quarkos/cmd on the scratch machine, as root
     local s="$1"
     shift
-    QUARKOS_ETC="${TH}/etc" QUARKOS_SHARE="${TH}/share" QUARKOS_RUN_DIR="${TH}/run" HOME="${TH}/home" PATH="${QTEST_PREPATH:-}${TH}/bin:${PATH}" \
+    QUARKOS_ETC="${TH}/etc" QUARKOS_SHARE="${TH}/share" QUARKOS_RUN_DIR="${QTEST_RUN_DIR-${TH}/run}" HOME="${TH}/home" PATH="${QTEST_PREPATH:-}${TH}/bin:${PATH}" \
         QUARKOS_LIBEXEC="${TH}/libexec" QUARKOS_BRAVE_POLICY="${TH}/brave-live.json" \
         LC_ALL=C QUARKOS_UI_COLOR="${QTEST_COLOR:-0}" NO_COLOR=1 ${QTEST_WRAP:-} "${SF}/usr/libexec/quarkos/cmd/${s}" "$@" 2>&1
 }
@@ -789,6 +849,13 @@ check "switch: so is the btop one" grep -qx 'color_theme = "quarkos"' "${H}/btop
 check "switch: and the Atuin one" grep -qx 'name = "quarkos"' "${H}/atuin/config.toml"
 check "switch: the mode is written for the prompt" [ "$(cat "${TH}/run/theme_switcher.mode")" = "dark" ]
 check "switch: with the theme in the stamp" [ "$(cat "${TH}/run/theme_switcher.stamp")" = "signal-dark" ]
+# the mode and the stamp go to the runtime folder of the session, and nowhere when there is none
+mkdir -p "${T}/xdg-run"
+QTEST_RUN_DIR='' XDG_RUNTIME_DIR="${T}/xdg-run" sw init > /dev/null
+check "switch: without QUARKOS_RUN_DIR the mode goes to XDG_RUNTIME_DIR" [ "$(cat "${T}/xdg-run/theme_switcher.mode" 2> /dev/null)" = dark ]
+tmp_before="$(stat -c '%Y %n' /tmp/theme_switcher.mode /tmp/theme_switcher.stamp 2>&1)"
+QTEST_RUN_DIR='' XDG_RUNTIME_DIR='' sw init > /dev/null
+check "switch: with no runtime folder nothing is written in /tmp" [ "$(stat -c '%Y %n' /tmp/theme_switcher.mode /tmp/theme_switcher.stamp 2>&1)" = "${tmp_before}" ]
 QUARKOS_TEST_SCHEME=default sw init
 check "switch: the light scheme moves the link to the light folder" [ "$(readlink "${H}/quarkos/theme")" = "${TH}/share/themes/signal/light" ]
 printf 'theme = "mine"\n' > "${H}/helix/config.toml"
