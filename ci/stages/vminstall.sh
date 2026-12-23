@@ -60,7 +60,7 @@ install() {
   rm -f "$BIG/disk.img"
   truncate -s 40G "$BIG/disk.img"
   python3 ci/vm/run_install.py --iso "$ISO" --disk "$BIG/disk.img" --out "$OUT" --code "$CODE" --vars "$VARS" \
-    --image "$IMAGE_REF" --unlock "$UNLOCK" --secure-boot "$SECURE_BOOT" ${SESSION:+--session} ${INTERACTIVE:+--interactive} --soak-minutes "$SOAK_MINUTES" --soak-seed "$SOAK_SEED" --workdir "$(mktemp -d /tmp/vs.XXXXXX)"
+    --image "$IMAGE_REF" --unlock "$UNLOCK" --secure-boot "$SECURE_BOOT" --iso-as "${ISO_AS:-usb}" ${SESSION:+--session} ${INTERACTIVE:+--interactive} --soak-minutes "$SOAK_MINUTES" --soak-seed "$SOAK_SEED" --workdir "$(mktemp -d /tmp/vs.XXXXXX)"
 }
 
 gate host host

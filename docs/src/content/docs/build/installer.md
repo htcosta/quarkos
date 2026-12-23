@@ -117,4 +117,4 @@ mise run installer-demo     # the interface with fake disks and a simulated inst
 mise run installer-iso -- <image archive>
 ```
 
-The unit tests are listed in [Testing](/build/testing/). The whole install is tested by booting the ISO in a virtual machine under Secure Boot firmware, attached as a USB stick, with the keyboard driven through QEMU.
+The unit tests are listed in [Testing](/build/testing/). The whole install is tested by booting the ISO in a virtual machine under Secure Boot firmware, with the keyboard driven through QEMU. The ISO is attached as a USB stick on an xHCI controller in five of the six cases, so the firmware boots the GPT that the ISO carries, as it does from a stick written with `dd`, and as a CD in the sixth, which boots through the boot record.
