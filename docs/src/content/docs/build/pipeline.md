@@ -178,7 +178,23 @@ Two shelves hold the system image: `stable`, which machines follow, and `testing
 
 **What exists.** The candidate: the jobs `candidate` (the same stage as a release, `CHANNEL=testing`: the testing key, the tag `testing`, a pre-release page) and `candidate-iso` (the installer on the tag `testing`), which need no approval, because candidates are cut often and the testing key is accepted on the tag `testing` only ([Signing](#signing)). The policy and the two keys are in the image, and the update test proves them ([Testing](/build/testing/#the-upgrade-in-the-pipeline)).
 
-**What does not exist yet.** The promotion (with its wait of two days and its bypass for an urgent fix), and the command that follows a channel (`quarkos update channel`).
+**What does not exist yet, and how it is to be built.**
+
+*The promotion.* A manual run, `promote`, with the version of a candidate as its input, behind the approval of the environment `release` (the stable key stays there). It does not build anything:
+
+1. it checks that the `gate` job of the run of that candidate's tag passed, and that the image on `<version>` is the one that run signed with the testing key;
+2. it checks that two days have passed since the candidate's pre-release page was published (the weekend: the last candidate is cut on Friday and promoted on Monday);
+3. it signs the same digest with the stable key and attests the SBOM again (the artifacts of the candidate's run are kept for this);
+4. it verifies the image the way a machine does on `stable`, then moves `stable` to it, and moves the tag `stable` of the installer image the same way (signed with the stable key too);
+5. it turns the pre-release page into the release, with notes that name what changed since the previous *release*, not since the previous candidate.
+
+*An urgent fix* cannot wait two days, so `promote` has two switches, **skip the wait** and **skip the soak**, each of which needs a written reason that is printed in the release notes. What can never be skipped: the approval, the testing signature on that exact image, and the other gates (install, update, scan, `gate`). There is no way to stable that does not go through a candidate, so the stable key only signs what was tried. How a candidate gets a short soak is still to be decided (the tag run always soaks 180 minutes).
+
+*The command.* `quarkos update channel` shows the channel a machine follows, and `quarkos update channel testing` or `stable` switches it with `bootc switch` to `ghcr.io/htcosta/quarkos:testing` or `:stable`, after saying that going from `testing` back to `stable` can be a step back to an older image, which the user accepts. A machine can only do this once it runs an image that carries the testing key.
+
+*The stable key.* The stable key is to be replaced by a new one. The first release of the new design carries the old stable key, the new stable key and the testing key, signed with the old key, so that machines trust all three before anything is signed with the new one ([Rotating the signing key](#rotating-the-signing-key)).
+
+*Decisions behind this.* `main` is the one code branch and the testing stream: work that is not ready stays in a branch or a pull request. Candidates are cut by hand, not on every build, because several are made and tried before the one that is released. Two days in `testing` is the minimum, and the urgent path above is the exception. Two keys, so that the key that is used without an approval (testing) can never produce an image that a machine on `stable` accepts.
 
 **The switch.** The candidate jobs run only when the repository variable `CHANNELS` is `true`. Without it a version tag releases to `stable` as it always did (the jobs `release` and `iso`), so the working way of releasing stays until the new one has been used once. To change over: Settings, Secrets and variables, Actions, Variables, `CHANNELS` = `true`. Until the promotion exists, a candidate is not released.
 
