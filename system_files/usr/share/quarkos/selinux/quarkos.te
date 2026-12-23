@@ -166,17 +166,16 @@ gen_require(`
 ')
 allow chronyd_t unconfined_t:unix_dgram_socket sendto;
 
-# bootupd (bootloader-update.service runs `bootupctl update` at every boot). Fedora's policy makes
-# bootupd_t a permissive domain and gives it too little: at every boot the audit log held a read of
-# /sysroot/.bootc-aleph.json (the file bootc writes at install time, labelled default_t because no
-# rule matched it) and, on the run that mounts the EFI system partition, the mount and unmount of
-# it and the scratch folder it makes in /tmp. The domain stays permissive; these rules only stop the
-# denials from being logged, so a real new denial of bootupd_t shows up instead of being one of six.
+# bootupd: `bootupctl validate` (the audit's boot files check, `quarkos check audit`) and `bootupctl
+# update` (bootloader-update.service) run in bootupd_t, which Fedora's policy makes permissive and
+# gives too little: every run logged the read of /sysroot/.bootc-aleph.json (the file bootc writes
+# at install time, after the labels are applied, so it is default_t on every machine and a file
+# context rule would not reach a fresh install) and, when it mounts the EFI system partition, the
+# mount, the unmount and the scratch folder in /tmp. These rules are exactly what was denied.
+# The domain stays permissive, so a new denial of bootupd_t still shows instead of being one of six.
 gen_require(`
-	type bootupd_t, tmp_t, dosfs_t;
+	type bootupd_t, tmp_t, dosfs_t, default_t;
 ')
-type quarkos_aleph_t;
-files_type(quarkos_aleph_t)
-allow bootupd_t quarkos_aleph_t:file read_file_perms;
+allow bootupd_t default_t:file read_file_perms;
 allow bootupd_t tmp_t:dir { create rmdir mounton add_name remove_name search getattr write };
 allow bootupd_t dosfs_t:filesystem { mount unmount };
