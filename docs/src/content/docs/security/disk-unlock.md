@@ -56,6 +56,8 @@ quarkos system disk               unlock the disk with the TPM
 
 Reading and changing both go through the disk header, which only the administrator can read, so every verb starts itself again as the administrator and asks for your account password once, after its options were checked (a typo costs nothing). Terminals with Unicode show a tick, a cross and `!`; the Linux console shows `ok`, `x` and `!`.
 
+The volume is the one the system runs from: the LUKS device under the file system of `/var`, whatever else is plugged in. An encrypted USB stick is never taken for it (`lsblk` lists `sda` before `nvme0n1`, so the first encrypted device is not always the disk). If `/var` is not on an encrypted volume, `status` says "no encrypted volume found" and `enroll` and `remove` do nothing. Only in a rescue shell, where `/var` cannot be asked, a single encrypted device is used, and two are refused.
+
 The passphrase is never changed by any of this. It stays a key of the disk in every case.
 
 ## Why this and not something else

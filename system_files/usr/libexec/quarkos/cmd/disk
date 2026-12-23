@@ -43,8 +43,24 @@ help() {
     ui_example "quarkos system disk remove"
 }
 
-# the encrypted volume: the one partition of type crypto_LUKS (the installer makes exactly one)
-luks_dev() { lsblk -nrpo PATH,FSTYPE 2> /dev/null | awk '$2 == "crypto_LUKS" {print $1; exit}'; }
+# the encrypted volume the system runs from: the LUKS device under the file system of /var. Not the
+# first crypto_LUKS partition lsblk lists: lsblk sorts sdX (a USB stick) before nvme0n1, so a LUKS
+# stick that is plugged in would be "the volume", and enroll or remove would act on the stick while
+# the disk of the computer stayed as it was. When /var is not on LUKS the disk is not encrypted and
+# there is no volume, whatever else is plugged in. Only when /var cannot be asked (a rescue shell) a
+# single LUKS device is taken, and two are refused.
+luks_dev() {
+    local src dev all
+    src=$(findmnt -no SOURCE --target /var 2> /dev/null | head -n1 | sed 's/\[.*//')
+    if [ -n "$src" ]; then
+        lsblk -nrpso PATH,FSTYPE "$src" 2> /dev/null | awk '$2 == "crypto_LUKS" {print $1; exit}'
+        return 0
+    fi
+    all=$(lsblk -nrpo PATH,FSTYPE 2> /dev/null | awk '$2 == "crypto_LUKS" {print $1}')
+    dev=$(printf '%s\n' "$all" | sed -n 1p)
+    [ "$(printf '%s\n' "$all" | grep -c .)" = 1 ] && printf '%s\n' "$dev"
+    return 0
+}
 
 tpm_present() {
     [ "$(cat "${QUARKOS_SYS_TPM:-/sys/class/tpm/tpm0}/tpm_version_major" 2> /dev/null)" = 2 ] && [ -e "${QUARKOS_TPMRM:-/dev/tpmrm0}" ]
