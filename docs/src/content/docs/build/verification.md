@@ -31,7 +31,7 @@ next
   quarkos check audit --all    every check, one line each
 ```
 
-A failure gives its text, why the check exists and how to put it right (on a running system: what changed since the image, `quarkos check etc`; in the image build: the file to change). A skipped check does not apply in this mode or needs more rights. The exit status is 1 when anything failed. Colour is used only on a terminal and is off when `NO_COLOR` is set.
+A failure gives its text, why the check exists and how to put it right (on a running system: what changed since the image, `quarkos check etc`; in the image build: the file to change). A skipped check does not apply in this mode or needs more rights. A resolver left in `opportunistic` or `off` mode is a failure, not a skip: the promise of DNS over TLS is broken until `quarkos system dns strict`. When `rpm` cannot read the package database (a host without `rpm`, a tree without a database), the package checks of a section are one skipped line, and no package is reported as absent from a database that was never read. The exit status is 1 when anything failed. Colour is used only on a terminal and is off when `NO_COLOR` is set.
 
 | Option | What it does |
 |---|---|
@@ -49,14 +49,14 @@ The settings are read from the files that define them: the kernel arguments from
 | Section | Checks |
 |---|---|
 | Kernel arguments, kernel settings, blocked modules | every argument is on the command line, every sysctl value is set, every module is blocked |
-| Masked and disabled units | the lists under `usr/share/quarkos/hardening` |
-| Firewall, name resolution, DNS over TLS, time | the nftables ruleset, resolved and NetworkManager settings, the NTS time sources |
-| Home folder layout, accounts | the starting folders, Brave's confinement, the account rules |
-| mise provenance | the lock file and policy of a new account |
-| Packages | those that must be in the image, and those that must not (ModemManager, firewalld, Xwayland, LVM, mdadm, sudo, a fingerprint stack) |
+| Masked and disabled units | the lists under `usr/share/quarkos/hardening`, and that `pcscd.socket`, `quarkos-os-status.timer`, `quarkos-motd.timer` and `quarkos-setup.service` are enabled |
+| Firewall, name resolution, DNS over TLS, time | the input chain's `policy drop` on its own line, the `nftables.service` drop-in that keeps other tables, resolved and NetworkManager settings (no fallback servers, `Domains=~.`, `DNSSEC=allow-downgrade`), three NTS time sources, `minsources 2` and `noclientlog` |
+| Home folder layout, accounts | the starting folders, Brave's confinement, the account rules, the values of `faillock` (10 failures, 15 minutes) and `pwquality` (14 characters, root too) |
+| mise provenance | the lock file and policy of a new account, `paranoid`, the 7 day release age, no automatic installs, a global list of at most eight tools whether pinned or `latest` |
+| Packages | those that must be in the image (Brave and mise among them), and those that must not (ModemManager, firewalld, Xwayland, LVM, mdadm, sudo, a fingerprint stack) |
 | Privilege | no setuid or setgid files, `run0` instead of `sudo` |
 | SELinux and USBGuard | SELinux enforcing and targeted in `/etc/selinux/config`, and on a running system enforcing now and not turned off on the kernel command line; the quarkos modules and booleans, the USB rules and their service |
-| Wi-Fi, backups | iwd instead of wpa_supplicant, the backup key handling of `quarkos-control` |
+| Wi-Fi, backups | iwd instead of wpa_supplicant, NetworkManager leaving the MAC address to iwd, the backup key handling of `quarkos-control` |
 | Recipes (`quarkos recipes`) | the tool, its recipes, the update timer and the unit generator are in place; every recipe parses and a recipe with a key names its fingerprint; the Brave extension ids have the shape Brave takes; the VPN clients and password manager command lines are **not** packages of the image; `/var/lib/quarkos/recipes` is labelled executable and, on a running system, belongs to root, and `quarkos recipes verify` finds every installed file as installed ([Recipes](/use/recipes/)) |
 | Boot files | the hashes and copies of the kernel and initramfs, the boot entries, Secure Boot, `bootupctl validate` ([Boot integrity](/build/boot-integrity/)) |
 | Tools | the five tools from their developers and `tools.lock.json`, the ten Fedora packages and the two vendor packages (Brave and mise) ([Command-line tools](/build/tools/)) |
