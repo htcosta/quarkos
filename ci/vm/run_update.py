@@ -207,6 +207,7 @@ def main(argv):
     # what run_install.install reads
     args.keep_vars, args.memory, args.cpus, args.tpm_socket = True, 6144, 4, None
     args.unlock, args.interactive, args.secure_boot, args.image_target = "passphrase", False, "on", CHANNEL
+    args.iso_as = "cdrom"  # the update test is not about the medium: it stays as it was
     passphrase, pin, password = (secrets.token_urlsafe(18) for _ in range(3))
     steps, notes = Steps(), []
     try:
