@@ -3,17 +3,21 @@
 for the test (ci/stages/vmupdate.sh makes them and a registry on the runner).
     run_update.py --iso ISO --disk disk.img --out DIR --code CODE.fd --vars VARS.fd --pub KEY.pub
                   --digest-a sha256:... --digest-b sha256:... --digest-c ... --digest-d ...
-The machine is installed from image A and follows the tag `channel` of the test registry. Then the
+The machine is installed from image A and follows the tag `stable` of the test registry. Then the
 operator of the registry (this script, on the host) moves the tag, and the machine is asked to
 `bootc upgrade` each time:
     an unsigned image C                     must be rejected by the policy
     an image D signed with another key      must be rejected by the policy
+    an image E signed with the TESTING key  must be rejected on the tag stable
     the image B signed with the right key   must be staged, and the next boot must be B (a marker
                                             file of the overlay says which image it is), with A as
                                             the rollback; then `bootc rollback` and A boots again
-The production entries of the policy are not touched: the test adds a scope for its own registry
-and its own throwaway key, inside the virtual machine, which is the only thing that a test with a
-throwaway key can do. Written to --out: report.md, metrics.json, the serial log of every boot and a
+Then the machine, back on A, switches to the tag `testing`, as `quarkos update channel testing` does:
+C and D must be rejected, and E and B (the testing key and the stable key) must be staged.
+The scopes of the policy are the production ones: the machine's own policy.json (the one of the image
+under test) is copied for the test registry, with the key files of the test in place of the real ones,
+so that what is tested is the structure that ships (a key for the stable tag, two for the testing
+tag). The production entries are not touched: the throwaway keys cannot be the real ones. Written to --out: report.md, metrics.json, the serial log of every boot and a
 screenshot of the login screen after the upgrade. Exit status 1 when a step fails."""
 import argparse
 import json
@@ -33,7 +37,8 @@ import session  # noqa: E402
 import vmlib  # noqa: E402
 
 HOST, PORT, REPO = "vmreg.test", 5000, "quarkos-vmtest"
-CHANNEL = f"{HOST}:{PORT}/{REPO}:channel"
+CHANNEL = f"{HOST}:{PORT}/{REPO}:stable"
+PROD = "ghcr.io/htcosta/quarkos"
 
 
 def ref(tag):
@@ -42,8 +47,9 @@ def ref(tag):
 
 def trust_script():
     """what the guest needs to pull from the test registry, as a shell script: the name of the host, the
-    registry as an insecure one, the signatures read from the registry, and a scope of the container policy
-    for this registry only, with the public key of the test. The entries of the policy for ghcr.io stay"""
+    registry as an insecure one, the signatures read from the registry, and the scopes of the container policy
+    for this registry: a copy of the production scopes of the image, with the keys of the test in place of the
+    real ones (the stable key and the testing key). The entries of the policy for ghcr.io stay"""
     return f"""set -e
 grep -q '{HOST}' /etc/hosts || echo '10.0.2.2 {HOST}' >> /etc/hosts
 mkdir -p /etc/containers/registries.conf.d /etc/containers/registries.d /etc/pki/containers
@@ -61,9 +67,19 @@ python3 - << 'PY'
 import json
 path = "/etc/containers/policy.json"
 policy = json.load(open(path))
-policy["transports"]["docker"]["{HOST}:{PORT}/{REPO}"] = [{{"type": "sigstoreSigned",
-    "keyPath": "/etc/pki/containers/vmtest-cosign.pub", "signedIdentity": {{"type": "matchRepository"}}}}]
+docker = policy["transports"]["docker"]
+prod = "{PROD}"
+made = []
+for scope, rules in list(docker.items()):
+    if scope == prod or scope.startswith(prod + ":"):
+        text = json.dumps(rules)
+        text = text.replace("/etc/pki/containers/quarkos-cosign-testing.pub", "/etc/pki/containers/vmtest-testing.pub")
+        text = text.replace("/etc/pki/containers/quarkos-cosign.pub", "/etc/pki/containers/vmtest-stable.pub")
+        mine = "{HOST}:{PORT}/{REPO}" + scope[len(prod):]
+        docker[mine] = json.loads(text)
+        made.append(mine)
 json.dump(policy, open(path, "w"), indent=4)
+print("scopes:", ", ".join(sorted(made)))
 PY
 restorecon -R /etc/containers /etc/pki/containers /etc/hosts
 echo trust-ok
@@ -93,8 +109,10 @@ def bootc_status(guest):
     def digest(entry):
         return entry["image"]["imageDigest"] if entry and entry.get("image") else None
     booted = s.get("booted") or {}
+    staged = s.get("staged") or {}
     return {"booted": digest(booted), "staged": digest(s.get("staged")), "rollback": digest(s.get("rollback")),
-            "follows": (booted.get("image") or {}).get("image", {}).get("image")}
+            "follows": (booted.get("image") or {}).get("image", {}).get("image"),
+            "staged_follows": (staged.get("image") or {}).get("image", {}).get("image")}
 
 
 def mark(guest):
@@ -171,15 +189,20 @@ def leave(vm, guest, how="reboot"):
         vm.stop()
 
 
-def upgrade(guest, steps, name, want, staged_digest=None):
-    rc, text = guest.run("bootc upgrade 2>&1", 1200)
+def upgrade(guest, steps, name, want, staged_digest=None, cmd="bootc upgrade", staged_follows=None):
+    """`cmd` is bootc upgrade, or bootc switch REF (the way to follow another channel). When it is accepted the
+    staged image must be the digest, and, if it is said, must come from that reference"""
+    rc, text = guest.run(f"{cmd} 2>&1", 1200)
     got = classify(rc, text)
     st = bootc_status(guest)
     ok = got == want and (st.get("staged") == staged_digest if want == "ok" else st.get("staged") in (None, ""))
+    if ok and want == "ok" and staged_follows:
+        ok = st.get("staged_follows") == staged_follows
     # why it was answered so: the first line that says something, so that a rejection for the wrong
     # reason shows
     why = next((ln.strip() for ln in text.splitlines() if re.search(r"error|reject|signature|sigstore|policy|no changes", ln, re.I)), "")
-    detail = f"bootc upgrade: {got}; staged: {st.get('staged') or 'none'}" + (f"; {why[:150]}" if why else "")
+    detail = f"{cmd.replace(HOST + ':' + str(PORT) + '/' + REPO, 'REG')}: {got}; staged: {st.get('staged') or 'none'}" \
+        + (f" from {st['staged_follows'].rsplit(':', 1)[-1]}" if st.get("staged_follows") else "") + (f"; {why[:150]}" if why else "")
     steps.add(name, ok, detail)
     return ok
 
@@ -191,8 +214,9 @@ def main(argv):
     ap.add_argument("--out", required=True)
     ap.add_argument("--code", required=True)
     ap.add_argument("--vars", required=True)
-    ap.add_argument("--pub", required=True, help="the public key that the test registry's good image is signed with")
-    for d in "abcd":
+    ap.add_argument("--pub", required=True, help="the public key that stands for the STABLE key: the good image is signed with it")
+    ap.add_argument("--pub-testing", required=True, help="the public key that stands for the TESTING key")
+    for d in "abcde":
         ap.add_argument(f"--digest-{d}", required=True)
     ap.add_argument("--image", default="(unknown)")
     ap.add_argument("--boot-timeout", type=int, default=420)
@@ -212,7 +236,7 @@ def main(argv):
     steps, notes = Steps(), []
     try:
         facts, _ = run_install.install(args, out, (passphrase, pin, password))
-        if not steps.add("the system is installed from image A, following the tag channel", facts["ok"],
+        if not steps.add("the system is installed from image A, following the tag stable", facts["ok"],
                          f"quarkos-install: {facts.get('install_s', 0):.0f} s" + (f"; {facts.get('error', '').strip().splitlines()[-1]}" if facts.get("error") else "")):
             raise RuntimeError("the install failed")
         # boot 1: image A
@@ -221,17 +245,22 @@ def main(argv):
             st = bootc_status(guest)
             steps.add("it boots image A", mark(guest) == "A" and st.get("booted") == args.digest_a,
                       f"mark {mark(guest)!r}; booted {st.get('booted')}; follows {st.get('follows')}")
-            with open(args.pub, "rb") as fh:
-                guest.put("/etc/pki/containers/vmtest-cosign.pub", fh.read())
+            for src, dst in ((args.pub, "vmtest-stable.pub"), (args.pub_testing, "vmtest-testing.pub")):
+                with open(src, "rb") as fh:
+                    guest.put(f"/etc/pki/containers/{dst}", fh.read())
             guest.put("/tmp/trust.sh", trust_script().encode())
             rc, text = guest.run("bash /tmp/trust.sh 2>&1", 60)
-            steps.add("the test registry and its key are known to the machine", rc == 0 and "trust-ok" in text, text.strip().splitlines()[-1] if text.strip() else "")
+            scopes = next((ln for ln in text.splitlines() if ln.startswith("scopes:")), "no scopes")
+            steps.add("the test registry and the keys are known, with a scope for each tag of the production policy",
+                      rc == 0 and "trust-ok" in text and f"{REPO}:testing" in scopes, scopes[:200])
             upgrade(guest, steps, "nothing changed: bootc upgrade finds nothing to stage", "ok", None)
-            retag("unsigned", "channel")
+            retag("unsigned", "stable")
             upgrade(guest, steps, "the tag moves to an unsigned image: the upgrade is rejected by the policy", "policy")
-            retag("wrongkey", "channel")
+            retag("wrongkey", "stable")
             upgrade(guest, steps, "the tag moves to an image signed with another key: rejected by the policy", "policy")
-            retag("good", "channel")
+            retag("candidate", "stable")
+            upgrade(guest, steps, "the tag stable moves to an image signed only with the testing key: rejected by the policy", "policy")
+            retag("good", "stable")
             upgrade(guest, steps, "the tag moves to the image signed with the right key: it is staged", "ok", args.digest_b)
             leave(vm, guest)
         finally:
@@ -258,6 +287,18 @@ def main(argv):
             st = bootc_status(guest)
             steps.add("after the rollback the machine is image A again", mark(guest) == "A" and st.get("booted") == args.digest_a,
                       f"mark {mark(guest)!r}; booted {st.get('booted')}")
+            # the channel testing, as `quarkos update channel testing` is to follow it
+            switch = f"bootc switch {ref('testing')}"
+            retag("unsigned", "testing")
+            upgrade(guest, steps, "switching to the tag testing, which holds an unsigned image: rejected by the policy", "policy", cmd=switch)
+            retag("wrongkey", "testing")
+            upgrade(guest, steps, "the tag testing holds an image signed with another key: rejected by the policy", "policy", cmd=switch)
+            retag("candidate", "testing")
+            upgrade(guest, steps, "the tag testing holds an image signed with the testing key: it is staged", "ok", args.digest_e,
+                    cmd=switch, staged_follows=ref("testing"))
+            retag("good", "testing")
+            upgrade(guest, steps, "the tag testing holds an image signed with the stable key: it is staged too", "ok", args.digest_b,
+                    cmd=switch, staged_follows=ref("testing"))
             leave(vm, guest, "poweroff")
         finally:
             finish_boot(vm, work, out, "c")
