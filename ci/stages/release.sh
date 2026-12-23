@@ -20,6 +20,24 @@ PUB=system_files/etc/pki/containers/quarkos-cosign.pub
 tag="$VERSION"
 container_host
 
+# Before the key is touched: the commit that was tagged is on main, and is newer than the last
+# release. A tag on a commit of another branch, or on an old commit of main, is refused here and
+# not after the image was signed.
+verify_commit() {
+  git fetch -q origin main 2> /dev/null || true
+  if ! git merge-base --is-ancestor "$(git rev-parse HEAD)" origin/main; then
+    echo "the commit of tag $tag is not on main: only main is released"
+    return 1
+  fi
+  # newer than every other release: the commit is not the one of another release or behind it
+  for t in $(git tag --list '[0-9]*'); do
+    [ "$t" = "$tag" ] && continue
+    if git merge-base --is-ancestor "$(git rev-parse HEAD)" "refs/tags/$t"; then
+      echo "the commit of tag $tag is not newer than the release $t: a release never goes back"
+      return 1
+    fi
+  done
+}
 sign() {
   test -n "${COSIGN_PRIVATE_KEY:-}" || { echo "COSIGN_PRIVATE_KEY is not set: nothing is released, a machine with the quarkos policy would refuse an unsigned image"; return 1; }
   registry_login skopeo
@@ -38,12 +56,17 @@ tags() {
   # machine (gates run one after the other even when one failed, so this cannot rely on sign())
   cosign verify --key "$PUB" --insecure-ignore-tlog=true "$IMAGE@$DIGEST" > /dev/null \
     || { echo "the image is not signed with the quarkos key: no tag is set"; return 1; }
-  if ! git merge-base --is-ancestor "$(git rev-parse HEAD)" origin/main; then
-    echo "the commit of tag $tag is not on main: only main is released"
+  # a version that exists is never replaced; the same image under the same version is accepted, so
+  # a release that stopped before "stable" moved can be run again
+  have=$(skopeo inspect --authfile ~/.docker/config.json --format '{{.Digest}}' "docker://$IMAGE:$tag" 2> /dev/null || true)
+  if [ -z "$have" ]; then
+    skopeo copy --authfile ~/.docker/config.json --preserve-digests "docker://$IMAGE@$DIGEST" "docker://$IMAGE:$tag"
+  elif [ "$have" = "$DIGEST" ]; then
+    echo "version $tag is already this image"
+  else
+    echo "version $tag already exists: a release is never replaced (a second release of the day gets the next number)"
     return 1
   fi
-  if skopeo inspect --authfile ~/.docker/config.json "docker://$IMAGE:$tag" > /dev/null 2>&1; then echo "version $tag already exists: a release is never replaced (a second release of the day gets the next number)"; return 1; fi
-  skopeo copy --authfile ~/.docker/config.json --preserve-digests "docker://$IMAGE@$DIGEST" "docker://$IMAGE:$tag"
   skopeo copy --authfile ~/.docker/config.json --preserve-digests "docker://$IMAGE@$DIGEST" "docker://$IMAGE:stable"
   cosign verify --key "$PUB" --insecure-ignore-tlog=true "$IMAGE:stable" > /dev/null
   echo "$tag" > "$CI_OUT/release-tag"
@@ -68,8 +91,21 @@ notes() {
     if [ -n "$prev" ] && git rev-parse -q --verify "refs/tags/$prev" > /dev/null 2>&1; then git log --no-merges --format='- %s (%h)' "$prev..HEAD" -n 30; else git log --no-merges --format='- %s (%h)' -n 30; fi
   } > "$CI_OUT/release-notes.md"
 }
-gate sign sign
-[ -s "$CI_OUT/image.cdx.json" ] && gate attest-sbom attest
-gate tags tags
-gate notes notes
+# One gate, in this order, and the first step that fails stops the rest: the tags are the last thing
+# that is set, so a failure before them leaves "stable" where it was, and a run that stopped after
+# the signature can be run again (tags accepts the same image under the same version).
+release() {
+  set -e
+  echo "==> the commit"
+  verify_commit
+  echo "==> sign"
+  sign
+  echo "==> the SBOM attestation (required)"
+  attest
+  echo "==> the release notes"
+  notes
+  echo "==> the tags"
+  tags
+}
+gate release release
 finish

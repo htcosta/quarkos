@@ -145,10 +145,13 @@ A part that cannot be made says so, and never fails the job: the report must not
 
 Then the `release` stage:
 
-1. signs the candidate with cosign and verifies the signature the way a machine does;
-2. attaches the SBOM as a signed CycloneDX attestation;
-3. refuses a commit that is not on `main` and a version that already exists in the registry, and only then sets the tags `<version>` and `stable` on the image and verifies `stable` again;
-4. writes the release notes, and the workflow creates the GitHub release page and attaches the notes to it as the file `release-notes.md`, which quarkos-control downloads to show "what is new" before an update is applied.
+1. refuses a commit that is not on `main`, or that is not newer than every other release, before the signing key is used;
+2. signs the candidate with cosign and verifies the signature the way a machine does;
+3. attaches the SBOM as a signed CycloneDX attestation, and stops if there is no SBOM;
+4. writes the release notes;
+5. sets the tags `<version>` and `stable` on the image, last, and verifies `stable` again. A version that already exists with another image is refused; the same image under the same version is accepted, so a release that stopped in between can be run again.
+
+These steps are one gate and the first that fails stops the rest, so `stable` only moves when all of them passed (`tests/test_release.py` runs the stage on a scratch repository with a fake cosign and skopeo). Then the workflow creates the GitHub release page and attaches the notes to it as the file `release-notes.md`, which quarkos-control downloads to show "what is new" before an update is applied.
 
 The tag `stable` therefore never points at an image that was not tested and signed: the release stage checks the signature again before it sets any tag, so a step that failed earlier cannot leave a tag on an unsigned image.
 
