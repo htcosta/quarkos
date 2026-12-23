@@ -50,8 +50,8 @@ def install(args, out, secrets_):
     varsfile = args.vars if args.keep_vars else os.path.join(work, "vars.fd")
     if not args.keep_vars:
         shutil.copy(args.vars, varsfile)
-    vm = vmlib.Vm(args.disk, work, args.code, varsfile, args.memory, args.cpus, args.tpm_socket, cdrom=args.iso)
-    facts, poller = {"ok": False}, None
+    vm = vmlib.Vm(args.disk, work, args.code, varsfile, args.memory, args.cpus, args.tpm_socket, cdrom=args.iso, iso_as=args.iso_as)
+    facts, poller = {"ok": False, "iso_as": args.iso_as}, None
     try:
         vm.start()
         poller = vmlib.FramePoller(vm.qmp, os.path.join(out, "frames-install"), vm.t0, interval=3)
@@ -118,7 +118,8 @@ def install(args, out, secrets_):
 def install_section(facts, unlock):
     ok = "ok" if facts["ok"] else "FAILED"
     lines = ["### The install (the installer ISO and `quarkos-install`)", "", f"- unlock way: **{unlock}**; install **{ok}**",
-             f"- ISO booted to the login on the serial console: {facts.get('live_up_s', float('nan')):.1f} s",
+             f"- ISO attached as {'a USB stick (xHCI), so the firmware booted its GPT' if facts.get('iso_as') == 'usb' else 'a CD (El Torito boot record)'}; "
+             f"booted to the login on the serial console: {facts.get('live_up_s', float('nan')):.1f} s",
              f"- {'`quarkos-install` on the keyboard' if facts.get('walk') else '`quarkos-install --answers`'}: "
              f"{facts.get('install_s', float('nan')):.0f} s, status {facts.get('install_rc')}", ""]
     walked = facts.get("walk")
@@ -266,6 +267,8 @@ def sb_off_section(check):
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--iso", required=True)
+    ap.add_argument("--iso-as", default="usb", choices=["usb", "cdrom"],
+                    help="how the ISO is attached: a USB stick (dd'd ISO, boots through its GPT) or a CD (its boot record)")
     ap.add_argument("--disk", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--code", required=True)

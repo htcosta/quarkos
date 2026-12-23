@@ -122,7 +122,7 @@ def audit_totals(text):
     return {"ok": int(m.group(1)), "fail": int(m.group(2)), "skip": int(m.group(3))} if m else None
 
 
-def qemu_command(disk, workdir, code, varsfile, memory=4096, cpus=2, tpm_socket=None, cdrom=None, no_reboot=True):
+def qemu_command(disk, workdir, code, varsfile, memory=4096, cpus=2, tpm_socket=None, cdrom=None, no_reboot=True, iso_as="cdrom"):
     """the argument list that starts the machine: Secure Boot firmware, the disk, a screen, a serial port and the monitor.
     The firmware and GRUB read keys from every console device that QEMU has (serial ports and virtio consoles alike), so
     the harness types nothing on the serial port before the guest has said it is up (Guest.wait_up)."""
@@ -142,7 +142,12 @@ def qemu_command(disk, workdir, code, varsfile, memory=4096, cpus=2, tpm_socket=
     # a machine that resets is over, unless a test lets it (shim's fallback resets once)
     if no_reboot:
         cmd.append("-no-reboot")
-    if cdrom:
+    if cdrom and iso_as == "usb":
+        # a stick on an xHCI controller, as a machine has one: the firmware sees a disk, not a CD,
+        # so it boots from the GPT with the EFI partition that the ISO carries, not its boot record
+        cmd += ["-device", "qemu-xhci,id=xhci", "-drive", f"file={cdrom},format=raw,readonly=on,if=none,id=usb0",
+                "-device", "usb-storage,bus=xhci.0,drive=usb0,bootindex=1,removable=on"]
+    elif cdrom:
         cmd += ["-drive", f"file={cdrom},media=cdrom,format=raw,readonly=on,if=none,id=cd0",
                 "-device", "ide-cd,drive=cd0,bootindex=1"]
     if tpm_socket:
@@ -386,9 +391,9 @@ def start_swtpm(statedir):
 
 
 class Vm:
-    def __init__(self, disk, workdir, code, varsfile, memory=4096, cpus=2, tpm_socket=None, cdrom=None, no_reboot=True):
+    def __init__(self, disk, workdir, code, varsfile, memory=4096, cpus=2, tpm_socket=None, cdrom=None, no_reboot=True, iso_as="cdrom"):
         self.workdir = workdir
-        self.cmd = qemu_command(disk, workdir, code, varsfile, memory, cpus, tpm_socket, cdrom, no_reboot)
+        self.cmd = qemu_command(disk, workdir, code, varsfile, memory, cpus, tpm_socket, cdrom, no_reboot, iso_as)
         self.proc, self.t0, self.qmp, self.serial = None, None, None, None
 
     def start(self):

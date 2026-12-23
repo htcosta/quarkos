@@ -49,7 +49,7 @@ Plymouth, the greeter, the boot console and SELinux in enforcing mode cannot be 
 4. Boot the disk with `qemu-system-x86_64 -enable-kvm` and OVMF firmware. A monitor socket takes screenshots and key presses, and a serial console runs commands as root in the guest. Add `swtpm` for a TPM 2.0.
 5. Run `quarkos check audit --root` in the guest and read the journal for denials and failures.
 
-The installer ISO is tested the same way: an empty disk, the ISO attached as a USB stick, Secure Boot firmware with the Microsoft keys enrolled, and the installer driven through the monitor socket. Then the installed disk is booted and logged into ([The installer](/build/installer/)).
+The installer ISO is tested the same way: an empty disk, the ISO attached as a USB stick on an xHCI controller (the firmware boots the GPT of the ISO, as from a stick written with `dd`; one of the six cases attaches it as a CD instead, to test the boot record), Secure Boot firmware with the Microsoft keys enrolled, and the installer driven through the monitor socket. Then the installed disk is booted and logged into ([The installer](/build/installer/)).
 
 ### The same test in the pipeline
 

@@ -384,6 +384,21 @@ class Command(unittest.TestCase):
         self.assertRegex(text, r"ide-cd,drive=cd0,bootindex=1")
         self.assertNotIn("cdrom", " ".join(vmlib.qemu_command("d", "/w", "c", "v")))
 
+    def test_an_iso_as_a_usb_stick_is_a_disk_on_an_xhci_controller_that_boots_after_the_empty_disk(self):
+        text = " ".join(vmlib.qemu_command("d", "/w", "c", "v", cdrom="/i/live.iso", iso_as="usb"))
+        self.assertIn("qemu-xhci,id=xhci", text)
+        self.assertIn("file=/i/live.iso,format=raw,readonly=on,if=none,id=usb0", text)
+        self.assertRegex(text, r"usb-storage,bus=xhci\.0,drive=usb0,bootindex=1,removable=on")
+        self.assertRegex(text, r"virtio-blk-pci,drive=d0,bootindex=0")
+        self.assertNotIn("ide-cd", text)
+        self.assertNotIn("media=cdrom", text)
+        # the keyboard and tablet of the harness stay on their own controller
+        self.assertIn("usb-kbd", text)
+
+    def test_the_default_medium_of_the_library_is_still_a_cd_and_without_an_iso_there_is_no_stick(self):
+        self.assertIn("ide-cd", " ".join(vmlib.qemu_command("d", "/w", "c", "v", cdrom="/i/live.iso")))
+        self.assertNotIn("xhci", " ".join(vmlib.qemu_command("d", "/w", "c", "v", iso_as="usb")))
+
     def test_a_reset_ends_the_machine_unless_the_test_lets_it_happen(self):
         self.assertIn("-no-reboot", vmlib.qemu_command("d", "/w", "c", "v"))
         self.assertNotIn("-no-reboot", vmlib.qemu_command("d", "/w", "c", "v", no_reboot=False))
