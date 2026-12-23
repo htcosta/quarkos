@@ -22,5 +22,7 @@ gate osv-gate bash -c 'python3 tests/test_osv_gate.py > /dev/null'
 gate release bash -c 'python3 tests/test_release.py > /dev/null'
 gate recipes-summary bash -c 'python3 tests/test_recipes_summary.py > /dev/null'
 gate release-report bash -c 'python3 tests/test_release_report.py > /dev/null'
+gate promote bash -c 'python3 tests/test_promote.py > /dev/null'
+gate promote-notes bash -c 'python3 tests/test_promote_notes.py > /dev/null'
 gate vm-soak bash -c 'python3 tests/test_vm_soak.py > /dev/null'
 finish
