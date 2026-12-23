@@ -41,6 +41,6 @@ jobs:
             [ -z "$n" ] || mise exec gh -- gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "Every tool of mise.toml is at the newest version that is at least 7 days old."
             exit 0
           fi
-          intro='These tools in mise.toml have a newer version that is at least 7 days old (the pipeline'"'"'s tools may not be younger). Update: change the version, run "mise lock", run "mise run verify", commit both files.'
+          intro='These tools in mise.toml have a newer version that is at least 7 days old (the pipeline'"'"'s tools may not be younger). Update: change the version, run "mise lock", run "mise run verify", commit both files (xgrep, yamllint and govulncheck also need their pin: python3 ci/policy/tool-pins.py compute TOOL).'
           body="$(printf '%s\n\n' "$intro"; cat ci-out/tools-outdated.md)"
           if [ -n "$n" ]; then mise exec gh -- gh issue edit "$n" --repo "$GITHUB_REPOSITORY" --body "$body"; else mise exec gh -- gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"; fi

@@ -238,6 +238,8 @@ A direct push to `main` is refused, even of a commit whose checks passed on anot
 
 The pipeline's tools are pinned exactly in `mise.toml`, with checksums in `mise.lock`, and installed in the stage's container by `ci/bootstrap.sh`. mise itself is downloaded at a pinned version with a pinned checksum. The same files pin the same tools on your machine. Each stage installs only the tools it lists, and the GitHub runs cache them keyed on `mise.lock`.
 
+Three of them have no checksum in `mise.lock`, because a package manager installs them and not a release file: **xgrep** (an npm package, with a platform package beside it), **yamllint** (a Python package and two dependencies) and **govulncheck** (a Go module built on the spot). A fourth line of defence holds them instead: `ci/policy/tool-pins.toml` records the integrity of every npm package, a digest of the `RECORD` of every Python distribution (the hash of each file of the wheel) and a digest of the `go.sum` of the Go dependency tree, and `ci/policy/tool-pins.py check` compares the installed tool with it before the stage uses it (`lint`, `sast`, `secrets`, `deps`, `scan`). A new version of a dependency, a changed file or a bypassed Go checksum database fails the stage. `ci/policy/tool-pins.py lock` (in `lint`) fails when any tool of `mise.toml` has neither a SHA-256 in `mise.lock` nor a pin. After a change of version the pin is rewritten with `python3 ci/policy/tool-pins.py compute TOOL` and read in the same commit. The pins are the values of the pipeline's container: PyYAML, for one, is newer there than on a machine that installs yamllint by hand.
+
 | Area | Tools |
 |---|---|
 | Secrets and code | betterleaks, xgrep |

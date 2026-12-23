@@ -2,7 +2,7 @@
 # Are the tools of the pipeline (mise.toml) behind? Writes the list to ci-out/tools-outdated.md
 # (empty when everything is current). The pipeline's tools are pinned on purpose, so an update is a
 # decision: change the version in mise.toml, run `mise lock`, run `mise run verify`, commit both
-# files.
+# files (and, for xgrep, yamllint or govulncheck, the pin: ci/policy/tool-pins.py compute TOOL).
 # tools: gh jq
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"

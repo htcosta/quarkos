@@ -26,6 +26,7 @@ vulns() {
   grype "sbom:$SBOM" -c ci/policy/grype.yaml -o "sarif=$CI_OUT/grype.sarif" -o "json=$CI_OUT/grype.json" -q
   python3 ci/policy/grype-summary.py "$CI_OUT/grype.json"
 }
+gate govulncheck-pin python3 ci/policy/tool-pins.py check go:golang.org/x/vuln/cmd/govulncheck
 gate sbom sbom
 gate grype-scan vulns
 gate grype-critical-with-fix grype "sbom:$SBOM" -c ci/policy/grype.yaml --only-fixed --fail-on critical -o table -q
