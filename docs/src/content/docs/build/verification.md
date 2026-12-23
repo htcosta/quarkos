@@ -48,7 +48,8 @@ The settings are read from the files that define them: the kernel arguments from
 
 | Section | Checks |
 |---|---|
-| Kernel arguments, kernel settings, blocked modules | every argument is on the command line, every sysctl value is set, every module is blocked |
+| Kernel arguments, kernel settings, blocked modules | every argument is on the command line, every sysctl value is set, every module is blocked (on a running system `modprobe -c` is asked for each one, and the first install line of a module is the one that counts) |
+| Disk unlock and the initramfs | the TPM token plugin and libraries, the Plymouth label plugin and font, and no `lvm`, `mdraid` or `dmraid` dracut module (`lsinitrd -m`) |
 | Masked and disabled units | the lists under `usr/share/quarkos/hardening`, and that `pcscd.socket`, `quarkos-os-status.timer`, `quarkos-motd.timer` and `quarkos-setup.service` are enabled |
 | Firewall, name resolution, DNS over TLS, time | the input chain's `policy drop` on its own line, the `nftables.service` drop-in that keeps other tables, resolved and NetworkManager settings (no fallback servers, `Domains=~.`, `DNSSEC=allow-downgrade`), three NTS time sources, `minsources 2` and `noclientlog` |
 | Home folder layout, accounts | the starting folders, Brave's confinement, the account rules, the values of `faillock` (10 failures, 15 minutes) and `pwquality` (14 characters, root too) |
@@ -58,7 +59,7 @@ The settings are read from the files that define them: the kernel arguments from
 | SELinux and USBGuard | SELinux enforcing and targeted in `/etc/selinux/config`, and on a running system enforcing now and not turned off on the kernel command line; the quarkos modules and booleans, the USB rules and their service |
 | Wi-Fi, backups | iwd instead of wpa_supplicant, NetworkManager leaving the MAC address to iwd, the backup key handling of `quarkos-control` |
 | Recipes (`quarkos recipes`) | the tool, its recipes, the update timer and the unit generator are in place; every recipe parses and a recipe with a key names its fingerprint; the Brave extension ids have the shape Brave takes; the VPN clients and password manager command lines are **not** packages of the image; `/var/lib/quarkos/recipes` is labelled executable and, on a running system, belongs to root, and `quarkos recipes verify` finds every installed file as installed ([Recipes](/use/recipes/)) |
-| Boot files | the hashes and copies of the kernel and initramfs, the boot entries, Secure Boot, `bootupctl validate` ([Boot integrity](/build/boot-integrity/)) |
+| Boot files | the hashes and copies of the kernel and initramfs, the boot entries (an empty folder is a skip, not a pass), Secure Boot, `bootupctl validate` ([Boot integrity](/build/boot-integrity/)) |
 | Tools | the five tools from their developers and `tools.lock.json`, the eight Fedora tools (nine packages, with `helix-parsers`) and the two vendor packages (Brave and mise) ([Command-line tools](/build/tools/)) |
 | Container image policy | the signature policy for the quarkos image |
 | Fresh install | what a first boot needs: tmpfiles entries, labels and folders that must exist |
