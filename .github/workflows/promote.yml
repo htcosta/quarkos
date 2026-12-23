@@ -1,0 +1,66 @@
+# Promote a candidate to the release (ci/stages/promote.sh): the image that was tried on the tag
+# `testing` is signed again with the stable key and the tag `stable` moves to it. Nothing is built.
+# Started by hand: gh workflow run promote.yml -f version=YYYYMMDD.N. It waits for your approval of
+# the environment `release`, where the stable key is. An urgent fix may skip the two days in testing
+# with skip_wait and a reason; the approval, the testing signature and the gates cannot be skipped.
+name: promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The candidate to promote: its tag, YYYYMMDD.N'
+        required: true
+        type: string
+      skip_wait:
+        description: 'An urgent fix: skip the two days in testing (a reason is required)'
+        required: false
+        default: false
+        type: boolean
+      reason:
+        description: 'Why the wait is skipped (it is printed in the release notes)'
+        required: false
+        default: ''
+        type: string
+
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  promote:
+    name: promote
+    runs-on: ubuntu-24.04
+    # the stable key is a secret of this environment, which needs your approval
+    environment: release
+    permissions:
+      contents: write  # the release page
+      packages: write  # the tag stable of the system image and the installer
+      actions: read    # the pipeline run of the candidate's tag
+    env:
+      VERSION: ${{ inputs.version }}
+      SKIP_WAIT: ${{ inputs.skip_wait }}
+      REASON: ${{ inputs.reason }}
+      REGISTRY: ghcr.io
+      REGISTRY_USER: ${{ github.actor }}
+      REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+      COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+    container: cgr.dev/chainguard/wolfi-base@sha256:349d1adbd25aa286f696c7b98fecf82e61949dffb6bc10f408958125ef678464
+    steps:
+      - run: apk add --no-cache bash git ca-certificates-bundle libstdc++ libatomic
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/stage
+        with:
+          stage: promote
+          upload-sarif: 'false'
