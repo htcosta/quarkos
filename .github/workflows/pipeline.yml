@@ -509,6 +509,7 @@ jobs:
       IMAGE: ${{ needs.changes.outputs.image }}
       DIGEST: ${{ needs.build.outputs.digest }}
       VERSION: ${{ needs.build.outputs.version }}
+      CHANNELS: ${{ vars.CHANNELS }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     container: cgr.dev/chainguard/wolfi-base@sha256:349d1adbd25aa286f696c7b98fecf82e61949dffb6bc10f408958125ef678464
     steps:
@@ -542,7 +543,7 @@ jobs:
   release:
     name: release
     needs: [lint, secrets, sast, deps, test-go, test-scripts, docs, tools, build, scan, audit, vmtest, vminstall, vmsoak, vmupdate, release-report]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && vars.CHANNELS != 'true'
     runs-on: ubuntu-24.04
     # the signing key is a secret of this environment, which only a release tag can reach
     environment: release
@@ -593,7 +594,7 @@ jobs:
   iso:
     name: iso
     needs: [build, release]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && vars.CHANNELS != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     environment: release
@@ -608,6 +609,108 @@ jobs:
       REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
       COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+      SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+    container:
+      image: cgr.dev/chainguard/wolfi-base@sha256:349d1adbd25aa286f696c7b98fecf82e61949dffb6bc10f408958125ef678464
+      options: --privileged
+      volumes:
+        - /mnt:/mnt
+    steps:
+      - run: apk add --no-cache bash git ca-certificates-bundle libstdc++ libatomic
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/stage
+        with:
+          stage: iso
+          upload-sarif: 'false'
+      - name: Attach the checksum to the release and tell the release page about the installer
+        env:
+          MISE_DATA_DIR: /opt/mise
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: mise exec gh -- bash ci/adapters/github-release-installer.sh
+
+  # The channels (docs: Pipeline, "Channels"). While the repository variable CHANNELS is 'true', a
+  # version tag makes a CANDIDATE, not a release: the same gates, then this job signs the image with
+  # the testing key, sets <version> and "testing" on it (never "stable") and makes a pre-release
+  # page, and the job below makes the installer. The release (the stable key, "stable") is the
+  # promote workflow, after an approval. Without the variable a tag releases as it always did (the
+  # jobs `release` and `iso`).
+  candidate:
+    name: candidate
+    needs: [lint, secrets, sast, deps, test-go, test-scripts, docs, tools, build, scan, audit, vmtest, vminstall, vmsoak, vmupdate, release-report]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && vars.CHANNELS == 'true'
+    runs-on: ubuntu-24.04
+    # the testing key is a secret of this environment, which only a version tag can reach and
+    # which needs no approval: candidates are cut often, and the testing key is accepted on the
+    # tag testing only
+    environment: testing
+    permissions:
+      contents: write
+      packages: write
+    env:
+      DIGEST: ${{ needs.build.outputs.digest }}
+      VERSION: ${{ needs.build.outputs.version }}
+      REGISTRY: ghcr.io
+      REGISTRY_USER: ${{ github.actor }}
+      REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_TESTING_PRIVATE_KEY }}
+      COSIGN_PASSWORD: ${{ secrets.COSIGN_TESTING_PASSWORD }}
+      CHANNEL: testing
+    container: cgr.dev/chainguard/wolfi-base@sha256:349d1adbd25aa286f696c7b98fecf82e61949dffb6bc10f408958125ef678464
+    steps:
+      - run: apk add --no-cache bash git ca-certificates-bundle libstdc++ libatomic
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: ci-out-scan
+          path: ci-out
+      # for the release page: the page that was approved, and the boot test's numbers, which the
+      # report of the next release compares with
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: release-report
+          path: release-report
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: vmtest-out
+          path: vmtest-out
+      - uses: ./.github/actions/stage
+        with:
+          stage: release
+          upload-sarif: 'false'
+      - name: Publish the release page
+        env:
+          MISE_DATA_DIR: /opt/mise
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHANNEL: testing
+        run: mise exec gh -- bash ci/adapters/github-release.sh
+
+  # the installer of the candidate: built from the image that was just signed with the testing key,
+  # published as an image of its own with the tag testing
+  candidate-iso:
+    name: candidate-iso
+    needs: [build, candidate]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && vars.CHANNELS == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    environment: testing
+    permissions:
+      contents: write
+      packages: write
+    env:
+      DIGEST: ${{ needs.build.outputs.digest }}
+      VERSION: ${{ needs.build.outputs.version }}
+      REGISTRY: ghcr.io
+      REGISTRY_USER: ${{ github.actor }}
+      REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_TESTING_PRIVATE_KEY }}
+      COSIGN_PASSWORD: ${{ secrets.COSIGN_TESTING_PASSWORD }}
+      CHANNEL: testing
       SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
     container:
       image: cgr.dev/chainguard/wolfi-base@sha256:349d1adbd25aa286f696c7b98fecf82e61949dffb6bc10f408958125ef678464

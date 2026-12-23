@@ -8,6 +8,9 @@
 #     version the build gave it
 #   COSIGN_PRIVATE_KEY, COSIGN_PASSWORD   the signing key (the public half is in
 #     system_files/etc/pki/containers/quarkos-cosign.pub)
+#   CHANNEL   stable (the default: the tag "stable") or testing: a candidate, signed with the
+#     testing key (quarkos-cosign-testing.pub) and put on the tag "testing" and not on "stable";
+#     the stable key later signs the same image when it is promoted
 #   REGISTRY, REGISTRY_USER, REGISTRY_TOKEN
 # Writes ci-out/release-notes.md and ci-out/release-tag; the platform's adapter (ci/adapters/)
 # publishes the release page.
@@ -16,7 +19,12 @@
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
 : "${IMAGE:?}" "${DIGEST:?}" "${VERSION:?}"
-PUB=system_files/etc/pki/containers/quarkos-cosign.pub
+CHANNEL="${CHANNEL:-stable}"
+case "$CHANNEL" in
+  stable) PUB=system_files/etc/pki/containers/quarkos-cosign.pub ;;
+  testing) PUB=system_files/etc/pki/containers/quarkos-cosign-testing.pub ;;
+  *) echo "CHANNEL is stable or testing, not '$CHANNEL'"; exit 1 ;;
+esac
 tag="$VERSION"
 container_host
 
@@ -67,15 +75,19 @@ tags() {
     echo "version $tag already exists: a release is never replaced (a second release of the day gets the next number)"
     return 1
   fi
-  skopeo copy --authfile ~/.docker/config.json --preserve-digests "docker://$IMAGE@$DIGEST" "docker://$IMAGE:stable"
-  cosign verify --key "$PUB" --insecure-ignore-tlog=true "$IMAGE:stable" > /dev/null
+  skopeo copy --authfile ~/.docker/config.json --preserve-digests "docker://$IMAGE@$DIGEST" "docker://$IMAGE:$CHANNEL"
+  cosign verify --key "$PUB" --insecure-ignore-tlog=true "$IMAGE:$CHANNEL" > /dev/null
   echo "$tag" > "$CI_OUT/release-tag"
 }
 notes() {
   # the previous release
   prev=$(git describe --tags --abbrev=0 --match '[0-9]*' "$tag^" 2> /dev/null || true)
   {
-    echo "quarkos \`$tag\`: image \`$IMAGE:$tag\`, the tag \`stable\` follows it."
+    if [ "$CHANNEL" = testing ]; then
+      echo "quarkos \`$tag\`, a candidate: image \`$IMAGE:$tag\`, on the tag \`testing\`, not on \`stable\` until it is promoted after two days of use."
+    else
+      echo "quarkos \`$tag\`: image \`$IMAGE:$tag\`, the tag \`stable\` follows it."
+    fi
     echo
     echo "Digest: \`$DIGEST\`"
     echo
@@ -85,7 +97,7 @@ notes() {
     echo "cosign verify --key cosign.pub --insecure-ignore-tlog=true $IMAGE@$DIGEST"
     echo '```'
     echo
-    echo "A machine installed from the quarkos installer follows it with: \`run0 bootc switch $IMAGE:stable\`"
+    echo "A machine installed from the quarkos installer follows it with: \`run0 bootc switch $IMAGE:$CHANNEL\`"
     echo
     echo "Changes:"
     if [ -n "$prev" ] && git rev-parse -q --verify "refs/tags/$prev" > /dev/null 2>&1; then git log --no-merges --format='- %s (%h)' "$prev..HEAD" -n 30; else git log --no-merges --format='- %s (%h)' -n 30; fi

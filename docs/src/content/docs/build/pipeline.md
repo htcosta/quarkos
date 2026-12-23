@@ -92,6 +92,8 @@ A pull request stops after `build`: the stages that need a pushed image run on `
 | `release` | see below | no signing key; a signature that does not verify; a tag that is not on `main`; a version that already exists |
 | `pages` | not a job of the pipeline but its own workflow (`pages.yml`): on every push to `main` that changes `docs/` or `design/`, it builds the site with the same `docs` stage (build and link check) and publishes it to GitHub Pages, at <https://quarkos.org>. It has its own queue, so it never waits for the pipeline, whose runs on `main` take an hour (the weekly soak, three): a deployment that is queued is replaced by a newer one, because each publishes the whole site of its commit, and one that is running is never cancelled | the `docs` stage; a failed deployment |
 | `iso` | on a release only: the installer ISO is built from the image that was just released and published as `ghcr.io/htcosta/quarkos-installer` ([The installer](/build/installer/)) | a signature that does not verify; a failed build; no signing key |
+| `candidate` | on a version tag, when the variable `CHANNELS` is `true` ([Channels](#channels)): the same stage as `release` with `CHANNEL=testing`. It signs the image with the testing key (the environment `testing`, no approval), sets `<version>` and `testing` on it and never `stable`, and makes a pre-release page. The commit must be on `main` and newer than every other tag, as for a release | the same as `release`: a commit not on `main`, no SBOM, a signature that does not verify, a version that exists with another image |
+| `candidate-iso` | after `candidate`: the installer ISO of the candidate, published as `ghcr.io/htcosta/quarkos-installer` with the tags `<version>` and `testing`, signed with the testing key | the same as `iso` |
 | `gate` | on every run, last: reads the result of every job (`ci/gate.py`) and says whether the ones that had to succeed in this kind of run did. A job that a condition skips counts as passed for a required check, so without this a `build` skipped because `deps` failed looks green. For a pull request that is `changes`, `lint`, `secrets`, `docs` and, unless the change is documentation content, `sast`, `deps`, `test-go`, `test-scripts`, `tools` and `build`; a push adds `scan`, `audit`, `vmtest`, `vminstall` and `vmupdate`; a tag, the Monday run and a manual run add `vmsoak`. `pages`, `release` and `iso` are not in it | a required job that failed, was cancelled or was skipped; a job that was not required but failed |
 
 Output goes to the job summary, to annotations on the file and line a tool names, to the Security tab (xgrep's SAST and secret findings and grype's image findings, one category each), and to the artifacts of the run (`ci-out-<stage>`: logs, SBOMs, SARIF and JSON reports; kept 30 days).
@@ -158,6 +160,27 @@ Who can make a release is also set in the repository, not only in the files. Two
 The tag `stable` therefore never points at an image that was not tested and signed: the release stage checks the signature again before it sets any tag, so a step that failed earlier cannot leave a tag on an unsigned image.
 
 When the release stage has passed, the `iso` stage builds the installer from the released image, signs it with the same key and attaches its checksum and the commands to get it to the release page.
+
+## Channels
+
+Two shelves hold the system image: `stable`, which machines follow, and `testing`, for the release that is still being tried. A machine follows the one it was told to. The image that moves to `stable` is **the one that was on `testing`**: it is signed again with the stable key and its tag moves, it is not built again, so what was tried is what ships.
+
+```text
+ a candidate (a version tag, cut by hand, as often as you like)
+    the gates, the 3 hour soak, the report page; signed with the TESTING key;
+    <version> and "testing" are set on the image; a pre-release page; the installer ISO on "testing"
+        |
+        |   tried on machines that follow testing; changes; another candidate
+        v
+ the last candidate is left alone for two days (the weekend), then it is PROMOTED
+    (a manual run, after an approval): signed with the STABLE key, "stable" is set on it
+```
+
+**What exists.** The candidate: the jobs `candidate` (the same stage as a release, `CHANNEL=testing`: the testing key, the tag `testing`, a pre-release page) and `candidate-iso` (the installer on the tag `testing`), which need no approval, because candidates are cut often and the testing key is accepted on the tag `testing` only ([Signing](#signing)). The policy and the two keys are in the image, and the update test proves them ([Testing](/build/testing/#the-upgrade-in-the-pipeline)).
+
+**What does not exist yet.** The promotion (with its wait of two days and its bypass for an urgent fix), and the command that follows a channel (`quarkos update channel`).
+
+**The switch.** The candidate jobs run only when the repository variable `CHANNELS` is `true`. Without it a version tag releases to `stable` as it always did (the jobs `release` and `iso`), so the working way of releasing stays until the new one has been used once. To change over: Settings, Secrets and variables, Actions, Variables, `CHANNELS` = `true`. Until the promotion exists, a candidate is not released.
 
 ## Signing
 

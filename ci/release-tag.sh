@@ -33,4 +33,4 @@ if [ "${1:-}" != --push ]; then
 fi
 git tag -a "$version" -m "quarkos $version"
 git push origin "$version"
-echo "tag $version pushed: the pipeline builds, tests, signs and releases it"
+echo "tag $version pushed: the pipeline builds and tests it, then signs it: a release on stable, or, when the variable CHANNELS is true, a candidate on testing"
