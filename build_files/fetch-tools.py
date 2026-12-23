@@ -242,7 +242,7 @@ def members(data, asset):
     if asset.endswith(".zip"):
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
             for m in zf.infolist():
-                out[m.filename.lstrip("./")] = None if m.is_dir() else (zf.read(m), (m.external_attr >> 16) & 0o777)
+                out[m.filename.removeprefix("./")] = None if m.is_dir() else (zf.read(m), (m.external_attr >> 16) & 0o777)
     elif asset.endswith(".bz2") and not asset.endswith(".tar.bz2"):
         out[asset[:-4]] = (bz2.decompress(data), 0o755)
     else:

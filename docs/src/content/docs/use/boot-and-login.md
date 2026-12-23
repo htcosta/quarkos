@@ -36,6 +36,7 @@ greetd starts on the first virtual terminal as the unprivileged `greetd` user an
 
 - It remembers no user name by default. `remember_user = true` in `/etc/greetd/greeter.conf` fills in the last name (kept in `/var/lib/greetd/last-user`) and puts the cursor in the password field.
 - It is styled by the `greeter.css` of the theme in use and the variant of the last change (`/usr/share/quarkos/themes/NAME/MODE/greeter.css`, chosen by `quarkos-greeter-session` from `/etc/quarkos/theme.conf`), and scales with the panel width, because cage does not scale its clients.
+- Each step of the conversation with greetd has 60 seconds. If greetd stops answering, the box says "Login service not available" and the fields work again, instead of waiting for good.
 - Account lockout applies here too: after 10 wrong passwords within 15 minutes the account is locked for 15 minutes (`faillock --user <name>` shows the state).
 
 ## The session
@@ -55,7 +56,6 @@ A `~/.config/sway/config` of your own replaces the system configuration entirely
 
 | Unit | What it does |
 |---|---|
-| `quarkos-setup.service` | machine-state fixes that an image cannot carry; safe to repeat. It comments out a live `/` line in `/etc/fstab` (the image mounts `/` itself) and removes leftover Flatpak data once |
 | `quarkos-usbguard-init.service` | before the USBGuard daemon, on the first boot only: writes the rules that allow every USB device connected at that moment, see [USBGuard](/security/usbguard/) |
 | `nftables.service` | loads the firewall table `inet quarkos` |
 | `quarkos-os-status.timer` | 3 minutes after boot and then daily: asks bootc whether a newer image exists, see [Updates](/use/updates/) |

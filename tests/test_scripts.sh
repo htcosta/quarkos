@@ -365,9 +365,12 @@ cat > "${F}/nmcli" << 'X'
 #!/bin/bash
 D=$(dirname "$0")
 case "$1" in
-    monitor) while read -r st; do echo "$st" > "$D/state"; echo event; sleep 1.5; done < "$D/seq" ;;
+    monitor)
+        n=$(cat "$D/run" 2> /dev/null || echo 0); n=$((n + 1)); echo "$n" > "$D/run"
+        f="$D/seq"; [ -f "$D/seq$n" ] && f="$D/seq$n"
+        while read -r st; do echo "$st" > "$D/state"; echo event; sleep 1.5; done < "$f" ;;
     -t) echo "ethernet:unavailable:"; cat "$D/state" ;;
-    -g) echo "ssid-of-$5" ;;
+    -g) echo "${SSID_OVERRIDE:-ssid-of-$5}" ;;
 esac
 X
 printf '#!/bin/bash\necho "$*" >> "%s/log"\n' "${F}" > "${F}/notify"
@@ -375,7 +378,7 @@ chmod +x "${F}/nmcli" "${F}/notify"
 wifi() { # wifi QUIET START-STATE STATE...
     local q="$1" start="$2"
     shift 2
-    rm -f "${F}/log"
+    rm -f "${F}/log" "${F}/run" "${F}"/seq?
     echo "${start}" > "${F}/state"
     printf '%s\n' "$@" > "${F}/seq"
     NMCLI="${F}/nmcli" NOTIFY="${F}/notify" QUARKOS_WIFI_QUIET="${q}" QUARKOS_WIFI_ONCE=1 timeout 30 bash "${SF}/usr/libexec/quarkos/quarkos-wifi-notify"
@@ -391,7 +394,60 @@ wifi 0 "wifi:connected:Office" "wifi:disconnected:" "wifi:connected:Office"
 check "wifi: coming back after the quiet time is told" [ "$(wcount)" = 1 ]
 wifi 60 "wifi:disconnected:" "wifi:connected:Home"
 check "wifi: the first connection after none is told" [ "$(wcount)" = 1 ]
+SSID_OVERRIDE="-evil" wifi 60 "wifi:connected:Home" "wifi:connected:Office"
+check "wifi: a network name that starts with a dash comes after the end of the options" has "$(cat "${F}/log")" "-- Wi-Fi connected -evil"
+# nmcli monitor ends and is started again: the network that is already connected is not told twice
+rm -f "${F}/log" "${F}/run" "${F}"/seq?
+echo "wifi:connected:Home" > "${F}/state"
+echo "wifi:connected:Office" > "${F}/seq1"
+echo "wifi:connected:Office" > "${F}/seq2"
+NMCLI="${F}/nmcli" NOTIFY="${F}/notify" QUARKOS_WIFI_QUIET=0 QUARKOS_WIFI_RETRY=1 timeout 9 bash "${SF}/usr/libexec/quarkos/quarkos-wifi-notify" || true
+check "wifi: a restart of nmcli monitor does not tell the connected network again" [ "$(wcount)" = 1 ]
+check "wifi: ... and the monitor was started a second time" [ "$(cat "${F}/run")" -ge 2 ]
+rm -f "${F}"/seq?
+# usbguard-notify: only the outcome event counts, and the device name is never an option
+U="${T}/usbn"
+mkdir -p "${U}/bin"
+printf '#!/bin/bash\nprintf "%%s\\n" "$@" > "%s/args"\n' "${U}" > "${U}/bin/notify-send"
+chmod +x "${U}/bin/notify-send"
+usbn() { rm -f "${U}/args"; PATH="${U}/bin:${PATH}" USBGUARD_IPC_SIGNAL="$1" USBGUARD_DEVICE_TARGET_NEW="$2" USBGUARD_DEVICE_ID=7 USBGUARD_DEVICE_RULE="block id 1234:abcd name \"$3\" hash x" bash "${SF}/usr/libexec/quarkos/usbguard-notify"; }
+usbn Device.PolicyApplied block "-bad name"
+check "usbguard-notify: a blocked device is told, after the end of the options" bash -c 'grep -qx -- "--" "$1/args" && grep -q "^USB device blocked$" "$1/args" && grep -q -- "-bad name (1234:abcd)" "$1/args"' _ "${U}"
+usbn Device.Insert block "x"
+check "usbguard-notify: an Insert event is not told" [ ! -e "${U}/args" ]
+usbn Device.PolicyApplied allow "x"
+check "usbguard-notify: an allowed device is not told" [ ! -e "${U}/args" ]
 
+
+# quarkos screenshot: two shots in one second, Esc at slurp, and no focused window
+SH="${T}/shot"
+mkdir -p "${SH}/bin" "${SH}/home/inbox"
+printf '#!/bin/sh\necho 2026-01-01_10-00-00\n' > "${SH}/bin/date"
+printf '#!/bin/sh\nfor a in "$@"; do last="$a"; done\necho "$*" >> "%s/grim.log"\nprintf png > "$last"\n' "${SH}" > "${SH}/bin/grim"
+printf '#!/bin/sh\n[ -e "%s/cancel" ] && exit 1\necho 1,2 3x4\n' "${SH}" > "${SH}/bin/slurp"
+printf '#!/bin/sh\ncat > /dev/null\n' > "${SH}/bin/wl-copy"
+printf '#!/bin/sh\nexit 0\n' > "${SH}/bin/notify-send"
+printf '#!/bin/sh\nexit 1\n' > "${SH}/bin/xdg-user-dir"
+printf '#!/bin/sh\necho "{}"\n' > "${SH}/bin/swaymsg"
+printf '#!/bin/sh\ncat > /dev/null\n' > "${SH}/bin/jq"
+chmod +x "${SH}"/bin/*
+shot() { HOME="${SH}/home" PATH="${SH}/bin:${PATH}" bash "${SF}/usr/libexec/quarkos/cmd/screenshot" "$@" 2>&1; }
+shot screen > /dev/null
+shot screen > /dev/null
+shot area > /dev/null
+check "screenshot: two shots in the same second are two files" bash -c '[ "$(ls "$1" | wc -l)" = 3 ] && [ -e "$1/2026-01-01_10-00-00-2.png" ] && [ -e "$1/2026-01-01_10-00-00-3.png" ]' _ "${SH}/home/inbox/screenshots"
+touch "${SH}/cancel"
+: > "${SH}/grim.log"
+shot area > "${SH}/out" 2>&1; rc=$?
+check "screenshot: Esc at slurp takes nothing, says nothing and is not an error" bash -c '[ "$2" = 0 ] && [ ! -s "$1/out" ] && [ ! -s "$1/grim.log" ] && [ "$(ls "$1/home/inbox/screenshots" | wc -l)" = 3 ]' _ "${SH}" "${rc}"
+rm "${SH}/cancel"
+shot window > "${SH}/out" 2>&1; rc=$?
+check "screenshot: a window shot with no focused window says so" bash -c '[ "$2" = 1 ] && grep -q "no window has the focus" "$1/out"' _ "${SH}" "${rc}"
+
+# small structural facts of the code: a private key is born private, and the recipes stage notes a
+# program that does not answer
+check "gen-brave: the signing key is created with mode 0600, not chmod-ed after" bash -c 'grep -q "os.O_EXCL, 0o600" "$1" && ! grep -q "os.chmod(key" "$1"' _ "${SF}/../design/gen-brave.py"
+check "recipes stage: a program that does not answer --version is noted" grep -qF 'if out=$(timeout 20 "$bin" --version' "${SF}/../ci/stages/recipes.sh"
 
 check "design: oklch.py is the colour maths and nothing of the old palette" bash -c 'cd "$1/design" && python3 -c "import oklch; assert callable(oklch.lch) and callable(oklch.fit) and callable(oklch.cr); assert not hasattr(oklch, \"HUES\") and not hasattr(oklch, \"build\")" && [ ! -e earth.py ]' _ "${SF}/.."
 # installer/flash.sh: writes the installer ISO to a stick only when the device is a safe target
@@ -851,6 +907,12 @@ out="$(view "${V}/home/data/out.mp4")"
 check "view: a file outside ~/inbox is copied into ~/inbox while it is shown" has "$(cat "${V}/args.inbox" 2> /dev/null)" ".viewing-"
 check "view: the copy of a file from elsewhere is what the window gets" has "$(viewed)" "/inbox/.viewing-"
 check "view: ... and it is removed when the window closes" [ -z "$(find "${V}/home/inbox" -maxdepth 1 -name '.viewing-*')" ]
+mkdir -p "${V}/home/inbox/.viewing-OLD" "${V}/home/inbox/.viewing-NEW"
+touch -d '2 days ago' "${V}/home/inbox/.viewing-OLD"
+view > /dev/null
+check "view: a copy a day old, left by a viewer that was killed, is swept away" [ ! -e "${V}/home/inbox/.viewing-OLD" ]
+check "view: a recent one is left alone" [ -d "${V}/home/inbox/.viewing-NEW" ]
+rm -r "${V}/home/inbox/.viewing-NEW"
 check "view: a file that is not an image, video or PDF is refused" has "$(view "${V}/home/inbox/d.txt")" "not an image, a video or a PDF"
 # with SELinux on and no browser named, the binary runs in the viewer domain (a fake runcon and a
 # fake selinuxenabled)
@@ -1188,6 +1250,36 @@ check "etc: after accept nothing has changed" has "${out}" "no change since the 
 : > "${TH}/run0.log"
 etcu scan > /dev/null
 check "etc: a scan by hand as a user asks for the password too" [ "$(wc -l < "${TH}/run0.log")" = 1 ]
+# a path with spaces keeps its spaces, and an ostree that fails changes nothing
+printf 'M    my dir/a file.conf\n' >> "${EA}/changed"
+mkdir -p "${TH}/etc/my dir"
+printf 'a\n' > "${TH}/etc/my dir/a file.conf"
+etc accept > /dev/null
+printf 'b\n' > "${TH}/etc/my dir/a file.conf"
+etc scan > /dev/null
+check "etc: a changed file whose path has spaces is listed whole" has "$(cat "${EA}/state/etc-drift")" "~ my dir/a file.conf"
+printf 'c\n' > "${TH}/etc/my dir/a file.conf"
+cp "${EA}/state/etc-baseline" "${EA}/baseline.before"
+cp "${EA}/state/etc-current" "${EA}/current.before"
+printf '#!/bin/sh\nexit 1\n' > "${EA}/ostree-broken"
+chmod +x "${EA}/ostree-broken"
+etcb() { QUARKOS_STATE="${EA}/state" OSTREE="${EA}/ostree-broken" th etc "$@"; }
+etcb scan > /dev/null 2>&1; rc=$?
+check "etc: a scan with an ostree that fails exits 1" [ "${rc}" = 1 ]
+check "etc: ... and leaves the baseline and the last snapshot as they were" bash -c 'cmp -s "$1/baseline.before" "$1/state/etc-baseline" && cmp -s "$1/current.before" "$1/state/etc-current" && [ ! -e "$1/state/etc-current.new" ]' _ "${EA}"
+etcb accept > /dev/null 2>&1; rc=$?
+check "etc: accept with an ostree that fails exits 1 and does not change the baseline" bash -c '[ "$2" = 1 ] && cmp -s "$1/baseline.before" "$1/state/etc-baseline" && [ ! -e "$1/state/etc-baseline.new" ]' _ "${EA}" "${rc}"
+mkdir -p "${EA}/state2"
+QUARKOS_STATE="${EA}/state2" OSTREE="${EA}/ostree-broken" th etc scan > /dev/null 2>&1 || true
+check "etc: the first scan with an ostree that fails makes no baseline" [ ! -e "${EA}/state2/etc-baseline" ]
+# the du of the shell: alone it sums up the present folder, with arguments it is the real du
+DU="${T}/du"
+mkdir -p "${DU}/big" "${DU}/small"
+head -c 300000 /dev/zero > "${DU}/big/f"
+head -c 2000 /dev/zero > "${DU}/small/f"
+check "shell: du with an argument is the real du" bash -c 'eval "$(sed -n "/^du() {/,/^}/p" "$2")"; out=$(du -sh "$1/big" 2>&1); case "$out" in *"$1/big"*) [ "$(printf "%s\n" "$out" | wc -l)" = 1 ] ;; *) false ;; esac' _ "${DU}" "${SF}/etc/quarkos/zsh-aliases.zsh"
+check "shell: du alone lists the folders of the present one, the biggest first" bash -c 'eval "$(sed -n "/^du() {/,/^}/p" "$2")"; cd "$1" && [ "$(du | head -n1 | cut -f2)" = big ]' _ "${DU}" "${SF}/etc/quarkos/zsh-aliases.zsh"
+check "shell: du is a function, not an alias that puts arguments after head" bash -c '! grep -q "^alias du=" "$1"' _ "${SF}/etc/quarkos/zsh-aliases.zsh"
 check "etc: a verb it does not know is a usage error" [ "$(etc nope > /dev/null; echo $?)" = 2 ]
 check "etc: --help is short and names the verbs" bash -c 'out="$1"; [ "$(wc -l <<< "$out")" -lt 16 ] && grep -q accept <<< "$out" && grep -q scan <<< "$out"' _ "$(etc --help)"
 check "etc: the daily timer's unit runs the dispatcher with the scan verb" grep -q '^ExecStart=/usr/bin/quarkos check etc scan$' "${SF}/usr/lib/systemd/system/quarkos-etc-drift.service"
@@ -1293,7 +1385,7 @@ AN="${T}/audit-all"
 cp -a "${SF}" "${AN}"
 mkdir -p "${AN}/etc/systemd/system/sockets.target.wants" "${AN}/etc/systemd/system/timers.target.wants" \
     "${AN}/etc/systemd/system/multi-user.target.wants" "${AN}/etc/systemd/user/timers.target.wants"
-for l in sockets.target.wants/pcscd.socket timers.target.wants/quarkos-os-status.timer multi-user.target.wants/quarkos-setup.service; do
+for l in sockets.target.wants/pcscd.socket timers.target.wants/quarkos-os-status.timer; do
     ln -s /dev/null "${AN}/etc/systemd/system/${l}"
 done
 ln -s /dev/null "${AN}/etc/systemd/user/timers.target.wants/quarkos-motd.timer"
@@ -1304,7 +1396,7 @@ aun() { # the audit of that tree, plain
         bash "${SF}/usr/libexec/quarkos/cmd/audit" --static --plain 2>&1
 }
 aun > "${AN}/out-good"
-for want in "OK    pcscd.socket enabled" "OK    quarkos-os-status.timer is enabled" "OK    quarkos-setup.service is enabled" \
+for want in "OK    pcscd.socket enabled" "OK    quarkos-os-status.timer is enabled" \
     "OK    quarkos-motd.timer is enabled for users" "OK    chrony: 3 NTS sources, no plain NTP" "OK    chrony: at least two sources must agree" \
     "OK    chrony: no log of the clients" "OK    resolved: no fallback servers" "OK    resolved: DNSSEC is checked" \
     "OK    nftables.service reloads and stops only the quarkos table" "OK    input chain policy is drop" \
@@ -1329,7 +1421,7 @@ sed -i 's/ GTK_A11Y=none//' "${AN}/usr/libexec/quarkos/sway-session"
 sed -i '/^MemoryHigh=/d' "${AN}/usr/lib/systemd/user/quarkos-motd.service"
 sed -i 's/:-82800/:-0/' "${AN}/usr/libexec/quarkos/quarkos-motd-gather"
 rm "${AN}/etc/systemd/system/sockets.target.wants/pcscd.socket" "${AN}/etc/systemd/system/timers.target.wants/quarkos-os-status.timer" \
-    "${AN}/etc/systemd/system/multi-user.target.wants/quarkos-setup.service" "${AN}/etc/systemd/user/timers.target.wants/quarkos-motd.timer"
+    "${AN}/etc/systemd/user/timers.target.wants/quarkos-motd.timer"
 mkdir -p "${AN}/usr/lib/modprobe.d"
 printf 'install uvcvideo /bin/false\n' >> "${AN}/usr/lib/modprobe.d/quarkos-blacklist.conf"
 aun > "${AN}/out-bad"
@@ -1340,7 +1432,7 @@ for want in "FAIL  the input chain of ${AN}/etc/nftables/quarkos.nft does not ha
     "FAIL  the sway config does not bind Super+n" "FAIL  /etc/mise/config.toml lacks paranoid = true" \
     "FAIL  the global mise list has 9 tools" "FAIL  faillock.conf lacks deny = 10" "FAIL  pwquality 10-quarkos.conf lacks minlen = 14" \
     "FAIL  GTK_A11Y=none is missing" "FAIL  quarkos-motd.service lacks MemoryHigh=400M" "FAIL  quarkos-motd-gather does not limit its scans" \
-    "FAIL  pcscd.socket is not enabled" "FAIL  quarkos-os-status.timer is not enabled" "FAIL  quarkos-setup.service is not enabled" \
+    "FAIL  pcscd.socket is not enabled" "FAIL  quarkos-os-status.timer is not enabled" \
     "FAIL  quarkos-motd.timer is not enabled for users" "FAIL  uvcvideo must not be blocked"; do
     check "audit: taken out, it fails: ${want#FAIL  }" grep -qF -- "${want}" "${AN}/out-bad"
 done

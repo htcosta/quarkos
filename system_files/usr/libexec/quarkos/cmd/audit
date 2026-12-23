@@ -813,7 +813,7 @@ for f in etc/quarkos/updates.conf usr/libexec/quarkos/quarkos-os-status usr/libe
 done
 grep -q '^stage=on' "$ROOT/etc/quarkos/updates.conf" 2> /dev/null && ok "updates are downloaded and staged by themselves (stage=on)" || skip "automatic download of updates is off (stage is not on in /etc/quarkos/updates.conf)"
 # the timers that make it happen: without them nothing is staged and nothing says so
-for u in quarkos-os-status.timer:timers.target.wants quarkos-setup.service:multi-user.target.wants; do
+for u in quarkos-os-status.timer:timers.target.wants; do
   if [ "$STATIC" = 1 ]; then
     [ -L "$ROOT/etc/systemd/system/${u#*:}/${u%%:*}" ] && ok "${u%%:*} is enabled" || fail "${u%%:*} is not enabled"
   else

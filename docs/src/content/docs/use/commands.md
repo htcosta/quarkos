@@ -48,6 +48,7 @@ In zsh these aliases come from `/etc/quarkos/zsh-aliases.zsh`; put your own in `
 | `view` | `quarkos view` |
 | `rm` | `trash-it`; `\rm` is the real one |
 | `sudo`, `run0` | `run0 --background=` (run0 without the red terminal background) |
+| `du` | with no argument, the folders of the present one by size, biggest first; with arguments it is the real `du` (`du -sh dir`) |
 | `ls`, `ll` | `eza --group-directories-first -l`; `lsa` adds hidden files |
 | `mv`, `ln`, `mkdir` | `mv -iv`, `ln -ivs`, `mkdir -p` |
 | `k`, `kns` | `kubectl`, and `kubectl config set-context --current --namespace` |

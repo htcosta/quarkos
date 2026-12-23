@@ -24,6 +24,9 @@ gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 
 SESSION_CMD = ["/usr/libexec/quarkos/sway-session"]
+# seconds one step of the conversation with greetd may take: a greetd that stops answering must not
+# leave the login screen waiting for good
+SOCK_TIMEOUT = 60
 LAST_USER = os.environ.get("QUARKOS_GREETER_LAST_USER", "/var/lib/greetd/last-user")
 CSS = os.environ.get("QUARKOS_GREETER_CSS", "/usr/share/quarkos/themes/iris/dark/greeter.css")
 CONF = os.environ.get("QUARKOS_GREETER_CONF", "/etc/greetd/greeter.conf")
@@ -62,6 +65,7 @@ def request(sock, obj):
 def login(sock_path, username, password):
     """Runs one greetd login. Returns None on success (the session was started), else the message to show."""
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.settimeout(SOCK_TIMEOUT)
     try:
         sock.connect(sock_path)
         reply = request(sock, {"type": "create_session", "username": username})
@@ -83,7 +87,7 @@ def login(sock_path, username, password):
         if reply.get("type") != "success":
             return reply.get("description") or "Could not start the session."
         return None
-    except (OSError, ConnectionError, ValueError) as exc:
+    except Exception as exc:  # whatever goes wrong, the screen must get an answer to show
         return f"Login service not available ({exc})."
     finally:
         sock.close()
@@ -214,7 +218,10 @@ class Greeter(Gtk.Window):
         threading.Thread(target=self.worker, args=(username, password), daemon=True).start()
 
     def worker(self, username, password):
-        error = login(self.sock_path, username, password)
+        try:
+            error = login(self.sock_path, username, password)
+        except Exception as exc:  # finished() must always run: it unlocks the fields
+            error = f"Login service not available ({exc})."
         GLib.idle_add(self.finished, username, error)
 
     def finished(self, username, error):
