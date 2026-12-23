@@ -531,7 +531,9 @@ mkdir -p "${TH}/user"
 printf '#!/bin/sh\necho 1000\n' > "${TH}/user/id"
 cat > "${TH}/user/run0" << 'X'
 #!/bin/sh
-echo "$*" >> "${QUARKOS_TEST_RUN0}"
+# the log has the unit without its number (tests name the unit of a program); .raw has it as it was
+echo "$*" >> "${QUARKOS_TEST_RUN0}.raw"
+echo "$*" | sed -E 's/(--unit=quarkos-run-[a-z0-9]+)-[0-9a-f]{8} /\1 /' >> "${QUARKOS_TEST_RUN0}"
 while [ $# -gt 0 ]; do case "$1" in --*) shift ;; *) break ;; esac; done
 PATH="${QUARKOS_TEST_ROOTBIN}:${PATH}" exec "$@"
 X
@@ -626,6 +628,12 @@ rootout=$(QUARKOS_TEST_RUN0="${TH}/run0.log" QUARKOS_TEST_ROOTBIN="${TH}/bin" NO
 check "ui_run_root: as a user it says why, once, then runs the command" [ "${rootout}" = "this changes the system: it asks for the administrator password
 hi" ]
 check "ui_run_root: through run0, in a unit named after the program" [ "$(cat "${TH}/run0.log")" = "--unit=quarkos-run-nm --background= echo hi" ]
+check "ui_run_root: the unit has a number of its own, 8 hex digits" grep -qE '^--unit=quarkos-run-nm-[0-9a-f]{8} --background= echo hi$' "${TH}/run0.log.raw"
+: > "${TH}/run0.log.raw"
+for _ in 1 2 3 4 5 6; do
+    QUARKOS_TEST_RUN0="${TH}/run0.log" QUARKOS_TEST_ROOTBIN="${TH}/bin" NO_COLOR=1 PATH="${TH}/user:${PATH}" bash -c '. "$1/share/ui.sh"; ui_run_root nm true' _ "${TH}" > /dev/null
+done
+check "ui_run_root: two elevations of the same program never meet the same unit name" [ "$(sort -u "${TH}/run0.log.raw" | wc -l)" = 6 ]
 check "ui_run_root: its status is the command's" bash -c '. "$1/share/ui.sh"; PATH="$1/user:$PATH" QUARKOS_TEST_RUN0=/dev/null QUARKOS_TEST_ROOTBIN="$1/bin" ui_run_root nm false > /dev/null; [ "$?" = 1 ]' _ "${TH}"
 
 # set: the steps, one line each (the login screen follows the variant)
@@ -907,7 +915,7 @@ X
 printf '#!/bin/sh\ncat "${QUARKOS_TEST_LUKS}"\n' > "${TH}/bin/cryptsetup"
 printf '#!/bin/sh\necho "cryptenroll $*" >> "${QUARKOS_TEST_LOG}"\n' > "${TH}/bin/systemd-cryptenroll"
 printf '#!/bin/sh\necho 1000\n' > "${XB}/id"
-printf '#!/bin/sh\necho "run0 $*" >> "${QUARKOS_TEST_LOG}"\n' > "${XB}/run0"
+printf '#!/bin/sh\necho "run0 $*" >> "${QUARKOS_TEST_LOG}.raw"\necho "run0 $*" | sed -E "s/(--unit=quarkos-run-[a-z0-9]+)-[0-9a-f]{8} /\\1 /" >> "${QUARKOS_TEST_LOG}"\n' > "${XB}/run0"
 # jq of this machine by its real path: a mise shim does not work with the fake HOME
 ln -sf "$(mise which jq 2> /dev/null || command -v jq)" "${TH}/bin/jq"
 chmod +x "${TH}/bin/"* "${XB}/id" "${XB}/run0"

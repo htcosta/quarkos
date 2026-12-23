@@ -266,7 +266,7 @@ apply_system() {
     fi
   elif [ -n "${WAYLAND_DISPLAY:-}" ] && command -v alacritty >/dev/null 2>&1; then
     setsid -f alacritty --class quarkos-auth --title "Theme" -e sh -c \
-      "echo 'The login screen and Brave change to $mode, which needs the administrator password.'; echo '(close this window to skip it)'; echo; run0 --unit=quarkos-run-theme --background= $(readlink -f "$0") _variant $mode && echo Done.; sleep 1" \
+      "echo 'The login screen and Brave change to $mode, which needs the administrator password.'; echo '(close this window to skip it)'; echo; run0 --unit=$(ui_unit theme) --background= $(readlink -f "$0") _variant $mode && echo Done.; sleep 1" \
       >/dev/null 2>&1 || true
     ui_note "login screen" "switches after the password in a small window"
     ui_note Brave "switches with it"

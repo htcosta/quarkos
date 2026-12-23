@@ -3,6 +3,7 @@
 front door (/usr/bin/quarkos). Both libraries must print the same bytes for the same call. Run:
 python3 tests/test_ui.py (also run by the test-scripts stage)."""
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -108,7 +109,7 @@ class Look(unittest.TestCase):
             r = subprocess.run([prog, "set", "x"], capture_output=True, text=True,
                                env=env(PATH=d + ":" + os.environ["PATH"]))
             self.assertIn("this changes the system: it asks for the administrator password", r.stdout)
-            self.assertIn(f"run0 --unit=quarkos-run-theme --background= {prog} set x", r.stdout)
+            self.assertRegex(r.stdout, rf"run0 --unit=quarkos-run-theme-[0-9a-f]{{8}} --background= {re.escape(prog)} set x")
             self.assertNotIn("root part", r.stdout)
             pyprog = os.path.join(d, "pyprog")
             with open(pyprog, "w") as fh:
@@ -116,7 +117,7 @@ class Look(unittest.TestCase):
             os.chmod(pyprog, 0o755)
             r = subprocess.run([pyprog, "install", "x"], capture_output=True, text=True,
                                env=env(PATH=d + ":" + os.environ["PATH"]))
-            self.assertIn(f"run0 --unit=quarkos-run-recipes --background= {pyprog} install x", r.stdout)
+            self.assertRegex(r.stdout, rf"run0 --unit=quarkos-run-recipes-[0-9a-f]{{8}} --background= {re.escape(pyprog)} install x")
 
 
 class FrontDoor(unittest.TestCase):

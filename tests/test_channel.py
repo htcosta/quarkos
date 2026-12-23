@@ -250,7 +250,7 @@ class Channel(unittest.TestCase):
         subprocess.run([sys.executable, "-I", PROGRAM, "testing", "--yes"], env=env, capture_output=True, text=True)
         with open(self.calls) as fh:
             line = fh.read().strip()
-        self.assertTrue(line.startswith("run0 --unit=quarkos-run-channel --background= "), line)
+        self.assertRegex(line, r"^run0 --unit=quarkos-run-channel-[0-9a-f]{8} --background= ")
         self.assertTrue(line.endswith("channel testing --yes"), line)
 
     # the dispatcher
