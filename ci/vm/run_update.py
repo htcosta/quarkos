@@ -13,7 +13,8 @@ operator of the registry (this script, on the host) moves the tag, and the machi
                                             file of the overlay says which image it is), with A as
                                             the rollback; then `bootc rollback` and A boots again
 Then the machine, back on A, switches to the tag `testing`, as `quarkos update channel testing` does:
-C and D must be rejected, and E and B (the testing key and the stable key) must be staged.
+C and D must be rejected, and E (the testing key) must be staged; then, following `testing`, the next
+image of that tag, B (the stable key), is staged by `bootc upgrade`.
 The scopes of the policy are the production ones: the machine's own policy.json (the one of the image
 under test) is copied for the test registry, with the key files of the test in place of the real ones,
 so that what is tested is the structure that ships (a key for the stable tag, two for the testing
@@ -296,9 +297,12 @@ def main(argv):
             retag("candidate", "testing")
             upgrade(guest, steps, "the tag testing holds an image signed with the testing key: it is staged", "ok", args.digest_e,
                     cmd=switch, staged_follows=ref("testing"))
+            # the machine follows testing now: the next image of that tag comes with bootc upgrade
+            # (a second switch to the same tag does not pull again); after a promotion it carries
+            # the stable key's signature
             retag("good", "testing")
-            upgrade(guest, steps, "the tag testing holds an image signed with the stable key: it is staged too", "ok", args.digest_b,
-                    cmd=switch, staged_follows=ref("testing"))
+            upgrade(guest, steps, "testing moves on to an image signed with the stable key: bootc upgrade stages it", "ok", args.digest_b,
+                    staged_follows=ref("testing"))
             leave(vm, guest, "poweroff")
         finally:
             finish_boot(vm, work, out, "c")
