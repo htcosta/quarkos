@@ -51,8 +51,10 @@ ensure() {
     [ -d "$INFO" ] || mkdir -p -m 0700 "$INFO"
 }
 
-# the entries of the trash, one name per line (no dot files: .info and .stat are ours)
-entries() { find "$TRASH" -mindepth 1 -maxdepth 1 ! -name '.*' -printf '%f\n' 2> /dev/null; }
+# the entries of the trash, one name per line. .info and .stat (and the .stat.new it is written
+# through) are ours; everything else is an item, a trashed dot file such as .env_20261222_101500
+# too. An item always has the time stamp after its name, so it is never called exactly like these.
+entries() { find "$TRASH" -mindepth 1 -maxdepth 1 ! -name .info ! -name .stat ! -name .stat.new -printf '%f\n' 2> /dev/null; }
 
 bytes_of() { du -sb -- "$1" 2> /dev/null | cut -f1; }
 
@@ -161,7 +163,7 @@ cmd_list() {
     [ "$any" = 1 ] || echo "the trash is empty ($TRASH)"
 }
 
-valid_name() { case "$1" in '' | */* | . | .. | .*) return 1 ;; esac; [ -e "$TRASH/$1" ] || [ -L "$TRASH/$1" ]; }
+valid_name() { case "$1" in '' | */* | . | .. | .info | .stat | .stat.new) return 1 ;; esac; [ -e "$TRASH/$1" ] || [ -L "$TRASH/$1" ]; }
 
 cmd_restore() {
     local name=$1 p
