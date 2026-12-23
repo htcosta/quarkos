@@ -1179,6 +1179,11 @@ for crx in glob.glob(sys.argv[1] + "/usr/share/quarkos/themes/*/*/brave.crx"):
     for o, t, x in zip(c["omnibox_background"], c["toolbar"], c["tab_text"]):
         assert min(t, x) <= o <= max(t, x) and abs(o - t) < abs(o - x) and o != t, (crx, c)
 X
+# a failing command in the middle of an && list does not stop a `set -e` script: the audit of the
+# tool policy must be a command of its own, or the build goes on when it fails
+check "build: set -e does not stop a failing command in the middle of an && list (why the audit is not one)" bash -c 'out=$(bash -c "set -e; false && true && true; echo continues"); [ "$out" = continues ]'
+check "build: the audit of the tool policy is a command of its own" grep -qx 'HOME="${SKELHOME}" /usr/bin/quarkos tools audit' "${SF}/../build_files/build.sh"
+check "build: no && list in build.sh puts the audit of the tool policy in the middle" bash -c '! grep -nE "&&.*quarkos tools audit.*&&" "$1"' _ "${SF}/../build_files/build.sh"
 check "build: q is a link to quarkos, next to qctl" grep -q '^ln -s quarkos /usr/bin/q$' "${SF}/../build_files/build.sh"
 
 # the sway title bars: tabs and stacks outlined, the title from the shell
