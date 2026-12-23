@@ -40,9 +40,9 @@ A failure gives its text, why the check exists and how to put it right (on a run
 | `--static` | the files of the image instead of the running system |
 | `--plain` | the list that programs read: `  OK`, `  FAIL` or `  SKIP` lines under the section names and a last line `N OK, N FAIL, N SKIP`, without colour. The `audit` stage of the pipeline greps ` 0 FAIL` in it, and `quarkos-control` reads it |
 
-## No second list
+## Where the settings come from
 
-The settings are read from the files that define them: the kernel arguments from `usr/lib/bootc/kargs.d`, the sysctl values from `usr/lib/sysctl.d`, the blocked modules from `usr/lib/modprobe.d`, the masked and disabled units from the lists in `usr/share/quarkos/hardening`. There is no copy of a setting inside the audit to keep in step. A change in the defining file is checked with no change to the audit, and a removed setting makes its check fail until the check is removed too.
+The settings are read from the files that define them: the kernel arguments from `usr/lib/bootc/kargs.d`, the sysctl values from `usr/lib/sysctl.d`, the blocked modules from `usr/lib/modprobe.d`, the masked and disabled units from the lists in `usr/share/quarkos/hardening`. The audit does keep one short list of its own, for the two groups that matter most: the promised kernel arguments and the promised sysctl settings (`MUST_KARGS` and `MUST_SYSCTL` in `cmd/audit`). It fails when a promised entry is not in the file, so deleting a line from the file removes the setting and fails the build instead of making its check disappear. A new setting is added to the file and to that list together; the script test `tests/test_scripts.sh` pins both lists against the real files.
 
 ## What it covers
 
@@ -55,7 +55,7 @@ The settings are read from the files that define them: the kernel arguments from
 | mise provenance | the lock file and policy of a new account |
 | Packages | those that must be in the image, and those that must not (ModemManager, firewalld, Xwayland, LVM, mdadm, sudo, a fingerprint stack) |
 | Privilege | no setuid or setgid files, `run0` instead of `sudo` |
-| SELinux and USBGuard | the quarkos modules and booleans, the USB rules and their service |
+| SELinux and USBGuard | SELinux enforcing and targeted in `/etc/selinux/config`, and on a running system enforcing now and not turned off on the kernel command line; the quarkos modules and booleans, the USB rules and their service |
 | Wi-Fi, backups | iwd instead of wpa_supplicant, the backup key handling of `quarkos-control` |
 | Recipes (`quarkos recipes`) | the tool, its recipes, the update timer and the unit generator are in place; every recipe parses and a recipe with a key names its fingerprint; the Brave extension ids have the shape Brave takes; the VPN clients and password manager command lines are **not** packages of the image; `/var/lib/quarkos/recipes` is labelled executable and, on a running system, belongs to root, and `quarkos recipes verify` finds every installed file as installed ([Recipes](/use/recipes/)) |
 | Boot files | the hashes and copies of the kernel and initramfs, the boot entries, Secure Boot, `bootupctl validate` ([Boot integrity](/build/boot-integrity/)) |

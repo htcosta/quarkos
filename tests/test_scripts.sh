@@ -1123,6 +1123,27 @@ check "audit: --plain ends with the line that quarkos-control and the CI read" b
 check "audit: --plain has nothing but section names, check lines and the total" bash -c '! grep -vE "^$|^  (OK|FAIL|SKIP)  |^[0-9]+ OK, |^[A-Za-z]" "$1"' _ "${AU}/plain"
 check "audit: --plain has no colour even when it is asked for" bash -c '! LC_ALL=C QUARKOS_UI_COLOR=1 QUARKOS_SHARE="$1/usr/share/quarkos" QUARKOS_ROOT="$2" bash "$1/usr/libexec/quarkos/cmd/audit" --static --plain | grep -q "$(printf "\033")"' _ "${SF}" "${AU}/root"
 check "audit: the CI grep for ' 0 FAIL' reads the total of the plain list" bash -c 'echo "12 OK, 0 FAIL, 3 SKIP" | grep -q " 0 FAIL" && ! echo "12 OK, 10 FAIL, 3 SKIP" | grep -q " 0 FAIL"'
+# the promised kernel arguments and settings, and the mode of SELinux, are checked on a tree with
+# the real files of the image: the audit passes on it, and fails when a promise is taken out
+AR="${T}/audit-real"
+mkdir -p "${AR}/usr/lib" "${AR}/etc/selinux"
+cp -a "${SF}/usr/lib/bootc" "${SF}/usr/lib/sysctl.d" "${AR}/usr/lib/"
+printf 'SELINUX=enforcing\nSELINUXTYPE=targeted\n' > "${AR}/etc/selinux/config"
+aur() { # the audit of that tree, plain
+    LC_ALL=C COLUMNS=64 TERM=xterm QUARKOS_UI_COLOR=0 NO_COLOR=1 QUARKOS_SHARE="${SF}/usr/share/quarkos" QUARKOS_ROOT="${AR}" \
+        bash "${SF}/usr/libexec/quarkos/cmd/audit" --static --plain 2>&1
+}
+aur > "${AR}/out-good"
+check "audit: the real kernel arguments pass, all promised ones are in the list" grep -q "OK    all 17 promised arguments are in the list" "${AR}/out-good"
+check "audit: the real sysctl settings pass, all promised ones are in the list" grep -q "OK    all 24 promised settings are in the list" "${AR}/out-good"
+check "audit: SELinux set to enforcing and targeted passes" bash -c 'grep -q "OK    SELinux is set to enforcing" "$1" && grep -q "OK    the SELinux policy is targeted" "$1"' _ "${AR}/out-good"
+sed -i '/lockdown=integrity/d' "${AR}/usr/lib/bootc/kargs.d/20-quarkos-hardening.toml"
+sed -i '/kernel.io_uring_disabled/d' "${AR}/usr/lib/sysctl.d/55-quarkos-hardening.conf"
+printf 'SELINUX=permissive\nSELINUXTYPE=targeted\n' > "${AR}/etc/selinux/config"
+aur > "${AR}/out-bad"
+check "audit: a kernel argument taken out of the file fails" grep -q "FAIL  kernel argument lockdown=integrity is not in the image's list" "${AR}/out-bad"
+check "audit: a setting taken out of the file fails" grep -q "FAIL  setting kernel.io_uring_disabled=2 is not in the image's list" "${AR}/out-bad"
+check "audit: SELinux set to permissive fails" grep -q "FAIL  /etc/selinux/config does not say SELINUX=enforcing" "${AR}/out-bad"
 check "audit: the stage of the CI asks for the plain list" grep -q 'check audit --static --plain' "${SF}/../ci/stages/audit.sh"
 check "audit: it names no program that was renamed" bash -c '! grep -nE "usr/bin/quarkos-(dns|mise|recipes|tpm|etc-drift|wallpaper|theme|home)|run0 quarkos-audit" "$1"' _ "${SF}/usr/libexec/quarkos/cmd/audit"
 check "audit: an option it does not know is a usage error" [ "$(au --nope > /dev/null; echo $?)" = 2 ]
