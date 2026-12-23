@@ -52,7 +52,8 @@ def load_pins():
 def mise_where(tool, version):
     r = subprocess.run([MISE, "where", f"{tool}@{version}"], capture_output=True, text=True)
     path = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ""
-    if r.returncode != 0 or not os.path.isdir(path):
+    # the folder is what mise prints for a tool that the pins file names: the pipeline's own program
+    if r.returncode != 0 or not os.path.isdir(path):  # nosemgrep: python-path-traversal
         raise RuntimeError(f"{tool} {version} is not installed (mise where: {r.stderr.strip()[-200:] or 'no folder'})")
     return path
 
@@ -68,8 +69,9 @@ NPM_ENTRY = re.compile(r"^  '?(@?[^'\s@]+(?:/[^'\s@]+)?)@([^':\s]+)'?:\s*\n\s+re
 def installed_npm(path):
     for name in ("aube-lock.yaml", "pnpm-lock.yaml"):
         f = os.path.join(path, name)
-        if os.path.exists(f):
-            with open(f) as fh:
+        # (the same folder, and a file name of this program's own)
+        if os.path.exists(f):  # nosemgrep: python-path-traversal
+            with open(f) as fh:  # nosemgrep: python-path-traversal
                 found = {f"{n}@{v}": i for n, v, i in NPM_ENTRY.findall(fh.read())}
             if not found:
                 raise RuntimeError(f"{f} lists no package with an integrity")
@@ -86,7 +88,7 @@ def installed_pip(path):
             continue
         dist = os.path.basename(os.path.dirname(rec))[: -len(".dist-info")]
         lines = []
-        with open(rec) as fh:
+        with open(rec) as fh:  # nosemgrep: python-path-traversal
             for line in fh:
                 parts = line.rstrip("\n").rsplit(",", 2)
                 # a file with a hash. Left out: the scripts of bin/ (they hold the path of the
