@@ -1,0 +1,41 @@
+# Where a tool of the pipeline comes from, beyond its checksum. mise.lock records for each release
+# file a SHA-256 and, when the project publishes something that proves who built the file, the kind
+# of proof (a GitHub attestation, a cosign or SLSA signature) that mise checked when the lock was
+# made and checks again at every install. `python3 ci/policy/tool-provenance.py check` fails when a
+# tool of the lock has no proof and is not listed here with the reason, when a listed tool has
+# gained a proof (delete the line), and when a tool loses the proof it had.
+#
+# Three tools have no entry in the lock at all (xgrep, yamllint, govulncheck): they are held to the
+# pins of ci/policy/tool-pins.toml instead.
+#
+# A tool with a signed checksum list is checked by `tool-provenance.py signed-lists` instead: the
+# list must verify against the pinned keys and every file of the lock must be in it. The
+# fingerprints are the primary keys of the project's release signers, taken from the project's own
+# documentation (not from the key file: the key file must hold exactly these keys).
+#
+# Every line of [unverified] is a tool for which the project publishes nothing mise can check. The 5 day
+# minimum age of ci/policy/release-age.toml is the only protection against a poisoned release.
+[unverified]
+cosign = "the only signatures it publishes are made for cosign to check, so a copy of it cannot vouch for itself"
+"github:mondoohq/cnspec" = "publishes a SHA256SUMS list and nothing signed or attested"
+go = "go.dev publishes checksums only, from the same site as the download"
+shellcheck = "publishes no checksum list, no signature and no attestation"
+taplo = "publishes no checksum list, no signature and no attestation"
+
+# node: the checksums in mise.lock come from nodejs.org. SHASUMS256.txt.asc is signed by the Node.js
+# release team (https://github.com/nodejs/node#release-keys). The musl builds come from the
+# unofficial builds site, which is not signed that way, and are not compared.
+[signed.node]
+list = "https://nodejs.org/dist/v{version}/SHASUMS256.txt.asc"
+keys = "keys/nodejs-release.asc"
+hosts = ["nodejs.org"]
+fingerprints = [
+  "5BE8A3F6C8A5C01D106C0AD820B1A390B168D356",
+  "DD792F5973C6DE52C432CBDAC77ABFA00DDBF2B7",
+  "F97B429D4DB00B9643F6A4C645D265CD0412B8B5",
+  "890C08DB8579162FEE0DF9DB8BEAB4DFCF555EF4",
+  "C82FA3AE1CBEDC6BE46B9360C43CEC45C17AB93C",
+  "108F52B48DB57BB0CC439B2997B01419BD92F80A",
+  "655F3B5C1FB3FA8D1A0CA6BDE4A7D232B936D2FD",
+  "A363A499291CBBC940DD62E41F10027AF002F8B0",
+]

@@ -6,8 +6,10 @@
 #   govulncheck  Go vulnerabilities whose vulnerable function the code really calls; any fails
 #   syft, grant  the SBOM of the source tree (kept as a report) and its licences (reported)
 #   tool-age     every tool pinned in mise.lock is at least ci/policy/release-age.toml days old
-# tools: osv-scanner go:golang.org/x/vuln/cmd/govulncheck syft github:anchore/grant go node
-# apk: python3
+#   tool-signed-lists  the checksums of mise.lock agree with the signed lists of the projects that
+#     publish one (ci/policy/tool-provenance.py)
+# tools: osv-scanner go:golang.org/x/vuln/cmd/govulncheck github:anchore/syft github:anchore/grant go node
+# apk: python3 gpg gpg-agent
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
 
@@ -31,5 +33,6 @@ gate osv-scanner osv
 gate govulncheck-pin python3 ci/policy/tool-pins.py check go:golang.org/x/vuln/cmd/govulncheck
 gate govulncheck govuln
 gate tool-age python3 ci/policy/release-age.py tools
+gate tool-signed-lists python3 ci/policy/tool-provenance.py signed-lists
 report licences sbom
 finish
