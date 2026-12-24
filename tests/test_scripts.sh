@@ -1481,6 +1481,9 @@ check "audit: when rpm answers, a package that is there fails" grep -q "FAIL  pa
 check "audit: when rpm answers, a package that is not there passes" grep -q "OK    package passim is not in the image" "${AN}/out-rpm"
 check "audit: a resolver in opportunistic or off mode is a failure, not a skip" bash -c 'grep -q "opportunistic | off) fail" "$1"' _ "${SF}/usr/libexec/quarkos/cmd/audit"
 check "audit: no section is called Phase 2a" bash -c '! grep -q "Phase 2a" "$1"' _ "${SF}/usr/libexec/quarkos/cmd/audit"
+check "iso: the stage installs the GNU tools that the builder uses, which the Wolfi container does not have" bash -c 'grep -qE "^# apk: .*[[:space:]]coreutils([[:space:]]|$)" "$1" && grep -qE "^# apk: .*[[:space:]]gnutar([[:space:]]|$)" "$1"' _ "${SF}/../ci/stages/iso.sh"
+check "iso: the stage runs the builder's containers without cgroups, as the container has none to give" grep -q '^export PODMAN_RUN_OPTS=--cgroups=disabled$' "${SF}/../ci/stages/iso.sh"
+check "iso: every podman run and create of the builder takes those options" bash -c '! grep -E "\\\$PODMAN (run|create)" "$1" | grep -v "PODMAN_RUN_OPTS"' _ "${SF}/../installer/build-iso.sh"
 check "audit: the stage of the CI asks for the plain list" grep -q 'check audit --static --plain' "${SF}/../ci/stages/audit.sh"
 check "audit: it names no program that was renamed" bash -c '! grep -nE "usr/bin/quarkos-(dns|mise|recipes|tpm|etc-drift|wallpaper|theme|home)|run0 quarkos-audit" "$1"' _ "${SF}/usr/libexec/quarkos/cmd/audit"
 check "audit: an option it does not know is a usage error" [ "$(au --nope > /dev/null; echo $?)" = 2 ]

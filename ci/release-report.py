@@ -261,7 +261,7 @@ def main(argv):
     version = e("VERSION") or tag or "(not a release)"
     c = {"title": f"quarkos {version}" + ("" if tag else f" (a run of {event}, not a release)"),
          "verdict": verdict,
-         "approve": [("version", f"`{version}`" + (" (a release tag)" if tag else "")), ("commit", f"`{e('SHA', '')[:12]}`"),
+         "approve": [("version", f"`{version}`" + ((" (a candidate tag)" if e("CHANNELS") == "true" else " (a release tag)") if tag else "")), ("commit", f"`{e('SHA', '')[:12]}`"),
                      ("image", f"`{e('DIGEST') or 'unknown'}`"), ("`stable` points to now", f"`{stable or 'unknown'}`"),
                      ("what this run does at its end", outcome(version, tag, e("CHANNELS") == "true")),
                      ("previous release", f"`{prev}`" if prev else "none")],

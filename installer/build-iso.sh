@@ -3,7 +3,9 @@
 # (live/Containerfile) with quarkos-install, and the quarkos image carried unpacked on the medium as
 # the payload that is installed.
 #   installer/build-iso.sh <quarkos-VERSION.oci.tar | OCI-FOLDER> [output.iso]
-# Env: PODMAN (default "sudo podman", "podman" as root), SUDO (default "sudo -n", empty as root),
+# Env: PODMAN (default "sudo podman", "podman" as root), PODMAN_RUN_OPTS (options for the podman
+# run and create commands: the pipeline gives --cgroups=disabled), SUDO (default "sudo -n", empty
+# as root),
 # WORK (scratch, default /var/tmp/quarkos-isowork), OUTDIR (where the ISO is written, default the
 # current folder). For the pipeline: INSTALLER_BIN (a quarkos-install that is already built),
 # ISO_VERSION (the version in the file name when the payload is a folder), PAYLOAD_MOVE=1 (move the
@@ -35,13 +37,13 @@ fi
 echo "== the live environment"
 $PODMAN build -t localhost/quarkos-live:45 -f "$HERE/live/Containerfile" "$HERE/live"
 # (built again when an older one lacks rsvg-convert)
-{ $PODMAN image exists localhost/isotools:45 && $PODMAN run --rm localhost/isotools:45 sh -c 'command -v rsvg-convert' > /dev/null 2>&1; } \
+{ $PODMAN image exists localhost/isotools:45 && $PODMAN run --rm ${PODMAN_RUN_OPTS:-} localhost/isotools:45 sh -c 'command -v rsvg-convert' > /dev/null 2>&1; } \
   || $PODMAN build -t localhost/isotools:45 -f "$HERE/live/Containerfile.tools" "$HERE/live"
 
 echo "== unpacking it"
 $SUDO rm -rf --one-file-system "$WORK/livefs" "$WORK/stage"
 mkdir -p "$WORK/livefs" "$WORK/stage/boot" "$WORK/stage/LiveOS" "$WORK/stage/quarkos-oci" "$WORK/efi/EFI/BOOT"
-cid="$($PODMAN create localhost/quarkos-live:45 /bin/true)"
+cid="$($PODMAN create ${PODMAN_RUN_OPTS:-} localhost/quarkos-live:45 /bin/true)"
 $PODMAN export "$cid" | $SUDO tar -x -C "$WORK/livefs"
 $PODMAN rm "$cid" > /dev/null
 if [ -n "${LIVE_EXTRA_FILES:-}" ]; then $SUDO cp -a "$LIVE_EXTRA_FILES"/. "$WORK/livefs/"; fi
@@ -82,7 +84,7 @@ mkdir -p "$WORK/efi/EFI/BOOT/themes/quarkos" && cp "$GRUBTHEME"/* "$WORK/efi/EFI
 if [ ! -f "$WORK/efi/EFI/BOOT/themes/quarkos/wordmark.png" ]; then
   svg="$(dirname "$GRUBTHEME")/wordmark.svg"
   test -f "$svg" || { echo "no wordmark.svg next to the GRUB theme ($svg)" >&2; exit 1; }
-  $PODMAN run --rm --network none -v "$WORK/efi/EFI/BOOT/themes/quarkos:/out" -v "$svg:/wordmark.svg:ro" localhost/isotools:45 \
+  $PODMAN run --rm ${PODMAN_RUN_OPTS:-} --network none -v "$WORK/efi/EFI/BOOT/themes/quarkos:/out" -v "$svg:/wordmark.svg:ro" localhost/isotools:45 \
     rsvg-convert -w 168 /wordmark.svg -o /out/wordmark.png
 fi
 cat > "$WORK/efi/EFI/BOOT/grub.cfg" <<GRUB
@@ -113,7 +115,7 @@ GRUB
 mkdir -p "$WORK/stage/EFI/BOOT" && cp -r "$WORK/efi/EFI/BOOT/"* "$WORK/stage/EFI/BOOT/"
 
 echo "== squashfs, EFI image, ISO"
-T="$PODMAN run --rm --network none -v $WORK:/work localhost/isotools:45"
+T="$PODMAN run --rm ${PODMAN_RUN_OPTS:-} --network none -v $WORK:/work localhost/isotools:45"
 $T sh -c "
   set -e
   mksquashfs /work/livefs /work/stage/LiveOS/squashfs.img -comp zstd -Xcompression-level 15 -b 256K -noappend -quiet -e boot

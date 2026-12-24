@@ -11,7 +11,7 @@
 # Writes iso-out/quarkos-installer-<version>.iso.sha256 (the checksum of the ISO, a release file),
 # ci-out/installer-digest and ci-out/installer-notes.md (what the release page says about it).
 # tools: cosign go gh
-# apk: podman buildah skopeo crun
+# apk: podman buildah skopeo crun coreutils gnutar
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
 : "${IMAGE:?}" "${DIGEST:?}" "${VERSION:?}"
@@ -30,6 +30,9 @@ container_host
 # scratch space is on the volume, not on the container's own layer
 mkdir -p "$WORK" "$OUT" "$WORK/tmp"
 export TMPDIR="$WORK/tmp" BUILDAH_ISOLATION=chroot
+# podman in this container finds no cgroup controllers to give a container: the builder runs its
+# containers without cgroups (a machine that is not itself a container does not need this)
+export PODMAN_RUN_OPTS=--cgroups=disabled
 
 payload() {
   # the released image, only after its signature verifies against the key that is in the image
