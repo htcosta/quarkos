@@ -281,7 +281,7 @@ class Channel(unittest.TestCase):
     def test_an_unknown_verb_of_the_area_is_refused(self):
         rc, out = self.dispatch("update", "nothing")
         self.assertEqual(rc, 2)
-        self.assertIn("quarkos update has no 'nothing'", out)
+        self.assertIn("quarkos update has no verb 'nothing'", out)
 
 
 if __name__ == "__main__":

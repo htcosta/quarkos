@@ -113,6 +113,6 @@ case "${1:-list}" in
         help
         ;;
     *)
-        usage_error "quarkos theme wallpaper [list|current|set NAME]"
+        ui_unknown "quarkos theme wallpaper" verb "$1"
         ;;
 esac

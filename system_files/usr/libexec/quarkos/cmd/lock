@@ -7,6 +7,7 @@
 # and before suspend.
 # --daemonize returns once the screen IS locked (gtklock's parent waits for that), which swayidle's
 # -w relies on.
+# No set -e: a step that fails must not keep the screen from locking.
 # shellcheck source=/dev/null
 . "${QUARKOS_SHARE:-/usr/share/quarkos}/ui.sh"
 case "${1:-}" in

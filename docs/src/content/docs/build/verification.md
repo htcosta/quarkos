@@ -17,7 +17,7 @@ description: "What the audit checks, the two ways it runs, how to read its outpu
 The audit prints a title, a summary of three lines and then only what failed:
 
 ```text
-Audit                                          the running system
+quarkos check audit                            the running system
 
 ok 302 passed
 ! 2 skipped     some need root: quarkos check audit --root

@@ -14,7 +14,7 @@ quarkos check etc scan     # compare now instead of waiting for the timer (asks 
 Listing is read-only and never asks for a password. This is what it prints after someone edited a PAM file and the hosts file:
 
 ```text
-Etc                             what changed since the install
+quarkos check etc               what changed since the install
 
 x 2 changed since the baseline, 1 in places that matter
 

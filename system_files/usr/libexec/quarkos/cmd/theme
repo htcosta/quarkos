@@ -590,6 +590,6 @@ case "${1:-list}" in
     help
     ;;
   *)
-    usage_error "quarkos theme [VERB]  (quarkos theme --help lists the verbs)"
+    ui_unknown "quarkos theme" verb "$1"
     ;;
 esac

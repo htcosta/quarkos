@@ -17,6 +17,7 @@
 # because the summary comes first. Exit status 1 when anything failed.
 # (No "cmd | grep -q": with pipefail, grep closing the pipe early makes a successful match look like
 # a failure.)
+# No -e: a failed check is a line of the report, and the rest of the checks still run.
 # shellcheck disable=SC2034
 set -uo pipefail
 # shellcheck source=/dev/null
@@ -47,7 +48,7 @@ for a in "$@"; do
     --plain) PLAIN=1 ;;
     --root) ASK_ROOT=1 ;;
     -h | --help | help) help; exit 0 ;;
-    *) ui_error "quarkos check audit has no option '$a'" "quarkos check audit --help"; exit 2 ;;
+    *) ui_unknown "quarkos check audit" option "$a" ;;
   esac
 done
 [ "$ASK_ROOT" = 1 ] && ui_need_root audit "$@"
@@ -1107,7 +1108,7 @@ print_human() {
   local i l last=-2 what
   if [ "$STATIC" = 1 ]; then what="the files of the image"; else what="the running system"; fi
   [ -z "$ROOT" ] || what="the files in $ROOT"
-  ui_title Audit "$what"
+  ui_title "quarkos check audit" "$what"
   if [ "$ALL" = 1 ]; then
     for i in "${!R_ST[@]}"; do
       if [ "${R_SEC[$i]}" != "$last" ]; then

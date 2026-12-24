@@ -12,6 +12,7 @@
 #     shell start uses it: a new home has none for the first minute)
 # QUARKOS_MOTD_STATE overrides the state file and QUARKOS_TRASH_STAT the trash's counters (used by
 # the tests and by design/gen-cli-shots.py).
+# No -e: a scan that failed is shown as not known, and the rest of the box is still drawn.
 # shellcheck disable=SC2034
 set -uo pipefail
 shopt -s extglob
@@ -35,7 +36,7 @@ case "${1:-}" in
         ui_example "quarkos status"
         exit 0
         ;;
-    *) ui_error "quarkos status has no option '$1'" "quarkos status --help"; exit 2 ;;
+    *) ui_unknown "quarkos status" option "$1" ;;
 esac
 
 if [ ! -f "${STATE_FILE}" ]; then
