@@ -3,8 +3,8 @@
     release-engineer.py facts              everything that is known now, as JSON on standard output
     release-engineer.py promote VERSION    start the promotion of a candidate, and only if it is ready
 
-The release engineer is a routine in Claude on the web, once a day (ci/release-engineer.md says what it
-does with this). It reads. The one thing it may change is to start the workflow promote.yml for a
+The release engineer is a routine in Claude on the web, once a day (its prompt, kept in the routine
+so that the owner can change the role at any time, says what it does with this). It reads. The one thing it may change is to start the workflow promote.yml for a
 candidate, and the conditions for that are here, in code with tests, and not in a prompt: a candidate
 is ready only when every BLOCKING check passes, the promotion is started with skip_wait false and no
 reason (the wait is never skipped by this program), and nothing is started when a promotion is already
