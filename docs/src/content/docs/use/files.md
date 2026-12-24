@@ -84,6 +84,8 @@ In zsh, `rm` is an alias for **`trash-it`** (`alias rm="trash-it"` in `/etc/quar
 | you | `~/.trash` | `rm file` |
 | root | `/root/.trash` | `run0 -i` and then `rm file`, or `run0 trash-it file` |
 
+It refuses the system folders: `/`, the top level ones (`/etc`, `/usr`, `/var`...), the ones directly under `/usr` and `/var` (`/usr/bin`, `/var/lib`) and the home folder of any account; the message says so, and `\rm` is the way when it is meant. A file on another disk (a USB stick) is moved by copying it to the trash of your home folder, and the copy stays there until you empty the trash: for a secret on a stick use `\rm`.
+
 `\rm file` or `command rm file` is the real `rm`, for a full disk or a secret that has to be destroyed. **Only zsh has the alias**: the bash of the emergency shell keeps the real `rm`, so a full disk can always be cleaned. Scripts, `mise`, `podman` and other programs call the real `rm` too; the alias is only for what you type.
 
 ### Using it

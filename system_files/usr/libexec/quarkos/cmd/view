@@ -41,6 +41,8 @@ enc() {
     printf '%s' "${out}"
 }
 
+# `view help` asks for the help too, unless there is a file called help to show
+[ "${1:-}" = help ] && [ ! -e help ] && set -- --help
 case "${1:-}" in
     -h | --help)
         ui_title "quarkos view" "images, videos and PDFs in a small window"

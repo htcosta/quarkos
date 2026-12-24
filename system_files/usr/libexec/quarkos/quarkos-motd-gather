@@ -1,14 +1,13 @@
 #!/bin/bash
 # quarkos-motd-gather: collects what quarkos status shows, on a systemd user timer
 # (quarkos-motd.timer), never on shell start.
-# Ported from the dotfiles' gather-data-motd.sh with Debian's apt replaced by this system's own: rpm
-# (installed count) and bootc (is a newer image available: /var/lib/quarkos/os-status, written as
-# root by quarkos-os-status), grype scanning Fedora instead of Debian, and betterleaks instead of
-# trufflehog for the secrets scan.
+# What it reads: rpm (installed count), bootc (is a newer image available:
+# /var/lib/quarkos/os-status, written as root by quarkos-os-status), grype scanning Fedora, and
+# betterleaks for the secrets scan.
 #
 # State: ~/.local/state/quarkos/motd, written twice per run. First the quick facts (disk, os,
 # package counts), so the MOTD has something to show minutes after login; then, when the slow scans
-# (grype, betterleaks) have finished, the complete file. Same hybrid format as the dotfiles:
+# (grype, betterleaks) have finished, the complete file. Hybrid format:
 # key=value lines, a blank line, then [section] blocks with the incident details.
 # Scanners that are not installed (grype, betterleaks; both are in the image, from their developers'
 # releases: /usr/share/quarkos/tools.lock.json) are recorded as unavailable.

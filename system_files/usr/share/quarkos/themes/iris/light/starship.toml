@@ -1,4 +1,4 @@
-# quarkos starship prompt (the dotfiles' prompt, recolored). Hostname is ANSI slot 5 (`purple`:
+# quarkos starship prompt, recolored by theme. Hostname is ANSI slot 5 (`purple`:
 # starship has no color named magenta, an unknown name silently drops the whole style), so it
 # follows the terminal theme; directory and the prompt character use the `iris` palette entry below,
 # the accent. The accent is not one of the 16 terminal colors, so it is colour 16 of the 256-colour

@@ -8,7 +8,7 @@
 # workspace, Shift+Super+r names the workspace, Print screenshots, Shift+Super+l the session menu
 # (lock, log out, suspend, restart, shut down).
 # Alt is left alone on purpose: the shell and Helix use it. Windows move with Super+Shift+h/j/k or
-# the arrow keys (Super+Shift+l is the session menu key, as in the GNOME setup); Super+Shift+[ and
+# the arrow keys (Super+Shift+l is the session menu key); Super+Shift+[ and
 # ] send a window to the previous/next workspace.
 
 ### Variables

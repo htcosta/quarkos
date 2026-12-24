@@ -4,7 +4,7 @@ Description=Collect the data quarkos status shows (disk, OS image update, packag
 [Service]
 Type=oneshot
 # An explicit PATH: the user manager's own environment does not reliably contain mise's shims
-# directory (the dotfiles' unit documents the same problem), and grype and the other scanners come
+# directory, and grype and the other scanners come
 # from mise.
 Environment=PATH=%h/.local/share/mise/shims:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=/usr/libexec/quarkos/quarkos-motd-gather

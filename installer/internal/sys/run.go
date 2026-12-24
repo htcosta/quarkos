@@ -13,8 +13,7 @@ import (
 	"sync"
 )
 
-// Cmd is one command. Stdin carries secrets (passphrases), so it is never logged; Secret hides the
-// arguments too.
+// Cmd is one command. Stdin carries secrets (passphrases), so it is never logged.
 type Cmd struct {
 	Name  string
 	Args  []string

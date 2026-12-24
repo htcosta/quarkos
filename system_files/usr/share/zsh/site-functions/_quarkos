@@ -18,9 +18,21 @@ if (( CURRENT == 2 )); then
   _describe -t areas area areas
   return
 fi
+if (( CURRENT >= 4 )); then
+  case "$words[2] $words[3]" in
+    "theme wallpaper") (( CURRENT == 4 )) && compadd list current set ;;
+    "theme set") (( CURRENT == 5 )) && compadd -- --variant; (( CURRENT == 6 )) && compadd dark light ;;
+    "system dns") (( CURRENT == 4 )) && compadd strict opportunistic off status current ;;
+    "system disk") (( CURRENT == 4 )) && compadd status enroll remove ;;
+    "system home") (( CURRENT == 4 )) && compadd status apply ;;
+    "check etc") (( CURRENT == 4 )) && compadd status accept scan ;;
+    "tools lock") (( CURRENT == 4 )) && compadd -- --bump ;;
+  esac
+  return
+fi
 local -a verbs
 case $words[2] in
-  theme) verbs=(list current set wallpaper add remove path check init apply sync update-themes help) ;;
+  theme) verbs=(list current set wallpaper add remove path check init apply sync help) ;;
   recipes) verbs=(list info install login connect disconnect update rollback auto extension remove verify status sync help) ;;
   tools) verbs=(lock audit policy) ;;
   check) verbs=(audit etc) ;;

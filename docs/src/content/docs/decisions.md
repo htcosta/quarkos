@@ -95,14 +95,12 @@ The full list is in [Hardening](/security/hardening/) and the [overview](/securi
 - Do `rp_filter=1`, `arp_ignore` and `arp_filter` break routed traffic through a NetBird or Tailscale peer, Twingate or podman bridges? The safe half of the network sysctls (no redirects, loose `rp_filter`, `log_martians`, `bpf_jit_harden`) is applied; strict `rp_filter` and the ARP settings wait for the answer.
 - What does strict IOMMU (`intel_iommu=on`, `iommu.strict=1`) cost in disk speed, suspend and resume, docks and displays?
 - Does a NetworkManager service sandbox work with Wi-Fi, rfkill, a shared-mode hotspot and the VPN clients? It works with wired and WireGuard connections and is not in the image.
-- Does anything use 9p? If not, its modules move out of the allowed list.
 - Does the installer's Wi-Fi page work with a hidden network, WPA3 and enterprise networks?
 - Do NetBird, Twingate and Tailscale, installed as recipes, start and connect on a booted image of the current build, and does none claim `~.` and bypass DNS over TLS?
-- Does the image gate pass on the current Fedora Go programs (lazygit, fzf), or do they need accepted findings?
-- Does a full release by tag run through the pipeline, and does a machine switched to the registry image verify the signature and stage the next image by itself?
+- Does a machine on real hardware, switched to the registry image of a full release, verify the signature and stage the next image by itself? The pipeline's `vmupdate` stage tests exactly this in a virtual machine on every release.
 - Does a firmware update of the Secure Boot databases change PCR 7 as the TPM documentation says, with `quarkos system disk enroll` as the only repair?
 - Does `bootloader-update.service` pass once the firmware's signature database has the 2023 Microsoft certificate?
-- Is a graphics driver needed in the initramfs where the firmware offers only a low-resolution framebuffer? If so, `amdgpu` is the candidate, and for the whole image.
+- Does a machine whose firmware offers only a low-resolution framebuffer show something readable at boot without a graphics driver in the initramfs? It is decided that none is added, for any vendor (see Boot and disk); this waits for a hardware observation, and `amdgpu` would be the candidate.
 - Does a recent NVIDIA card need a Vulkan driver, and is a second GPU powered down when idle?
 - Can a signed unified kernel image with a verified composefs root replace the current boot chain once Fedora signs such images, and which file systems does it need?
 - Can the release key be reached by someone other than you? Release tags can only be created by a repository admin and can no longer be moved or deleted (two rulesets on GitHub), the stage refuses a commit that is not on `main` before it uses the key, and the environment `release` waits for your approval. What is left: the approval is yours alone (`prevent_self_review` is off, because a second person is needed to turn it on), and the job runs the workflow of the tagged commit, so a second reviewer is the only thing that would stop you from approving a tag that was made carelessly. It needs a second account.
