@@ -7,7 +7,7 @@ The image carries command-line tools from three sources, chosen by one rule: a t
 
 | Source | Tools | Updated |
 |---|---|---|
-| Fedora packages | atuin, btop, eza, fd, fzf, Helix (with `helix-parsers`), lazygit, ripgrep | with the image, like any package; installed by `build_files/build.sh` |
+| Fedora packages | atuin, btop, eza, fd, fzf, Helix (with `helix-parsers`, cut to the grammars in `build_files/helix-grammars.txt`), lazygit, ripgrep | with the image, like any package; installed by `build_files/build.sh` |
 | Their developers' GitHub releases | grype, betterleaks, age, starship, restic | on every build, to the newest release that is at least 5 days old |
 | Their vendors' RPM repositories | mise (and Brave, the browser) | with the image |
 

@@ -27,7 +27,7 @@ The image carries the drivers and firmware of common hardware:
 |---|---|
 | Graphics | Mesa with `iris` (Intel), `radeonsi` (AMD) and `nouveau` (NVIDIA), and the firmware of all three (`intel-gpu-firmware`, `amd-gpu-firmware`, `nvidia-gpu-firmware`). OpenGL only, no Vulkan drivers. The proprietary NVIDIA driver is not offered: it cannot load under module signing and kernel lockdown. |
 | CPU microcode | Intel (`microcode_ctl`) and AMD (`amd-ucode-firmware`). |
-| Wi-Fi | NetworkManager with iwd; Intel (`iwlwifi`), Realtek, MediaTek and Atheros firmware. WPA2 and WPA3 personal. |
+| Wi-Fi | NetworkManager with iwd; Intel (`iwlwifi`), Realtek, MediaTek and Atheros firmware, for the chips of laptops (the access point, router and phone chips in those packages are removed at build time, see [Decisions](/decisions/)). WPA2 and WPA3 personal. |
 | Bluetooth | `bluez` with the Intel Bluetooth firmware; Realtek and MediaTek firmware ride along in their packages. |
 | Sound | PipeWire and WirePlumber, SOF firmware, ALSA UCM, Intel audio and Cirrus amplifier firmware, and `linux-firmware` for the amplifiers and SoundWire audio that no vendor package carries. |
 | Cameras | UVC webcams with the kernel; MIPI cameras through `libcamera` and the PipeWire camera portal. |

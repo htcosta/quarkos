@@ -209,6 +209,60 @@ dnf5 install -y --setopt=install_weak_deps=False \
     swtpm \
     virtiofsd
 
+# Take out of QEMU and its UEFI firmware what a laptop never runs. Bunk (the VM manager) needs
+# qemu-system-x86_64, qemu-img, swtpm, virtiofsd and the Secure Boot builds of OVMF with their
+# variable stores, and all of that stays. Gone: the 32-bit x86 emulator (the 64-bit one runs 32-bit
+# guests too), the systemtap scripts (systemtap is not installed), and the OVMF builds for AMD SEV,
+# Intel TDX, IGVM, the stateless and qemuvars variants, MICROVM.fd (Bunk starts microVMs on a
+# kernel directly), the 4 MB qcow2 copies and the UEFI shell image, with their qemu firmware
+# descriptors. Files are removed, not packages, so the rpm database still lists them.
+rm -f /usr/bin/qemu-system-i386 /usr/share/man/man1/qemu-system-i386.1.gz
+find /usr/share/systemtap -name 'qemu-*.stp' -delete
+rmdir --ignore-fail-on-non-empty /usr/share/systemtap/tapset /usr/share/systemtap
+OVMF=/usr/share/edk2/ovmf
+for f in OVMF.amdsev.fd OVMF.igvm OVMF.inteltdx.fd OVMF.inteltdx.secboot.fd OVMF.qemuvars.fd \
+    OVMF.stateless.fd OVMF.stateless.secboot.fd OVMF.stateless.secboot.pcrlock OVMF_CODE.cc.fd \
+    MICROVM.fd OVMF_CODE_4M.qcow2 OVMF_CODE_4M.secboot.qcow2 OVMF_CODE_4M.secboot.pcrlock \
+    OVMF_VARS_4M.qcow2 OVMF_VARS_4M.secboot.qcow2 UefiShell.iso; do
+    rm -f "${OVMF}/${f}"
+done
+rm -f /usr/share/OVMF/OVMF_CODE.cc.fd /usr/share/OVMF/UefiShell.iso
+for f in 30-edk2-ovmf-4m-qcow2-x64-sb-enrolled 40-edk2-ovmf-4m-qcow2-x64-sb 50-edk2-ovmf-4m-qcow2-x64-nosb \
+    50-edk2-ovmf-x64-microvm 60-edk2-ovmf-x64-stateless 61-edk2-ovmf-x64-amdsev \
+    61-edk2-ovmf-x64-inteltdx 62-edk2-ovmf-x64-inteltdx-nosb 90-edk2-ovmf-qemuvars-x64-sb-enrolled \
+    91-edk2-ovmf-qemuvars-x64-sb 92-edk2-ovmf-igvm-x64-nosb; do
+    rm -f "/usr/share/qemu/firmware/${f}.json"
+done
+# what stays must work: the programs and firmware files Bunk looks for, and every firmware
+# descriptor that is left must point at files that exist
+for f in /usr/bin/qemu-system-x86_64 /usr/bin/qemu-img "${OVMF}/OVMF_CODE.fd" "${OVMF}/OVMF_CODE.secboot.fd" \
+    "${OVMF}/OVMF_VARS.fd" "${OVMF}/OVMF_VARS.secboot.fd"; do
+    [ -s "${f}" ] || { echo "QEMU trimming removed ${f}, which Bunk needs" >&2; exit 1; }
+done
+for d in /usr/share/qemu/firmware/*.json; do
+    for f in $(jq -r '.. | .filename? // empty' "${d}"); do
+        [ -e "${f}" ] || { echo "${d} points at ${f}, which is gone" >&2; exit 1; }
+    done
+done
+
+# Firmware for hardware that is never in an x86 laptop: access points and routers (the Atheros IPQ
+# and QCN chips, the MediaTek mt7996 Wi-Fi 7 access point chip), phone and ARM chips (WCN3990,
+# WCN6750), server network cards (Chelsio, Broadcom bnx2x, Neterion, QLogic NetXen), ARM SoCs (NXP
+# DPAA2, Amlogic) and Marvell access point Wi-Fi. The Wi-Fi chips of laptops stay: ath10k QCA6174
+# and QCA9377, ath11k WCN6855, QCA6390, QCA2066 and QCA6698AQ, ath12k WCN7850 and QCC2072, and
+# the MediaTek client chips. NVIDIA, AMD and Intel graphics firmware are not touched.
+FW=/usr/lib/firmware
+for d in ath10k/WCN3990 ath10k/QCA99X0 ath10k/QCA4019 ath10k/QCA9888 ath10k/QCA9984 \
+    ath11k/IPQ8074 ath11k/IPQ6018 ath11k/IPQ5018 ath11k/QCN9074 ath11k/WCN6750 \
+    ath12k/IPQ5424 ath12k/QCN9274 mediatek/mt7996 \
+    dpaa2 amlogic cxgb4 bnx2x vxge mwlwifi mwl8k; do
+    rm -rf -- "${FW:?}/${d}"
+done
+rm -f "${FW}/phanfw.bin.xz"
+for f in ath11k/WCN6855 ath11k/QCA6390 ath12k/WCN7850 ath10k/QCA6174 mediatek/mt7925; do
+    [ -e "${FW}/${f}" ] || { echo "firmware trimming removed ${FW}/${f}, a laptop chip needs it" >&2; exit 1; }
+done
+
 # Shell and developer tooling from Fedora: git, zsh and its plugins, jq, curl, unzip, the
 # libraries, and eight command-line tools (atuin, btop, eza, fd, fzf, helix, lazygit and ripgrep:
 # Fedora's versions are close enough to the developers' for these). The other five
@@ -346,6 +400,25 @@ for tool in grype betterleaks atuin age age-keygen fzf fd rg eza lazygit btop st
     "${tool}" --version > /dev/null 2>&1 || "${tool}" version > /dev/null 2>&1 || { echo "${tool} does not run" >&2; exit 1; }
 done
 case "$(hx --health 2>&1)" in *'/usr/lib64/helix/runtime'*) ;; *) echo "Helix does not find its runtime folder" >&2; exit 1 ;; esac
+
+# Helix grammars: helix-parsers has 245 of them (192 MB), the list in helix-grammars.txt is what
+# stays. A name in the list that the package does not have fails the build (a typo, or a grammar
+# Fedora renamed), and so does a Helix that cannot load a grammar afterwards.
+GRAMMARS=/usr/lib64/helix/runtime/grammars
+grep -v '^#' /ctx/helix-grammars.txt | grep -v '^$' | sort > /tmp/grammars-keep
+[ -z "$(sort /tmp/grammars-keep | uniq -d)" ] || { echo "helix-grammars.txt lists a grammar twice" >&2; exit 1; }
+while read -r g; do
+    [ -f "${GRAMMARS}/${g}.so" ] || { echo "helix-grammars.txt: no grammar ${g} in helix-parsers" >&2; exit 1; }
+done < /tmp/grammars-keep
+for so in "${GRAMMARS}"/*.so; do
+    g=${so##*/}
+    grep -qxF "${g%.so}" /tmp/grammars-keep || rm -f "${so}"
+done
+rm -f /tmp/grammars-keep
+for lang in python rust go bash toml yaml json markdown hcl sql; do
+    line=$(hx --health "${lang}" 2>&1 | grep 'Tree-sitter parser' || true)
+    case "${line}" in *'✓'*) ;; *) echo "Helix cannot load the ${lang} grammar" >&2; exit 1 ;; esac
+done
 
 
 # JetBrainsMono Nerd Font Mono, the font of the terminal config. Fedora only packages the

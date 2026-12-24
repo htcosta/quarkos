@@ -1,0 +1,75 @@
+# The tree-sitter grammars of Helix that stay in the image, one name per line (the file name of the
+# grammar in /usr/lib64/helix/runtime/grammars without .so). build.sh deletes the other grammars of
+# helix-parsers (245 of them, 192 MB) and stops if a name here is not in the package. To get a
+# language back, add its grammar here (a name is the one `ls` shows in that folder, for example
+# git-commit is gitcommit). The queries of Helix stay for every language, they are small.
+
+# shell and system files
+bash
+fish
+make
+cmake
+just
+dockerfile
+nginx
+sshclientconfig
+hosts
+passwd
+pem
+ini
+properties
+git-config
+git-rebase
+gitattributes
+gitcommit
+gitignore
+diff
+sway
+
+# languages
+c
+cpp
+go
+gomod
+gowork
+gotmpl
+python
+rust
+rust-format-args
+lua
+jq
+proto
+sql
+
+# data and configuration
+toml
+yaml
+json
+json5
+jsonnet
+kdl
+ron
+csv
+xml
+hcl
+jinja2
+dot
+
+# web
+html
+css
+scss
+javascript
+jsdoc
+typescript
+tsx
+vue
+svelte
+astro
+
+# text, and the grammars other grammars call (markdown code spans, comments, regular expressions)
+markdown
+markdown_inline
+rst
+comment
+regex
