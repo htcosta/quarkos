@@ -1,12 +1,18 @@
-; quarkos SELinux additions (docs/src/content/docs/security/hardening.md F4): what the Brave domain (brave_t, see quarkos.te) may NOT touch. brave_t starts with the rules of the user's own domain; these lines
-; take away the parts of the home folder a browser has no business with, so a compromised browser cannot read your keys or plant itself.
-; Left alone on purpose: microphone, camera, sound and screen sharing (devices and the PipeWire socket), the network, the GPU, /tmp, its own profile and cache (brave_home_t) and ~/inbox (quarkos_inbox_t).
+; quarkos SELinux additions (docs/src/content/docs/security/hardening.md F4): what the Brave domain
+; (brave_t, see quarkos.te) may NOT touch. brave_t starts with the rules of the user's own domain;
+; these lines take away the parts of the home folder a browser has no business with, so a
+; compromised browser cannot read your keys or plant itself.
+; Left alone on purpose: microphone, camera, sound and screen sharing (devices and the PipeWire
+; socket), the network, the GPU, /tmp, its own profile and cache (brave_home_t) and ~/inbox
+; (quarkos_inbox_t).
 ;
-; The rules below are written for an attribute, quarkos_browser, that holds both browser domains: brave_t and the viewer (quarkos_viewer_t, see quarkos.te).
+; The rules below are written for an attribute, quarkos_browser, that holds both browser domains:
+; brave_t and the viewer (quarkos_viewer_t, see quarkos.te).
 (typeattribute quarkos_browser)
 (typeattributeset quarkos_browser (brave_t quarkos_viewer_t))
 ;
-; 1. No access at all: SSH keys (~/.ssh), GPG keys (~/.gnupg) and every ordinary file of the home folder that has no label of its own, which includes ~/data, dotfiles in ~, ~/.kube, ~/.aws, ...
+; 1. No access at all: SSH keys (~/.ssh), GPG keys (~/.gnupg) and every ordinary file of the home
+;    folder that has no label of its own, which includes ~/data, dotfiles in ~, ~/.kube, ~/.aws, ...
 (deny quarkos_browser ssh_home_t (file (all)))
 (deny quarkos_browser ssh_home_t (dir (all)))
 (deny quarkos_browser ssh_home_t (lnk_file (all)))
@@ -19,8 +25,11 @@
 (deny quarkos_browser user_home_t (sock_file (all)))
 (deny quarkos_browser user_home_t (fifo_file (all)))
 ;
-; 2. Read only (no persistence): other programs' settings and data (~/.config, ~/.local/share, ~/.local/bin) and the home folder itself. A browser that is taken over cannot add a shell startup
-; line, an autostart entry, a systemd user unit, a sway setting or a program in ~/.local/bin, nor create new files in ~.
+; 2. Read only (no persistence): other programs' settings and data (~/.config, ~/.local/share,
+;    ~/.local/bin) and the home folder itself. A browser that is taken over cannot add a shell
+;    startup
+; line, an autostart entry, a systemd user unit, a sway setting or a program in ~/.local/bin, nor
+; create new files in ~.
 (deny quarkos_browser config_home_t (file (write append create unlink rename link setattr relabelfrom relabelto)))
 (deny quarkos_browser config_home_t (dir (write add_name remove_name create rmdir rename reparent setattr relabelfrom relabelto)))
 (deny quarkos_browser config_home_t (lnk_file (create write unlink rename setattr relabelfrom relabelto)))

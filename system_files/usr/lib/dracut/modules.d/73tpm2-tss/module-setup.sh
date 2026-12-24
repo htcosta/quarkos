@@ -8,6 +8,9 @@
 # the module by this name, so it has to keep it. Same files as the original installs, minus the
 # tools.
 
+# dracut sets udevrulesdir, systemdutildir, systemdsystemunitdir and initdir when it runs this
+# file
+# shellcheck disable=SC2154
 check() {
     return 255 # only when another module (systemd-cryptsetup) or the base config asks for it
 }

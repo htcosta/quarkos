@@ -46,10 +46,12 @@ case "${1:-}" in
         ui_title "quarkos view" "images, videos and PDFs in a small window"
         ui_usage "quarkos view [FILE|FOLDER...]"
         ui_section "what it shows"
+        # shellcheck disable=SC2034 # read by ui.sh
         UI_ROW_W=14
         ui_row "(nothing)" "everything viewable in ~/inbox, newest first"
         ui_row "photo.png" "that file, and the others of its folder to go through"
         ui_row "a.pdf b.mp4" "exactly these files"
+        # shellcheck disable=SC2088 # the text shows a path, it is not one
         ui_row "~/inbox/trip" "the files of a folder"
         printf '\nLeft and right arrow go from one file to the next, Escape closes.\n'
         exit 0

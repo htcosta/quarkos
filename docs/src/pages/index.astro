@@ -1,8 +1,9 @@
 ---
-// The marketing page. Standalone (not Starlight), but it reads the same generated tokens as the documentation.
-// For now it is a showcase only: it links nowhere into the documentation, which still needs work. The
-// links (Documentation in the bar, the buttons, the "more" links and the closing section) come back
-// when the documentation is ready, as in the git history of this file.
+// The marketing page. Standalone (not Starlight), but it reads the same generated tokens as the
+// documentation.
+// For now it is a showcase only: it links nowhere into the documentation, which still needs work.
+// The links (Documentation in the bar, the buttons, the "more" links and the closing section) come
+// back when the documentation is ready, as in the git history of this file.
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
 import '../styles/quarkos-tokens.css';
@@ -138,9 +139,9 @@ const features = [
     </footer>
 
     <script is:inline>
-      // The veil behind the headline: folded sheets of the two accent colours, drawn by a small WebGL shader at
-      // low resolution. It stands still with reduced motion, pauses off screen and in a hidden tab, and the page
-      // is the plain ground when WebGL is missing.
+      // The veil behind the headline: folded sheets of the two accent colours, drawn by a small
+      // WebGL shader at low resolution. It stands still with reduced motion, pauses off screen and
+      // in a hidden tab, and the page is the plain ground when WebGL is missing.
       (function () {
         var cv = document.getElementById('veil');
         var gl = cv && cv.getContext('webgl', { premultipliedAlpha: true, antialias: false, alpha: true });

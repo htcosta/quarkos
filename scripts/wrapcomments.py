@@ -3,7 +3,8 @@
 The generators write comments into the files they make (a header that says what the file is, a note
 on a colour). Those comments are written as long lines in the generator; this wraps them on the way
 out, so the generated files follow the same width as everything else and the generator stays easy to
-edit. Only comments change: `#` comments, and one-line `/* ... */` comments when css=True.
+edit. Only comments change: `#` comments, and `/* ... */` comments (of one line or of several) when
+css=True.
 """
 import re
 import textwrap
@@ -39,18 +40,35 @@ def _hash(lines):
 
 
 def _css(lines):
-    out = []
-    for line in lines:
-        m = re.match(r"^(\s*)/\* (.*) \*/$", line)
-        if not m or len(line) <= WIDTH:
+    out, i = [], 0
+    while i < len(lines):
+        line = lines[i]
+        m = re.match(r"^(\s*)/\* ?(.*?)( \*/)?$", line)
+        if not m or "/*" in line[m.end(1) + 2:]:
             out.append(line)
+            i += 1
+            continue
+        # a comment of one line or of several: its lines up to the one that closes it
+        j = i
+        while "*/" not in lines[j] and j + 1 < len(lines):
+            j += 1
+        block = lines[i:j + 1]
+        if "*/" not in block[-1] or all(len(x) <= WIDTH for x in block):
+            out += block
+            i = j + 1
             continue
         ind = m.group(1)
-        wrapped = textwrap.wrap(m.group(2), width=WIDTH - len(ind) - 3, break_long_words=False,
+        text = " ".join(re.sub(r"^\s*(/\*|\*)? ?", "", x).replace("*/", "").strip() for x in block).strip()
+        if "  " in text:  # a table or a drawing: left as it is
+            out += block
+            i = j + 1
+            continue
+        wrapped = textwrap.wrap(text, width=WIDTH - len(ind) - 3, break_long_words=False,
                                 break_on_hyphens=False)
         out.append(f"{ind}/* {wrapped[0]}")
         out += [f"{ind}   {w}" for w in wrapped[1:]]
         out[-1] += " */"
+        i = j + 1
     return out
 
 

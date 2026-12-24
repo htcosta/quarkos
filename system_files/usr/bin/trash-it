@@ -47,8 +47,8 @@ die() { echo "trash-it: $*" >&2; exit 1; }
 human() { numfmt --to=iec --suffix=B "$1" 2> /dev/null || echo "$1 B"; }
 
 ensure() {
-    [ -d "$TRASH" ] || { mkdir -p -m 0700 "$TRASH" || die "cannot create $TRASH"; }
-    [ -d "$INFO" ] || mkdir -p -m 0700 "$INFO"
+    [ -d "$TRASH" ] || { (umask 077 && mkdir -p "$TRASH") || die "cannot create $TRASH"; }
+    [ -d "$INFO" ] || (umask 077 && mkdir -p "$INFO")
 }
 
 # the entries of the trash, one name per line. .info and .stat (and the .stat.new it is written
@@ -72,7 +72,7 @@ recount() {
 }
 
 stat_add() { # stat_add BYTES: one more item of that size
-    local b=0 n=0 line
+    local b=0 n=0
     if [ -r "$STAT" ]; then
         while IFS='=' read -r k v; do
             case "$k" in bytes) b=${v//[!0-9]/} ;; count) n=${v//[!0-9]/} ;; esac

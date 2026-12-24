@@ -194,6 +194,10 @@ class DetachedSignature(unittest.TestCase):
             ft.fetch = old
 
 
+if os.environ.get("QUARKOS_REQUIRE_GPG") and not shutil.which("gpg"):
+    raise SystemExit("gpg is required here and is not installed: its tests would be skipped without a word")
+
+
 @unittest.skipUnless(shutil.which("gpg"), "gpg is not installed")
 class Pgp(unittest.TestCase):
     """the pgp check, with throw-away keys: a good signature, and every way it must be refused"""

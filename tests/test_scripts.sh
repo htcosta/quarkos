@@ -16,7 +16,8 @@ check() { # check NAME CONDITION-COMMAND...
     if "$@" > /dev/null 2>&1; then passes=$((passes + 1)); else fails=$((fails + 1)); echo "FAIL  ${name}"; fi
 }
 has() { case "$1" in *"$2"*) return 0 ;; esac; return 1; }
-hasnt() { ! has "$1" "$2"; }
+# an empty output is a program that died, so it does not pass for "it did not say it"
+hasnt() { [ -n "$1" ] && ! has "$1" "$2"; }
 
 # idle: the swayidle arguments, on mains power and on battery
 mkdir -p "${T}/bin"
@@ -1215,7 +1216,12 @@ out="$(motd_utf 64 1)"
 check "status: with colour forced the state is the terminal's own red" has "${out}" $'\033[31mneeds attention'
 check "status: the accent is colour 16 of the 256 table, not a 24-bit colour" has "${out}" $'\033[1;38;5;16mquarkos'
 check "status: it has no colour codes of its own" bash -c '! grep -q "38;2\|\\\\e\[\|033\[[0-9]" "$1/usr/libexec/quarkos/cmd/status"' _ "${SF}"
-check "status: it only reads the state file, so it is quick" bash -c 'start=$(date +%s%N); QUARKOS_SHARE="$1/usr/share/quarkos" QUARKOS_MOTD_STATE="$2" bash "$1/usr/libexec/quarkos/cmd/status" > /dev/null; [ $(( ($(date +%s%N) - start) / 1000000 )) -lt 500 ]' _ "${SF}" "${M}/state"
+mkdir -p "${M}/heavy"
+for p in bootc rpm mise grype betterleaks df curl podman systemctl; do printf '#!/bin/sh\necho "$0" >> "${QUARKOS_TEST_LOG}"\n' > "${M}/heavy/${p}"; chmod +x "${M}/heavy/${p}"; done
+: > "${M}/heavy.log"
+out="$(PATH="${M}/heavy:${PATH}" QUARKOS_TEST_LOG="${M}/heavy.log" QUARKOS_SHARE="${SF}/usr/share/quarkos" QUARKOS_MOTD_STATE="${M}/state" bash "${SF}/usr/libexec/quarkos/cmd/status" 2>&1)"
+check "status: it only reads the state file, so it starts none of the programs that make the state" [ ! -s "${M}/heavy.log" ]
+check "status: and it did show the state (the control of the check above)" has "${out}" "quarkos"
 
 # quarkos check etc: the status, the baseline and the scan, against a fake ostree and a fake /etc
 EA="${T}/etcd"
@@ -1485,7 +1491,7 @@ check "iso: the stage installs the GNU tools that the builder uses, which the Wo
 check "iso: the stage runs the builder's containers without cgroups, as the container has none to give" grep -q '^export PODMAN_RUN_OPTS=--cgroups=disabled$' "${SF}/../ci/stages/iso.sh"
 check "iso: every podman run and create of the builder takes those options" bash -c '! grep -E "\\\$PODMAN (run|create)" "$1" | grep -v "PODMAN_RUN_OPTS"' _ "${SF}/../installer/build-iso.sh"
 check "audit: the stage of the CI asks for the plain list" grep -q 'check audit --static --plain' "${SF}/../ci/stages/audit.sh"
-check "audit: it names no program that was renamed" bash -c '! grep -nE "usr/bin/quarkos-(dns|mise|recipes|tpm|etc-drift|wallpaper|theme|home)|run0 quarkos-audit" "$1"' _ "${SF}/usr/libexec/quarkos/cmd/audit"
+check "audit: it names no program that was renamed" bash -c '! grep -nE "usr/bin/quarkos-(dns|mise|recipes|tpm|etc-drift|wallpaper|theme-switch|theme|home|disk|lock|view|screenshot|workspace|status|tools|setup|etc|channel|idle|osd)|run0 quarkos-audit" "$1"' _ "${SF}/usr/libexec/quarkos/cmd/audit"
 check "audit: an option it does not know is a usage error" [ "$(au --nope > /dev/null; echo $?)" = 2 ]
 check "audit: --help is short" [ "$(au --help | wc -l)" -lt 16 ]
 out="$(QUARKOS_UI_COLOR=1 au --static)"

@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # quarkos: eza is the ls of interactive bash too (zsh gets it from /etc/quarkos/zsh-aliases.zsh),
 # with the colours of the theme in use. No icons.
 case "$-" in

@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # quarkos: `run0 -i` (and `sudo -i`) opens root's login shell, which Fedora makes bash. Hand that
 # over to zsh, so root gets the same shell, prompt (starship) and editor setup as the account. Only
 # for an interactive login that run0 started (it sets SUDO_USER): the emergency shell, a console

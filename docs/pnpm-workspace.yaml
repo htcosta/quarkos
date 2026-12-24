@@ -1,4 +1,5 @@
-# Same rules as the mise policy of the image: nothing younger than 7 days, nothing that runs install scripts unless listed here.
+# Same rules as the mise policy of the image: nothing younger than 7 days, nothing that runs install
+# scripts unless listed here.
 minimumReleaseAge: 10080
 onlyBuiltDependencies:
   - esbuild

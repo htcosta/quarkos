@@ -1,3 +1,4 @@
-# quarkos: if xdg-user-dirs-update is ever enabled again and run (user-dirs.conf has enabled=False), it creates exactly these two folders and no others.
+# quarkos: if xdg-user-dirs-update is ever enabled again and run (user-dirs.conf has enabled=False),
+# it creates exactly these two folders and no others.
 DOWNLOAD=inbox
 DOCUMENTS=data

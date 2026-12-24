@@ -1,6 +1,8 @@
-# quarkos: Brave is the web browser (system-wide default, so nothing has to be written into a home folder). Brave's own "make me the default browser" check is
-# switched off in /etc/brave/policies/managed/20-quarkos-defaults.json: it runs xdg-settings, which writes ~/.config/mimeapps.list, and the SELinux policy
-# (brave_t, F4) does not let the browser write there.
+# quarkos: Brave is the web browser (system-wide default, so nothing has to be written into a home
+# folder). Brave's own "make me the default browser" check is switched off in
+# /etc/brave/policies/managed/20-quarkos-defaults.json: it runs xdg-settings, which writes
+# ~/.config/mimeapps.list, and the SELinux policy (brave_t, F4) does not let the browser write
+# there.
 [Default Applications]
 x-scheme-handler/http=brave-origin.desktop
 x-scheme-handler/https=brave-origin.desktop

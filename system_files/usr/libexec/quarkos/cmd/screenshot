@@ -8,6 +8,7 @@ usage() {
     ui_title "quarkos screenshot" "a picture of the screen"
     ui_usage "quarkos screenshot [area|screen|window]"
     ui_section modes
+    # shellcheck disable=SC2034 # read by ui.sh
     UI_ROW_W=8
     ui_row area "drag a rectangle (Print), the default"
     ui_row screen "the whole screen (Shift+Print)"

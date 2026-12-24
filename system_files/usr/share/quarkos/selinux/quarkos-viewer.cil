@@ -1,16 +1,24 @@
-; quarkos SELinux additions (docs/src/content/docs/security/hardening.md F6): what the viewer domain (quarkos_viewer_t, see quarkos.te) may NOT do on top of what brave_t may not do (quarkos-brave.cil gives both the same denials). quarkos view runs the browser in this domain to show images, videos and PDFs, which are the files you trust the least.
+; quarkos SELinux additions (docs/src/content/docs/security/hardening.md F6): what the viewer domain
+; (quarkos_viewer_t, see quarkos.te) may NOT do on top of what brave_t may not do (quarkos-brave.cil
+; gives both the same denials). quarkos view runs the browser in this domain to show images, videos
+; and PDFs, which are the files you trust the least.
 ;
-; 1. No network: it cannot create a TCP, UDP, raw or packet socket, so a PDF, an SVG or a video cannot fetch, phone home or send anything, whatever the file asks for. Unix sockets (the Wayland display, PipeWire, its own processes) and the routing netlink socket Chromium reads the network state from stay.
+; 1. No network: it cannot create a TCP, UDP, raw or packet socket, so a PDF, an SVG or a video
+;    cannot fetch, phone home or send anything, whatever the file asks for. Unix sockets (the
+;    Wayland display, PipeWire, its own processes) and the routing netlink socket Chromium reads the
+;    network state from stay.
 (deny quarkos_viewer_t self (tcp_socket (all)))
 (deny quarkos_viewer_t self (udp_socket (all)))
 (deny quarkos_viewer_t self (rawip_socket (all)))
 (deny quarkos_viewer_t self (packet_socket (all)))
 (deny quarkos_viewer_t self (sctp_socket (all)))
 ;
-; 2. ~/inbox is read only: the viewer shows files, it does not change, replace or delete them, and it cannot plant a new one.
+; 2. ~/inbox is read only: the viewer shows files, it does not change, replace or delete them, and
+;    it cannot plant a new one.
 (deny quarkos_viewer_t quarkos_inbox_t (file (write append create unlink rename link setattr relabelfrom relabelto)))
 (deny quarkos_viewer_t quarkos_inbox_t (dir (write add_name remove_name create rmdir rename reparent setattr relabelfrom relabelto)))
 (deny quarkos_viewer_t quarkos_inbox_t (lnk_file (create write unlink rename setattr relabelfrom relabelto)))
 ;
-; 3. No camera: video devices are for conferences, not for showing a picture. (Sound stays: videos have it.)
+; 3. No camera: video devices are for conferences, not for showing a picture. (Sound stays: videos
+;    have it.)
 (deny quarkos_viewer_t v4l_device_t (chr_file (all)))

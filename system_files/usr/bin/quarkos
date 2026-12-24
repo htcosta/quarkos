@@ -19,6 +19,8 @@ share=${QUARKOS_SHARE:-/usr/share/quarkos}
 # shellcheck source=/dev/null
 . "$share/ui.sh"
 cmd=${QUARKOS_CMD_DIR:-/usr/libexec/quarkos/cmd}
+# UI_ROW_W is read by ui.sh
+# shellcheck disable=SC2034
 UI_ROW_W=11
 
 top_help() {

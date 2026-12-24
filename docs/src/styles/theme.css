@@ -1,5 +1,7 @@
-/* The quarkos design system on Starlight. Every colour is a --q-* token from quarkos-tokens.css (generated from the iris theme, design/themes/iris.toml, by design/gen-theme.py);
-   this file only decides which token plays which Starlight role. Dark is the default, [data-theme='light'] is the cream paper. */
+/* The quarkos design system on Starlight. Every colour is a --q-* token from quarkos-tokens.css
+   (generated from the iris theme, design/themes/iris.toml, by design/gen-theme.py); this file only
+   decides which token plays which Starlight role. Dark is the default, [data-theme='light'] is the
+   cream paper. */
 
 :root {
   --q-font: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -50,7 +52,8 @@
 }
 
 :root[data-theme='light'] {
-  /* Starlight's light scale runs the other way round: white is the darkest ink, black the lightest ground */
+  /* Starlight's light scale runs the other way round: white is the darkest ink, black the lightest
+     ground */
   --sl-color-bg: var(--q-canvas);
   --sl-color-bg-nav: var(--q-window);
   --sl-color-bg-sidebar: var(--q-window);
@@ -79,7 +82,8 @@ code { font-family: var(--q-font-mono); font-size: 0.875em; }
 /* chrome */
 .site-title img, .site-title svg { height: 1.35rem; width: auto; }
 header.header { border-bottom: 1px solid var(--q-line); }
-/* Starlight draws a divider before the theme button (after the social icons, which this site has none of) */
+/* Starlight draws a divider before the theme button (after the social icons, which this site has
+   none of) */
 header.header .social-icons::after { content: none; }
 .sidebar-content { scrollbar-color: var(--q-line-strong) transparent; }
 nav.sidebar a[aria-current='page'] { background: var(--sl-color-accent-low); color: var(--q-accent); font-weight: 600; }
@@ -106,7 +110,8 @@ site-search button[data-open-modal], starlight-theme-select select, .sidebar-con
 /* keys: <kbd> in the key binding tables */
 kbd { font-family: var(--q-font-mono); font-size: 0.8em; background: var(--q-raised); border: 1px solid var(--q-line-strong); border-bottom-width: 2px; border-radius: 3px; padding: 0.05em 0.45em; white-space: nowrap; }
 
-/* code blocks: the title bar is a table header and the sidebar (same colour), the body is the page's, the corners are the table corners */
+/* code blocks: the title bar is a table header and the sidebar (same colour), the body is the
+   page's, the corners are the table corners */
 :root[data-theme] .expressive-code.expressive-code {
   --ec-frm-trmTtbBg: var(--q-window);
   --ec-frm-edTabBarBg: var(--q-window);

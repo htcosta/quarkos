@@ -1,5 +1,6 @@
-// quarkos documentation and marketing site. Colours are not written here: design/gen-theme.py turns design/themes/iris.toml into
-// src/styles/quarkos-tokens.css and tokens.json, and everything below reads those.
+// quarkos documentation and marketing site. Colours are not written here: design/gen-theme.py turns
+// design/themes/iris.toml into src/styles/quarkos-tokens.css and tokens.json, and everything below
+// reads those.
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import { ExpressiveCodeTheme } from '@astrojs/starlight/expressive-code';
@@ -7,9 +8,11 @@ import { readFileSync } from 'node:fs';
 
 const tokens = JSON.parse(readFileSync(new URL('./src/styles/tokens.json', import.meta.url), 'utf8'));
 
-// Code blocks wear the same colours as the Helix theme (system_files/usr/share/quarkos/themes/iris/*/helix.toml, generated from the same
-// tokens): comments muted and italic, keywords fig, strings sage, numbers and constants ochre, functions slate, types yellow,
-// attributes, directives and escapes cyan, plain variables and operators in the text colour.
+// Code blocks wear the same colours as the Helix theme
+// (system_files/usr/share/quarkos/themes/iris/*/helix.toml, generated from the same tokens):
+// comments muted and italic, keywords fig, strings sage, numbers and constants ochre, functions
+// slate, types yellow, attributes, directives and escapes cyan, plain variables and operators in
+// the text colour.
 function codeTheme(mode) {
   const t = tokens[mode];
   const rule = (scope, foreground, fontStyle) => ({ scope, settings: { foreground, ...(fontStyle ? { fontStyle } : {}) } });

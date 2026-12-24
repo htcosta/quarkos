@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- quarkos lock screen layout for gtklock (gtklock -x): one square card in the middle of the wallpaper: the time and the date, the user name, the password
-     field and a line kept free for the wrong-password message. @USER@ is replaced with the user name by quarkos lock.
-     Based on gtklock's own layout. Every widget gtklock looks up by id is still here (the clock, the date, the "Password:" label and the Unlock
-     button are only hidden: Enter unlocks), and the two signal handlers are the ones gtklock provides. Colors and sizes: gtklock.css of the theme (see quarkos theme). -->
+<!-- quarkos lock screen layout for gtklock (gtklock -x): one square card in the middle of the
+     wallpaper: the time and the date, the user name, the password field and a line kept free for
+     the wrong-password message. @USER@ is replaced with the user name by quarkos lock.
+     Based on gtklock's own layout. Every widget gtklock looks up by id is still here (the clock,
+     the date, the "Password:" label and the Unlock button are only hidden: Enter unlocks), and the
+     two signal handlers are the ones gtklock provides. Colors and sizes: gtklock.css of the theme
+     (see quarkos theme). -->
 <interface>
   <object class="GtkBox" id="window-box">
     <property name="name">window-box</property>

@@ -189,8 +189,9 @@ placessidebar row:selected, placessidebar row:selected:hover { background-color:
 placessidebar row:selected image, placessidebar row:selected label { color: #20160F; }
 placessidebar separator { background-color: #93836E; }
 
-/* the file chooser list shows names only: the coloured (blue) folder and file icons clash with the palette, and GTK has no setting to
-   hide them, so they are scaled to nothing (the places sidebar and the buttons keep their symbolic icons) */
+/* the file chooser list shows names only: the coloured (blue) folder and file icons clash with the
+   palette, and GTK has no setting to hide them, so they are scaled to nothing (the places sidebar
+   and the buttons keep their symbolic icons) */
 filechooser treeview.view,
 filechooser treeview.view:hover,
 filechooser treeview.view:selected,
@@ -277,8 +278,8 @@ scrollbar slider:hover { background-color: #645547; }
 scrollbar slider:active { background-color: #9E2F00; }
 scrollbar trough { background-color: transparent; }
 
-/* the same colours while the window does not have the focus: Adwaita greys that state out with literal colours of its own (a grey list
-   and a blue selected row in the sidebar) */
+/* the same colours while the window does not have the focus: Adwaita greys that state out with
+   literal colours of its own (a grey list and a blue selected row in the sidebar) */
 window:backdrop, dialog:backdrop, .background:backdrop { background-color: #EFE1C8; color: #20160F; }
 button:backdrop { background-image: none; background-color: #FEFAEF; color: #645547; border-color: #93836E; }
 button:backdrop:disabled { background-color: #EFE1C8; color: #645547; border-color: rgba(32, 22, 15, 0.09); }
@@ -293,8 +294,9 @@ check:backdrop, radio:backdrop { background-image: none; background-color: #FAEF
 scrollbar slider:backdrop { background-color: #93836E; }
 notebook > header:backdrop { background-color: #EFE1C8; }
 
-/* The primary button (Select, Open, Save) in every state. Adwaita paints it with a blue background-IMAGE per state (focused, unfocused,
-   pressed, disabled), and an image covers background-color, so every state needs background-image: none as well. */
+/* The primary button (Select, Open, Save) in every state. Adwaita paints it with a blue
+   background-IMAGE per state (focused, unfocused, pressed, disabled), and an image covers
+   background-color, so every state needs background-image: none as well. */
 button.suggested-action:backdrop,
 button.suggested-action:active, button.suggested-action:checked,
 button.suggested-action:backdrop:active, button.suggested-action:backdrop:checked {
@@ -365,9 +367,11 @@ label.dim-label, .dim-label { color: #645547; }
 *:disabled { color: #645547; }
 *:selected { background-color: #C44405; color: #FEFAEF; }
 *:focus { outline-color: rgba(158, 47, 0, 0.60); }
-/* the file picker design (approved 2026-12-15): every state of the buttons, in every place a button sits
-   Adwaita sets the primary button in the header bar (Save, Open) with selectors that are more specific than a plain `button.suggested-action:hover`, which is where the
-   blue came back on a click. Every combination of state and place is spelled out here, in the order normal, hover, pressed, disabled, and last in the file. */
+/* the file picker design (approved 2026-12-15): every state of the buttons, in every place a button
+   sits Adwaita sets the primary button in the header bar (Save, Open) with selectors that are more
+   specific than a plain `button.suggested-action:hover`, which is where the blue came back on a
+   click. Every combination of state and place is spelled out here, in the order normal, hover,
+   pressed, disabled, and last in the file. */
 button.suggested-action,
 button.suggested-action:focus,
 button.suggested-action:backdrop,

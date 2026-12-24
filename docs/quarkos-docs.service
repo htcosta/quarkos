@@ -4,9 +4,13 @@ Documentation=https://static-web-server.net/
 After=network.target
 
 [Service]
-# Development machine only: the documentation is NOT part of the quarkos image. This serves the site that `mise run docs-build` (or `pnpm build` in docs/)
-# writes to docs/dist, on every address of this machine, port 8080. A new build is served at once (nothing is cached in memory, and no cache headers are sent, so a browser asks again on every page).
-# Installed with:  sudo install -m 0644 docs/quarkos-docs.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now quarkos-docs.service
+# Development machine only: the documentation is NOT part of the quarkos image. This serves the site
+# that `mise run docs-build` (or `pnpm build` in docs/) writes to docs/dist, on every address of
+# this machine, port 8080. A new build is served at once (nothing is cached in memory, and no cache
+# headers are sent, so a browser asks again on every page).
+# Installed with:
+#   sudo install -m 0644 docs/quarkos-docs.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now quarkos-docs.service
 ExecStart=/usr/local/bin/static-web-server --host 0.0.0.0 --port 8080 --root /srv/quarkos-docs --page404 /srv/quarkos-docs/404.html --security-headers true --cache-control-headers false --directory-listing false --log-level warn
 Restart=on-failure
 RestartSec=3
