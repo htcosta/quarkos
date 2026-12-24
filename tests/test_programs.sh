@@ -8,6 +8,7 @@
 set -u
 cd "$(dirname "$0")/.." || exit 1
 SF="$PWD/system_files"
+export QUARKOS_SHARE="${SF}/usr/share/quarkos"
 LIBX="${SF}/usr/libexec/quarkos"
 T="$(mktemp -d)"
 trap 'jobs -p | xargs -r kill 2> /dev/null; rm -rf "${T}"' EXIT

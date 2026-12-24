@@ -91,7 +91,12 @@ is_protected() { # is_protected ABSPATH: the paths that are never moved
     esac
     # the folders directly under /usr and /var (rm -r /usr/bin, /var/lib), and the home folder of
     # any account
-    case "$p" in /usr/* | /var/* | /home/* | /var/home/*) case "${p#/*/}" in */*) ;; *) return 0 ;; esac ;; esac
+    local rest=
+    case "$p" in
+        /var/home/*) rest=${p#/var/home/} ;;
+        /usr/* | /var/* | /home/*) rest=${p#/*/} ;;
+    esac
+    case "$rest" in '' | */*) ;; *) return 0 ;; esac
     [ "$p" = "$HOME_DIR" ] && return 0
     case "$TRASH/" in "$p"/*) return 0 ;; esac   # the trash itself or a folder that holds it
     return 1
