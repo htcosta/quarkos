@@ -16,8 +16,11 @@ gate shellcheck shellcheck -x -S warning --source-path=SCRIPTDIR build_files/*.s
 gate actionlint actionlint
 # a vulnerability a workflow could have, at "high" or worse; the lower ones are reported below
 gate zizmor zizmor --no-progress --min-severity high .github
+# the tools that mise.lock holds no checksum for are held to a pin (ci/policy/tool-pins.py)
+gate tool-pins-lock python3 ci/policy/tool-pins.py lock
+gate tool-pins-yamllint python3 ci/policy/tool-pins.py check yamllint
 gate yamllint yamllint -c ci/policy/yamllint.yaml .github ci/policy
-gate taplo taplo check mise.toml build_files/tools/*.toml
+gate taplo taplo check mise.toml build_files/tools/*.toml ci/policy/tool-pins.toml
 gate typos typos --config ci/policy/typos.toml
 gate comment-style python3 ci/policy/comment-style.py
 gate gofmt bash -c 'test -z "$(gofmt -l control installer)" || { gofmt -l control installer; exit 1; }'

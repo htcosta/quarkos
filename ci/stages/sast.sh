@@ -3,6 +3,7 @@
 # (or HIGH, CRITICAL) finding fails; the lower ones are listed in the SARIF report (the Security tab
 # on GitHub). A false positive gets an inline `# nosemgrep: <rule>` comment on its line, with the
 # reason in a comment above it: xgrep ignores the marker when text follows the rule name.
+# apk: python-3.14
 # tools: node npm:@mondoohq/xgrep jq
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
@@ -15,5 +16,6 @@ scan() {
     "$CI_OUT/xgrep-sast.sarif" | tee "$CI_OUT/sast-errors.txt" | annotate error
   [ ! -s "$CI_OUT/sast-errors.txt" ]
 }
+gate xgrep-pin python3 ci/policy/tool-pins.py check npm:@mondoohq/xgrep
 gate xgrep scan
 finish

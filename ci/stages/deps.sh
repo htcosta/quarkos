@@ -27,6 +27,7 @@ sbom() {
 }
 
 gate osv-scanner osv
+gate govulncheck-pin python3 ci/policy/tool-pins.py check go:golang.org/x/vuln/cmd/govulncheck
 gate govulncheck govuln
 report licences sbom
 finish

@@ -1,0 +1,41 @@
+# What the tools of mise.toml that mise.lock holds no SHA-256 for must be (ci/policy/tool-pins.py).
+# mise.lock records the checksum of a release binary; these three are installed by a package
+# manager, and what it fetches for an exact version, with its dependencies, is pinned here instead.
+# After a change of version in mise.toml: install it, `python3 ci/policy/tool-pins.py compute TOOL`,
+# read what changed and commit the result with the change of version.
+
+# An npm package and the platform packages beside it. The integrity is the SHA-512 of the tarball
+# that the registry signs. xgrep has no release on GitHub: npm is the only place it comes from.
+[tool."npm:@mondoohq/xgrep"]
+version = "0.146.0"
+kind = "npm"
+[tool."npm:@mondoohq/xgrep".digests]
+"@mondoohq/xgrep@0.146.0" = "sha512-AjHKUCWuaO/Cf2acB0FJmbnCvZIbrMhlN/e4G8TuPIBhDx6LsB+yTmCMrmIJIsb9tlYm9hkkl0Z1+TfvnG/x4w=="
+"@mondoohq/xgrep_darwin_amd64@0.146.0" = "sha512-gyKlt2dq7xLn4mvvIwZQT3u0g4LCHz4c0nyO3QQTMvL3cSN1QaSaTlMP1yHboUlV9TnX5u4YtDngBEFLvK4i9Q=="
+"@mondoohq/xgrep_darwin_arm64@0.146.0" = "sha512-GtX/vC7vCfcVXfIdV2cT6vB59kv0hrZ14Dffn6bPpJa4+ko+nGwADfBU0vZAmoiGWiivrlXboTa6u6lYJdHqVw=="
+"@mondoohq/xgrep_linux_amd64@0.146.0" = "sha512-W4gXXzbty/hjV84gO+DfqxjY9EMrx3eNayWfpJURJUYTwVv07wjzPrYXmlPuexnZC090u9uA7zogScf82so/cA=="
+"@mondoohq/xgrep_linux_arm64@0.146.0" = "sha512-98J/zVXOPM/ffk66L2YCWHtA9MjspudluObdQkLGqfC1CVVvWEU+jRgGX4izDL6i2XVNrS262nHxcXll4mFFVg=="
+"@mondoohq/xgrep_windows_amd64@0.146.0" = "sha512-lPY+aIwhgclFEXO4GHAUhfdW677Ym/clQNp40BWXFvSo2hy0QWy4MbnU/Z3IcvxymFT1HlNsbawroEz95szMhg=="
+"@mondoohq/xgrep_windows_arm64@0.146.0" = "sha512-mzdRHTpgPd41V4ksiUwldpHmnp1KPTFll1RRaNpo3dyJhPoNry9EVoLnTUTBEVkJbQwaFrjAh+L81ktQY4gIag=="
+
+# A Python package and its dependencies: a digest of the RECORD of each, which lists the SHA-256 of
+# every file of the wheel, without the marks of who installed it. The compiled part of pyyaml
+# depends on its version and on the Python of the environment: these are the values of the CI
+# container (ci/local.sh reproduces it). A newer pyyaml on PyPI fails the check until it is read
+# and pinned here.
+[tool.yamllint]
+version = "1.38.0"
+kind = "pip"
+[tool.yamllint.digests]
+"pathspec-1.1.1" = "sha256:de1c5b9c7fb65c0de2029717895a73a2a54f776da6ef2023ca3a937547f15fb2"
+"pyyaml-6.0.5" = "sha256:e6d38e023bb38647818fd5066bd933f93ea35170a913b75885b3c71bcae0f6b5"
+"yamllint-1.38.0" = "sha256:e1aa84d01187938b83657a4c582ee0bacfea6cb08e70a69524bc76242ebfde39"
+
+# A Go program built on the spot: a digest of the go.sum of its dependency tree (the hash of each
+# module, checked against the Go checksum database, which the check refuses to have switched off).
+[tool."go:golang.org/x/vuln/cmd/govulncheck"]
+version = "1.11.0"
+kind = "gosum"
+[tool."go:golang.org/x/vuln/cmd/govulncheck".digests]
+"go.sum" = "sha256:e1290e85055bb690e0bf9dd7e3bd3bcddc9317611a4d2f28257c3480e59a8c0d"
+"modules" = "6"
