@@ -80,7 +80,7 @@ def need_root():
 
 # output: the look of ui.py, wrapped at the width of the terminal (ui.py does not wrap)
 def head(verb="", note=""):
-    ui.title("Recipes", (f"{verb} {note}" if verb else note).strip())
+    ui.title("quarkos recipes", (f"{verb} {note}" if verb else note).strip())
 
 
 def wrap(text, indent):
@@ -1466,7 +1466,7 @@ class Parser(argparse.ArgumentParser):
     def error(self, message):
         m = re.search(r"invalid choice: '([^']*)'", message)
         if m and self.prog == "quarkos recipes":
-            ui.error(f"quarkos recipes has no verb {m.group(1)!r}", "quarkos recipes --help")
+            ui.unknown("quarkos recipes", "verb", m.group(1))
         else:
             ui.error(f"{self.prog}: {message}", "quarkos recipes --help")
         sys.exit(2)

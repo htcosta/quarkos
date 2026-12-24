@@ -408,6 +408,8 @@ def main(argv):
     if cmd in ("-h", "--help", "help"):
         help()
         return
+    if cmd not in ("lock", "audit", "policy"):
+        ui.unknown("quarkos tools", "verb", cmd)
     right_usage = (cmd == "lock" and set(args) <= {"--bump"}) or (cmd == "audit" and len(args) <= 1) or (cmd == "policy" and not args)
     if not right_usage:
         ui.error("cannot do '%s'" % " ".join(argv[1:]), "quarkos tools --help")

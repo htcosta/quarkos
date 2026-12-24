@@ -22,6 +22,7 @@
 # changed=, watched=, a line "---", then the files. Its format is read by programs: keep it.
 # QUARKOS_STATE and OSTREE override the state folder and the ostree binary (used by the tests);
 # QUARKOS_ETC overrides /etc.
+# No -e: a path that cannot be read is a line of the report, the scan goes on.
 # shellcheck disable=SC2034
 set -u
 # shellcheck source=/dev/null
@@ -94,7 +95,7 @@ scan() {
 
 status() {
     local changed watched l p
-    ui_title Etc "what changed since the install"
+    ui_title "quarkos check etc" "what changed since the install"
     if [ ! -r "$OUT" ]; then
         ui_note "no scan yet" "the timer runs one a few minutes after the start"
         ui_next "quarkos check etc scan" "scan now (asks for the password)"
@@ -159,9 +160,9 @@ help() {
 }
 
 case "${1:-status}" in
-    status) status ;;
-    scan) scan ;;
-    accept) accept ;;
-    -h | --help | help) help ;;
-    *) ui_error "quarkos check etc has no '$1'" "quarkos check etc --help"; exit 2 ;;
+    status) ui_extra "quarkos check etc" status "${@:2}"; status ;;
+    scan) ui_extra "quarkos check etc" scan "${@:2}"; scan ;;
+    accept) ui_extra "quarkos check etc" accept "${@:2}"; accept ;;
+    -h | --help | help) help; exit 0 ;;
+    *) ui_unknown "quarkos check etc" verb "$1" ;;
 esac

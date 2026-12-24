@@ -156,6 +156,12 @@ def error(message, fix=""):
         print(f"  {c['mute']}fix{c['reset']}   {c['bold']}{fix}{c['reset']}", file=sys.stderr)
 
 
+def unknown(command, kind, word):
+    """COMMAND does not know WORD (KIND is verb, mode or option): the error, then exit status 2."""
+    error(f"{command} has no {kind} '{word}'", f"{command} --help")
+    sys.exit(2)
+
+
 def ask(question, default="n"):
     c = _c(sys.stdout)
     answer = ""

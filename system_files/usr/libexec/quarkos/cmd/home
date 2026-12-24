@@ -71,14 +71,15 @@ report() {
 case "${1:-status}" in
     -h | --help | help) help; exit 0 ;;
     status)
+        ui_extra "quarkos system home" status "${@:2}"
         cd "${HOME}"
         ui_title "quarkos system home" "the layout of your home folder"
         report
         [ "${todo}" -eq 0 ] || ui_next "quarkos system home apply" "move to the layout"
         exit 0
         ;;
-    apply) ;;
-    *) ui_error "no verb named '$1'" "quarkos system home --help"; exit 2 ;;
+    apply) ui_extra "quarkos system home" apply "${@:2}" ;;
+    *) ui_unknown "quarkos system home" verb "$1" ;;
 esac
 
 [ -r "${skel}" ] || { ui_error "no ${skel}"; exit 1; }

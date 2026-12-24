@@ -630,7 +630,7 @@ check "wallpaper: set starts with the title and the theme" bash -c '[[ "$(head -
 check "wallpaper: set says what it did" has "$(th wallpaper set silk)" "ok wallpaper     silk"
 th wallpaper set > /dev/null; wrc=$?
 check "wallpaper: set with no name is a usage error, status 2" [ "${wrc}" = 2 ]
-check "wallpaper: a word it does not know is a usage error" has "$(th wallpaper nosuch)" "usage: quarkos theme wallpaper"
+check "wallpaper: a word it does not know is a usage error" has "$(th wallpaper nosuch)" "quarkos theme wallpaper has no verb 'nosuch'"
 check "wallpaper: forced colour draws the glyph in green" has "$(QTEST_COLOR=1 th wallpaper set silk)" $'\033[32m'
 : > "${TH}/run0.log"
 thu wallpaper set haze > "${TH}/out.txt"
@@ -659,7 +659,7 @@ check "theme: set makes the login screen follow the variant (dark here)" grep -q
 th theme set signal --variant light > /dev/null
 check "theme: and the light variant makes it light" grep -qx 'login=light' "${TH}/etc/theme.conf"
 th theme set signal --variant dark > /dev/null
-check "theme: there is no verb for the login screen alone" has "$(th theme login light)" "usage"
+check "theme: there is no verb for the login screen alone" has "$(th theme login light)" "quarkos theme has no verb 'login'"
 setlogin() { # setlogin dark|light: set login= of the scratch machine
     { grep -v '^login=' "${TH}/etc/theme.conf" || true; printf 'login=%s\n' "$1"; } > "${TH}/etc/theme.conf.new"
     mv "${TH}/etc/theme.conf.new" "${TH}/etc/theme.conf"
@@ -669,7 +669,7 @@ check "theme: the list is plain, one marked line, for scripts" bash -c '[ "$(cat
 check "theme: with no word it is the list" [ "$(th theme)" = "$(th theme list)" ]
 th theme set > /dev/null; trc=$?
 check "theme: set with no name is a usage error, status 2" [ "${trc}" = 2 ]
-check "theme: a word it does not know is a usage error" has "$(th theme nosuch)" "usage: quarkos theme"
+check "theme: a word it does not know is a usage error" has "$(th theme nosuch)" "quarkos theme has no verb 'nosuch'"
 check "theme: --variant needs dark, light or toggle" has "$(th theme --variant blue)" "usage: quarkos theme --variant"
 check "theme: --help reads as quarkos theme" has "$(th theme --help)" "quarkos theme"
 check "theme: --help lists wallpaper as a verb" has "$(th theme --help)" "wallpaper"
@@ -870,7 +870,7 @@ check "switch: the light scheme moves the link to the light folder" [ "$(readlin
 printf 'theme = "mine"\n' > "${H}/helix/config.toml"
 sw init
 check "switch: a user's own Helix theme is not touched" grep -qx 'theme = "mine"' "${H}/helix/config.toml"
-check "switch: update-themes is gone, a word it does not know is a usage error" has "$(sw update-themes)" "usage: quarkos theme"
+check "switch: update-themes is gone, a word it does not know is a usage error" has "$(sw update-themes)" "quarkos theme has no verb 'update-themes'"
 check "switch: init prints nothing (it runs at login)" [ -z "$(sw init)" ]
 rm -f "${H}/quarkos/theme"; sw init
 check "switch: init makes the link again" [ -L "${H}/quarkos/theme" ]
@@ -1017,7 +1017,7 @@ tdns opportunistic > /dev/null
 check "dns: opportunistic is written" [ "$(tdns current)" = opportunistic ]
 tdns strict > /dev/null
 check "dns: strict removes the mode file" [ ! -e "${XDNS}/90-quarkos-mode.conf" ]
-check "dns: an unknown mode is refused with the fix" has "$(tdns sideways)" "no mode named 'sideways'"
+check "dns: an unknown mode is refused with the fix" has "$(tdns sideways)" "quarkos system dns has no mode 'sideways'"
 check "dns: the refused mode exits 2" [ "$(tdns sideways > /dev/null; echo $?)" = 2 ]
 out="$(tdns --help)"
 check "dns: --help has usage, modes and examples" bash -c '[[ "$1" == *usage* && "$1" == *modes* && "$1" == *examples* ]]' _ "${out}"
@@ -1068,8 +1068,8 @@ tdisk enroll > /dev/null
 check "disk: enroll has no PIN without --pin" hasnt "$(cat "${T}/log")" "with-pin"
 check "disk: enroll refuses when there is no TPM" has "$(QUARKOS_SYS_TPM="${T}/none" tdisk enroll)" "this computer has no TPM 2.0"
 check "disk: enroll refuses when Secure Boot is off" has "$(QUARKOS_TEST_SB="SecureBoot disabled" tdisk enroll)" "Secure Boot is off"
-check "disk: an unknown option is refused" has "$(tdisk enroll --nope)" "unknown option '--nope'"
-check "disk: an unknown verb is refused" has "$(tdisk sideways)" "no verb named 'sideways'"
+check "disk: an unknown option is refused" has "$(tdisk enroll --nope)" "quarkos system disk enroll has no option '--nope'"
+check "disk: an unknown verb is refused" has "$(tdisk sideways)" "quarkos system disk has no verb 'sideways'"
 : > "${T}/log"
 out="$(tdisk remove)"
 check "disk: remove of a disk with no TPM key says there is nothing to do" has "${out}" "nothing to remove"
@@ -1128,7 +1128,7 @@ check "home: apply on a home folder in the layout says so" has "${out}" "already
 out="$(thx home)"
 check "home: the state of a home folder in the layout has no next step" hasnt "${out}" "next"
 check "home: the state of a home folder in the layout has ticks" has "${out}" "as in /etc/skel"
-check "home: an unknown verb is refused" has "$(thx home sideways)" "no verb named 'sideways'"
+check "home: an unknown verb is refused" has "$(thx home sideways)" "quarkos system home has no verb 'sideways'"
 check "home: --help has the verbs, not the header" hasnt "$(thx home --help)" "brings an EXISTING"
 check "home: no line is wider than 64 columns" bash -c 'COLUMNS=64; [ -z "$(printf "%s\n" "$1" | awk "length(\$0) > 64")" ]' _ "$(COLUMNS=64 thx home)"
 
@@ -1236,7 +1236,7 @@ etcu() { QUARKOS_STATE="${EA}/state" OSTREE="${EA}/ostree" thu etc "$@"; }
 out="$(etc)"
 check "etc: before the first scan it says so, and shows the command" has "${out}" "no scan yet"
 check "etc: ... as a next step" has "${out}" "quarkos check etc scan"
-check "etc: the title is the first line" [ "$(head -n1 <<< "${out}" | cut -c1-3)" = "Etc" ]
+check "etc: the title is the first line" [ "$(head -n1 <<< "${out}" | cut -c1-17)" = "quarkos check etc" ]
 etc scan > /dev/null
 check "etc: the scan writes the summary the status box and quarkos-control read" [ "$(head -n1 "${EA}/state/etc-drift" | cut -c1-8)" = "checked=" ]
 check "etc: the first scan is the baseline: nothing changed" has "$(cat "${EA}/state/etc-drift")" $'changed=0\nwatched=0\n---'
@@ -1310,7 +1310,7 @@ au --static > "${AU}/human"
 au --static --all > "${AU}/all"
 au --static --plain > "${AU}/plain"
 check "audit: the exit status is 1 when something fails" [ "$(au --static > /dev/null; echo $?)" = 1 ]
-check "audit: the first line is the title" [ "$(head -n1 "${AU}/human" | cut -c1-5)" = "Audit" ]
+check "audit: the first line is the title" [ "$(head -n1 "${AU}/human" | cut -c1-19)" = "quarkos check audit" ]
 check "audit: the summary has three lines: passed, skipped, failed" bash -c 'sed -n 3,5p "$1" | grep -q "^ok [0-9]* passed" && sed -n 3,5p "$1" | grep -q "skipped" && sed -n 3,5p "$1" | grep -q "^x [0-9]* failed"' _ "${AU}/human"
 check "audit: a failure gets its text, why and fix" bash -c 'grep -q "^x missing /" "$1" && grep -q "^  why   " "$1" && grep -q "^  fix   " "$1"' _ "${AU}/human"
 check "audit: nothing that passed is spelled out" bash -c '! grep -q "^ok [a-z/]" "$1"' _ "${AU}/human"

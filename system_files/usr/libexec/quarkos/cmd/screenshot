@@ -18,7 +18,7 @@ usage() {
 case "${1:-area}" in
     -h | --help | help) usage; exit 0 ;;
     area | screen | window) ;;
-    *) ui_error "quarkos screenshot has no mode '$1'" "quarkos screenshot --help"; exit 2 ;;
+    *) ui_unknown "quarkos screenshot" mode "$1" ;;
 esac
 dir="$(xdg-user-dir DOWNLOAD 2>/dev/null || echo "${HOME}/inbox")/screenshots"
 mkdir -p "${dir}"

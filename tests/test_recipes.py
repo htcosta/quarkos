@@ -656,7 +656,7 @@ class OutputTests(unittest.TestCase):
         rc, out = capture(self.m.cmd_list, Args(), columns="64")
         self.assertEqual(rc, 0)
         lines = out.splitlines()
-        self.assertTrue(lines[0].startswith("Recipes") and lines[0].endswith("1 of 6 installed"), lines[0])
+        self.assertTrue(lines[0].startswith("quarkos recipes") and lines[0].endswith("1 of 6 installed"), lines[0])
         self.assertEqual(lines[1], "")
         self.assertTrue(all(len(x) <= 64 for x in lines), [x for x in lines if len(x) > 64])
         nb = next(i for i, x in enumerate(lines) if " netbird " in x)
@@ -678,7 +678,7 @@ class OutputTests(unittest.TestCase):
         rc, out = self.install("netbird", columns="64")
         self.assertIsNone(rc)
         lines = out.splitlines()
-        self.assertTrue(lines[0].startswith("Recipes") and lines[0].endswith("install netbird"))
+        self.assertTrue(lines[0].startswith("quarkos recipes") and lines[0].endswith("install netbird"))
         for word in ("downloaded", "checked", "installed"):
             self.assertTrue(any(x.startswith("\u2713 " + word) for x in lines), word)
         self.assertIn("service netbird.service starts with the first boot", " ".join(out.split()), "no systemctl here: the installer's chroot")

@@ -199,6 +199,68 @@ class ControlToggle(unittest.TestCase):
         self.assertIn("alacritty --class quarkos-control -e quarkos-control vpn", log)
 
 
+# every program behind `quarkos AREA VERB`, and the command line it is typed as
+PROGRAMS = {
+    "dns": "quarkos system dns", "home": "quarkos system home", "disk": "quarkos system disk",
+    "etc": "quarkos check etc", "audit": "quarkos check audit", "status": "quarkos status",
+    "screenshot": "quarkos screenshot", "theme": "quarkos theme", "wallpaper": "quarkos theme wallpaper",
+    "recipes": "quarkos recipes", "tools": "quarkos tools", "channel": "quarkos update channel",
+    "lock": "quarkos lock", "view": "quarkos view", "workspace": "quarkos workspace",
+}
+# the word that names what a program is given wrong, for the ones that take words at all
+KIND = {"dns": "mode", "home": "verb", "disk": "verb", "etc": "verb", "audit": "option", "status": "option",
+        "screenshot": "mode", "theme": "verb", "wallpaper": "verb", "recipes": "verb", "tools": "verb",
+        "channel": "option"}
+
+
+class OneCommandLine(unittest.TestCase):
+    """the programs answer a command line the same way: help words, an unknown word, extra words"""
+
+    def run_cmd(self, name, *args):
+        prog = os.path.join(SF, "usr", "libexec", "quarkos", "cmd", name)
+        return subprocess.run([prog, *args], capture_output=True, text=True, env=env(QUARKOS_UI_COLOR="0"), cwd=tempfile.gettempdir())
+
+    def test_the_three_help_words_print_the_help_and_succeed(self):
+        for name, cmd in PROGRAMS.items():
+            for word in ("-h", "--help", "help"):
+                r = self.run_cmd(name, word)
+                self.assertEqual(r.returncode, 0, f"{name} {word}: {r.stderr}")
+                self.assertTrue(r.stdout.startswith(cmd), f"{name} {word}: {r.stdout[:80]!r}")
+                self.assertIn("usage", r.stdout, f"{name} {word}")
+
+    def test_an_unknown_word_is_status_2_naming_the_command_and_its_help(self):
+        for name, kind in KIND.items():
+            cmd = PROGRAMS[name]
+            word = "--nosuch" if kind == "option" else "nosuch"
+            r = self.run_cmd(name, word)
+            self.assertEqual(r.returncode, 2, f"{name}: {r.stdout}{r.stderr}")
+            self.assertIn(f"{cmd} has no {kind} '{word}'", r.stderr, name)
+            self.assertIn(f"fix   {cmd} --help", r.stderr, name)
+
+    def test_extra_words_after_a_verb_that_takes_none_are_refused(self):
+        for name, verbs in (("dns", ("status", "current", "strict")), ("home", ("status", "apply")),
+                            ("disk", ("status", "remove")), ("etc", ("status", "scan", "accept"))):
+            for verb in verbs:
+                r = self.run_cmd(name, verb, "extra")
+                self.assertEqual(r.returncode, 2, f"{name} {verb}: {r.stdout}{r.stderr}")
+                self.assertIn(f"{PROGRAMS[name]} {verb} takes nothing more, found 'extra'", r.stderr)
+                self.assertIn(f"fix   {PROGRAMS[name]} --help", r.stderr)
+
+    def test_the_front_door_says_the_same_about_an_area_and_a_verb(self):
+        for args, said in ((("nosuch",), "quarkos has no area 'nosuch'"), (("check", "nosuch"), "quarkos check has no verb 'nosuch'"),
+                           (("update", "nosuch"), "quarkos update has no verb 'nosuch'"), (("system", "nosuch"), "quarkos system has no verb 'nosuch'")):
+            r = subprocess.run([QUARKOS, *args], capture_output=True, text=True, env=env(QUARKOS_UI_COLOR="0"))
+            self.assertEqual(r.returncode, 2, args)
+            self.assertIn(said, r.stderr)
+
+    def test_the_two_libraries_print_the_same_bytes_for_an_unknown_word(self):
+        a = sh("ui_unknown 'quarkos x' verb nope", QUARKOS_UI_COLOR="0")
+        b = py("ui.unknown('quarkos x', 'verb', 'nope')", QUARKOS_UI_COLOR="0")
+        self.assertEqual((a.returncode, b.returncode), (2, 2))
+        self.assertEqual(a.stderr, b.stderr)
+        self.assertEqual(a.stderr, "\u2717 quarkos x has no verb 'nope'\n  fix   quarkos x --help\n")
+
+
 class DesktopPrograms(unittest.TestCase):
     """the programs behind quarkos lock, screenshot, view and workspace use the same look"""
 

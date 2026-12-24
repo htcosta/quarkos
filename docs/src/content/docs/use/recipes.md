@@ -37,7 +37,7 @@ quarkos recipes remove NAME                # remove (--purge also removes a serv
 One record per recipe: a glyph, the name, the state, the version and how the download was checked (for the installed ones), and the description. When the records do not all fit on one line (a narrow window, 64 columns) the description is the muted second line of each record, so nothing wraps in the middle of a word; from about 100 columns up it is one row per recipe. A newer release shows as a `!` and `update 0.86.0` in the state.
 
 ```text
-Recipes                                       2 of 6 installed
+quarkos recipes                               2 of 6 installed
 
  ✓ 1password-cli    installed      2.44.0  signed
    1Password CLI · Brave extension on
@@ -66,7 +66,7 @@ What the recipe is, where the software comes from, how the download is checked, 
 One line per installed recipe, in the words of the bar's tooltip, and the command that fixes what needs one. `status --json`, `--bar` and `--waybar N` are the machine forms that the bar and `quarkos control` read.
 
 ```text
-Recipes                                            2 installed
+quarkos recipes                                    2 installed
 
 ✓ 1password-cli installed, a command · 2.44.0
 ! netbird       needs a login · 0.85.2
@@ -80,7 +80,7 @@ next
 Prints what was done, then what comes next:
 
 ```text
-Recipes                                            install netbird
+quarkos recipes                                    install netbird
 
 ✓ downloaded    netbird 0.85.2
 ✓ checked       SHA-256 from the release's checksum file (same GitHub

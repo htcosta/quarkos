@@ -1,31 +1,16 @@
 #!/usr/bin/python3 -I
-"""quarkos update channel: which channel of the system image this machine follows, and a way to change it.
+"""quarkos update channel: which channel of the system image this machine follows, and a way to
+change it. The help is help() below.
 
-    quarkos update channel                  the channel this machine follows
-    quarkos update channel testing          follow the candidate of the next release (the tag testing)
-    quarkos update channel stable           follow the release (the tag stable)
-    options:  --yes (do not ask)   --apply (restart into the image when it is ready)
-
-The image is one repository with two tags: stable, which is what a machine follows by default, and testing,
-which holds the candidate of the next release while it is tried (two days at least, then it is promoted
-to stable: the same image, signed again with the stable key). A machine follows the tag it was switched to:
-its updates come from there. Changing channel is `bootc switch` to the other tag of the SAME repository.
-
-Going from testing back to stable can be a step back to an older image, because testing is ahead of stable:
-the command says so, with the versions when it can read them, and asks. Your files in /home and /var stay,
-but software that was upgraded may not like data that a newer one changed: this is at your own risk.
-
-Following testing needs an image that carries the testing key and a policy that accepts it. A machine that
-does not has to update on stable first, and the command says so.
-
-Environment (tests): QUARKOS_SHARE, QUARKOS_ROOT (prefix of the key files), QUARKOS_POLICY, QUARKOS_OS_STATUS,
-QUARKOS_BOOTC, QUARKOS_SKOPEO, QUARKOS_CHANNEL_TEST (not root, do not elevate).
+Environment (tests): QUARKOS_SHARE, QUARKOS_ROOT (prefix of the key files), QUARKOS_POLICY,
+QUARKOS_OS_STATUS, QUARKOS_BOOTC, QUARKOS_SKOPEO, QUARKOS_CHANNEL_TEST (not root, do not elevate).
 """
 import json
 import os
 import re
 import subprocess
 import sys
+import textwrap
 
 # the python programs run with -I, which leaves the folder of the library off the path
 sys.path.insert(0, os.environ.get("QUARKOS_SHARE", "/usr/share/quarkos"))
@@ -127,7 +112,7 @@ def version_of(ref):
 
 
 def show():
-    ui.title("update channel", "which image this machine follows")
+    ui.title("quarkos update channel", "which image this machine follows")
     ref, version, staged = following()
     parsed = parse_ref(ref)
     if not ref:
@@ -191,20 +176,52 @@ def switch(channel, yes, apply):
     return 0
 
 
+def help():
+    ui.title("quarkos update channel", "which image this machine follows")
+    ui.usage("quarkos update channel [stable|testing] [--yes] [--apply]")
+    ui.section("words")
+    ui.row("(nothing)", "the channel this machine follows", 10)
+    ui.row("stable", "follow the release (the tag stable)", 10)
+    ui.row("testing", "follow the candidate of the next release (the tag testing)", 10)
+    print()
+    ui.section("options")
+    ui.row("--yes", "do not ask", 10)
+    ui.row("--apply", "restart into the image when it is ready", 10)
+    print()
+    for text in (
+        "The image is one repository with two tags: stable, which is what a machine follows by default, and "
+        "testing, which holds the candidate of the next release while it is tried (two days at least, then it "
+        "is promoted to stable: the same image, signed again with the stable key). A machine follows the tag "
+        "it was switched to: its updates come from there. Changing channel is `bootc switch` to the other tag "
+        "of the SAME repository.",
+        "Going from testing back to stable can be a step back to an older image, because testing is ahead of "
+        "stable: the command says so, with the versions when it can read them, and asks. Your files in /home "
+        "and /var stay, but software that was upgraded may not like data that a newer one changed: this is at "
+        "your own risk.",
+        "Following testing needs an image that carries the testing key and a policy that accepts it. A machine "
+        "that does not has to update on stable first, and the command says so.",
+    ):
+        print(textwrap.fill(text, 78))
+        print()
+    ui.section("examples")
+    ui.example("quarkos update channel")
+    ui.example("quarkos update channel testing")
+    ui.example("quarkos update channel stable --yes --apply")
+
+
 def main(argv):
     yes = apply = False
     words = []
     for a in argv:
         if a in ("-h", "--help", "help"):
-            print(__doc__.split("Environment (tests)")[0].rstrip())
+            help()
             return 0
         if a in ("-y", "--yes"):
             yes = True
         elif a == "--apply":
             apply = True
         elif a.startswith("-"):
-            ui.error(f"unknown option {a}", "quarkos update channel --help")
-            return 2
+            ui.unknown("quarkos update channel", "option", a)
         else:
             words.append(a)
     if len(words) > 1 or (words and words[0] not in CHANNELS):

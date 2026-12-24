@@ -106,13 +106,10 @@ cmd_status() {
 
 case "${1:-status}" in
     -h | --help | help) help; exit 0 ;;
-    status) cmd_status; exit 0 ;;
-    current) mode_now; exit 0 ;;
-    strict | opportunistic | off) ;;
-    *)
-        ui_error "no mode named '$1' (strict, opportunistic or off)" "quarkos system dns --help"
-        exit 2
-        ;;
+    status) ui_extra "quarkos system dns" status "${@:2}"; cmd_status; exit 0 ;;
+    current) ui_extra "quarkos system dns" current "${@:2}"; mode_now; exit 0 ;;
+    strict | opportunistic | off) ui_extra "quarkos system dns" "$1" "${@:2}" ;;
+    *) ui_unknown "quarkos system dns" mode "$1" ;;
 esac
 
 ui_need_root dns "$@"

@@ -15,6 +15,8 @@
 #   ui_kv LABEL VALUE             a muted label and its value, aligned
 #   ui_next CMD [WHY]             a line of the "next" block (the block starts at the first one)
 #   ui_error MESSAGE [FIX]        a failure on stderr, with the command that fixes it
+#   ui_unknown COMMAND KIND WORD  a word the command does not know: the error, then exit 2
+#   ui_extra COMMAND VERB "$@"    words left after a verb that takes none: the error, then exit 2
 #   ui_need_root NAME "$@"        run the rest of this command as root: asks for the password once
 #   ui_run_root NAME CMD...       run one step as root (the same one line, the same unit name)
 #   ui_usage / ui_section / ui_row / ui_example   the layout of --help
@@ -124,6 +126,19 @@ ui_error() {
     fi
     printf '%s%s%s %s\n' "$bad" "$UI_G_BAD" "$reset" "$1" >&2
     [ -z "${2:-}" ] || printf '  %sfix%s   %s%s%s\n' "$mute" "$reset" "$bold" "$2" "$reset" >&2
+}
+
+# ui_unknown COMMAND KIND WORD: COMMAND does not know WORD (KIND is verb, mode or option). The
+# message and the fix go to stderr and the program ends with status 2, the status of every wrong
+# command line (1 is for a command that could not do what it was asked).
+ui_unknown() { ui_error "$1 has no $2 '$3'" "$1 --help"; exit 2; }
+
+# ui_extra COMMAND VERB "$@": the words left after VERB, for a verb that takes none: any left is a
+# wrong command line, not something to ignore.
+ui_extra() {
+    local command=$1 verb=$2
+    shift 2
+    [ $# -eq 0 ] || { ui_error "$command $verb takes nothing more, found '$1'" "$command --help"; exit 2; }
 }
 
 # ui_unit NAME: the name of the unit run0 starts for NAME: quarkos-run-NAME-1a2b3c4d. The name says

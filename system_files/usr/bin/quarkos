@@ -123,7 +123,7 @@ case "$area" in
       audit) run audit "$@" ;;
       etc) run etc "$@" ;;
       "" | -h | --help | help) area_help check ;;
-      *) ui_error "quarkos check has no '$verb'" "quarkos check --help" ; exit 2 ;;
+      *) ui_unknown "quarkos check" verb "$verb" ;;
     esac
     ;;
   update)
@@ -132,7 +132,7 @@ case "$area" in
     case "$verb" in
       channel) run channel "$@" ;;
       "" | -h | --help | help) area_help update ;;
-      *) ui_error "quarkos update has no '$verb'" "quarkos update --help" ; exit 2 ;;
+      *) ui_unknown "quarkos update" verb "$verb" ;;
     esac
     ;;
   system)
@@ -143,11 +143,10 @@ case "$area" in
       disk) run disk "$@" ;;
       home) run home "$@" ;;
       "" | -h | --help | help) area_help system ;;
-      *) ui_error "quarkos system has no '$verb'" "quarkos system --help" ; exit 2 ;;
+      *) ui_unknown "quarkos system" verb "$verb" ;;
     esac
     ;;
   *)
-    ui_error "quarkos has no area '$area'" "quarkos --help"
-    exit 2
+    ui_unknown quarkos area "$area"
     ;;
 esac

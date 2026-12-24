@@ -23,6 +23,7 @@
 # QUARKOS_SYS_TPM and QUARKOS_TPMRM name another TPM folder and device (the tests).
 # Every verb that reads or writes the LUKS header starts itself as root (ui_need_root), after the
 # arguments are checked.
+# No -e: every step checks its own status and says what to do (ui_error with a fix).
 # shellcheck disable=SC2034
 set -u
 # shellcheck source=/dev/null
@@ -111,7 +112,7 @@ cmd_enroll() {
     for a in "$@"; do
         case "$a" in
             --pin) pin=yes ;;
-            *) ui_error "unknown option '$a'" "quarkos system disk --help"; exit 2 ;;
+            *) ui_unknown "quarkos system disk enroll" option "$a" ;;
         esac
     done
     ui_need_root disk enroll "$@"
@@ -159,8 +160,8 @@ cmd_remove() {
 
 case "${1:-status}" in
     -h | --help | help) help; exit 0 ;;
-    status) cmd_status ;;
+    status) ui_extra "quarkos system disk" status "${@:2}"; cmd_status ;;
     enroll) shift; cmd_enroll "$@" ;;
-    remove) cmd_remove ;;
-    *) ui_error "no verb named '$1'" "quarkos system disk --help"; exit 2 ;;
+    remove) ui_extra "quarkos system disk" remove "${@:2}"; cmd_remove ;;
+    *) ui_unknown "quarkos system disk" verb "$1" ;;
 esac

@@ -28,6 +28,14 @@ Everything you configure or check is one command with areas, so help, errors, co
 | `quarkos status` | the status box of a new shell, also on demand (see [Updates](/use/updates/)): one row each for disk, trash, image, rpm, `/etc`, tools, recipes and the two scans, the state of the whole machine at the right of the title, the command that fixes a row at the end of its line. It reads a file and is instant. Fed by `quarkos-motd-gather` (a user timer) and `quarkos-os-status` (a root timer that asks bootc whether a newer image exists) |
 | [`quarkos recipes`](/use/recipes/) `list\|info\|install\|login\|connect\|disconnect\|sync\|status\|verify\|update\|auto\|rollback\|extension\|remove` | installs, checks, updates and removes the software that is not in the image: the VPN clients NetBird, Twingate and Tailscale, and the 1Password, Bitwarden and Proton Pass command lines. `list` shows what is installed, `info NAME` what a recipe is and how it is checked, `login NAME` runs the login of a VPN client as root; what changes the system asks for the administrator password itself. `status` says in words what the bar's VPN entries (NB, TG, TS) show; `extension NAME on\|off` installs or removes the official Brave extension of a password manager |
 
+Every `quarkos` program takes its command line the same way:
+
+- `help`, `-h` and `--help` print the help (usage, the words it takes, examples) and end with status 0.
+- A word the program does not know (a verb, a mode or an option) prints `quarkos AREA has no verb 'WORD'` with the command that shows its help, and ends with status 2. A verb that takes no more words refuses the ones that are left, the same way.
+- Status 2 is a wrong command line. Status 1 is a command that was understood and could not do what it was asked (a missing file, no TPM, a failed download).
+- The first line of every screen is the name of the command as you type it.
+- The programs that report on a machine (`check audit`, `check etc`, `status`, `system disk`) do not stop at the first problem: a failed check is a line of the report and the rest still run.
+
 ## Programs the session starts
 
 These are not commands to type: sway, greetd and the key bindings start them, and they live in `/usr/libexec/quarkos`, out of your path.
