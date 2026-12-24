@@ -1,10 +1,10 @@
 #!/bin/bash
-# Tests of the shipped programs that test_scripts.sh does not run: the console font, the scale of the
-# laptop panel, the first USBGuard rules, the Brave theme helper, the theme pictures, the login and
-# the sway session, the traffic collector, the generator of the recipes' units and the collector of
-# the status. Each runs against fake programs and a scratch folder, and a program that has a path of
-# the machine written in it is run from a copy with that path changed (sed), so nothing real is
-# touched. A failed check prints FAIL and the exit status is 1.
+# Tests of the shipped programs that test_scripts.sh does not run: the console font, the scale of
+# the laptop panel, the first USBGuard rules, the Brave theme helper, the theme pictures, the login
+# and the sway session, the traffic collector, the generator of the recipes' units and the
+# collector of the status. Each runs against fake programs and a scratch folder, and a program that
+# has a path of the machine written in it is run from a copy with that path changed (sed), so
+# nothing real is touched. A failed check prints FAIL and the exit status is 1.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 SF="$PWD/system_files"

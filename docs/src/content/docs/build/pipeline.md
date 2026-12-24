@@ -272,7 +272,7 @@ Security reports arrive through GitHub's private vulnerability reporting (`SECUR
 | `mise run verify:image` | builds the image from a clean checkout, then runs the scan stage on it (about 15 minutes) |
 | `mise run ci:<stage>` | one stage with this machine's tools, without the container |
 
-Three things make it match GitHub: the same Wolfi container, a clean checkout of your tracked files (a clone of `HEAD` with your edits to tracked files laid over it, so a file you forgot to `git add`, or an empty folder that git does not keep, is missing here as it would be on GitHub), and the same tool versions. `PODMAN` overrides the podman command, and `QUARKOS_CI_TMP` is a folder with 10 GB free for the checkout and the image archive.
+Three things make it match GitHub: the same Wolfi container, a clean checkout of your tracked files (a clone of `HEAD` with your edits to tracked files laid over it, so a file you forgot to `git add`, or an empty folder that git does not keep, is missing here as it would be on GitHub; a file you added with `git add` is tracked there like on GitHub, so the gates that read the tracked files see it, and a file you deleted is gone), and the same tool versions. `PODMAN` overrides the podman command, and `QUARKOS_CI_TMP` is a folder with 10 GB free for the checkout and the image archive.
 
 ## Limits
 
