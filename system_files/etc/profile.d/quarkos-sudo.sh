@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # sudo is not installed on quarkos (docs/src/content/docs/security/hardening.md D2): run0 is
 # the replacement. The alias is only a convenience for the common case (`sudo cmd`) in interactive
 # bash; run0 has its own options (`run0 --user=name cmd`, not `sudo -u name cmd`). zsh gets the same

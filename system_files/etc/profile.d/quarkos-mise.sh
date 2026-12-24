@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # quarkos: activates mise (its tools and per-project versions) in interactive bash. zsh, the shell
 # of every account, gets it from /etc/quarkos/zshrc.
 # It lives here and not in ~/.bashrc.d because a new account gets no bash dot files at all (build.sh

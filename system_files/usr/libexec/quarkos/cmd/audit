@@ -188,7 +188,7 @@ must_have() { # must_have LIST_FUNCTION WORD ENTRY...
   local list=$1 word=$2 missing=0 e
   shift 2
   for e in "$@"; do
-    if ! "$list" | grep -qxF -- "$e"; then fail "$word $e is not in the image's list: a promised setting was removed"; missing=1; fi
+    if ! grep -qxF -- "$e" <<< "$("$list")"; then fail "$word $e is not in the image's list: a promised setting was removed"; missing=1; fi
   done
   return "$missing"
 }
@@ -345,7 +345,7 @@ grep -q '^enabled=False' "$ROOT/etc/xdg/user-dirs.conf" 2>/dev/null && ok "xdg-u
 [ "$(readlink "$ROOT/etc/systemd/user/xdg-user-dirs.service" 2>/dev/null)" = /dev/null ] && ok "the xdg-user-dirs user service is masked" || fail "xdg-user-dirs.service is not masked"
 [ ! -e "$ROOT/etc/xdg/autostart/xdg-user-dirs.desktop" ] && ok "no xdg-user-dirs autostart entry" || fail "/etc/xdg/autostart/xdg-user-dirs.desktop exists"
 [ -d "$ROOT/etc/skel/inbox/screenshots" ] && [ -d "$ROOT/etc/skel/data" ] && ok "a new home folder gets inbox/screenshots and data" || fail "/etc/skel lacks inbox/screenshots or data"
-extra=$(ls -A "$ROOT/etc/skel" 2>/dev/null | grep -v -E '^(\.[A-Za-z_.-]+|inbox|data)$' | tr '\n' ' ')
+extra=$(find "$ROOT/etc/skel" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | sort | grep -v -E '^(\.[A-Za-z_.-]+|inbox|data)$' | tr '\n' ' ')
 [ -z "$extra" ] && ok "/etc/skel holds nothing but dot files, inbox and data" || fail "/etc/skel holds other folders or files: $extra"
 grep -q '^XDG_DOWNLOAD_DIR="\$HOME/inbox"' "$ROOT/etc/skel/.config/user-dirs.dirs" 2>/dev/null && ok "user-dirs.dirs: downloads" || fail "skel user-dirs.dirs has no downloads"
 grep -q 'inbox/screenshots' "$ROOT/usr/libexec/quarkos/cmd/screenshot" 2>/dev/null && ok "screenshots go to inbox/screenshots" || fail "quarkos screenshot does not use inbox/screenshots"
@@ -440,7 +440,7 @@ if [ "$STATIC" != 1 ]; then
     # what the recipes installed runs with the user's privileges and sits in PATH: nobody but root
     # may be able to change it
     if [ -z "$(find "$RR" -not -type l \( -not -user root -o -perm /022 \) 2>/dev/null | head -1)" ]; then ok "everything under $RR belongs to root and cannot be written by others"; else fail "something under $RR is owned by someone else or writable by others: $(find "$RR" -not -type l \( -not -user root -o -perm /022 \) 2>/dev/null | head -1)"; fi
-    if [ -n "$(ls -A "$RR" 2>/dev/null | grep -v -e '^updates.json$' -e '^bin$')" ]; then
+    if [ -n "$(find "$RR" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | grep -v -e '^updates.json$' -e '^bin$')" ]; then
       if out=$(/usr/bin/quarkos recipes verify 2>&1); then ok "installed recipes match the hashes taken when they were installed ($(printf '%s\n' "$out" | grep -c 'are as installed') checked)"; else fail "quarkos recipes verify: $(printf '%s\n' "$out" | grep -m1 -e CHANGED -e NOT)"; fi
     else
       skip "no recipe is installed"
@@ -511,7 +511,7 @@ if [ "$STATIC" != 1 ]; then
   mine="$(awk '/^type [a-z_]+_t;/ {gsub(";", "", $2); print $2}' "$ROOT/usr/share/quarkos/selinux/quarkos.te" 2>/dev/null)"
   perm="$(semanage permissive -l 2> /dev/null)"
   bad=""
-  for t in $mine; do printf '%s\n' "$perm" | grep -qx "$t" && bad="$bad $t"; done
+  for t in $mine; do grep -qx "$t" <<< "$perm" && bad="$bad $t"; done
   custom="$(printf '%s\n' "$perm" | sed -n '/^Customized/,$p' | grep -v -E '^(Builtin|Customized)|^$')"
   [ -z "$bad" ] && [ -z "$custom" ] && ok "none of the quarkos SELinux domains is permissive, and none was made permissive by hand" || fail "a permissive SELinux domain: ${bad}${custom:+ (customized: $custom)}"
 fi
@@ -654,7 +654,7 @@ if [ "$STATIC" = 0 ] && [ -z "$ROOT" ] && ls /dev/i2c-* >/dev/null 2>&1; then
   bad=""
   for d in /dev/i2c-*; do
     n=$(basename "$d")
-    if getfacl -p "$d" 2>/dev/null | grep -q '^user:[^:]\+:rw'; then
+    if grep -q '^user:[^:]\+:rw' <<< "$(getfacl -p "$d" 2>/dev/null)"; then
       real=$(readlink -f "/sys/class/i2c-dev/$n/device")
       p="$real"; found=""
       while [ "$p" != / ] && [ -n "$p" ]; do
@@ -766,7 +766,7 @@ fi
 section "Disk unlock and the initramfs (TPM)"
 # disk unlock by the TPM: the tool, and an initramfs that can do it (the tpm2 token plugin of the
 # LUKS header, the TPM libraries)
-if [ -x "$ROOT/usr/libexec/quarkos/cmd/disk" ] && [ -x "$ROOT/usr/bin/systemd-cryptenroll" -o -x "$ROOT/usr/sbin/systemd-cryptenroll" ]; then ok "quarkos system disk and systemd-cryptenroll are there (disk unlock by the TPM)"; else fail "quarkos system disk or systemd-cryptenroll is missing"; fi
+if [ -x "$ROOT/usr/libexec/quarkos/cmd/disk" ] && { [ -x "$ROOT/usr/bin/systemd-cryptenroll" ] || [ -x "$ROOT/usr/sbin/systemd-cryptenroll" ]; }; then ok "quarkos system disk and systemd-cryptenroll are there (disk unlock by the TPM)"; else fail "quarkos system disk or systemd-cryptenroll is missing"; fi
 if command -v lsinitrd > /dev/null 2>&1; then
   initrd=$(ls "$ROOT"/usr/lib/modules/*/initramfs.img 2> /dev/null | head -n 1)
   if [ -n "$initrd" ]; then
@@ -813,6 +813,8 @@ for f in etc/quarkos/updates.conf usr/libexec/quarkos/quarkos-os-status usr/libe
 done
 grep -q '^stage=on' "$ROOT/etc/quarkos/updates.conf" 2> /dev/null && ok "updates are downloaded and staged by themselves (stage=on)" || skip "automatic download of updates is off (stage is not on in /etc/quarkos/updates.conf)"
 # the timers that make it happen: without them nothing is staged and nothing says so
+# a list of one timer today: the next one is one more word
+# shellcheck disable=SC2043
 for u in quarkos-os-status.timer:timers.target.wants; do
   if [ "$STATIC" = 1 ]; then
     [ -L "$ROOT/etc/systemd/system/${u#*:}/${u%%:*}" ] && ok "${u%%:*} is enabled" || fail "${u%%:*} is not enabled"
@@ -852,7 +854,7 @@ for m in dark light; do
 done
 # the btrfs root options (compress and noatime) come from kargs.d (checked above); a running system
 # shows the result in /proc/mounts
-if [ "$STATIC" != 1 ] && [ -r /proc/mounts ] && grep -q ' btrfs ' /proc/mounts 2> /dev/null; then grep ' btrfs ' /proc/mounts | grep -q 'compress=zstd' && ok "the btrfs file system is mounted with zstd compression" || skip "the btrfs file system has no zstd compression yet (it comes with the first reboot into an image that has kargs.d/30-quarkos-storage.toml)"; fi
+if [ "$STATIC" != 1 ] && [ -r /proc/mounts ] && grep -q ' btrfs ' /proc/mounts 2> /dev/null; then grep -q 'compress=zstd' <<< "$(grep ' btrfs ' /proc/mounts)" && ok "the btrfs file system is mounted with zstd compression" || skip "the btrfs file system has no zstd compression yet (it comes with the first reboot into an image that has kargs.d/30-quarkos-storage.toml)"; fi
 section "Brave: managed policies stay out of calls"
 # Brave's managed policies: valid JSON, and nothing that would break a call (Teams, Zoom, Jitsi): no
 # WebRTC address handling, no capture or notification or clipboard blocks
@@ -893,7 +895,7 @@ if [ "$STATIC" != 1 ] && [ -d /sys/class/drm ]; then
   for d in /sys/class/drm/card[0-9]*/device/driver; do [ -e "$d" ] && gpus="$gpus $(basename "$(readlink -f "$d")")"; done
   [ -n "$gpus" ] && ok "graphics driver(s) in use:$gpus" || skip "no graphics driver bound (a virtual machine or the firmware framebuffer only)"
 fi
-if grep -v '^[[:space:]]*#' "$ROOT/etc/dracut.conf.d/92-quarkos-slim.conf" 2>/dev/null | grep -q -E '(^|[ "])erofs([ "]|$)'; then fail "the slim initramfs omits erofs: composefs cannot mount the root without it"; else ok "the slim initramfs keeps erofs (composefs needs it to mount the root)"; fi
+if grep -q -E '(^|[ "])erofs([ "]|$)' <<< "$(grep -v '^[[:space:]]*#' "$ROOT/etc/dracut.conf.d/92-quarkos-slim.conf" 2>/dev/null)"; then fail "the slim initramfs omits erofs: composefs cannot mount the root without it"; else ok "the slim initramfs keeps erofs (composefs needs it to mount the root)"; fi
 grep -q '^omit_drivers+=.*\blpfc\b' "$ROOT/etc/dracut.conf.d/92-quarkos-slim.conf" 2>/dev/null && ok "the initramfs leaves out server and legacy drivers (Fibre Channel, RAID cards, InfiniBand, network file systems)" || fail "etc/dracut.conf.d/92-quarkos-slim.conf is missing or does not omit the server drivers"
 pkg_absent swaylock "gtklock is the lock screen"
 section "Desktop session: no launcher, run0 and the root shell"
@@ -1008,7 +1010,7 @@ except OSError: sys.exit(0)' && ok "AF_ALG sockets are refused" || fail "an AF_A
   fi
   # the viewer domain exists and is what quarkos view starts (a real start would open a window)
   grep -q 'quarkos_viewer_t' "$ROOT/usr/libexec/quarkos/cmd/view" 2>/dev/null && ok "quarkos view runs the browser in quarkos_viewer_t" || fail "quarkos view does not use quarkos_viewer_t"
-  ls -Z /opt/brave.com/brave-origin/brave 2>/dev/null | grep -q brave_exec_t && ok "the Brave binary has the brave_exec_t label" || fail "the Brave binary is not labelled brave_exec_t"
+  grep -q brave_exec_t <<< "$(stat -c %C /opt/brave.com/brave-origin/brave 2>/dev/null)" && ok "the Brave binary has the brave_exec_t label" || fail "the Brave binary is not labelled brave_exec_t"
 elif [ "$STATIC" != 1 ]; then skip "SELinux is not enforcing: the live checks are skipped"
 fi
 
@@ -1039,8 +1041,8 @@ for b in sudo su pkexec chsh chfn; do
 done
 [ -x "$ROOT/usr/bin/run0" ] && ok "run0 is there" || fail "run0 is missing"
 if command -v getcap >/dev/null 2>&1; then
-  getcap "$ROOT/usr/bin/fusermount3" 2>/dev/null | grep -q cap_sys_admin && ok "fusermount3 has cap_sys_admin" || fail "fusermount3 lacks its capability"
-  getcap "$ROOT/usr/sbin/unix_chkpwd" 2>/dev/null | grep -q cap_dac_read_search && ok "unix_chkpwd has cap_dac_read_search" || fail "unix_chkpwd lacks its capabilities (the lock screen cannot check the password)"
+  grep -q cap_sys_admin <<< "$(getcap "$ROOT/usr/bin/fusermount3" 2>/dev/null)" && ok "fusermount3 has cap_sys_admin" || fail "fusermount3 lacks its capability"
+  grep -q cap_dac_read_search <<< "$(getcap "$ROOT/usr/sbin/unix_chkpwd" 2>/dev/null)" && ok "unix_chkpwd has cap_dac_read_search" || fail "unix_chkpwd lacks its capabilities (the lock screen cannot check the password)"
   # the whole set, not only the two above: a package update that brings a file with a capability
   # (gst-ptp-helper and arping did) is a decision, not something that slips in
   CAPS_WANT="/usr/bin/fusermount3 /usr/bin/newgidmap /usr/bin/newuidmap /usr/bin/sway /usr/bin/unix_chkpwd"

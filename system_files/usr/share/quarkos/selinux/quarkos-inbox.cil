@@ -1,6 +1,12 @@
-; quarkos SELinux additions (docs/src/content/docs/security/hardening.md F5): nothing is executed from ~/inbox.
-; ~/inbox (quarkos_inbox_t, see quarkos.te) is where files from the outside land: what Brave saves and what arrives by other ways. No domain may execute a file with that label, run it as a program or map it as code (a
-; shared library a program loads is mapped as code), so a downloaded binary or a script that is made executable with chmod +x does not run from there. It is the effect of a noexec mount, done with the label.
-; Not stopped: a script run through its interpreter (`sh file.sh`, `python3 file.py`): the interpreter only reads the file. Copy a file out of ~/inbox when you mean to run it: a copy takes the label of the folder it lands in.
+; quarkos SELinux additions (docs/src/content/docs/security/hardening.md F5): nothing is executed
+; from ~/inbox.
+; ~/inbox (quarkos_inbox_t, see quarkos.te) is where files from the outside land: what Brave saves
+; and what arrives by other ways. No domain may execute a file with that label, run it as a program
+; or map it as code (a shared library a program loads is mapped as code), so a downloaded binary or
+; a script that is made executable with chmod +x does not run from there. It is the effect of a
+; noexec mount, done with the label.
+; Not stopped: a script run through its interpreter (`sh file.sh`, `python3 file.py`): the
+; interpreter only reads the file. Copy a file out of ~/inbox when you mean to run it: a copy takes
+; the label of the folder it lands in.
 ; Reading, writing and deleting are unchanged, so Brave and every viewer work as before.
 (deny domain quarkos_inbox_t (file (execute execute_no_trans entrypoint execmod)))

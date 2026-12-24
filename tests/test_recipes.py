@@ -322,6 +322,10 @@ class GithubDigestTests(unittest.TestCase):
             self.m.ghdigest_latest(self.src)
 
 
+if os.environ.get("QUARKOS_REQUIRE_GPG") and not shutil.which("gpg"):
+    raise SystemExit("gpg is required here and is not installed: its tests would be skipped without a word")
+
+
 @unittest.skipUnless(shutil.which("gpg"), "gpg is not installed")
 class VendorKeyTests(unittest.TestCase):
     def test_a_key_with_another_fingerprint_is_refused_and_the_pinned_one_accepted(self):

@@ -6,12 +6,12 @@ Read this before changing anything. It is short on purpose.
 
 - **Comments are at most 100 characters wide.** Wrap a longer comment onto the next line, and
   move a comment that trails code onto its own line above it. This applies to every comment in every
-  kind of file (shell, Containerfile, YAML, TOML, Python, Go, configuration files). The lint stage
-  checks it (`ci/policy/comment-style.py`). Code and strings are not comments: do not reflow them
+  kind of file (shell, Containerfile, YAML, TOML, Python, Go, SELinux policy, JSONC, JavaScript, CSS,
+  XML and configuration files). The lint stage checks it (`ci/policy/comment-style.py`). Code and strings are not comments: do not reflow them
   only to fix their width. The generated files get the same rule from the generators
   (`scripts/wrapcomments.py`), so change the generator, not the output.
 - **No em-dashes** in chat, comments, commit messages or documentation. Use commas, colons or
-  periods.
+  periods. The lint stage fails on one in a tracked file.
 - **Comments are plain sentences.** No separator lines or banners (a line of dashes or equal signs,
   or a title between two of them), no ASCII art, no decoration: a part of a long file is named by
   one ordinary comment line above it. Use the same style in every kind of file. The lint stage

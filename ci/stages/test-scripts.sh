@@ -6,6 +6,8 @@
 # apk: python-3.14 gpg gpg-agent coreutils findutils grep sed gawk diffutils util-linux openssl
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
+# the tests that need gpg fail when it is missing in the pipeline, they do not skip
+export QUARKOS_REQUIRE_GPG=1
 gate scripts bash tests/test_scripts.sh
 gate programs bash tests/test_programs.sh
 gate portal-filechooser bash -c 'python3 tests/test_portal_filechooser.py > /dev/null'

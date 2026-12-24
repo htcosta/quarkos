@@ -1,8 +1,13 @@
-; quarkos SELinux additions (docs/src/content/docs/security/hardening.md F2): no program can open sockets of families it has no use for. The kernel modules of most rare protocols are
-; blocked (modprobe.d/quarkos-blacklist.conf), but some families are compiled into the Fedora kernel and cannot be blocked that way: CAN, XDP, MCTP, and AF_ALG (the kernel
-; crypto interface from user space, a long-standing source of kernel bugs). Idea from secureblue (Apache-2.0).
+; quarkos SELinux additions (docs/src/content/docs/security/hardening.md F2): no program can open
+; sockets of families it has no use for. The kernel modules of most rare protocols are blocked
+; (modprobe.d/quarkos-blacklist.conf), but some families are compiled into the Fedora kernel and
+; cannot be blocked that way: CAN, XDP, MCTP, and AF_ALG (the kernel crypto interface from user
+; space, a long-standing source of kernel bugs). Idea from secureblue (Apache-2.0).
 ;
-; BlueZ uses AF_ALG for the cryptography of Bluetooth pairing, so bluetooth_t keeps it. iwd does all of its Wi-Fi cryptography (WPA key derivation, SAE) through it, so iwd_t (quarkos.te) keeps it too. If something else breaks, the denial shows in the journal (`avc: denied { create } ... tclass=alg_socket`).
+; BlueZ uses AF_ALG for the cryptography of Bluetooth pairing, so bluetooth_t keeps it. iwd does all
+; of its Wi-Fi cryptography (WPA key derivation, SAE) through it, so iwd_t (quarkos.te) keeps it
+; too. If something else breaks, the denial shows in the journal (`avc: denied { create } ...
+; tclass=alg_socket`).
 (typeattribute quarkos_no_alg)
 (typeattributeset quarkos_no_alg (and domain (not (bluetooth_t iwd_t))))
 (deny quarkos_no_alg domain (alg_socket (create)))

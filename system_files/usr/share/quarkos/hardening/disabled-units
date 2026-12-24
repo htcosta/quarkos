@@ -1,3 +1,4 @@
-# Units the image disables at build time (build.sh) and quarkos check audit checks. docs/src/content/docs/security/hardening.md G9: extension images are not used here.
+# Units the image disables at build time (build.sh) and quarkos check audit checks.
+# docs/src/content/docs/security/hardening.md G9: extension images are not used here.
 systemd-sysext.service
 systemd-confext.service

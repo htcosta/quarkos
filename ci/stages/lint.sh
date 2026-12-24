@@ -10,9 +10,14 @@
 # (system_files/usr/bin/quarkos and the like)
 mapfile -t SHELLS < <(git ls-files -z | xargs -0 grep -l -I -E -m1 '^#!.*[/ ](ba)?sh( |$)' | sort -u)
 
+# the programs and libraries that ship (system_files): the ones with a shell shebang and the ones
+# that are only sourced and say so with a `# shellcheck shell=` line
+mapfile -t SHIPPED < <(git ls-files -z system_files | xargs -0 grep -l -I -E -m1 '^#!.*[/ ](ba)?sh( |$)|^# shellcheck shell=' | sort -u)
+
 step "gates: a failure stops the release"
 gate hadolint hadolint --config ci/policy/hadolint.yaml Containerfile
 gate shellcheck shellcheck -x -S warning --source-path=SCRIPTDIR build_files/*.sh ci/*.sh ci/stages/*.sh tests/*.sh
+gate shellcheck-shipped shellcheck -x -S warning --source-path=SCRIPTDIR "${SHIPPED[@]}"
 gate actionlint actionlint
 # a vulnerability a workflow could have, at "high" or worse; the lower ones are reported below
 gate zizmor zizmor --no-progress --min-severity high .github
@@ -39,6 +44,10 @@ rules() {
   fi
   echo "the container policy is valid JSON"
   jq . system_files/etc/containers/policy.json > /dev/null
+  echo "no em-dash in a tracked text file (AGENTS.md)"
+  if git grep -nIF -- "$(printf '\342\200\224')"; then
+    echo "an em-dash: write a comma, a colon or a period"; return 1
+  fi
 }
 gate repository-rules rules
 

@@ -1,10 +1,5 @@
-# quarkos zsh aliases: the generic ones from the dotfiles. Personal ones (incus, work shortcuts)
-# stay in the user's own ~/.config/zsh/aliases.zsh, which is sourced after this file.
-
-# Migrated from an old fish config -- fish's `alias name value` and
-# zsh/POSIX `alias name="value"` are different syntax, but the
-# semantics carry over directly, so this is a straight port, not a
-# redesign.
+# quarkos zsh aliases: the generic ones. Personal ones (incus, work shortcuts) stay in the user's
+# own ~/.config/zsh/aliases.zsh, which is sourced after this file.
 
 # sudo is not installed on quarkos (docs/src/content/docs/security/hardening.md D2): run0 is
 # the replacement. The alias is only a convenience for the common case (`sudo cmd`); run0 has its

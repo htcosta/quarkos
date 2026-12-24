@@ -58,9 +58,9 @@ window#waybar {
     color: @text;
     box-shadow: none;
 }
-/* the focused workspace is the one button in the accent colour (accent-solid with the text colour on
-   it); every other button is a plain fill: the window colour on a dark wallpaper, a tan a step darker
-   than the wallpaper on a light one */
+/* the focused workspace is the one button in the accent colour (accent-solid with the text colour
+   on it); every other button is a plain fill: the window colour on a dark wallpaper, a tan a step
+   darker than the wallpaper on a light one */
 #workspaces button.focused {
     background: @accent_solid;
     color: @on_accent;
@@ -101,11 +101,11 @@ window#waybar {
 #clock.time {
     color: @text;
 }
-/* the one VPN button (quarkos recipes status --bar): a shield and how many of the VPN clients that are
-   installed are connected. It has the same background as every other button; only the shield and the
-   count take the colour of the state, and the shield changes shape too. All connected: the accent
-   colour; some: the normal text; none: muted; one needs a login: the warning tone; a service that is
-   not running: the error tone. */
+/* the one VPN button (quarkos recipes status --bar): a shield and how many of the VPN clients that
+   are installed are connected. It has the same background as every other button; only the shield
+   and the count take the colour of the state, and the shield changes shape too. All connected: the
+   accent colour; some: the normal text; none: muted; one needs a login: the warning tone; a service
+   that is not running: the error tone. */
 #custom-vpn.all {
     color: @accent;
 }
