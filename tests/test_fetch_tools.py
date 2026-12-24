@@ -342,5 +342,75 @@ class Layout(unittest.TestCase):
                 self.assertRegex(t["fingerprint"].replace(" ", ""), "^[0-9A-F]{40}$")
 
 
+class ReleaseAge(unittest.TestCase):
+    def setUp(self):
+        import datetime
+        self.dt = datetime
+        self.now = datetime.datetime(2026, 12, 24, 12, 0, 0, tzinfo=datetime.timezone.utc)
+
+    @staticmethod
+    def rel(tag, published, **kw):
+        return dict({"tag_name": tag, "published_at": published, "draft": False, "prerelease": False}, **kw)
+
+    def test_a_release_younger_than_the_minimum_is_skipped_for_the_one_before(self):
+        rels = [self.rel("v3", "2026-12-23T13:00:00Z"), self.rel("v2", "2026-12-20T10:00:00Z"),
+                self.rel("v1", "2026-11-01T10:00:00Z")]
+        self.assertEqual(ft.choose_release(rels, self.now, 2), ("v2", "2026-12-20T10:00:00Z"))
+
+    def test_a_release_exactly_as_old_as_the_minimum_is_taken(self):
+        rels = [self.rel("v3", "2026-12-22T12:00:00Z"), self.rel("v2", "2026-12-20T10:00:00Z")]
+        self.assertEqual(ft.choose_release(rels, self.now, 2)[0], "v3")
+
+    def test_drafts_and_pre_releases_are_never_taken(self):
+        rels = [self.rel("v4", "2026-12-01T00:00:00Z", draft=True), self.rel("v3", "2026-12-01T00:00:00Z", prerelease=True),
+                self.rel("v2", "2026-11-01T00:00:00Z")]
+        self.assertEqual(ft.choose_release(rels, self.now, 2)[0], "v2")
+
+    def test_the_newest_by_date_wins_whatever_the_order_of_the_list(self):
+        rels = [self.rel("v1", "2026-11-01T00:00:00Z"), self.rel("v2", "2026-12-01T00:00:00Z")]
+        self.assertEqual(ft.choose_release(rels, self.now, 2)[0], "v2")
+
+    def test_no_release_old_enough_gives_none_and_zero_days_takes_the_newest(self):
+        rels = [self.rel("v1", "2026-12-24T11:00:00Z")]
+        self.assertIsNone(ft.choose_release(rels, self.now, 2))
+        self.assertEqual(ft.choose_release(rels, self.now, 0)[0], "v1")
+        self.assertIsNone(ft.choose_release([], self.now, 2))
+
+    def test_a_release_without_a_date_is_skipped(self):
+        self.assertIsNone(ft.choose_release([self.rel("v1", None)], self.now, 0))
+
+    def test_the_minimum_is_the_policy_unless_the_variable_says_otherwise(self):
+        import unittest.mock as mock
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("QUARKOS_TOOLS_MIN_AGE_DAYS", None)
+            self.assertEqual(ft.min_age_days(), 5)
+            os.environ["QUARKOS_TOOLS_MIN_AGE_DAYS"] = "0"
+            self.assertEqual(ft.min_age_days(), 0)
+            os.environ["QUARKOS_TOOLS_MIN_AGE_DAYS"] = "7"
+            self.assertEqual(ft.min_age_days(), 7)
+            for bad in ("-1", "two", "1.5"):
+                os.environ["QUARKOS_TOOLS_MIN_AGE_DAYS"] = bad
+                with self.assertRaises(SystemExit):
+                    ft.min_age_days()
+
+    def test_a_failed_lookup_stops_the_build_instead_of_taking_latest(self):
+        import unittest.mock as mock
+        with mock.patch.object(ft, "gh_json", side_effect=RuntimeError("GitHub API: 403")):
+            with self.assertRaises(SystemExit):
+                ft.newest_release("a/b")
+
+    def test_every_tool_asks_for_the_release_list_not_for_latest(self):
+        import unittest.mock as mock
+        asked = []
+
+        def gh(path):
+            asked.append(path)
+            return [self.rel("v9", "2020-01-01T00:00:00Z")]
+        with mock.patch.object(ft, "gh_json", gh):
+            self.assertEqual(ft.newest_release("a/b")[0], "v9")
+        self.assertEqual(asked, ["repos/a/b/releases?per_page=30"])
+        self.assertFalse(hasattr(ft, "latest_tag"))
+
+
 if __name__ == "__main__":
     unittest.main()

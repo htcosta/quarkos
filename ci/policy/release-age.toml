@@ -1,0 +1,14 @@
+# How old a release must be before this project uses it. A poisoned release is usually found and
+# pulled within hours or days, so waiting is the cheapest defence there is. One number for
+# everything; a consumer that really needs another one is named under [overrides].
+#
+#   image-tools     the five command-line tools the image fetches (build_files/fetch-tools.py)
+#   pipeline-tools  the tools in mise.toml (the weekly tools-watch list, and the age check of deps)
+#   dependabot      .github/dependabot.yml, which cannot read this file: lint checks it matches
+default_days = 5
+
+[overrides]
+
+# A pinned pipeline tool that is younger than the minimum, with the reason (a fix for a flaw that
+# cannot wait). The key is NAME@VERSION, so the exception ends with the next version.
+[exceptions]

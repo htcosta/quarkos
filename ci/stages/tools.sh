@@ -1,8 +1,8 @@
 #!/bin/bash
-# The command-line tools of the image: the newest release of each project
-# (build_files/tools/*.toml), verified, laid out as a root file system in tools-out/ (the
-# Containerfile copies it into the image) with tools.lock.json, the list of what was taken and how
-# it was checked.
+# The command-line tools of the image: the newest release of each project that is old enough
+# (ci/policy/release-age.toml) (build_files/tools/*.toml), verified, laid out as a root file system
+# in tools-out/ (the Containerfile copies it into the image) with tools.lock.json, the list of what
+# was taken and how it was checked.
 # A failed check stops the stage, and so the build: nothing unverified is used.
 # tools: cosign jq
 # apk: python-3.14 gpg

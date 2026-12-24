@@ -8,7 +8,7 @@ The image carries command-line tools from three sources, chosen by one rule: a t
 | Source | Tools | Updated |
 |---|---|---|
 | Fedora packages | atuin, btop, eza, fd, fzf, Helix (with `helix-parsers`), lazygit, ripgrep | with the image, like any package; installed by `build_files/build.sh` |
-| Their developers' GitHub releases | grype, betterleaks, age, starship, restic | on every build, to the newest release |
+| Their developers' GitHub releases | grype, betterleaks, age, starship, restic | on every build, to the newest release that is at least 5 days old |
 | Their vendors' RPM repositories | mise (and Brave, the browser) | with the image |
 
 grype and betterleaks are security scanners, where a stale copy means stale detection. Developer tools you install yourself come from mise ([Developer tools](/security/developer-tools/)).
@@ -31,12 +31,22 @@ The checks a description file can name, strongest first: `sigstore` (the release
 
 ### How it works
 
-1. The `tools` stage runs `build_files/fetch-tools.py`. It takes the newest release of each project (GitHub's "latest", never a pre-release), downloads the file, verifies it, and lays the files out in their place in `tools-out/`. A failed check stops the stage and so the build. Nothing unverified is used. Every download is over https, and a redirect to plain http is refused: each check below rests on the connection to the project.
+1. The `tools` stage runs `build_files/fetch-tools.py`. It takes the newest release of each project that has been public for at least 5 days (never a pre-release or a draft), downloads the file, verifies it, and lays the files out in their place in `tools-out/`. A failed check stops the stage and so the build. Nothing unverified is used. Every download is over https, and a redirect to plain http is refused: each check below rests on the connection to the project.
 2. The `Containerfile` mounts `tools-out/`, and `build.sh` copies it into `/usr`, then checks that every program starts and that Helix finds its runtime folder.
 3. `/usr/share/quarkos/tools.lock.json` in the image records, for every tool, the version, the URL, the SHA-256 and how it was checked. It lists the five tools from their developers. The same file is an artifact of the pipeline run.
 4. `quarkos check audit` checks that all programs are there, that the nine Fedora packages of the eight tools and the two vendor packages are installed, that the five others are not packages (two copies would hide which one runs), and that the lock file lists the five.
 
 Because the newest release is taken at build time, the tools move with the image. Nothing is edited by hand to update a tool, and a build made on a later day can carry newer tools.
+
+### Minimum age
+
+A release is used only after it has been public for 5 days. A poisoned or broken release is usually found and pulled within hours or days, and a signature or a checksum cannot help when the project's own release was the thing that was attacked. The wait means such a release has been seen by others before a build signs it into an image. The studies behind the advice found most attacks exposed for less than a week, and many caught within a day.
+
+The cost is that every tool lags its newest release by up to five days. For grype that costs no detection: its vulnerability database is fetched on the machine (`grype db update`), apart from the program. For betterleaks it does: its rules come with the program, so a new rule reaches the image up to five days later.
+
+One number serves the whole project: `default_days` in `ci/policy/release-age.toml`. It is the age for the five tools here, for the pipeline tools in `mise.toml` (the weekly `tools-watch` list, and the `deps` stage, which fails when a pinned tool is younger) and for the Dependabot cooldown (`lint` fails when `.github/dependabot.yml` says another number, because Dependabot cannot read the file). A consumer that needs another number is named under `[overrides]` (`image-tools`, `pipeline-tools`, `dependabot`). A pipeline tool that has to be younger, for a fix that cannot wait, is listed under `[exceptions]` as `"NAME@VERSION" = "reason"`; the entry ends with the next version. The tools of a user's own machine have their own rule, 7 days in the mise configuration of the image, which this file does not change.
+
+The age is read from the release list of GitHub's API (`published_at`), never from "latest". If that list cannot be read, or no release among the newest 30 is old enough, the stage fails: it does not fall back to the newest. `tools.lock.json` records the day each release was published. For a security fix that cannot wait, set `QUARKOS_TOOLS_MIN_AGE_DAYS=0` for the build (any whole number of days works).
 
 ### Where things go
 

@@ -14,7 +14,7 @@ updates:
     schedule:
       interval: weekly
     cooldown:
-      default-days: 7   # a release must be a week old before it is proposed
+      default-days: 5   # the same number as ci/policy/release-age.toml
     groups:
       go-control:
         patterns: ['*']
@@ -23,7 +23,7 @@ updates:
     schedule:
       interval: weekly
     cooldown:
-      default-days: 7   # a release must be a week old before it is proposed
+      default-days: 5   # the same number as ci/policy/release-age.toml
     groups:
       go-installer:
         patterns: ['*']
@@ -32,7 +32,7 @@ updates:
     schedule:
       interval: weekly
     cooldown:
-      default-days: 7   # a release must be a week old before it is proposed
+      default-days: 5   # the same number as ci/policy/release-age.toml
     groups:
       docs:
         patterns: ['*']
@@ -41,7 +41,7 @@ updates:
     schedule:
       interval: weekly
     cooldown:
-      default-days: 7   # a release must be a week old before it is proposed
+      default-days: 5   # the same number as ci/policy/release-age.toml
     groups:
       actions:
         patterns: ['*']
