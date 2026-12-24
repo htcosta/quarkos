@@ -21,13 +21,14 @@ quarkos recipes list                       # the recipes, which are installed, h
 quarkos recipes info netbird               # what it is, where it comes from, how it is checked
 quarkos recipes install bitwarden-cli      # download, check, install (a service is started too)
 quarkos recipes login netbird              # the login of a VPN client, with its link
+quarkos recipes connect netbird            # turn a VPN client on (disconnect turns it off)
 quarkos recipes verify                     # are the installed files still the ones that were installed?
 quarkos recipes status                     # what is installed, in words (and what the VPN services are doing)
 quarkos recipes update                     # the newest release of everything installed
 quarkos recipes remove NAME                # remove (--purge also removes a service's settings and state)
 ```
 
-`quarkos recipes --help` lists every verb.
+`quarkos recipes --help` lists every verb. `sync` is not for you to run: a service runs it before the others to put the settings and the commands of what is installed back in place after an image update, and it starts nothing.
 
 `install NAME --version V` takes a release other than the newest (the Proton Pass CLI is the exception: only its newest release can be installed, see below). A failed download or a failed check changes nothing, and a failed first install leaves nothing behind.
 

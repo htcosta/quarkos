@@ -13,5 +13,5 @@ audit() {
   buildah run --isolation chroot "$ctr" -- /usr/bin/quarkos check audit --static --plain | tee "$CI_OUT/audit.txt" | tail -8
   grep -q ' 0 FAIL' "$CI_OUT/audit.txt" || { echo "the audit of the pushed image has failures"; return 1; }
 }
-gate quarkos-audit audit
+gate audit audit
 finish

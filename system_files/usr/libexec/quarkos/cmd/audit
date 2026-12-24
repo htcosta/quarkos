@@ -412,7 +412,12 @@ else
   [ "$(update-crypto-policies --show 2>/dev/null)" = "FUTURE:RSA2048" ] && ok "crypto policy FUTURE:RSA2048" || fail "crypto policy is not FUTURE:RSA2048"
 fi
 section "Software outside the image (quarkos recipes)"
-for f in usr/libexec/quarkos/cmd/recipes usr/share/quarkos/recipes/netbird.toml usr/share/quarkos/recipes/twingate.toml usr/share/quarkos/recipes/tailscale.toml usr/share/quarkos/recipes/1password-cli.toml usr/share/quarkos/recipes/bitwarden-cli.toml usr/share/quarkos/recipes/proton-pass-cli.toml \
+# the recipes the image ships, named once: a recipe file, and no package of the same name
+RECIPES="1password-cli bitwarden-cli netbird proton-pass-cli tailscale twingate"
+RECIPE_FILES=""
+for r in $RECIPES; do RECIPE_FILES="$RECIPE_FILES usr/share/quarkos/recipes/$r.toml"; done
+# shellcheck disable=SC2086
+for f in usr/libexec/quarkos/cmd/recipes $RECIPE_FILES \
   usr/lib/systemd/system-generators/quarkos-recipes-generator usr/lib/systemd/system/quarkos-recipes-update.service usr/lib/systemd/system/quarkos-recipes-update.timer etc/profile.d/quarkos-recipes.sh; do
   [ -f "$ROOT/$f" ] && ok "/$f" || fail "missing /$f"
 done
@@ -426,14 +431,14 @@ for r in "$ROOT"/usr/share/quarkos/recipes/*.toml; do
   python3 -c 'import sys,tomllib; s=tomllib.load(open(sys.argv[1],"rb"))["source"]; assert not s.get("gpg_key") or s.get("gpg_fingerprint")' "$r" 2>/dev/null || fail "recipe $(basename "$r") names a GPG key without a fingerprint"
 done
 grep -q 'var/lib/quarkos/recipes' "$ROOT/usr/share/quarkos/selinux/quarkos.fc" 2>/dev/null && ok "SELinux: the recipes folder is executable (bin_t)" || fail "quarkos.fc has no rule for /var/lib/quarkos/recipes"
-for p in netbird twingate-latest twingate tailscale 1password-cli bitwarden-cli; do pkg_absent "$p" "it belongs to quarkos recipes"; done
+for p in $RECIPES twingate-latest; do pkg_absent "$p" "it belongs to quarkos recipes"; done
 if [ "$STATIC" = 1 ]; then
   [ -x "$ROOT/usr/lib/systemd/system-generators/quarkos-recipes-generator" ] && ok "the unit generator of the recipes is executable" || fail "quarkos-recipes-generator is not executable"
   [ -n "$(find "$ROOT/etc/systemd/system" -name quarkos-recipes-update.timer -path '*.wants/*' 2>/dev/null)" ] && ok "quarkos-recipes-update.timer enabled (it only looks; updates need 'quarkos recipes auto NAME on')" || fail "quarkos-recipes-update.timer is not enabled"
 else
   [ "$(systemctl is-enabled quarkos-recipes-update.timer 2>/dev/null)" = enabled ] && ok "quarkos-recipes-update.timer enabled" || fail "quarkos-recipes-update.timer is not enabled"
 fi
-grep -q 'var/lib/quarkos/recipes' "$ROOT/usr/lib/tmpfiles.d/ublue-workstation.conf" 2>/dev/null && ok "tmpfiles creates /var/lib/quarkos/recipes" || fail "tmpfiles.d has no line for /var/lib/quarkos/recipes"
+grep -q 'var/lib/quarkos/recipes' "$ROOT/usr/lib/tmpfiles.d/quarkos-var.conf" 2>/dev/null && ok "tmpfiles creates /var/lib/quarkos/recipes" || fail "tmpfiles.d has no line for /var/lib/quarkos/recipes"
 if [ "$STATIC" != 1 ]; then
   RR=/var/lib/quarkos/recipes
   if [ -d "$RR" ]; then

@@ -48,6 +48,9 @@ Documentation: <https://quarkos.org>
 | `installer/` | `quarkos-install`, the installer, its live environment and the ISO build (Go) |
 | `docs/` | the documentation site |
 | `tests/` | the tests of the scripts and tools |
+| `ci/` | the pipeline: one script for each stage (`ci/stages/`), the policies the stages check (`ci/policy/`), the virtual machine tests (`ci/vm/`) and `ci/local.sh`, which runs a stage in the pipeline's own container |
+| `.github/` | the workflows that order the stages, the weekly watches, and Dependabot |
+| `mise.toml`, `mise.lock` | the pipeline's tools and tasks, with their checksums |
 
 ## Licence
 

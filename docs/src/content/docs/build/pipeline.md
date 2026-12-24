@@ -48,7 +48,7 @@ The quick stages run at once, and `build` waits for all of them and for `tools`,
     ____________________________________________________________________
     |        |        |            |              |                     |
   scan     audit   vmtest      vminstall x6     vmupdate             vmsoak
- (CVEs)  (quarkos- (boot, DNS, (installer ISO,  (upgrade, reboot,   (3 hours at random:
+ (CVEs)  (image    (boot, DNS, (installer ISO,  (upgrade, reboot,   (3 hours at random:
           audit)    update      TPM, keyboard,   rollback, refuses   tags, Monday,
                     policy)     session, lock)   bad signatures)     manual only)
     |________|________|____________|______________|_____________________|

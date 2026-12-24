@@ -835,7 +835,7 @@ check "theme: remove says it removed it" has "$(thu theme remove mine)" "ok remo
 check "theme: and it is gone" hasnt "$(th theme list)" "mine"
 check "theme: a theme of the image cannot be removed" has "$(th theme remove iris)" "cannot be removed"
 
-# quarkos-theme init: one link at the folder of the theme and the mode, and a link for each
+# quarkos theme init: one link at the folder of the theme and the mode, and a link for each
 # program
 sw() { th theme "$@"; }
 mkdir -p "${TH}/home/.config/helix" "${TH}/home/.config/btop" "${TH}/home/.config/atuin"
@@ -869,7 +869,7 @@ check "switch: the light scheme moves the link to the light folder" [ "$(readlin
 printf 'theme = "mine"\n' > "${H}/helix/config.toml"
 sw init
 check "switch: a user's own Helix theme is not touched" grep -qx 'theme = "mine"' "${H}/helix/config.toml"
-check "switch: update-themes says there is nothing to copy" has "$(sw update-themes)" "nothing to copy"
+check "switch: update-themes is gone, a word it does not know is a usage error" has "$(sw update-themes)" "usage: quarkos theme"
 check "switch: init prints nothing (it runs at login)" [ -z "$(sw init)" ]
 rm -f "${H}/quarkos/theme"; sw init
 check "switch: init makes the link again" [ -L "${H}/quarkos/theme" ]
@@ -1506,6 +1506,12 @@ printf 'SECRET=1\n' > "${TW}/.env"
 mkdir -p "${TW}/.git/objects" "${TW}/with space"
 printf 'x\n' > "${TW}/.git/objects/a"
 printf 'y\n' > "${TW}/with space/f"
+for prot in /usr/bin /var/lib /usr /home /etc; do
+    [ -e "${prot}" ] || continue
+    out="$(tr_ "${prot}")"
+    check "trash-it: ${prot} is refused" has "${out}" "too important"
+    check "trash-it: ${prot} is still there" [ -e "${prot}" ]
+done
 check "trash-it: an ordinary file moves to the trash and says so" has "$(tr_ "${TW}/plain.txt")" "Trashed"
 check "trash-it: the file is gone from where it was" [ ! -e "${TW}/plain.txt" ]
 tr_ "${TW}/.env" > /dev/null

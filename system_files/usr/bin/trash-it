@@ -1,8 +1,7 @@
 #!/bin/bash
 # trash-it: moves files and folders to a trash folder instead of deleting them, so that `rm` can be
-# an alias for it (see /etc/quarkos/zsh-aliases.zsh) and a mistake costs nothing. Made from the
-# dotfiles' trash-it, with the flags of rm accepted, a record of where everything came from, and
-# restore.
+# an alias for it (see /etc/quarkos/zsh-aliases.zsh) and a mistake costs nothing. It accepts the
+# flags of rm, keeps a record of where everything came from, and can restore.
 #
 #   trash-it [-rRdfiIv] [--] FILE...     move FILE... to the trash (the flags are those of rm; -r -R
 #     -d do nothing, a folder is moved whole;
@@ -90,6 +89,9 @@ is_protected() { # is_protected ABSPATH: the paths that are never moved
     case "$p" in
         / | /bin | /boot | /dev | /etc | /home | /lib | /lib64 | /media | /mnt | /opt | /proc | /root | /run | /sbin | /srv | /sys | /tmp | /usr | /var) return 0 ;;
     esac
+    # the folders directly under /usr and /var (rm -r /usr/bin, /var/lib), and the home folder of
+    # any account
+    case "$p" in /usr/* | /var/* | /home/* | /var/home/*) case "${p#/*/}" in */*) ;; *) return 0 ;; esac ;; esac
     [ "$p" = "$HOME_DIR" ] && return 0
     case "$TRASH/" in "$p"/*) return 0 ;; esac   # the trash itself or a folder that holds it
     return 1

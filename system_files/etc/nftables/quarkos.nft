@@ -10,8 +10,9 @@
 # host-published services on the bridge address).
 # Dropped on purpose: ping (echo requests), mDNS, LLMNR, ssh, anything else. Outbound and forwarding
 # are left alone.
-# To open a port: add a line to the input chain, for example   tcp dport 22 accept   and run
-#   systemctl reload nftables
+# To open a port: put a file with the rule in /etc/nftables/user.d/, for example
+#   tcp dport 22 accept
+# and run   systemctl reload nftables
 table inet quarkos
 delete table inet quarkos
 

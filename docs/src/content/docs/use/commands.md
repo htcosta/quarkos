@@ -26,7 +26,7 @@ Everything you configure or check is one command with areas, so help, errors, co
 | `quarkos check audit [--all] [--root] [--static]` | read-only check that the hardening is in effect: a count and what failed, with its fix; `--all` lists every check, `--root` asks for the administrator password for the checks that need root. It runs in the image build too (`--static`) and on the running system |
 | [`quarkos check etc`](/security/etc-drift/) `[status\|accept\|scan]` | the files of `/etc` that changed since the install, and the ones in places that matter; `accept` takes the present state as the new baseline and `scan` compares now (both ask for the administrator password themselves) |
 | `quarkos status` | the status box of a new shell, also on demand (see [Updates](/use/updates/)): one row each for disk, trash, image, rpm, `/etc`, tools, recipes and the two scans, the state of the whole machine at the right of the title, the command that fixes a row at the end of its line. It reads a file and is instant. Fed by `quarkos-motd-gather` (a user timer) and `quarkos-os-status` (a root timer that asks bootc whether a newer image exists) |
-| [`quarkos recipes`](/use/recipes/) `list\|info\|install\|login\|status\|verify\|update\|auto\|rollback\|extension\|remove` | installs, checks, updates and removes the software that is not in the image: the VPN clients NetBird, Twingate and Tailscale, and the 1Password, Bitwarden and Proton Pass command lines. `list` shows what is installed, `info NAME` what a recipe is and how it is checked, `login NAME` runs the login of a VPN client as root; what changes the system asks for the administrator password itself. `status` says in words what the bar's VPN entries (NB, TG, TS) show; `extension NAME on\|off` installs or removes the official Brave extension of a password manager |
+| [`quarkos recipes`](/use/recipes/) `list\|info\|install\|login\|connect\|disconnect\|sync\|status\|verify\|update\|auto\|rollback\|extension\|remove` | installs, checks, updates and removes the software that is not in the image: the VPN clients NetBird, Twingate and Tailscale, and the 1Password, Bitwarden and Proton Pass command lines. `list` shows what is installed, `info NAME` what a recipe is and how it is checked, `login NAME` runs the login of a VPN client as root; what changes the system asks for the administrator password itself. `status` says in words what the bar's VPN entries (NB, TG, TS) show; `extension NAME on\|off` installs or removes the official Brave extension of a password manager |
 
 ## Programs the session starts
 
@@ -53,6 +53,9 @@ In zsh these aliases come from `/etc/quarkos/zsh-aliases.zsh`; put your own in `
 | `mv`, `ln`, `mkdir` | `mv -iv`, `ln -ivs`, `mkdir -p` |
 | `k`, `kns` | `kubectl`, and `kubectl config set-context --current --namespace` |
 | `gta` `gtc` `gto` `gtl` `gtd` | git add, commit, push origin, log, diff |
+| `df`, `grep`, `ip` | `df -H`, `grep --color=auto`, `ip -c` |
+| `p`, `c`, `cl`, `hg` | `pwd`, `cd`, `clear`, `history \| grep` |
+| `as` `asp` `asv` `asg`, `tf` `tfp` `tfa` `tfaa` `tfd` | `ansible`, `ansible-playbook`, `ansible-vault`, `ansible-galaxy`, and `tofu` with `plan`, `apply`, `apply --auto-approve`, `destroy`: they work when you install those tools with mise, none is in the image |
 
 ## Administration without sudo
 

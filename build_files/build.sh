@@ -75,7 +75,7 @@ find /ctx/system_files -type f ! -perm -u+x -printf '%P\0' | xargs -0 -r -I{} ch
 mkdir -p /etc/skel/data /etc/skel/inbox/screenshots /etc/skel/.cache/BraveSoftware /etc/skel/.config/BraveSoftware /etc/skel/.local/share/pki
 chmod 0755 /etc/skel/data /etc/skel/inbox /etc/skel/inbox/screenshots /etc/skel/.cache/BraveSoftware /etc/skel/.config/BraveSoftware /etc/skel/.local/share/pki
 
-# Sway desktop: compositor, bar, launcher, notifications, lock and idle, screenshots, clipboard, and
+# Sway desktop: compositor, bar, notifications, lock and idle, screenshots, clipboard, and
 # the login screen (greetd runs quarkos-greeter, a small GTK program, inside cage). Nothing else: no
 # file manager, no keyring, no tray applets, no polkit agent, no media-player control (add those
 # when they are wanted). Weak deps are off, so everything the session needs is listed.
@@ -318,8 +318,8 @@ dnf5 remove -y $(comm -13 /tmp/selinux-before.txt /tmp/selinux-after.txt)
 rm -f /tmp/selinux-before.txt /tmp/selinux-after.txt
 
 # mise, from its own signed RPM repo (system_files/etc/yum.repos.d/mise.repo). Only mise itself: the
-# tools stay per user (the dotfiles' sync-global-tools.sh). starship and restic are not mise tools:
-# they are installed below.
+# tools stay per user (quarkos tools, see /etc/mise/config.toml). starship and restic are not mise
+# tools: they are installed below.
 # mise's package host is sometimes unreachable for a few minutes too: retry like the Brave install
 # above
 for attempt in 1 2 3 4 5 6; do
@@ -580,8 +580,8 @@ printf '\n# quarkos defaults (starship prompt, mise, atuin, aliases)\n[ -r /etc/
 # to be there, /etc/zshrc is read after the check. Tested with a real pty.
 printf '\n# quarkos: no first-run wizard, the defaults come from /etc/quarkos/zshrc\nzsh-newuser-install() { :; }\n' >> /etc/zshenv
 
-# Hide launcher entries that are settings plumbing of dependencies, not apps (they would show up in
-# a launcher).
+# Hide desktop entries that are settings plumbing of dependencies, not apps (nothing here lists
+# them, but a program that reads the desktop entries would).
 for f in panel-preferences blueman-adapters thunar-settings thunar-bulk-rename; do
     if [ -f "/usr/share/applications/${f}.desktop" ]; then
         sed -i '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "/usr/share/applications/${f}.desktop"

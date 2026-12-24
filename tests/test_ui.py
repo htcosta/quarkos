@@ -88,9 +88,14 @@ class Look(unittest.TestCase):
         self.assertEqual(r.stderr, "✗ netbird is not installed\n  fix   quarkos recipes install netbird\n")
 
     def test_ask_takes_the_default_without_a_terminal(self):
-        self.assertEqual(sh('ui_ask "Install it?" && echo yes || echo no').stdout, "no\n")
-        self.assertEqual(sh('ui_ask "Install it?" y && echo yes || echo no').stdout, "yes\n")
         self.assertEqual(py('print(ui.ask("Install it?"), ui.ask("Install it?", "y"))').stdout, "False True\n")
+
+    def test_a_width_that_is_not_a_number_is_80_in_both(self):
+        for value in ("abc", "0", "-5", "6x"):
+            self.assertEqual(sh("ui_cols", COLUMNS=value).stdout, "80\n", value)
+            self.assertEqual(py("print(ui.cols())", COLUMNS=value).stdout, "80\n", value)
+        self.assertEqual(sh("ui_cols", COLUMNS="100").stdout, "100\n")
+        self.assertEqual(py("print(ui.cols())", COLUMNS="100").stdout, "100\n")
 
     def test_not_root_asks_run0_with_a_unit_name_and_says_why(self):
         with tempfile.TemporaryDirectory() as d:

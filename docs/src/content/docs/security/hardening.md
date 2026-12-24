@@ -5,6 +5,8 @@ description: "Every hardening item of the image by ID: what it changes, where it
 
 Every hardening item has an ID: a letter for the area and a number. The configuration files, `build_files/build.sh` and `quarkos check audit` cite these IDs, so a comment that says "H6" points at the row H6 below. The [overview](/security/overview/) explains the layers in prose. The ideas come from [secureblue](https://secureblue.dev) (Apache-2.0); the image stays on Fedora's stock kernel, so secureblue's patched-kernel settings do not apply.
 
+The row numbers are stable names, quoted by the code and its comments, so a number that is missing (A10, G10, and the like) is an item that was dropped or merged: it is not reused.
+
 Run `quarkos check audit` to check every row against the system (`quarkos check audit --static` checks the files only). A row that says "not applied" names a protection that the image leaves out, with the reason.
 
 The image also starts from a base that is already hardened: SELinux enforcing with the targeted policy, Secure Boot with a signed kernel, LUKS, no `sshd`, no cups, no avahi, no sssd, no NFS server, no Flatpak, no package manager on the running system, and Fedora's kernel options `INIT_ON_ALLOC_DEFAULT_ON`, `RANDOMIZE_KSTACK_OFFSET_DEFAULT`, `SLAB_FREELIST_HARDENED`, `HARDENED_USERCOPY` and `SHUFFLE_PAGE_ALLOCATOR`.

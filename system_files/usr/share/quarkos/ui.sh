@@ -12,11 +12,9 @@
 #   ui_fail LABEL [DETAIL]        a step that failed            (red cross)
 #   ui_note LABEL [DETAIL]        nothing to do, a quiet state  (muted dot)
 #   ui_muted TEXT [INDENT]        a muted line, indented: the rest of a long detail, or a remark
-#   ui_record KIND NAME NOTE [FIELD...]  one record of a list: a line, or two on a narrow terminal
 #   ui_kv LABEL VALUE             a muted label and its value, aligned
 #   ui_next CMD [WHY]             a line of the "next" block (the block starts at the first one)
 #   ui_error MESSAGE [FIX]        a failure on stderr, with the command that fixes it
-#   ui_ask QUESTION [y|n]         a question; the answer is the exit status (0 = yes)
 #   ui_need_root NAME "$@"        run the rest of this command as root: asks for the password once
 #   ui_run_root NAME CMD...       run one step as root (the same one line, the same unit name)
 #   ui_usage / ui_section / ui_row / ui_example   the layout of --help
@@ -48,7 +46,8 @@ ui_init
 ui_cols() {
     local c=${COLUMNS:-}
     [ -n "$c" ] || { [ -t 1 ] && c=$(tput cols 2> /dev/null); }
-    printf '%s\n' "${c:-80}"
+    case $c in '' | *[!0-9]* | 0) c=80 ;; esac
+    printf '%s\n' "$c"
 }
 
 ui_title() {
@@ -101,34 +100,6 @@ ui_note() { ui_line "$UI_C_MUTE" "$UI_G_NOTE" "$@"; }
 # ui_muted TEXT [INDENT]: a muted line of its own, for the continuation of a long detail or a remark
 ui_muted() { printf '%*s%s%s%s\n' "${2:-0}" '' "$UI_C_MUTE" "$1" "$UI_C_RESET"; }
 
-# ui_record KIND NAME NOTE [FIELD...]: one record of a list. KIND is ok, warn, bad or note. The name
-# and the fields are padded by the caller so that they line up. The note is muted: after the fields
-# when the record fits the terminal, else on a line of its own under the name. UI_RECORD_WIDE=1 or
-# 0 decides for a whole list (so that it does not mix rows and two-line records), empty decides per
-# record.
-ui_record() {
-    local kind=$1 name=$2 note=$3 col g body shade='' gw
-    shift 3
-    case $kind in
-        ok) col=$UI_C_GOOD g=$UI_G_OK ;;
-        warn) col=$UI_C_WARN g=$UI_G_WARN ;;
-        bad) col=$UI_C_BAD g=$UI_G_BAD ;;
-        *) col=$UI_C_MUTE g=$UI_G_NOTE shade=$UI_C_MUTE ;;
-    esac
-    gw=${#UI_G_OK}
-    g=$(printf '%-*s' "$gw" "$g")
-    body=$(printf '%s  ' "$@")
-    body=${body%"${body##*[! ]}"}
-    printf ' %s%s%s %s%s%s  %s%s%s' "$col" "$g" "$UI_C_RESET" "$UI_C_BOLD" "$name" "$UI_C_RESET" "$shade" "$body" "$UI_C_RESET"
-    if [ -z "$note" ]; then
-        printf '\n'
-    elif [ "${UI_RECORD_WIDE:-$([ $((${#g} + ${#name} + ${#body} + ${#note} + 6)) -le "$(ui_cols)" ] && echo 1)}" = 1 ]; then
-        printf '  %s%s%s\n' "$UI_C_MUTE" "$note" "$UI_C_RESET"
-    else
-        printf '\n%*s%s%s%s\n' $((gw + 2)) '' "$UI_C_MUTE" "$note" "$UI_C_RESET"
-    fi
-}
-
 ui_kv() {
     printf ' %s%-*s%s %s\n' "$UI_C_MUTE" "$UI_LABEL_W" "$1" "$UI_C_RESET" "$2"
 }
@@ -153,17 +124,6 @@ ui_error() {
     fi
     printf '%s%s%s %s\n' "$bad" "$UI_G_BAD" "$reset" "$1" >&2
     [ -z "${2:-}" ] || printf '  %sfix%s   %s%s%s\n' "$mute" "$reset" "$bold" "$2" "$reset" >&2
-}
-
-# the answer is read from the terminal; without one the default is taken
-ui_ask() {
-    local def=${2:-n} hint='[y/N]' a=
-    [ "$def" = y ] && hint='[Y/n]'
-    if [ -t 0 ]; then
-        printf '%s?%s %s %s ' "$UI_C_ACC" "$UI_C_RESET" "$1" "$hint"
-        read -r a || a=
-    fi
-    case "${a:-$def}" in y | Y | yes | YES) return 0 ;; *) return 1 ;; esac
 }
 
 # ui_unit NAME: the name of the unit run0 starts for NAME: quarkos-run-NAME-1a2b3c4d. The name says

@@ -246,8 +246,6 @@ if IS_DEFAULT:
     write_sys("usr/share/quarkos/quarkos-wordmark-sand.svg", wm("dark"))
     write_sys("usr/share/quarkos/quarkos-wordmark-ink.svg", wm("light"))
     write_sys("usr/share/quarkos/quarkos-monogram.svg", monogram("dark"))
-    # a tiny plain logo svg for the GNOME login screen / old name kept by build.sh
-    write_sys("usr/share/quarkos/quarkos-logo.svg", wm("dark"))
 
     # docs site (docs/): the same tokens as CSS variables, and the brand SVGs
     # docs/src/styles/theme.css (written by hand) maps these --q-* variables onto Starlight's;

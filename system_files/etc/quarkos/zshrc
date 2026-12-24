@@ -1,7 +1,7 @@
 # quarkos zsh defaults, sourced at the end of /etc/zshrc (so before the user's ~/.zshrc, which can
 # override anything here).
-# From the dotfiles' zsh/zshrc: the generic parts. Personal parts (the Proton Pass SSH agent socket,
-# pass-cli completions, the MOTD, work aliases) stay in the user's own dotfiles.
+# The generic parts. Personal parts (the Proton Pass SSH agent socket, pass-cli completions, work
+# aliases) stay in the user's own zsh files.
 
 # ~/.local/bin isn't on PATH by default for zsh the way it is for bash login shells.
 [ -d "$HOME/.local/bin" ] && path=("$HOME/.local/bin" $path)

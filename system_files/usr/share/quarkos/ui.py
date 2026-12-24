@@ -9,7 +9,6 @@
     ui.next("quarkos recipes login netbird", "opens the login link")
     ui.error("netbird is not installed", "quarkos recipes install netbird")
     ui.ask("Install it?") -> bool                 ui.need_root("recipes")
-    ui.run_root("recipes", "cmd", "arg")          one step as root, the rest as you; returns the status
     ui.muted("a remark", 2)                       a muted line, indented
     ui.usage / ui.section / ui.row / ui.example   the layout of --help
 
@@ -52,7 +51,10 @@ def _c(stream):
 
 
 def cols():
-    return shutil.get_terminal_size((80, 24)).columns if sys.stdout.isatty() else int(os.environ.get("COLUMNS") or 80)
+    if sys.stdout.isatty():
+        return shutil.get_terminal_size((80, 24)).columns
+    c = os.environ.get("COLUMNS", "")
+    return int(c) if c.isdigit() and int(c) > 0 else 80
 
 
 def title(text, right=""):
@@ -178,17 +180,6 @@ def need_root(name):
     c = _c(sys.stdout)
     print(f"{c['mute']}this changes the system: it asks for the administrator password{c['reset']}", flush=True)
     os.execvp("run0", ["run0", f"--unit={unit(name)}", "--background=", os.path.realpath(sys.argv[0])] + sys.argv[1:])
-
-
-def run_root(name, *cmd):
-    """run one command as root, for a step and not for the whole program: the same one line and the
-    same unit name as need_root. As root already it just runs the command. Returns its exit status."""
-    import subprocess
-    if os.geteuid() != 0:
-        c = _c(sys.stdout)
-        print(f"{c['mute']}this changes the system: it asks for the administrator password{c['reset']}", flush=True)
-        cmd = ("run0", f"--unit={unit(name)}", "--background=") + cmd
-    return subprocess.call(list(cmd))
 
 
 def usage(text):
