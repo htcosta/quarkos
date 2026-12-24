@@ -1,7 +1,7 @@
 #!/bin/bash
 # Lint: the Containerfile, the shell scripts, the workflows, Go, Python, YAML, TOML, spelling, and
 # the repository's own rules.
-# tools: shellcheck shfmt actionlint zizmor hadolint golangci-lint ruff uv yamllint taplo typos go jq
+# tools: shellcheck github:mvdan/sh actionlint zizmor hadolint golangci-lint ruff uv yamllint taplo github:crate-ci/typos go jq
 # apk: python-3.14
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
@@ -25,10 +25,11 @@ gate zizmor zizmor --no-progress --min-severity high .github
 gate tool-pins-lock python3 ci/policy/tool-pins.py lock
 gate tool-pins-yamllint python3 ci/policy/tool-pins.py check yamllint
 gate yamllint yamllint -c ci/policy/yamllint.yaml .github ci/policy
-gate taplo taplo check mise.toml build_files/tools/*.toml ci/policy/release-age.toml ci/policy/tool-pins.toml
+gate taplo taplo check mise.toml build_files/tools/*.toml ci/policy/release-age.toml ci/policy/tool-provenance.toml ci/policy/tool-pins.toml
 gate typos typos --config ci/policy/typos.toml
 gate comment-style python3 ci/policy/comment-style.py
 gate release-age python3 ci/policy/release-age.py dependabot
+gate tool-provenance python3 ci/policy/tool-provenance.py check
 gate gofmt bash -c 'test -z "$(gofmt -l control installer)" || { gofmt -l control installer; exit 1; }'
 
 rules() {

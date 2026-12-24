@@ -9,6 +9,8 @@ set -euo pipefail
 out=/etc/usbguard/rules.d/10-present-devices.conf
 umask 077
 tmp=$(mktemp "${out}.XXXXXX")
+# a failed run leaves no half written file in the rules folder
+trap 'rm -f "${tmp}"' EXIT
 {
     echo "# Written by quarkos-usbguard-init.service at the first boot on $(date -u +%F): the USB devices that were connected then."
     echo "# Edit freely; this file is not written again. A rule per device: id, serial, name, hash of its descriptors, parent hash, interfaces."
