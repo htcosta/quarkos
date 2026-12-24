@@ -22,9 +22,9 @@ osv-scanner = "2.7.1"
 # Go vulnerabilities, only the ones whose function is called
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.11.0"
 # the SBOM of the image
-syft = "1.57.2"
+"github:anchore/syft" = "1.57.2"
 # vulnerabilities in the image, read from the SBOM
-grype = "0.122.1"
+"github:anchore/grype" = "0.122.1"
 # security posture of the repository and of a running machine
 "github:mondoohq/cnspec" = "14.22.0"
 # licences in the SBOM
@@ -38,7 +38,7 @@ hadolint = "2.16.1"
 # shell scripts
 shellcheck = "0.12.0"
 # shell formatting
-shfmt = "3.15.0"
+"github:mvdan/sh" = "3.15.0"
 # the workflow files
 actionlint = "1.7.12"
 # security problems in the workflow files
@@ -54,7 +54,7 @@ uv = "0.13.16"
 # TOML
 taplo = "0.10.0"
 # spelling in code and docs
-typos = "1.53.0"
+"github:crate-ci/typos" = "1.53.0"
 
 # the Go tests and the build of quarkos-control and the installer
 go = "1.27.5"
