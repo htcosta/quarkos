@@ -4,7 +4,8 @@
     build_files/fetch-tools.py --out tools-out [--only NAME ...] [--list]
 
 Each tool is described in build_files/tools/<name>.toml: the project, the release file to take, how it is verified, and what to install.
-The newest release of each project is taken (GitHub's "latest": no pre-release). Nothing is trusted that cannot be checked:
+The newest release of each project that is old enough is taken (no pre-release, no draft; the age is in
+ci/policy/release-age.toml), so a release that is pulled or replaced within days never reaches an image. Nothing is trusted that cannot be checked:
   sigstore        the release's checksum list is signed (cosign, keyless): the signature must verify AND come from the project's own release workflow
   pgp             the release's checksum list (or the file itself) has a detached PGP signature: it must verify with the project's key, which is kept in build_files/tools/keys, and the key's fingerprint must be the one written in the manifest
   checksums       the release publishes a checksum list (or one .sha256 file per release file); the download must match it
@@ -12,10 +13,14 @@ The newest release of each project is taken (GitHub's "latest": no pre-release).
 For the last two, the GitHub digest is also compared when GitHub has one. A failed check stops everything: no partial result is used.
 
 --out gets the files in their place (usr/bin/grype, usr/share/zsh/site-functions/_grype, ...); the Containerfile copies it into the image. The folder also
-gets tools.lock.json: for every tool its version, file, URL, SHA-256 and the way it was checked, which goes into the release.
+gets tools.lock.json: for every tool its version, the day the release was published, file, URL, SHA-256 and the way it was
+checked, which goes into the release.
+
+QUARKOS_TOOLS_MIN_AGE_DAYS replaces the minimum age (0 turns it off, for a security fix that cannot wait).
 """
 import argparse
 import bz2
+import datetime
 import hashlib
 import io
 import json
@@ -36,6 +41,7 @@ OIDC_GITHUB = "https://token.actions.githubusercontent.com"
 UA = "quarkos-build"
 KEYS = os.path.join(HERE, "tools", "keys")
 TIMEOUT = 60
+POLICY = os.path.join(HERE, "..", "ci", "policy", "release-age.toml")
 
 
 class Refused(Exception):
@@ -62,7 +68,9 @@ def fetch(url, binary=True):
     last = None
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+            # only the address is sent: the one variable read in this file is a day count
+            resp = urllib.request.urlopen(req, timeout=TIMEOUT)  # nosemgrep: python-sensitive-data-exfiltration
+            with resp:
                 data = resp.read()
             return data if binary else data.decode()
         except Refused as e:
@@ -107,11 +115,50 @@ def gh_json(path):
     raise RuntimeError(f"GitHub API {path}: {last}")
 
 
-def latest_tag(repo):
-    """the tag of the newest release (the page 'releases/latest' redirects to it; no pre-release, no draft)"""
-    req = urllib.request.Request(f"https://github.com/{repo}/releases/latest", method="HEAD", headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
-        return resp.geturl().rstrip("/").rsplit("/", 1)[-1]
+def min_age_days():
+    """days a release must have been public before it is used: ci/policy/release-age.toml, or
+    QUARKOS_TOOLS_MIN_AGE_DAYS"""
+    raw = os.environ.get("QUARKOS_TOOLS_MIN_AGE_DAYS", "").strip()
+    if not raw:
+        try:
+            with open(POLICY, "rb") as fh:
+                policy = tomllib.load(fh)
+            days = policy.get("overrides", {}).get("image-tools", policy["default_days"])
+        except (OSError, KeyError, tomllib.TOMLDecodeError) as e:
+            die(f"{POLICY}: the minimum age of a release cannot be read: {e}")
+        if not isinstance(days, int) or isinstance(days, bool) or days < 0:
+            die(f"{POLICY}: the minimum age must be a whole number of days")
+        return days
+    if not raw.isdigit():
+        die(f"QUARKOS_TOOLS_MIN_AGE_DAYS must be a whole number of days, not '{raw}'")
+    return int(raw)
+
+
+def choose_release(releases, now, days):
+    """(tag, published) of the newest release that is no draft, no pre-release and at least `days` old"""
+    best = None
+    for r in releases:
+        if r.get("draft") or r.get("prerelease") or not r.get("published_at") or not r.get("tag_name"):
+            continue
+        when = datetime.datetime.strptime(r["published_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+        if now - when < datetime.timedelta(days=days):
+            continue
+        if best is None or when > best[2]:
+            best = (r["tag_name"], r["published_at"], when)
+    return best and best[:2]
+
+
+def newest_release(repo):
+    """(tag, published) of the release to take; a failed lookup is no reason to take 'latest' unchecked"""
+    days = min_age_days()
+    try:
+        releases = gh_json(f"repos/{repo}/releases?per_page=30")
+    except RuntimeError as e:
+        die(str(e))
+    found = choose_release(releases, datetime.datetime.now(datetime.timezone.utc), days)
+    if not found:
+        die(f"{repo}: no release that is at least {days} days old among the newest 30")
+    return found
 
 
 def release_digests(repo, tag):
@@ -372,13 +419,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", help="the folder to lay the files out in (created; must be empty or missing)")
     ap.add_argument("--only", nargs="*", default=[], help="only these tools")
-    ap.add_argument("--list", action="store_true", help="show the newest version of each tool and stop")
+    ap.add_argument("--list", action="store_true", help="show the version that would be taken of each tool and stop")
     a = ap.parse_args()
     tools = load_tools(a.only)
     if a.list:
         for t in tools:
-            tag = latest_tag(t["repo"])
-            print(f"{t['name']:12} {tag:12} {t['repo']}  ({t['check']})")
+            tag, published = newest_release(t["repo"])
+            print(f"{t['name']:12} {tag:12} {published[:10]}  {t['repo']}  ({t['check']})")
         return
     if not a.out:
         ap.error("--out is needed")
@@ -388,7 +435,7 @@ def main():
     lock = []
     for t in tools:
         repo = t["repo"]
-        tag = latest_tag(repo)
+        tag, published = newest_release(repo)
         prefix = t.get("tag_prefix", "v")
         version = tag[len(prefix):] if tag.startswith(prefix) else tag
         asset = t["asset"].format(version=version, tag=tag)
@@ -422,7 +469,7 @@ def main():
             done = install(t, files, a.out, extra)
         for d in done:
             say(f"   {d}")
-        lock.append({"name": t["name"], "repo": repo, "version": version, "tag": tag, "file": asset, "url": base + asset,
+        lock.append({"name": t["name"], "repo": repo, "version": version, "tag": tag, "published": published, "file": asset, "url": base + asset,
                      "sha256": sha256(data), "checked": how, "installed": done})
     with open(os.path.join(a.out, "tools.lock.json"), "w") as fh:
         json.dump({"tools": lock}, fh, indent=2)

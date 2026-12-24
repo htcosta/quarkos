@@ -8,7 +8,8 @@
 # The tools of the pipeline and of this machine's checks. The versions are exact and `mise.lock`
 # holds their checksums, so the same tools run on this machine and in the GitHub pipeline (in a
 # Wolfi container: `mise install` there reads this file). Change a version here, run `mise lock`,
-# commit both files. Three tools have no checksum in `mise.lock` (xgrep, yamllint, govulncheck: a
+# commit both files. A version must be at least ci/policy/release-age.toml days old (the deps stage
+# checks it). Three tools have no checksum in `mise.lock` (xgrep, yamllint, govulncheck: a
 # package manager installs them): ci/policy/tool-pins.toml holds what they must be, and
 # `python3 ci/policy/tool-pins.py compute TOOL` writes the new pin after a change of version.
 

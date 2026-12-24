@@ -5,7 +5,8 @@
 #     version exists (ci/policy/osv-gate.py), and is only listed when there is none
 #   govulncheck  Go vulnerabilities whose vulnerable function the code really calls; any fails
 #   syft, grant  the SBOM of the source tree (kept as a report) and its licences (reported)
-# tools: osv-scanner go:golang.org/x/vuln/cmd/govulncheck syft github:anchore/grant go
+#   tool-age     every tool pinned in mise.lock is at least ci/policy/release-age.toml days old
+# tools: osv-scanner go:golang.org/x/vuln/cmd/govulncheck syft github:anchore/grant go node
 # apk: python3
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
@@ -29,5 +30,6 @@ sbom() {
 gate osv-scanner osv
 gate govulncheck-pin python3 ci/policy/tool-pins.py check go:golang.org/x/vuln/cmd/govulncheck
 gate govulncheck govuln
+gate tool-age python3 ci/policy/release-age.py tools
 report licences sbom
 finish
