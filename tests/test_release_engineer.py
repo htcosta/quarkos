@@ -15,6 +15,7 @@ A = "https://api.github.com/repos/htcosta/quarkos/"
 V = "20261224.0"
 SYS, INST, OLD = ("sha256:" + c * 64 for c in "abc")
 NOW = datetime.datetime(2026, 12, 28, 6, 0, tzinfo=datetime.timezone.utc)
+ORIGINAL_HTTP = re_.http
 GOOD_METRICS = {"boot": {"greeter_visible_s": 18.0}, "memory": {"idle_used_mb": 690}, "packages": {"rpm_count": 761},
                 "disk": {"usr_kb": 3000000}, "units": {"failed_count": 0}, "selinux": {"enforced_denials": 0},
                 "journal": {"unexpected_errors": []}, "verdict": []}
@@ -149,6 +150,22 @@ class Ready(Base):
         self.assertIn("3 commit(s) ahead", info[0]["detail"])
         self.assertIn("ci", info[0]["detail"])
         self.assertNotIn("docs", info[0]["detail"])
+
+
+class Hosts(unittest.TestCase):
+    def test_an_address_outside_the_list_or_not_https_is_never_requested(self):
+        called = []
+        saved = re_.urllib.request.urlopen
+        re_.urllib.request.urlopen = lambda *a, **k: called.append(a) or (_ for _ in ()).throw(AssertionError("requested"))
+        self.addCleanup(lambda: setattr(re_.urllib.request, "urlopen", saved))
+        for url in ("http://api.github.com/x", "https://evil.test/x", "https://api.github.com.evil.test/x", "ftp://github.com/x",
+                    "https://169.254.169.254/latest", "file:///etc/passwd", "//github.com/x", ""):
+            self.assertEqual(ORIGINAL_HTTP(url), (0, {}, b""), url)
+        self.assertEqual(called, [])
+
+    def test_the_hosts_it_needs_are_allowed(self):
+        for host in ("api.github.com", "github.com", "ghcr.io", "quarkos.org"):
+            self.assertIn(host, re_.ALLOWED_HOSTS)
 
 
 class Metrics(unittest.TestCase):
