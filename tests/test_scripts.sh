@@ -177,6 +177,22 @@ QUARKOS_OS_STATUS="${O}/out" QUARKOS_OS_NOTES="${O}/notes" CURL="${O}/curl" QUAR
 check "os-status: stopped half way, it leaves no temporary file" [ -z "$(find "${O}" -maxdepth 1 \( -name 'notes.*' -o -name 'out.*' \))" ]
 rm -f "${O}/hang"
 
+# kv.sh: the helper the programs that read each other's state files share
+KV="${T}/kv"
+mkdir -p "${KV}"
+printf 'a=1\nb=two words\na=second\nc=\nd=7\n' > "${KV}/f"
+kvt() { bash -c '. "$1/usr/share/quarkos/kv.sh"; shift; "$@"' _ "${SF}" "$@"; }
+check "kv_in: the value of a key" [ "$(kvt kv_in "${KV}/f" b)" = "two words" ]
+check "kv_in: the first of two lines with the same key" [ "$(kvt kv_in "${KV}/f" a)" = 1 ]
+check "kv_in: a key with an empty value is empty" [ -z "$(kvt kv_in "${KV}/f" c)" ]
+check "kv_in: a missing key is empty" [ -z "$(kvt kv_in "${KV}/f" nope)" ]
+check "kv_in: a missing file is empty, with nothing on stderr" [ -z "$(kvt kv_in "${KV}/none" a 2>&1)" ]
+check "kv_in: a key is matched at the start of a line only" [ -z "$(kvt kv_in "${KV}/f" ' b')" ]
+check "num: digits" [ "$(kvt num 120)" = 120 ]
+check "num: empty and no argument are 0" [ "$(kvt num '')$(kvt num)" = 00 ]
+check "num: text, a sign, a percent and a decimal are 0" [ "$(kvt num abc)$(kvt num -3)$(kvt num 5%)$(kvt num 1.5)" = 0000 ]
+check "num: two lines are 0" [ "$(kvt num "$(printf '1\n2')")" = 0 ]
+
 # quarkos-update-notify: one notification per staged image
 N="${T}/nt"
 mkdir -p "${N}"
@@ -1517,6 +1533,14 @@ for prot in /usr/bin /var/lib /usr /home /etc; do
     out="$(tr_ "${prot}")"
     check "trash-it: ${prot} is refused" has "${out}" "too important"
     check "trash-it: ${prot} is still there" [ -e "${prot}" ]
+done
+# is_protected on its own, so the paths do not have to exist (/var/home does not, on this machine)
+isp() { bash -c 'TRASH=/nowhere/trash HOME_DIR=/nowhere/me; eval "$(sed -n "/^is_protected()/,/^}/p" "$1")"; is_protected "$2"' _ "${SF}/usr/bin/trash-it" "$1"; }
+for prot in /usr/bin /var/lib /home/alice /var/home/alice /var/home; do
+    check "trash-it: ${prot} is protected" isp "${prot}"
+done
+for free in /usr/bin/x /var/lib/x/y /home/alice/f /var/home/alice/f /var/home/alice/a/b /opt/x /srv/data/x; do
+    check "trash-it: ${free} is not" bash -c '! "$@"' _ isp "${free}"
 done
 check "trash-it: an ordinary file moves to the trash and says so" has "$(tr_ "${TW}/plain.txt")" "Trashed"
 check "trash-it: the file is gone from where it was" [ ! -e "${TW}/plain.txt" ]
