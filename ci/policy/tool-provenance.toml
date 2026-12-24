@@ -13,8 +13,8 @@
 # fingerprints are the primary keys of the project's release signers, taken from the project's own
 # documentation (not from the key file: the key file must hold exactly these keys).
 #
-# Every line of [unverified] is a tool for which the project publishes nothing mise can check. The 5 day
-# minimum age of ci/policy/release-age.toml is the only protection against a poisoned release.
+# Every line of [unverified] is a tool for which the project publishes nothing mise can check. The
+# 5 day minimum age of ci/policy/release-age.toml is the only protection against a poisoned release.
 [unverified]
 cosign = "the only signatures it publishes are made for cosign to check, so a copy of it cannot vouch for itself"
 "github:mondoohq/cnspec" = "publishes a SHA256SUMS list and nothing signed or attested"
