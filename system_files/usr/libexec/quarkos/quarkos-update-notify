@@ -10,8 +10,9 @@ set -u
 STATUS="${QUARKOS_OS_STATUS:-/var/lib/quarkos/os-status}"
 STATE="${QUARKOS_STATE_DIR:-${XDG_STATE_HOME:-${HOME}/.local/state}/quarkos}/update-notified"
 NOTIFY="${NOTIFY:-notify-send}"
+. "${QUARKOS_SHARE:-/usr/share/quarkos}/kv.sh"
 
-kv() { sed -n "s/^$1=//p" "${STATUS}" 2> /dev/null | head -n1; }
+kv() { kv_in "${STATUS}" "$1"; }
 
 [ "$(kv update)" = staged ] || exit 0
 digest="$(kv staged)"

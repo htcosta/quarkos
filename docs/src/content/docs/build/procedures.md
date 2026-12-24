@@ -69,6 +69,7 @@ A change is checked in three steps:
 | Add or remove a package | edit the package lists in `build_files/build.sh`. Removals run first. Add an audit check when the removal is a promise |
 | Add a file to the image | put it in `system_files/` at the path it has on the system |
 | Change a hardening setting | change the file that defines it: kernel arguments in `usr/lib/bootc/kargs.d`, sysctl in `usr/lib/sysctl.d`, masked units in `usr/share/quarkos/hardening`. The audit reads the same file |
+| Read a value from a state file in a program | source `usr/share/quarkos/kv.sh` (`kv_in FILE KEY`, `num VALUE`) instead of writing another `sed`. A program that is tested from the repository needs `QUARKOS_SHARE` pointing at `system_files/usr/share/quarkos`, as the two shell tests set it |
 | Change a colour | edit the theme file in `design/themes/` (the theme format is on [Your own theme](/use/your-own-theme/)), then regenerate ([Generators](/design/generators/)) |
 | Add or change a command-line tool | [Command-line tools](/build/tools/) |
 | Change the installer | `installer/`; `mise run installer-test` and `mise run installer-demo` |

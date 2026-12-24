@@ -17,6 +17,7 @@ set -uo pipefail
 STATE_DIR="${XDG_STATE_HOME:-${HOME}/.local/state}/quarkos"
 STATE_FILE="${QUARKOS_MOTD_STATE:-${STATE_DIR}/motd}"
 OS_STATUS="${QUARKOS_OS_STATUS:-/var/lib/quarkos/os-status}"
+. "${QUARKOS_SHARE:-/usr/share/quarkos}/kv.sh"
 ETC_DRIFT="${QUARKOS_ETC_DRIFT:-/var/lib/quarkos/etc-drift}"
 EXCLUDES=/usr/share/quarkos/motd/secrets-exclude.txt
 USER_EXCLUDES="${XDG_CONFIG_HOME:-${HOME}/.config}/quarkos/motd-secrets-exclude"
@@ -26,8 +27,7 @@ flock -n 9 || exit 0
 TMP_STATE="$(mktemp "${STATE_FILE}.XXXXXX")"
 trap 'rm -f "${TMP_STATE}" "${TMP_GRYPE:-}" "${TMP_SECRETS:-}"' EXIT
 
-num() { [[ "${1:-}" =~ ^[0-9]+$ ]] && echo "$1" || echo 0; }
-kv() { sed -n "s/^$1=//p" "${OS_STATUS}" 2> /dev/null | head -n1; }
+kv() { kv_in "${OS_STATUS}" "$1"; }
 
 # quick facts
 read -r disk_used disk_total disk_percent < <(df -h /var | awk 'NR==2 {print $3, $2, $5}')
