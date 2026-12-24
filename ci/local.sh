@@ -7,8 +7,8 @@
 #
 # "Clean checkout" means: a clone of HEAD with your uncommitted edits to tracked files laid over it.
 # A file you created and did not `git add` is NOT there, which is how the pipeline sees the
-# repository, so a forgotten file (or an empty directory, which git does not keep) shows here and
-# not only after a push.
+# repository, and one you did add is tracked there, so a forgotten file (or an empty directory,
+# which git does not keep) shows here and not only after a push.
 # The tools are installed into a cache folder that stays between runs (the pipeline caches the same
 # way), so only the first run downloads them.
 # PODMAN overrides the podman command (this machine: PODMAN="sudo podman --root ... --runroot ...").
@@ -27,6 +27,10 @@ trap 'rm -rf "$tmp"' EXIT
 copy_back="${COPY_BACK:-}"
 git clone -q --local --no-hardlinks "$here" "$tmp/work"
 (cd "$here" && git ls-files -z --cached | tar --null -T - -cf - --ignore-failed-read 2> /dev/null) | tar -xf - -C "$tmp/work"
+# the tree as a pull request would have it: a new file is tracked (the gates that read `git
+# ls-files` must see it) and a deleted one is gone
+(cd "$here" && git diff --name-only --diff-filter=D -z HEAD) | xargs -0 -r -I{} rm -f "$tmp/work/{}"
+git -C "$tmp/work" add -A
 image=${WOLFI:-$(cat "$here/ci/wolfi-image")}
 # PODMAN is the command of the person who runs this on their own machine (it may be several words),
 # so it is not quoted

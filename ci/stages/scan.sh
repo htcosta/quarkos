@@ -8,7 +8,7 @@
 # whose vulnerable function govulncheck finds in that very binary (ci/policy/grype-evidence.py).
 # What does not fail: a vulnerability with no fix, and the findings listed (with the reason) in
 # ci/policy/grype.yaml.
-# tools: syft grype github:anchore/grant go:golang.org/x/vuln/cmd/govulncheck go jq
+# tools: github:anchore/syft github:anchore/grype github:anchore/grant go:golang.org/x/vuln/cmd/govulncheck go jq
 # apk: python-3.14
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
