@@ -23,6 +23,7 @@ import ssl
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 REPO = os.environ.get("GITHUB_REPOSITORY", "htcosta/quarkos")
@@ -36,6 +37,8 @@ IN_FLIGHT = ("queued", "in_progress", "waiting", "requested", "pending")
 ACCEPT = ("application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, "
           "application/vnd.docker.distribution.manifest.v2+json")
 VERSION = re.compile(r"^\d{8}\.\d+$")
+# the only places this program talks to; an address that an answer carries is not followed elsewhere
+ALLOWED_HOSTS = ("api.github.com", "github.com", "ghcr.io", "quarkos.org")
 SOURCE_DIRS = ("system_files/", "installer/", "control/", "build_files/", "ci/", "Containerfile")
 
 
@@ -52,10 +55,15 @@ def age_hours(text):
 
 
 def http(url, headers=None, method="GET", data=None, timeout=30):
-    """(status, headers, body); status 0 when the request could not be made at all"""
-    req = urllib.request.Request(url, headers=headers or {}, method=method, data=data)
+    """(status, headers, body); status 0 when the request could not be made at all, or is not allowed:
+    only https, and only to the hosts above (the first address; a redirect of one of them is followed)"""
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https" or parts.hostname not in ALLOWED_HOSTS:
+        return 0, {}, b""
+    # checked against ALLOWED_HOSTS just above
+    req = urllib.request.Request(url, headers=headers or {}, method=method, data=data)  # nosemgrep: python-ssrf-request
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:  # nosemgrep: python-ssrf-request
             return r.status, {k.lower(): v for k, v in r.headers.items()}, r.read()
     except urllib.error.HTTPError as e:
         return e.code, {k.lower(): v for k, v in e.headers.items()}, e.read()
