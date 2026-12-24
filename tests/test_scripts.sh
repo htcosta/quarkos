@@ -1700,5 +1700,14 @@ out="$(dns_status "${D}/status-quiet")"
 check "dns status: a default route without a domain says that it is asked for no name" has "${out}" "default route, asked for no name unless it claims it"
 check "dns status: nothing is flagged when nothing claims every name" hasnt "${out}" "CLAIMS EVERY NAME"
 
+# the Helix grammar list of the build: plain names, no duplicates, and the grammars the build checks
+# (build.sh loads these ten) are in it
+G="$(grep -v '^#' build_files/helix-grammars.txt | grep -v '^$')"
+check "grammars: every line is one plain grammar name" bash -c "! printf '%s\n' \"\$1\" | grep -qv '^[a-z0-9_-]*\$'" _ "${G}"
+check "grammars: no name twice" bash -c "[ -z \"\$(printf '%s\n' \"\$1\" | sort | uniq -d)\" ]" _ "${G}"
+for g in python rust go bash toml yaml json markdown markdown_inline hcl sql comment regex; do
+    check "grammars: ${g} is in the list" bash -c "printf '%s\n' \"\$1\" | grep -qx \"\$2\"" _ "${G}" "${g}"
+done
+
 echo "${passes} passed, ${fails} failed"
 [ "${fails}" = 0 ]
