@@ -34,7 +34,7 @@ BASE="$STATE/etc-baseline"
 CUR="$STATE/etc-current"
 OUT="$STATE/etc-drift"
 # the places where a change decides how the machine behaves
-WATCH='^(pam\.d|security|ssh|sudoers|polkit-1|systemd|ld\.so|profile\.d|cron|modprobe\.d|sysctl\.d|selinux|usbguard|crypto-policies|containers|nftables|dracut\.conf\.d|NetworkManager/conf\.d|environment|passwd|shadow|group|gshadow|fstab|crypttab|ostree|shells|brave)'
+WATCH='^(pam\.d|security|ssh|sudoers|polkit-1|systemd|ld\.so|profile\.d|cron|modprobe\.d|sysctl\.d|selinux|usbguard|crypto-policies|containers|nftables|dracut\.conf\.d|NetworkManager|environment|passwd|shadow|group|gshadow|fstab|crypttab|ostree|shells|brave|u2f_mappings|greetd|udev|tmpfiles\.d|pki|xdg/autostart)'
 
 # a line is "status path hash": the path is what lies between the first and the last word, so it may
 # hold spaces

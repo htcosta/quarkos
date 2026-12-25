@@ -423,13 +423,13 @@ for f in usr/libexec/quarkos/cmd/recipes $RECIPE_FILES \
   [ -f "$ROOT/$f" ] && ok "/$f" || fail "missing /$f"
 done
 for r in "$ROOT"/usr/share/quarkos/recipes/*.toml; do
-  python3 -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); assert r["name"] and r["source"]["type"] in ("github","rpm-repo","github-digest","manifest") and r["files"] and ("unit" not in r or r["unit"]["name"])' "$r" 2>/dev/null && ok "recipe $(basename "$r") parses" || fail "recipe $(basename "$r") is broken"
+  python3 -I -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); assert r["name"] and r["source"]["type"] in ("github","rpm-repo","github-digest","manifest") and r["files"] and ("unit" not in r or r["unit"]["name"])' "$r" 2>/dev/null && ok "recipe $(basename "$r") parses" || fail "recipe $(basename "$r") is broken"
 done
 # the password manager CLIs are checked as strongly as their vendors allow: 1Password's key is
 # pinned by fingerprint, and a recipe that names a key must name its fingerprint
-python3 -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); s=r["source"]; assert s["type"]=="rpm-repo" and s["gpg_key"].startswith("https://") and len(s["gpg_fingerprint"].replace(" ",""))==40' "$ROOT/usr/share/quarkos/recipes/1password-cli.toml" 2>/dev/null && ok "the 1Password CLI recipe checks the vendor's GPG signatures against a pinned fingerprint" || fail "the 1Password CLI recipe does not pin the vendor's key"
+python3 -I -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); s=r["source"]; assert s["type"]=="rpm-repo" and s["gpg_key"].startswith("https://") and len(s["gpg_fingerprint"].replace(" ",""))==40' "$ROOT/usr/share/quarkos/recipes/1password-cli.toml" 2>/dev/null && ok "the 1Password CLI recipe checks the vendor's GPG signatures against a pinned fingerprint" || fail "the 1Password CLI recipe does not pin the vendor's key"
 for r in "$ROOT"/usr/share/quarkos/recipes/*.toml; do
-  python3 -c 'import sys,tomllib; s=tomllib.load(open(sys.argv[1],"rb"))["source"]; assert not s.get("gpg_key") or s.get("gpg_fingerprint")' "$r" 2>/dev/null || fail "recipe $(basename "$r") names a GPG key without a fingerprint"
+  python3 -I -c 'import sys,tomllib; s=tomllib.load(open(sys.argv[1],"rb"))["source"]; assert not s.get("gpg_key") or s.get("gpg_fingerprint")' "$r" 2>/dev/null || fail "recipe $(basename "$r") names a GPG key without a fingerprint"
 done
 grep -q 'var/lib/quarkos/recipes' "$ROOT/usr/share/quarkos/selinux/quarkos.fc" 2>/dev/null && ok "SELinux: the recipes folder is executable (bin_t)" || fail "quarkos.fc has no rule for /var/lib/quarkos/recipes"
 for p in $RECIPES twingate-latest; do pkg_absent "$p" "it belongs to quarkos recipes"; done
@@ -457,7 +457,7 @@ if [ "$STATIC" != 1 ]; then
 fi
 # the official Brave extensions a password manager recipe can install: the ids are the ones of the
 # Chrome Web Store, in the shape Brave takes, and no recipe of a VPN client has one
-python3 -c 'import re,sys,tomllib,glob
+python3 -I -c 'import re,sys,tomllib,glob
 for f in glob.glob(sys.argv[1] + "/*.toml"):
     r = tomllib.load(open(f, "rb"))
     e = r.get("extension")
@@ -618,7 +618,7 @@ POLICY="$ROOT/etc/containers/policy.json"
 if [ ! -f "$POLICY" ]; then
   fail "etc/containers/policy.json is missing (without it containers accept any image from any registry)"
 else
-  res=$(python3 - "$POLICY" "$ROOT" <<'PY'
+  res=$(python3 -I - "$POLICY" "$ROOT" <<'PY'
 import json, os, sys
 p, root = sys.argv[1], sys.argv[2]
 d = json.load(open(p))
@@ -952,11 +952,16 @@ case "$KPL" in
   *pinverification=1*) ok "the key needs its PIN as well as the touch" ;;
   *) fail "quarkos-key does not ask for pinverification=1" ;;
 esac
-for svc in greetd polkit-1 gtklock; do
+for svc in greetd polkit-1; do
   f="$ROOT/etc/pam.d/$svc"
   [ -f "$f" ] || f="$ROOT/usr/lib/pam.d/$svc"
   [ "$(grep -E '^auth' "$f" 2>/dev/null | head -n1 | tr -s ' \t' ' ')" = 'auth include quarkos-key' ] && ok "$svc tries the key first" || fail "the first auth line of $svc is not 'auth include quarkos-key'"
 done
+# the lock screen (gtklock) must NOT include the key: its single password field would send the
+# password to the key as a PIN and could block the key after eight wrong tries
+gf="$ROOT/etc/pam.d/gtklock"
+[ -f "$gf" ] || gf="$ROOT/usr/lib/pam.d/gtklock"
+grep -qE '^auth.*quarkos-key' "$gf" 2>/dev/null && fail "gtklock includes quarkos-key: the lock screen would send the password to the key as its PIN" || ok "the lock screen does not send the password to the key as a PIN"
 [ -n "$(grep -rlE 'pam_u2f' "$ROOT/etc/pam.d" "$ROOT/usr/lib/pam.d" 2>/dev/null | grep -v '/quarkos-key$')" ] && fail "pam_u2f is used outside quarkos-key (system-auth must not ask for the key)" || ok "pam_u2f is in quarkos-key only, so passwd and the other services keep the password alone"
 if [ -e "$ROOT/etc/u2f_mappings" ]; then
   [ -z "$(find "$ROOT/etc/u2f_mappings" -perm /022 2>/dev/null)" ] && [ "$(stat -c %u "$ROOT/etc/u2f_mappings" 2>/dev/null)" = 0 ] && ok "/etc/u2f_mappings is owned by root and nobody else can write it" || fail "/etc/u2f_mappings is writable by another user or not owned by root"
@@ -982,6 +987,10 @@ fi
 for f in quarkos.te quarkos.fc quarkos-sockets.cil quarkos-userns.cil quarkos-brave.cil quarkos-inbox.cil quarkos-viewer.cil; do
   [ -f "$ROOT/usr/share/quarkos/selinux/$f" ] && ok "policy source $f" || fail "missing /usr/share/quarkos/selinux/$f"
 done
+# the browser domains must be denied writes to gconf_home_t (~/.local and a ~/.local/bin a program
+# makes): without it a taken-over browser could drop a program on PATH (H1)
+bc="$ROOT/usr/share/quarkos/selinux/quarkos-brave.cil"
+grep -q 'deny quarkos_browser gconf_home_t (dir' "$bc" 2>/dev/null && ok "the browser cannot write ~/.local (gconf_home_t): no program planted on PATH" || fail "quarkos-brave.cil does not deny gconf_home_t: a browser could write ~/.local/bin"
 if [ ! -x "$ROOT/etc/selinux/targeted/active/modules" ] && [ "$(id -u)" != 0 ]; then
   skip "installed policy modules: the folder is readable by root only (quarkos check audit --root)"
 else
@@ -1021,7 +1030,7 @@ if [ "$STATIC" != 1 ] && [ "$(getenforce 2>/dev/null)" = Enforcing ]; then
     unshare -U true 2>/dev/null && fail "this user can create a user namespace" || ok "user namespaces are refused for the user's programs"
   fi
   if command -v python3 >/dev/null 2>&1; then
-    python3 -c 'import socket,sys
+    python3 -I -c 'import socket,sys
 try: socket.socket(socket.AF_ALG, socket.SOCK_SEQPACKET, 0); sys.exit(1)
 except OSError: sys.exit(0)' && ok "AF_ALG sockets are refused" || fail "an AF_ALG socket can be opened"
   fi

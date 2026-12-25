@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -I
 """quarkos file chooser portal backend (org.freedesktop.impl.portal.FileChooser).
 
 Brave and other apps ask xdg-desktop-portal for a file dialog. The stock backend (xdg-desktop-portal-gtk) shows GTK's full dialog with a

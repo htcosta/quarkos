@@ -234,7 +234,8 @@ func TestInstallSequence(t *testing.T) {
 	}
 	// secrets travel on stdin only and never reach the log
 	for _, l := range append(logged, readFile(t, filepath.Join(work, "install.log"))) {
-		for _, secret := range []string{a.Encryption.Passphrase, a.User.Password, res.RecoveryKey, "wifi pass 123"} {
+		// the password hash (G7) must not reach the log either: it goes into /etc/shadow only
+		for _, secret := range []string{a.Encryption.Passphrase, a.User.Password, res.RecoveryKey, "wifi pass 123", "$6$rounds=200000$abcdefghijklmnop$FAKEHASH"} {
 			if strings.Contains(l, secret) {
 				t.Fatalf("a secret reached the log: %q", l)
 			}

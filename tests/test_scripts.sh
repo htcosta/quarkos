@@ -1272,6 +1272,14 @@ check "etc: it lists the files" has "${out}" "! pam.d/system-auth (in a place th
 check "etc: ... the others quieter" has "${out}" "- hosts"
 check "etc: it names the command that accepts them" has "${out}" "quarkos check etc accept"
 check "etc: no line of it runs past 64 columns" [ "$(COLUMNS=64 etc | longest)" -le 64 ]
+# the security-key file and the login screen config are places that matter (audit 2026-12-25)
+printf 'M    u2f_mappings\nM    greetd/config.toml\n' >> "${EA}/changed"
+printf 'k\n' > "${TH}/etc/u2f_mappings"
+mkdir -p "${TH}/etc/greetd"
+printf 'k\n' > "${TH}/etc/greetd/config.toml"
+etc scan > /dev/null
+check "etc: the security-key file u2f_mappings is a place that matters" has "$(etc)" "! u2f_mappings (in a place that matters)"
+check "etc: the login screen config greetd is a place that matters" has "$(etc)" "! greetd/config.toml (in a place that matters)"
 : > "${TH}/run0.log"
 etcu > /dev/null
 check "etc: reading as a user never asks for the password" [ ! -s "${TH}/run0.log" ]
@@ -1431,7 +1439,7 @@ aun() { # the audit of that tree, plain
 mkdir -p "${AN}/usr/lib/pam.d" "${AN}/etc/pam.d"
 printf '%s\n' '#%PAM-1.0' 'auth       include     quarkos-key' 'auth       substack    system-auth' > "${AN}/usr/lib/pam.d/greetd"
 printf '%s\n' '#%PAM-1.0' 'auth       include     quarkos-key' 'auth       include      system-auth' > "${AN}/usr/lib/pam.d/polkit-1"
-printf '%s\n' 'auth       include     quarkos-key' 'auth include login' > "${AN}/etc/pam.d/gtklock"
+printf '%s\n' 'auth include login' > "${AN}/etc/pam.d/gtklock"
 printf '%s\n' '#%PAM-1.0' 'auth sufficient pam_unix.so' > "${AN}/usr/lib/pam.d/system-auth"
 aun > "${AN}/out-good"
 for want in "OK    pcscd.socket enabled" "OK    quarkos-os-status.timer is enabled" \
@@ -1440,7 +1448,8 @@ for want in "OK    pcscd.socket enabled" "OK    quarkos-os-status.timer is enabl
     "OK    nftables.service reloads and stops only the quarkos table" "OK    input chain policy is drop" \
     "OK    faillock: 10 failures in 15 minutes" "OK    pwquality: 14 characters" "OK    the session and the greeter set GTK_A11Y=none" \
     "OK    quarkos status collects its data under MemoryHigh=400M" "OK    the slow scans of quarkos status run at most once in 23 hours" \
-    "OK    greetd tries the key first" "OK    polkit-1 tries the key first" "OK    gtklock tries the key first" \
+    "OK    greetd tries the key first" "OK    polkit-1 tries the key first" \
+    "OK    the lock screen does not send the password to the key as a PIN" \
     "OK    the key stack has no nouserok and no alwaysok" "OK    the key needs its PIN as well as the touch" \
     "OK    pam_u2f is in quarkos-key only" \
     "OK    mise: paranoid mode" "OK    mise: nothing is installed by itself" "OK    NetworkManager leaves the Wi-Fi MAC address to iwd" \
@@ -1469,12 +1478,15 @@ printf 'install uvcvideo /bin/false\n' >> "${AN}/usr/lib/modprobe.d/quarkos-blac
 sed -i 's/pinverification=1/pinverification=1 nouserok/' "${AN}/usr/lib/pam.d/quarkos-key"
 sed -i '/quarkos-key/d' "${AN}/usr/lib/pam.d/greetd"
 printf '%s\n' 'auth sufficient pam_u2f.so authfile=/etc/u2f_mappings' >> "${AN}/usr/lib/pam.d/system-auth"
+# the lock screen must not carry the key: putting it back has to fail
+printf '%s\n' 'auth include quarkos-key' 'auth include login' > "${AN}/etc/pam.d/gtklock"
 aun > "${AN}/out-bad"
 for want in "FAIL  the input chain of ${AN}/etc/nftables/quarkos.nft does not have 'policy drop'" \
     "FAIL  nftables.service.d/quarkos.conf is missing or can flush other tables" "FAIL  the Wi-Fi MAC address is not left to iwd" \
     "FAIL  chrony.conf: 1 NTS sources (three promised)" "FAIL  chrony.conf lacks minsources 2" "FAIL  chrony.conf lacks noclientlog" \
     "FAIL  20-quarkos-dot.conf lacks an empty FallbackDNS=" "FAIL  20-quarkos-dot.conf lacks DNSSEC=allow-downgrade" \
     "FAIL  the first auth line of greetd is not 'auth include quarkos-key'" \
+    "FAIL  gtklock includes quarkos-key: the lock screen would send the password to the key as its PIN" \
     "FAIL  quarkos-key has nouserok or alwaysok: a user with no key would be let in" \
     "FAIL  pam_u2f is used outside quarkos-key" \
     "FAIL  the sway config does not bind Super+n" "FAIL  /etc/mise/config.toml lacks paranoid = true" \

@@ -70,7 +70,7 @@ func ReadOSNotes() (string, bool) {
 	if err != nil || strings.TrimSpace(string(b)) == "" {
 		return "", false
 	}
-	return string(b), true
+	return Clean(string(b)), true
 }
 
 // ReadOSStatus is false when the check has never run.

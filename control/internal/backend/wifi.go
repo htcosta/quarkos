@@ -68,7 +68,7 @@ func ParseWifiList(out string, saved map[string]bool) []Network {
 		if sec == "--" {
 			sec = ""
 		}
-		n := Network{InUse: f[0] == "*", SSID: f[1], Signal: sig, Security: sec, BSSID: f[4], Saved: saved[f[1]]}
+		n := Network{InUse: f[0] == "*", SSID: CleanLine(f[1]), Signal: sig, Security: sec, BSSID: f[4], Saved: saved[f[1]]}
 		if old, ok := best[n.SSID]; ok && !n.InUse && (old.InUse || old.Signal >= n.Signal) {
 			continue
 		}
