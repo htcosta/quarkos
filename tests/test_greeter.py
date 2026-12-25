@@ -6,6 +6,7 @@ python3 tests/test_greeter.py (also run by the test-scripts stage)."""
 import ast
 import json
 import os
+import re
 import socket
 import struct
 import tempfile
@@ -19,9 +20,9 @@ GREETER = os.path.join(os.path.dirname(HERE), "system_files", "usr", "libexec", 
 def load():
     """The constants and the three functions of the conversation, without the GTK window."""
     tree = ast.parse(open(GREETER).read())
-    keep = [n for n in tree.body if (isinstance(n, ast.FunctionDef) and n.name in ("_read_exact", "request", "login"))
-            or (isinstance(n, ast.Assign) and any(getattr(t, "id", "") in ("SESSION_CMD", "SOCK_TIMEOUT") for t in n.targets))]
-    ns = {"json": json, "socket": socket, "struct": struct, "os": os}
+    keep = [n for n in tree.body if (isinstance(n, ast.FunctionDef) and n.name in ("_read_exact", "request", "login", "is_pin_prompt"))
+            or (isinstance(n, ast.Assign) and any(getattr(t, "id", "") in ("SESSION_CMD", "SOCK_TIMEOUT", "NEED_PIN", "SKIP_PIN") for t in n.targets))]
+    ns = {"json": json, "socket": socket, "struct": struct, "os": os, "re": re}
     exec(compile(ast.Module(keep, []), GREETER, "exec"), ns)
     return ns
 
@@ -70,6 +71,18 @@ class FakeGreetd:
                 if self.mode == "garbage":
                     send(conn, ["not", "an", "object"])
                     return
+                if self.mode.startswith("key"):
+                    # a security key in the PAM stack: its PIN first, then (on a key that fails
+                    # or is skipped) the password
+                    send(conn, {"type": "auth_message", "auth_message_type": "secret", "auth_message": "Please enter the PIN: "})
+                    self.seen.append(recv(conn))
+                    if self.mode == "key":
+                        send(conn, {"type": "auth_message", "auth_message_type": "info", "auth_message": "Please touch the device."})
+                        self.seen.append(recv(conn))
+                        send(conn, {"type": "success"})
+                        self.seen.append(recv(conn))  # start_session
+                        send(conn, {"type": "success"})
+                        return
                 send(conn, {"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password: "})
                 self.seen.append(recv(conn))
                 if self.mode == "wrong":
@@ -90,9 +103,9 @@ class LoginTests(unittest.TestCase):
         self.path = os.path.join(self.tmp, "greetd.sock")
         self.ns = load()
 
-    def play(self, mode):
+    def play(self, mode, **kw):
         srv = FakeGreetd(self.path, mode)
-        return srv, self.ns["login"](self.path, "ana", "secret")
+        return srv, self.ns["login"](self.path, "ana", "secret", **kw)
 
     def test_a_good_login_starts_the_session(self):
         srv, result = self.play("good")
@@ -119,6 +132,46 @@ class LoginTests(unittest.TestCase):
 
     def test_no_greetd_at_all_ends_with_a_message(self):
         self.assertIn("Login service not available", self.ns["login"](os.path.join(self.tmp, "nothing"), "ana", "x"))
+
+    def test_the_pin_of_a_key_is_not_answered_with_the_password(self):
+        # the control: a PIN prompt must stop the login before anything is sent, or the password
+        # would be a wrong PIN for the key
+        srv, result = self.play("key")
+        self.assertIs(result, self.ns["NEED_PIN"])
+        self.assertEqual(srv.seen, [{"type": "create_session", "username": "ana"}, {"type": "cancel_session"}])
+
+    def test_the_pin_typed_goes_to_the_key_and_the_touch_message_is_shown(self):
+        told = []
+        srv, result = self.play("key", pin="1234", notify=told.append)
+        self.assertIsNone(result)
+        self.assertEqual(srv.seen[1], {"type": "post_auth_message_response", "response": "1234"})
+        self.assertEqual(told, ["Please touch the device."])
+        self.assertEqual(srv.seen[-1]["type"], "start_session")
+
+    def test_skipping_the_key_sends_no_response_and_then_the_password(self):
+        # a response of None is what makes pam_u2f give up without trying a PIN
+        srv, result = self.play("keyskip", pin=self.ns["SKIP_PIN"])
+        self.assertIsNone(result)
+        self.assertEqual(srv.seen[1], {"type": "post_auth_message_response"})
+        self.assertEqual(srv.seen[2], {"type": "post_auth_message_response", "response": "secret"})
+
+    def test_an_empty_pin_is_never_sent(self):
+        srv, result = self.play("keyskip", pin="")
+        self.assertIsNone(result)
+        self.assertEqual(srv.seen[1], {"type": "post_auth_message_response"})
+
+    def test_a_key_that_fails_goes_on_to_the_password(self):
+        srv, result = self.play("keyfail", pin="0000")
+        self.assertIsNone(result)
+        self.assertEqual(srv.seen[1], {"type": "post_auth_message_response", "response": "0000"})
+        self.assertEqual(srv.seen[2], {"type": "post_auth_message_response", "response": "secret"})
+
+    def test_only_a_pin_prompt_is_a_pin_prompt(self):
+        pin = self.ns["is_pin_prompt"]
+        self.assertTrue(pin("Please enter the PIN: "))
+        self.assertTrue(pin("Enter PIN:"))
+        self.assertFalse(pin("Password: "))
+        self.assertFalse(pin("Current password for pinky: "))
 
     def test_the_worker_always_reports_back(self):
         src = open(GREETER).read()

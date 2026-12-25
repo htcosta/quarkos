@@ -937,6 +937,31 @@ else
   [ -f /etc/usbguard/rules.d/10-present-devices.conf ] && ok "first-boot device rules exist" || fail "/etc/usbguard/rules.d/10-present-devices.conf is missing"
 fi
 
+section "Security key (quarkos system key)"
+for f in usr/lib/pam.d/quarkos-key usr/lib/udev/rules.d/80-quarkos-key.rules usr/libexec/quarkos/key-removed usr/libexec/quarkos/cmd/key; do
+  [ -f "$ROOT/$f" ] && ok "$f" || fail "missing /$f"
+done
+KP="$ROOT/usr/lib/pam.d/quarkos-key"
+grep -qE '^auth[[:space:]]+sufficient[[:space:]]+pam_u2f.so ' "$KP" 2>/dev/null && ok "the key is a sufficient way in: without it the password stack follows" || fail "quarkos-key is not one 'auth sufficient pam_u2f.so' line"
+KPL=$(grep -vE '^[[:space:]]*#' "$KP" 2>/dev/null)
+case "$KPL" in
+  *nouserok* | *alwaysok*) fail "quarkos-key has nouserok or alwaysok: a user with no key would be let in" ;;
+  *) ok "the key stack has no nouserok and no alwaysok" ;;
+esac
+case "$KPL" in
+  *pinverification=1*) ok "the key needs its PIN as well as the touch" ;;
+  *) fail "quarkos-key does not ask for pinverification=1" ;;
+esac
+for svc in greetd polkit-1 gtklock; do
+  f="$ROOT/etc/pam.d/$svc"
+  [ -f "$f" ] || f="$ROOT/usr/lib/pam.d/$svc"
+  [ "$(grep -E '^auth' "$f" 2>/dev/null | head -n1 | tr -s ' \t' ' ')" = 'auth include quarkos-key' ] && ok "$svc tries the key first" || fail "the first auth line of $svc is not 'auth include quarkos-key'"
+done
+[ -n "$(grep -rlE 'pam_u2f' "$ROOT/etc/pam.d" "$ROOT/usr/lib/pam.d" 2>/dev/null | grep -v '/quarkos-key$')" ] && fail "pam_u2f is used outside quarkos-key (system-auth must not ask for the key)" || ok "pam_u2f is in quarkos-key only, so passwd and the other services keep the password alone"
+if [ -e "$ROOT/etc/u2f_mappings" ]; then
+  [ -z "$(find "$ROOT/etc/u2f_mappings" -perm /022 2>/dev/null)" ] && [ "$(stat -c %u "$ROOT/etc/u2f_mappings" 2>/dev/null)" = 0 ] && ok "/etc/u2f_mappings is owned by root and nobody else can write it" || fail "/etc/u2f_mappings is writable by another user or not owned by root"
+fi
+
 section "SELinux (F2 F3 F4 F5 F6)"
 # the mode itself, the base of everything in this section: set in the file of the image, and (on a
 # running system) in force now and not turned off on the kernel command line

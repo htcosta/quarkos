@@ -8,7 +8,8 @@
 #   quarkos status        the state of the machine at a glance
 #   quarkos update ...    the channel of the system image: stable, or testing for the next release
 #   quarkos check ...     audit: the hardening, etc: what changed in /etc
-#   quarkos system ...    dns, disk (the TPM unlock), home (the layout of your home folder)
+#   quarkos system ...    dns, disk (the TPM unlock), key (a security key), home (the layout of
+#                         your home folder)
 #   quarkos control       the settings program (control toggle: opens it, or closes it when open)
 #   quarkos lock | screenshot | view | workspace   the desktop: lock the screen, a picture of it,
 #                         images and PDFs in a small window, a name for the workspace
@@ -33,7 +34,7 @@ top_help() {
   ui_row status "the state of the machine at a glance"
   ui_row update "the channel of the system image (stable, testing)"
   ui_row check "audit the hardening, what changed in /etc"
-  ui_row system "dns, the TPM disk unlock, your home layout"
+  ui_row system "dns, TPM disk unlock, security key, home layout"
   ui_row control "the settings program"
   ui_row lock "lock the screen"
   ui_row screenshot "a picture of the screen, area or window"
@@ -67,6 +68,7 @@ area_help() { # AREA: what the verbs of an area are, for the areas that are seve
       ui_section verbs
       ui_row dns "how names are resolved (DNS over TLS or not)"
       ui_row disk "unlock the disk with the TPM, not the passphrase"
+      ui_row key "a security key for login, lock screen and run0"
       ui_row home "your home folder in the quarkos layout"
       ;;
   esac
@@ -141,6 +143,7 @@ case "$area" in
     case "$verb" in
       dns) run dns "$@" ;;
       disk) run disk "$@" ;;
+      key) run key "$@" ;;
       home) run home "$@" ;;
       "" | -h | --help | help) area_help system ;;
       *) ui_unknown "quarkos system" verb "$verb" ;;

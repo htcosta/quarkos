@@ -49,4 +49,4 @@ Every new interactive shell prints a short status box, and `quarkos status` prin
 
 - **Network, Bluetooth, sound, displays, power, firewall, backup and more:** [quarkos-control](/use/control/).
 - **A USB device that does not work** may have been blocked by USBGuard: a notification names the command to allow it, see [USBGuard](/security/usbguard/) and [Troubleshooting](/use/troubleshooting/).
-- **There is no fingerprint login.** You log in with your password. The image carries the YubiKey tools (`pcscd`, `ykman`, `pam_u2f`) for hardware security keys; no PAM configuration uses them by default.
+- **There is no fingerprint login.** You log in with your password. A hardware security key (a YubiKey or any FIDO2 key) can replace typing it at the login screen, the lock screen and `run0`, once you set one up with `quarkos system key enroll`: see [Security key](/use/security-key/). Until then the password is all there is.

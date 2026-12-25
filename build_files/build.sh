@@ -298,9 +298,10 @@ dnf5 install -y --setopt=install_weak_deps=False \
     lazygit \
     ripgrep
 
-# YubiKey: smart-card daemon, USB CCID driver, ykman, pam_u2f (packages only, no PAM config). Kept
-# in the image on purpose (decided 2026-12-17, after the alternative was weighed: ykman has no
-# source outside Fedora's package).
+# YubiKey: smart-card daemon, USB CCID driver, ykman, pam_u2f. Kept in the image on purpose (decided
+# 2026-12-17, after the alternative was weighed: ykman has no source outside Fedora's package).
+# Nothing uses a key until the user enrolls one with `quarkos system key` (the PAM file and the
+# udev rule are in system_files, the PAM lines are added further down).
 dnf5 install -y --setopt=install_weak_deps=False \
     pcsc-lite \
     pcsc-lite-ccid \
@@ -736,6 +737,15 @@ grep -q pam_faillock /etc/pam.d/system-auth
 # lint: var-tmpfiles); without it `authselect check` is still valid and
 # authselect-apply-changes.service writes it again at boot (tested)
 rm -rf /var/lib/authselect
+# - the security key (quarkos system key): the login screen, the lock screen and polkit (run0) try
+#   /usr/lib/pam.d/quarkos-key first. It fails at once for everyone who has not enrolled a key, so
+#   nothing changes until then. It is a line before the first auth line of each service, and the
+#   build stops when a package changed the file so that the line is not there, or is not first.
+for f in /usr/lib/pam.d/greetd /usr/lib/pam.d/polkit-1 /etc/pam.d/gtklock; do
+  sed -i '0,/^auth/s//auth       include     quarkos-key\n&/' "${f}"
+  [[ "$(grep -c '^auth.*quarkos-key' "${f}")" == 1 ]]
+  [[ "$(grep '^auth' "${f}" | head -n1)" == *quarkos-key ]]
+done
 # - F1: nothing may ptrace another process, not even root (container processes included); the
 #   SELinux boolean is stored in the policy store
 setsebool -P deny_ptrace=on

@@ -53,6 +53,8 @@ check "idle: no dimming on mains power by default" hasnt "${mains}" "timeout 30 
 check "idle: dim after 30 seconds on battery" has "${batt}" "timeout 30 ${SF}/usr/libexec/quarkos/idle dim resume ${SF}/usr/libexec/quarkos/idle undim"
 check "idle: lock after 300 seconds" has "${mains}" "timeout 300 quarkos lock"
 check "idle: lock before sleep" has "${batt}" "before-sleep quarkos lock"
+check "idle: logind's request to lock (loginctl lock-sessions, the unplugged security key) locks too" has "${batt}" "lock quarkos lock"
+check "idle: ... on mains power as well" has "${mains}" "lock quarkos lock"
 check "idle: dim=0 switches dimming off on battery" hasnt "$(idle_args battery 'dim_battery=0')" "idle dim"
 check "idle: dim time from the file" has "$(idle_args battery 'dim_battery=45')" "timeout 45 ${SF}/usr/libexec/quarkos/idle dim"
 check "idle: dimming can be switched on for mains power" has "$(idle_args mains 'dim_ac=20')" "timeout 20 ${SF}/usr/libexec/quarkos/idle dim"
@@ -1425,6 +1427,12 @@ aun() { # the audit of that tree, plain
     LC_ALL=C COLUMNS=64 TERM=xterm QUARKOS_UI_COLOR=0 NO_COLOR=1 QUARKOS_SHARE="${SF}/usr/share/quarkos" QUARKOS_ROOT="${AN}" \
         bash "${SF}/usr/libexec/quarkos/cmd/audit" --static --plain 2>&1
 }
+# the PAM files of the packages, with the line that build.sh puts first
+mkdir -p "${AN}/usr/lib/pam.d" "${AN}/etc/pam.d"
+printf '%s\n' '#%PAM-1.0' 'auth       include     quarkos-key' 'auth       substack    system-auth' > "${AN}/usr/lib/pam.d/greetd"
+printf '%s\n' '#%PAM-1.0' 'auth       include     quarkos-key' 'auth       include      system-auth' > "${AN}/usr/lib/pam.d/polkit-1"
+printf '%s\n' 'auth       include     quarkos-key' 'auth include login' > "${AN}/etc/pam.d/gtklock"
+printf '%s\n' '#%PAM-1.0' 'auth sufficient pam_unix.so' > "${AN}/usr/lib/pam.d/system-auth"
 aun > "${AN}/out-good"
 for want in "OK    pcscd.socket enabled" "OK    quarkos-os-status.timer is enabled" \
     "OK    quarkos-motd.timer is enabled for users" "OK    chrony: 3 NTS sources, no plain NTP" "OK    chrony: at least two sources must agree" \
@@ -1432,6 +1440,9 @@ for want in "OK    pcscd.socket enabled" "OK    quarkos-os-status.timer is enabl
     "OK    nftables.service reloads and stops only the quarkos table" "OK    input chain policy is drop" \
     "OK    faillock: 10 failures in 15 minutes" "OK    pwquality: 14 characters" "OK    the session and the greeter set GTK_A11Y=none" \
     "OK    quarkos status collects its data under MemoryHigh=400M" "OK    the slow scans of quarkos status run at most once in 23 hours" \
+    "OK    greetd tries the key first" "OK    polkit-1 tries the key first" "OK    gtklock tries the key first" \
+    "OK    the key stack has no nouserok and no alwaysok" "OK    the key needs its PIN as well as the touch" \
+    "OK    pam_u2f is in quarkos-key only" \
     "OK    mise: paranoid mode" "OK    mise: nothing is installed by itself" "OK    NetworkManager leaves the Wi-Fi MAC address to iwd" \
     "OK    sway opens quarkos-control with Super+n" "OK    the global mise list is small (4 tools)" "OK    needed modules are allowed"; do
     check "audit: the real files pass: ${want#OK    }" grep -qF "${want}" "${AN}/out-good"
@@ -1454,11 +1465,18 @@ rm "${AN}/etc/systemd/system/sockets.target.wants/pcscd.socket" "${AN}/etc/syste
     "${AN}/etc/systemd/user/timers.target.wants/quarkos-motd.timer"
 mkdir -p "${AN}/usr/lib/modprobe.d"
 printf 'install uvcvideo /bin/false\n' >> "${AN}/usr/lib/modprobe.d/quarkos-blacklist.conf"
+# the key: nouserok and a service that does not try it first
+sed -i 's/pinverification=1/pinverification=1 nouserok/' "${AN}/usr/lib/pam.d/quarkos-key"
+sed -i '/quarkos-key/d' "${AN}/usr/lib/pam.d/greetd"
+printf '%s\n' 'auth sufficient pam_u2f.so authfile=/etc/u2f_mappings' >> "${AN}/usr/lib/pam.d/system-auth"
 aun > "${AN}/out-bad"
 for want in "FAIL  the input chain of ${AN}/etc/nftables/quarkos.nft does not have 'policy drop'" \
     "FAIL  nftables.service.d/quarkos.conf is missing or can flush other tables" "FAIL  the Wi-Fi MAC address is not left to iwd" \
     "FAIL  chrony.conf: 1 NTS sources (three promised)" "FAIL  chrony.conf lacks minsources 2" "FAIL  chrony.conf lacks noclientlog" \
     "FAIL  20-quarkos-dot.conf lacks an empty FallbackDNS=" "FAIL  20-quarkos-dot.conf lacks DNSSEC=allow-downgrade" \
+    "FAIL  the first auth line of greetd is not 'auth include quarkos-key'" \
+    "FAIL  quarkos-key has nouserok or alwaysok: a user with no key would be let in" \
+    "FAIL  pam_u2f is used outside quarkos-key" \
     "FAIL  the sway config does not bind Super+n" "FAIL  /etc/mise/config.toml lacks paranoid = true" \
     "FAIL  the global mise list has 9 tools" "FAIL  faillock.conf lacks deny = 10" "FAIL  pwquality 10-quarkos.conf lacks minlen = 14" \
     "FAIL  GTK_A11Y=none is missing" "FAIL  quarkos-motd.service lacks MemoryHigh=400M" "FAIL  quarkos-motd-gather does not limit its scans" \

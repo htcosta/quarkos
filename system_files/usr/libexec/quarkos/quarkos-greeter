@@ -24,6 +24,9 @@ gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 
 SESSION_CMD = ["/usr/libexec/quarkos/sway-session"]
+# what login() returns when the security key asks for its PIN, and what it is given to do without it
+NEED_PIN = object()
+SKIP_PIN = object()
 # seconds one step of the conversation with greetd may take: a greetd that stops answering must not
 # leave the login screen waiting for good
 SOCK_TIMEOUT = 60
@@ -62,8 +65,19 @@ def request(sock, obj):
     return json.loads(_read_exact(sock, length))
 
 
-def login(sock_path, username, password):
-    """Runs one greetd login. Returns None on success (the session was started), else the message to show."""
+def is_pin_prompt(text):
+    """True for the question of a security key (pam_u2f asks "Please enter the PIN: "), not for a password."""
+    return re.search(r"\bpin\b", text or "", re.IGNORECASE) is not None
+
+
+def login(sock_path, username, password, pin=None, notify=None):
+    """Runs one greetd login. Returns None on success (the session was started), else the message to show.
+
+    A security key asks for its PIN before the password. It is never answered with the password, and never
+    with an empty text: every wrong PIN counts against the eight the key allows. pin is None the first time:
+    the login stops at the question and returns NEED_PIN, so the screen can ask. Then it is the PIN typed, or
+    SKIP_PIN for "use the password": greetd is answered with no response, PAM then does without the key and
+    asks for the password. notify gets the text PAM shows (touch the key)."""
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     sock.settimeout(SOCK_TIMEOUT)
     try:
@@ -72,9 +86,20 @@ def login(sock_path, username, password):
         while True:
             kind = reply.get("type")
             if kind == "auth_message":
-                if reply.get("auth_message_type") in ("secret", "visible"):
+                what = reply.get("auth_message_type")
+                if what in ("secret", "visible") and is_pin_prompt(reply.get("auth_message")):
+                    if pin is None:
+                        request(sock, {"type": "cancel_session"})
+                        return NEED_PIN
+                    if pin is SKIP_PIN or not pin:
+                        reply = request(sock, {"type": "post_auth_message_response"})
+                    else:
+                        reply = request(sock, {"type": "post_auth_message_response", "response": pin})
+                elif what in ("secret", "visible"):
                     reply = request(sock, {"type": "post_auth_message_response", "response": password})
                 else:  # info / error text from PAM: acknowledge, nothing to type
+                    if notify and reply.get("auth_message"):
+                        notify(reply["auth_message"])
                     reply = request(sock, {"type": "post_auth_message_response"})
             elif kind == "success":
                 break
@@ -98,6 +123,9 @@ class Greeter(Gtk.Window):
         super().__init__(title="quarkos")
         self.sock_path = sock_path
         self.busy = False
+        # set while the security key asks for its PIN: the password already typed, kept for the
+        # second step
+        self.password_for_pin = None
         self.set_decorated(False)
         self.set_name("greeter")
 
@@ -130,6 +158,8 @@ class Greeter(Gtk.Window):
         self.user.set_width_chars(24)
         self.user.set_input_hints(Gtk.InputHints.NO_SPELLCHECK)
         self.user.connect("activate", lambda *_: self.pw.grab_focus())
+        # another name is another login: the password kept for the PIN step is not theirs
+        self.user.connect("changed", lambda *_: self.forget_pin_step())
         card.pack_start(self.user, False, False, 0)
 
         self.pw = Gtk.Entry()
@@ -198,6 +228,9 @@ class Greeter(Gtk.Window):
 
     def on_key(self, _widget, event):
         if event.keyval == Gdk.KEY_Escape:
+            if self.password_for_pin is not None:
+                self.start(self.user.get_text().strip(), self.password_for_pin, SKIP_PIN)
+                return True
             self.pw.set_text("")
             self.msg.set_text("")
             self.pw.grab_focus()
@@ -207,24 +240,40 @@ class Greeter(Gtk.Window):
     def submit(self):
         if self.busy:
             return
-        username, password = self.user.get_text().strip(), self.pw.get_text()
+        username, text = self.user.get_text().strip(), self.pw.get_text()
         if not username:
             self.user.grab_focus()
             return
+        if self.password_for_pin is not None:
+            # the second step: the field holds the PIN, and an empty one means "use the password"
+            # (an empty PIN would be a wrong PIN for the key)
+            self.start(username, self.password_for_pin, text or SKIP_PIN)
+        else:
+            self.start(username, text, None)
+
+    def start(self, username, password, pin):
         self.busy = True
         self.msg.set_text("")
         self.user.set_sensitive(False)
         self.pw.set_sensitive(False)
-        threading.Thread(target=self.worker, args=(username, password), daemon=True).start()
+        threading.Thread(target=self.worker, args=(username, password, pin), daemon=True).start()
 
-    def worker(self, username, password):
+    def forget_pin_step(self):
+        if self.password_for_pin is not None:
+            self.password_for_pin = None
+            self.pw.set_placeholder_text("Password")
+
+    def say(self, text):
+        GLib.idle_add(self.msg.set_text, text)
+
+    def worker(self, username, password, pin):
         try:
-            error = login(self.sock_path, username, password)
+            error = login(self.sock_path, username, password, pin, self.say)
         except Exception as exc:  # finished() must always run: it unlocks the fields
             error = f"Login service not available ({exc})."
-        GLib.idle_add(self.finished, username, error)
+        GLib.idle_add(self.finished, username, password, error)
 
-    def finished(self, username, error):
+    def finished(self, username, password, error):
         if error is None and self.remember:
             try:
                 os.makedirs(os.path.dirname(LAST_USER), exist_ok=True)
@@ -235,10 +284,19 @@ class Greeter(Gtk.Window):
             Gtk.main_quit()
             return False
         self.busy = False
-        self.msg.set_text(error)
         self.user.set_sensitive(True)
         self.pw.set_sensitive(True)
         self.pw.set_text("")
+        if error is NEED_PIN:
+            # the security key asks for its PIN: the field changes to it, Enter with nothing typed
+            # (or Esc) goes on with the password already typed
+            self.password_for_pin = password
+            self.pw.set_placeholder_text("Security key PIN")
+            self.msg.set_text("Type the PIN, then touch the key. Esc: use the password.")
+        else:
+            self.password_for_pin = None
+            self.pw.set_placeholder_text("Password")
+            self.msg.set_text(error)
         self.pw.grab_focus()
         return False
 

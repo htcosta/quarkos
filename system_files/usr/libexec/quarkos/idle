@@ -97,6 +97,9 @@ start_swayidle() {
     fi
     [ "${suspend}" -gt 0 ] && args+=(timeout "${suspend}" 'systemctl suspend')
     args+=(before-sleep "${LOCK}")
+    # logind's own request to lock (loginctl lock-sessions): key-removed asks for it when the
+    # security key is unplugged
+    args+=(lock "${LOCK}")
     swayidle "${args[@]}" &
     PID=$!
 }

@@ -13,6 +13,7 @@ Rules are read in file name order from `/etc/usbguard/rules.d/` and **the first 
 |---|---|
 | `10-present-devices.conf` | written once, at the first start, by `quarkos-usbguard-init.service` before the daemon starts: every USB device connected at that moment is allowed (a dock, a keyboard, a YubiKey that was plugged in during the install). Without it the daemon would block everything, an external keyboard included |
 | `20-quarkos-internal.conf` | `allow with-connect-type "hardwired"`: devices the firmware marks as built in (camera, fingerprint reader, the Bluetooth controller, the card reader, internal hubs). A device in a dock or on a cable is not "hardwired" |
+| `25-quarkos-key.conf` | does not exist until you run `quarkos system key usbguard allow` with a security key plugged in: one rule for that key (its id, serial, name, descriptor hash and interfaces, not its port). It sorts before `30`, because a key has a HID interface and `30` blocks those. See [Security key](/use/security-key/) |
 | `30-quarkos-storage.conf` | first **blocks** any device that has an interface of a non-storage class (keyboard, network, audio, hub, printer and so on), then **allows** what has a mass-storage interface. A stick that also shows a keyboard stays blocked |
 | `90-local.conf` | empty, last: where `usbguard allow-device <id> -p` writes your permanent allow rules |
 
