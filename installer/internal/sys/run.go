@@ -19,6 +19,9 @@ type Cmd struct {
 	Args  []string
 	Stdin string
 	Env   []string
+	// Secret marks a command whose output carries a secret (a password hash), so the caller must
+	// not write that output to the log.
+	Secret bool
 	// Stream receives each output line as it appears (bootc prints its progress there)
 	Stream func(line string)
 }

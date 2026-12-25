@@ -316,7 +316,7 @@ func (e *Engine) hashPassword(ctx context.Context, pw string) (string, error) {
 	for i, b := range raw {
 		salt[i] = alphabet[int(b)%len(alphabet)]
 	}
-	out, err := e.run(ctx, sys.Cmd{Name: "openssl", Args: []string{"passwd", "-6", "-salt", fmt.Sprintf("rounds=%d$%s", shadowRounds, salt), "-stdin"}, Stdin: pw + "\n"})
+	out, err := e.run(ctx, sys.Cmd{Name: "openssl", Args: []string{"passwd", "-6", "-salt", fmt.Sprintf("rounds=%d$%s", shadowRounds, salt), "-stdin"}, Stdin: pw + "\n", Secret: true})
 	if err != nil {
 		return "", err
 	}

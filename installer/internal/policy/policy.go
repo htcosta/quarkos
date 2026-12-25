@@ -25,7 +25,11 @@ var (
 	// names that exist on the system or that a person might expect to carry special meaning
 	reservedUsers = map[string]bool{"root": true, "bin": true, "daemon": true, "adm": true, "lp": true, "sync": true, "shutdown": true, "halt": true, "mail": true,
 		"operator": true, "games": true, "ftp": true, "nobody": true, "wheel": true, "sudo": true, "admin": true, "administrator": true, "guest": true, "sshd": true,
-		"polkitd": true, "greetd": true, "chrony": true, "dbus": true, "usbguard": true, "avahi": true, "tss": true, "nm-openvpn": true, "qemu": true}
+		"polkitd": true, "greetd": true, "chrony": true, "dbus": true, "usbguard": true, "avahi": true, "tss": true, "nm-openvpn": true, "qemu": true,
+		// Fedora groups (the setup and udev packages): useradd --user-group fails late, after the
+		// disk is erased, when a group of this name already exists (audit 2026-12-25, G15)
+		"sys": true, "tty": true, "disk": true, "mem": true, "kmem": true, "cdrom": true, "man": true, "dialout": true, "floppy": true, "tape": true,
+		"video": true, "audio": true, "users": true, "input": true, "kvm": true, "render": true, "sgx": true, "lock": true, "utmp": true, "utempter": true}
 )
 
 // Username checks a login name: lower case, digits, "_" and "-", starting with a letter or "_", at

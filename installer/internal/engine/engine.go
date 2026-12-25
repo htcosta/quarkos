@@ -136,7 +136,11 @@ func (e *Engine) log(format string, args ...any) {
 func (e *Engine) run(ctx context.Context, c sys.Cmd) (string, error) {
 	e.log("$ %s", c.String())
 	if c.Stream == nil {
-		c.Stream = func(l string) { e.log("  %s", l) }
+		if c.Secret {
+			c.Stream = func(string) {} // a password hash: the command line is logged, its output is not
+		} else {
+			c.Stream = func(l string) { e.log("  %s", l) }
+		}
 	}
 	out, err := e.R.Run(ctx, c)
 	if err != nil {
