@@ -16,11 +16,11 @@
 # Every line of [unverified] is a tool for which the project publishes nothing mise can check. The
 # 5 day minimum age of ci/policy/release-age.toml is the only protection against a poisoned release.
 [unverified]
-cosign = "the only signatures it publishes are made for cosign to check, so a copy of it cannot vouch for itself"
+"github:sigstore/cosign" = "the only signatures it publishes are made for cosign to check, so a copy of it cannot vouch for itself"
 "github:mondoohq/cnspec" = "publishes a SHA256SUMS list and nothing signed or attested"
 go = "go.dev publishes checksums only, from the same site as the download"
-shellcheck = "publishes no checksum list, no signature and no attestation"
-taplo = "publishes no checksum list, no signature and no attestation"
+"github:koalaman/shellcheck" = "publishes no checksum list, no signature and no attestation"
+"github:tamasfe/taplo" = "publishes no checksum list, no signature and no attestation"
 
 # node: the checksums in mise.lock come from nodejs.org. SHASUMS256.txt.asc is signed by the Node.js
 # release team (https://github.com/nodejs/node#release-keys). The musl builds come from the

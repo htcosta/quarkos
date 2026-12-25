@@ -2,7 +2,7 @@
 # The documentation site builds, and every internal link and anchor of it resolves (the site build
 # does not check links: tests/test_docs_links.py does), and the page of the accepted scan findings
 # names the findings of ci/policy/grype.yaml. The result is docs/dist.
-# tools: node pnpm
+# tools: node github:pnpm/pnpm
 # apk: python-3.14
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"

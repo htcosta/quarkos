@@ -4,7 +4,7 @@
 # on GitHub). A false positive gets an inline `# nosemgrep: <rule>` comment on its line, with the
 # reason in a comment above it: xgrep ignores the marker when text follows the rule name.
 # apk: python-3.14
-# tools: node npm:@mondoohq/xgrep jq
+# tools: node npm:@mondoohq/xgrep github:jqlang/jq
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
 export XGREP_NO_UPDATE_CHECK=1

@@ -4,7 +4,7 @@
 # A finding of low confidence is only reported (the generic "key = value" rules: the installer's
 # demo mode and the tests have made-up values).
 # apk: python-3.14
-# tools: betterleaks node npm:@mondoohq/xgrep
+# tools: github:betterleaks/betterleaks node npm:@mondoohq/xgrep
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
 export XGREP_NO_UPDATE_CHECK=1

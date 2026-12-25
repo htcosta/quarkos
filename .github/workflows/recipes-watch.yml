@@ -44,11 +44,11 @@ jobs:
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           title="Recipes that do not install"
-          n=$(mise exec gh -- gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          n=$(mise exec github:cli/cli -- gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
           if [ "$OUTCOME" = failure ] && [ -s ci-out/recipes-failed.md ]; then
             intro="These recipes did not install as a machine installs them (run: $RUN). Look at the log of the recipe there. A vendor has probably changed a file name, a signing key or a repository: the recipe is in system_files/usr/share/quarkos/recipes/."
             body="$(printf '%s\n\n' "$intro"; cat ci-out/recipes-failed.md)"
-            if [ -n "$n" ]; then mise exec gh -- gh issue edit "$n" --repo "$GITHUB_REPOSITORY" --body "$body"; else mise exec gh -- gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"; fi
+            if [ -n "$n" ]; then mise exec github:cli/cli -- gh issue edit "$n" --repo "$GITHUB_REPOSITORY" --body "$body"; else mise exec github:cli/cli -- gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"; fi
           elif [ "$OUTCOME" = success ] && [ -n "$n" ]; then
-            mise exec gh -- gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "Every recipe installs again ($RUN)."
+            mise exec github:cli/cli -- gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "Every recipe installs again ($RUN)."
           fi

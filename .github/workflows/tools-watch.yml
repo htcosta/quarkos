@@ -35,12 +35,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           title="Pipeline tools with a newer version"
-          n=$(mise exec gh -- gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          n=$(mise exec github:cli/cli -- gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
           if [ ! -s ci-out/tools-outdated.md ]; then
             # everything that may be updated has been: the issue has nothing left to ask
-            [ -z "$n" ] || mise exec gh -- gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "Every tool of mise.toml is at the newest version that is at least $(cat ci-out/tools-age-days) days old."
+            [ -z "$n" ] || mise exec github:cli/cli -- gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "Every tool of mise.toml is at the newest version that is at least $(cat ci-out/tools-age-days) days old."
             exit 0
           fi
           intro='These tools in mise.toml have a newer version that is at least '"$(cat ci-out/tools-age-days)"' days old (the pipeline'"'"'s tools may not be younger). Update: change the version, run "mise lock", run "mise run verify", commit both files (xgrep, yamllint and govulncheck also need their pin: python3 ci/policy/tool-pins.py compute TOOL).'
           body="$(printf '%s\n\n' "$intro"; cat ci-out/tools-outdated.md)"
-          if [ -n "$n" ]; then mise exec gh -- gh issue edit "$n" --repo "$GITHUB_REPOSITORY" --body "$body"; else mise exec gh -- gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"; fi
+          if [ -n "$n" ]; then mise exec github:cli/cli -- gh issue edit "$n" --repo "$GITHUB_REPOSITORY" --body "$body"; else mise exec github:cli/cli -- gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"; fi

@@ -12,15 +12,17 @@
 # checks it). Three tools have no checksum in `mise.lock` (xgrep, yamllint, govulncheck: a
 # package manager installs them): ci/policy/tool-pins.toml holds what they must be, and
 # `python3 ci/policy/tool-pins.py compute TOOL` writes the new pin after a change of version.
+# Every tool comes from its upstream's own release page (github:OWNER/REPO) or package registry,
+# never from the aqua registry: ci/policy/tool-provenance.py fails when the lock holds one.
 
 # secrets in the history and in the files
-betterleaks = "2.0.3"
+"github:betterleaks/betterleaks" = "2.0.3"
 # static analysis (SAST) and secrets, with its own rules
 "npm:@mondoohq/xgrep" = "0.147.0"
 # known vulnerabilities in go.mod and pnpm-lock.yaml
-# mise verifies the SLSA proof of an aqua tool only when the signer is named (the registry does not
-# name it for this one): the workflow of the SLSA generator that signs the releases
-osv-scanner = { version = "2.8.0", slsa_signer_identity = "https://github.com/slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@refs/tags/v2.1.0", slsa_signer_issuer = "https://token.actions.githubusercontent.com" }
+# mise verifies an SLSA proof only when the signer is named: the workflow of the SLSA generator that
+# signs the releases
+"github:google/osv-scanner" = { version = "2.8.0", slsa_signer_identity = "https://github.com/slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@refs/tags/v2.1.0", slsa_signer_issuer = "https://token.actions.githubusercontent.com" }
 # Go vulnerabilities, only the ones whose function is called
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.11.0"
 # the SBOM of the image
@@ -33,28 +35,28 @@ osv-scanner = { version = "2.8.0", slsa_signer_identity = "https://github.com/sl
 "github:anchore/grant" = "0.8.1"
 # signs and verifies the image. NOT the newest (3.1.x): cosign 3 stores the signature in a form that
 # podman and bootc (containers/image) do not read, so a machine would refuse the image
-cosign = "2.5.3"
+"github:sigstore/cosign" = "2.5.3"
 
 # the Containerfile
-hadolint = "2.16.1"
+"github:hadolint/hadolint" = "2.16.1"
 # shell scripts
-shellcheck = "0.12.0"
+"github:koalaman/shellcheck" = "0.12.0"
 # shell formatting
 "github:mvdan/sh" = "3.15.0"
 # the workflow files
-actionlint = "1.7.12"
+"github:rhysd/actionlint" = "1.7.12"
 # security problems in the workflow files
-zizmor = "1.33.1"
+"github:zizmorcore/zizmor" = "1.33.1"
 # Go
-golangci-lint = "2.16.0"
+"github:golangci/golangci-lint" = "2.16.0"
 # Python
-ruff = "0.17.8"
+"github:astral-sh/ruff" = "0.17.8"
 # YAML
 yamllint = "1.38.0"
 # installs yamllint (a Python tool)
-uv = "0.14.0"
+"github:astral-sh/uv" = "0.14.0"
 # TOML
-taplo = "0.10.0"
+"github:tamasfe/taplo" = "0.10.0"
 # spelling in code and docs
 "github:crate-ci/typos" = "1.53.0"
 
@@ -63,13 +65,13 @@ go = "1.27.5"
 # the documentation site
 node = "26.15.1"
 # the documentation site's packages
-pnpm = "12.30.1"
+"github:pnpm/pnpm" = "12.30.1"
 # the GitHub release and issue calls of the pipeline
-gh = "2.108.0"
-# JSON in the stage scripts
-jq = "1.8.2"
+"github:cli/cli" = "2.108.0"
+# JSON in the stage scripts (the tags are jq-1.8.2)
+"github:jqlang/jq" = { version = "1.8.2", version_prefix = "jq-" }
 # git hooks: the repository has no hook file yet
-lefthook = "2.3.3"
+"github:evilmartians/lefthook" = { version = "2.3.3", rename_exe = "lefthook" }
 
 [env]
 IMAGE_NAME = "quarkos"

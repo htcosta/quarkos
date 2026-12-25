@@ -8,7 +8,7 @@
 #   IMAGE           the repository, e.g. ghcr.io/htcosta/quarkos
 #   PUSH=1          push (needs REGISTRY, REGISTRY_USER, REGISTRY_TOKEN)
 # Writes ci-out/digest (the digest of the pushed candidate) and ci-out/version.
-# tools: jq
+# tools: github:jqlang/jq
 # apk: buildah skopeo
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"

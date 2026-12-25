@@ -49,6 +49,12 @@ def check(lock, policy):
     for tool, reason in listed.items():
         if not isinstance(reason, str) or len(reason.strip()) < 10:
             failures.append(f"{tool}: the reason in tool-provenance.toml is missing")
+    for tool, entries in sorted(lock.items()):
+        for e in entries if isinstance(entries, list) else [entries]:
+            if str(e.get("backend", "")).startswith("aqua:"):
+                failures.append(f"{tool}: it comes through the aqua registry; name its upstream release page "
+                                "(github:OWNER/REPO), its package registry or its own site in mise.toml instead")
+                break
     state = states(lock)
     for tool in sorted(state):
         s = state[tool]

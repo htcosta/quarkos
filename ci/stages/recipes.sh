@@ -9,7 +9,7 @@
 # ci-out/recipes-failed.md, which the workflow turns into an issue.
 #   ci/run.sh recipes
 # apk: python3 gpg gpg-agent gpgv rpm
-# tools: gh github:anchore/grype
+# tools: github:cli/cli github:anchore/grype
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
 share="$PWD/system_files/usr/share/quarkos"

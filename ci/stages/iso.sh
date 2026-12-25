@@ -10,7 +10,7 @@
 #   REGISTRY, REGISTRY_USER, REGISTRY_TOKEN
 # Writes iso-out/quarkos-installer-<version>.iso.sha256 (the checksum of the ISO, a release file),
 # ci-out/installer-digest and ci-out/installer-notes.md (what the release page says about it).
-# tools: cosign go gh
+# tools: github:sigstore/cosign go github:cli/cli
 # apk: podman buildah skopeo crun coreutils gnutar
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"

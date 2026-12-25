@@ -5,7 +5,7 @@
 #     person decides when to move (the Containerfile says how); N is its number
 # A new build of the Fedora base image is not reported: a release is cut by a person (a tag, see
 # ci/release-tag.sh), and the release takes the base that is current at that time.
-# tools: jq gh
+# tools: github:jqlang/jq github:cli/cli
 # apk: skopeo
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"

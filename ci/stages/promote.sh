@@ -13,7 +13,7 @@
 # One gate, in this order, and the first step that fails stops the rest: everything is checked
 # before the key is used, and the tag `stable` is the last thing that moves, so a refusal leaves
 # everything as it was and a run that stopped after the signatures can be run again.
-# tools: cosign gh
+# tools: github:sigstore/cosign github:cli/cli
 # apk: skopeo python3
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
