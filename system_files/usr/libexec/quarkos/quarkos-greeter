@@ -23,10 +23,13 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 
+# The decision about the security key PIN and the password is shared with the lock screen, in one
+# audited file next to this one. NEED_PIN is what login() returns when the key asks for its PIN,
+# SKIP_PIN is what it is given to go on without the key.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from quarkos_auth import NEED_PIN, SKIP_PIN, answer_prompt  # noqa: E402
+
 SESSION_CMD = ["/usr/libexec/quarkos/sway-session"]
-# what login() returns when the security key asks for its PIN, and what it is given to do without it
-NEED_PIN = object()
-SKIP_PIN = object()
 # seconds one step of the conversation with greetd may take: a greetd that stops answering must not
 # leave the login screen waiting for good
 SOCK_TIMEOUT = 60
@@ -65,11 +68,6 @@ def request(sock, obj):
     return json.loads(_read_exact(sock, length))
 
 
-def is_pin_prompt(text):
-    """True for the question of a security key (pam_u2f asks "Please enter the PIN: "), not for a password."""
-    return re.search(r"\bpin\b", text or "", re.IGNORECASE) is not None
-
-
 def login(sock_path, username, password, pin=None, notify=None):
     """Runs one greetd login. Returns None on success (the session was started), else the message to show.
 
@@ -86,20 +84,14 @@ def login(sock_path, username, password, pin=None, notify=None):
         while True:
             kind = reply.get("type")
             if kind == "auth_message":
-                what = reply.get("auth_message_type")
-                if what in ("secret", "visible") and is_pin_prompt(reply.get("auth_message")):
-                    if pin is None:
-                        request(sock, {"type": "cancel_session"})
-                        return NEED_PIN
-                    if pin is SKIP_PIN or not pin:
-                        reply = request(sock, {"type": "post_auth_message_response"})
-                    else:
-                        reply = request(sock, {"type": "post_auth_message_response", "response": pin})
-                elif what in ("secret", "visible"):
-                    reply = request(sock, {"type": "post_auth_message_response", "response": password})
-                else:  # info / error text from PAM: acknowledge, nothing to type
-                    if notify and reply.get("auth_message"):
-                        notify(reply["auth_message"])
+                is_secret = reply.get("auth_message_type") in ("secret", "visible")
+                action, value = answer_prompt(is_secret, reply.get("auth_message"), password, pin, notify)
+                if action == "need_pin":
+                    request(sock, {"type": "cancel_session"})
+                    return NEED_PIN
+                if action == "send":
+                    reply = request(sock, {"type": "post_auth_message_response", "response": value})
+                else:  # skip the key, or acknowledge info or error text: no response to send
                     reply = request(sock, {"type": "post_auth_message_response"})
             elif kind == "success":
                 break

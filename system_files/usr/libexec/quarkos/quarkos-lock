@@ -1,0 +1,222 @@
+#!/usr/bin/python3 -I
+"""quarkos lock screen: a session lock of our own, so the security key works on the lock screen the
+way it already does on the login screen. The same square card as the greeter: the time, the date,
+the user name, one field, and a line for the message.
+
+Unlike the greeter, there is no greetd here to run PAM and relay its prompts: a locker is started by
+the user's own session, so it does PAM itself, as the user, through libpam. The security key asks for
+its PIN before the password, and that PIN prompt is told apart from a password prompt and answered
+only with what was typed for it, never with the password and never with an empty PIN (every wrong PIN
+counts against the eight the key allows). An empty field or Esc skips the key and uses the password.
+
+The lock surface is a real ext-session-lock-v1 surface, created through gtk-session-lock (the GTK 3
+library gtklock also uses, shipped as GtkSessionLock-0.1.typelib). That protocol is what makes the
+compositor guarantee nothing shows behind the lock and all input is captured even if this process
+dies. A plain GTK window, or a layer-shell surface, would not be a real lock and could be bypassed.
+
+The decision about the key PIN and the password is the shared quarkos_auth.answer_prompt, the same
+one the login screen uses. The conversation around it (Conversation, authenticate) has no GTK or
+compositor dependency and is unit-tested in tests/test_lock.py against a fake PAM. The surface and
+the libpam glue need a real compositor and a real PAM stack and are marked with TODO where that is
+so.
+
+Styled by the gtklock.css of the theme in use, the same file the gtklock lock screen reads today
+(~/.config/quarkos/theme/gtklock.css, a link quarkos theme points at the theme in use).
+"""
+import ctypes
+import ctypes.util
+import os
+import sys
+
+# The decision about the security key PIN and the password is shared with the login screen, in one
+# audited file next to this one. SKIP_PIN is what the field gives to skip the key and use the
+# password; it is never turned into an empty PIN, which would be a wrong PIN for the key.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from quarkos_auth import SKIP_PIN, answer_prompt  # noqa: E402
+
+# PAM message styles (from security/_pam_types.h) and the return codes we look at.
+PAM_PROMPT_ECHO_OFF = 1
+PAM_PROMPT_ECHO_ON = 2
+PAM_ERROR_MSG = 3
+PAM_TEXT_INFO = 4
+PAM_SUCCESS = 0
+PAM_AUTH_ERR = 7
+PAM_CONV_ERR = 19
+
+# The PAM service this locker authenticates against. It is not wired into the build yet: see
+# docs/src/content/docs/build/lock-screen.md for the /etc/pam.d/quarkos-lock file it needs (the
+# quarkos-key line first, then the password stack), which is not shipped until the locker is
+# validated on real hardware. gtklock stays the default locker until then.
+PAM_SERVICE = os.environ.get("QUARKOS_LOCK_PAM_SERVICE", "quarkos-lock")
+
+CSS_DEFAULT = "/usr/share/quarkos/themes/iris/dark/gtklock.css"
+WORDMARK = os.environ.get("QUARKOS_LOCK_WORDMARK", "/usr/share/quarkos/quarkos-wordmark-sand.png")
+
+
+class Conversation:
+    """Decides the answer to each PAM message of one unlock attempt, through the shared answer_prompt
+    so the login screen and the lock screen tell a PIN prompt from a password prompt the same way.
+    The libpam conversation callback calls respond() once per message, and a fake PAM drives it the
+    same way in the tests.
+
+    It holds the password and a way to get the security key PIN. get_pin is called the first time the
+    key asks for its PIN: it returns the PIN typed, or SKIP_PIN to skip the key. The real screen's
+    get_pin relabels the field to "Security key PIN" and waits for the next Enter; a test passes a
+    plain function. notify is given any text PAM shows with nothing to type (touch the key).
+
+    The login screen can stop at the PIN prompt and come back later because greetd lets it cancel and
+    recreate the session. A PAM conversation runs in one call and cannot, so here the PIN is fetched
+    inside the conversation: when answer_prompt says a PIN is needed, get_pin is called (it blocks on
+    the real screen until the field is filled), and the decision is made again with the PIN it gave.
+    """
+
+    def __init__(self, password, get_pin, notify=None):
+        self.password = password
+        self.get_pin = get_pin
+        self.notify = notify
+        # the PIN once the field has been filled for the key, so a second PIN prompt reuses it
+        self.pin = None
+
+    def respond(self, style, text):
+        """One PAM message. Returns (response, ok). ok False means this message is not answered and
+        the conversation reports an error for it: a sufficient pam_u2f then fails and the stack falls
+        through to the password, exactly as skipping the key over greetd does. A PIN is never sent
+        empty: an empty or skipped PIN returns (None, False), not ("", True)."""
+        is_secret = style in (PAM_PROMPT_ECHO_OFF, PAM_PROMPT_ECHO_ON)
+        action, value = answer_prompt(is_secret, text, self.password, self.pin, self.notify)
+        if action == "need_pin":
+            self.pin = self.get_pin()
+            action, value = answer_prompt(is_secret, text, self.password, self.pin, self.notify)
+        if action == "send":
+            return (value, True)
+        if action == "skip":
+            return (None, False)
+        return (None, True)  # ack: info or error text, nothing to type
+
+
+def authenticate(username, password, get_pin, notify=None, service=PAM_SERVICE, runner=None):
+    """Runs one unlock as username. Returns None on success, else the message to show. runner runs
+    the PAM conversation: the default drives libpam, a test passes a fake. The username is the user
+    who locked the screen, so a wrong answer can only be a wrong password or a key that did not
+    authenticate; the message does not say which."""
+    conv = Conversation(password, get_pin, notify)
+    if runner is None:
+        runner = _libpam_runner
+    try:
+        status = runner(service, username, conv)
+    except Exception as exc:
+        # whatever goes wrong, the screen must get an answer to show and stay locked
+        return f"Lock service not available ({exc})."
+    if status == PAM_SUCCESS:
+        return None
+    if status == PAM_AUTH_ERR:
+        return "Incorrect password."
+    return "Could not unlock the screen."
+
+
+# Everything below needs a real PAM stack or a real compositor and is not exercised by the unit
+# tests. The authentication decisions above are what the tests cover.
+
+
+class _PamMessage(ctypes.Structure):
+    _fields_ = [("msg_style", ctypes.c_int), ("msg", ctypes.c_char_p)]
+
+
+class _PamResponse(ctypes.Structure):
+    _fields_ = [("resp", ctypes.c_char_p), ("resp_retcode", ctypes.c_int)]
+
+
+_CONV_FUNC = ctypes.CFUNCTYPE(
+    ctypes.c_int,
+    ctypes.c_int,
+    ctypes.POINTER(ctypes.POINTER(_PamMessage)),
+    ctypes.POINTER(ctypes.POINTER(_PamResponse)),
+    ctypes.c_void_p,
+)
+
+
+class _PamConv(ctypes.Structure):
+    _fields_ = [("conv", _CONV_FUNC), ("appdata_ptr", ctypes.c_void_p)]
+
+
+def _libpam_runner(service, username, conv):
+    """Drives libpam: pam_start, pam_authenticate, pam_end. The conversation callback hands each
+    message to conv.respond and builds the response array PAM frees. Returns the PAM status.
+
+    TODO(real-pam): this path needs a configured /etc/pam.d/<service> and real credentials, so it is
+    validated on the image, not in the unit tests. Confirm there that a conv error on the PIN prompt
+    drops the sufficient pam_u2f through to the password stack, that the response strings are freed
+    by PAM without a double free, and that pam_u2f reads /etc/u2f_mappings as the user (the file is
+    mode 0644, root-owned, so a read as the user is allowed)."""
+    libpam = ctypes.CDLL(ctypes.util.find_library("pam") or "libpam.so.0", use_errno=True)
+    libc = ctypes.CDLL(ctypes.util.find_library("c") or "libc.so.6", use_errno=True)
+    libc.calloc.restype = ctypes.c_void_p
+    libc.strdup.restype = ctypes.c_void_p
+
+    def trampoline(num_msg, messages, responses, _appdata):
+        array = libc.calloc(num_msg, ctypes.sizeof(_PamResponse))
+        if not array:
+            return PAM_CONV_ERR
+        responses[0] = ctypes.cast(array, ctypes.POINTER(_PamResponse))
+        for i in range(num_msg):
+            message = messages[i]
+            text = message.contents.msg.decode("utf-8", "replace") if message.contents.msg else ""
+            answer, ok = conv.respond(message.contents.msg_style, text)
+            if not ok:
+                return PAM_CONV_ERR
+            if answer is not None:
+                responses[0][i].resp = ctypes.cast(
+                    libc.strdup(answer.encode("utf-8")), ctypes.c_char_p
+                )
+        return PAM_SUCCESS
+
+    conv_struct = _PamConv(_CONV_FUNC(trampoline), None)
+    handle = ctypes.c_void_p()
+    status = libpam.pam_start(
+        service.encode(), username.encode(), ctypes.byref(conv_struct), ctypes.byref(handle)
+    )
+    if status != PAM_SUCCESS:
+        return status
+    try:
+        return libpam.pam_authenticate(handle, 0)
+    finally:
+        libpam.pam_end(handle, status)
+
+
+def _build_window(lock, monitor, username, css, get_pin, notify):
+    """Builds the card for one monitor and attaches it to the lock as a session-lock surface.
+
+    TODO(compositor): verify the GtkSessionLock GI method names against the installed
+    GtkSessionLock-0.1 typelib on the image (the C API is gtk_session_lock_prepare_lock,
+    gtk_session_lock_lock_new_surface, gtk_session_lock_lock_lock,
+    gtk_session_lock_lock_unlock_and_destroy, with the signals "locked" and "finished"), and that one
+    surface per monitor covers every output. The card below mirrors the greeter and gtklock.ui: the
+    wordmark, the time and date, the user name, one field and a message line."""
+    raise NotImplementedError("the session-lock surface needs a real compositor to build and test")
+
+
+def main():
+    # TODO(compositor): the GTK and GtkSessionLock entry point. The shape, so the shipping work is
+    # clear and the daemonize contract swayidle relies on is not forgotten:
+    #   import gi; gi.require_version("Gtk", "3.0"); gi.require_version("GtkSessionLock", "0.1")
+    #   from gi.repository import Gtk, GtkSessionLock, GLib
+    #   if not GtkSessionLock.is_supported(): fail loudly and keep gtklock as the locker
+    #   lock = GtkSessionLock.prepare_lock(); build one window per monitor with _build_window;
+    #   connect "locked" and "finished"; lock.lock(); run the GTK main loop.
+    # On "finished" (the compositor refused or dropped the lock) the screen is NOT unlocked: that is
+    # a failure to lock, not a successful unlock, so exit non-zero without clearing the session.
+    # --daemonize must fork and let the parent return only once "locked" has fired (a pipe from the
+    # child), because swayidle's -w and before-sleep wait for the lock to be up before suspend.
+    # Each unlock attempt runs authenticate() on a worker thread so the key's touch does not freeze
+    # the UI; get_pin relabels the field to "Security key PIN" and blocks on a threading.Event until
+    # the next Enter, which supplies the PIN or SKIP_PIN for an empty field or Esc.
+    print(
+        "quarkos-lock: the session-lock surface is not implemented yet; the lock screen is still"
+        " gtklock. See docs/src/content/docs/build/lock-screen.md.",
+        file=sys.stderr,
+    )
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

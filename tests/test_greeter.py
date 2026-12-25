@@ -9,6 +9,7 @@ import os
 import re
 import socket
 import struct
+import sys
 import tempfile
 import threading
 import unittest
@@ -18,11 +19,20 @@ GREETER = os.path.join(os.path.dirname(HERE), "system_files", "usr", "libexec", 
 
 
 def load():
-    """The constants and the three functions of the conversation, without the GTK window."""
+    """The transport functions of the greeter, without the GTK window, plus the shared decision they
+    call. The PIN and password decision is not in the greeter any more: it lives in quarkos_auth,
+    next to it, so the lock screen shares it. The test imports it the way the greeter does and puts
+    it in the namespace login() runs in."""
+    auth_dir = os.path.dirname(GREETER)
+    if auth_dir not in sys.path:
+        sys.path.insert(0, auth_dir)
+    import quarkos_auth
     tree = ast.parse(open(GREETER).read())
-    keep = [n for n in tree.body if (isinstance(n, ast.FunctionDef) and n.name in ("_read_exact", "request", "login", "is_pin_prompt"))
-            or (isinstance(n, ast.Assign) and any(getattr(t, "id", "") in ("SESSION_CMD", "SOCK_TIMEOUT", "NEED_PIN", "SKIP_PIN") for t in n.targets))]
-    ns = {"json": json, "socket": socket, "struct": struct, "os": os, "re": re}
+    keep = [n for n in tree.body if (isinstance(n, ast.FunctionDef) and n.name in ("_read_exact", "request", "login"))
+            or (isinstance(n, ast.Assign) and any(getattr(t, "id", "") in ("SESSION_CMD", "SOCK_TIMEOUT") for t in n.targets))]
+    ns = {"json": json, "socket": socket, "struct": struct, "os": os, "re": re,
+          "answer_prompt": quarkos_auth.answer_prompt, "is_pin_prompt": quarkos_auth.is_pin_prompt,
+          "NEED_PIN": quarkos_auth.NEED_PIN, "SKIP_PIN": quarkos_auth.SKIP_PIN}
     exec(compile(ast.Module(keep, []), GREETER, "exec"), ns)
     return ns
 
@@ -58,12 +68,20 @@ class FakeGreetd:
         self.t = threading.Thread(target=self.run, daemon=True)
         self.t.start()
 
+    def note(self, conn):
+        # record only a real message: once the greeter has its answer (NEED_PIN after a cancel) it
+        # closes the socket, and a recv on a closed socket returns None, which was never a message
+        # the greeter sent. Appending it made the "nothing more was sent" check race the close.
+        msg = recv(conn)
+        if msg is not None:
+            self.seen.append(msg)
+        return msg
+
     def run(self):
         conn, _ = self.srv.accept()
         with conn:
             try:
-                msg = recv(conn)
-                self.seen.append(msg)
+                self.note(conn)
                 if self.mode == "silent":
                     conn.settimeout(10)
                     conn.recv(1)  # wait until the greeter gives up and closes
@@ -75,23 +93,23 @@ class FakeGreetd:
                     # a security key in the PAM stack: its PIN first, then (on a key that fails
                     # or is skipped) the password
                     send(conn, {"type": "auth_message", "auth_message_type": "secret", "auth_message": "Please enter the PIN: "})
-                    self.seen.append(recv(conn))
+                    self.note(conn)
                     if self.mode == "key":
                         send(conn, {"type": "auth_message", "auth_message_type": "info", "auth_message": "Please touch the device."})
-                        self.seen.append(recv(conn))
+                        self.note(conn)
                         send(conn, {"type": "success"})
-                        self.seen.append(recv(conn))  # start_session
+                        self.note(conn)  # start_session
                         send(conn, {"type": "success"})
                         return
                 send(conn, {"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password: "})
-                self.seen.append(recv(conn))
+                self.note(conn)
                 if self.mode == "wrong":
                     send(conn, {"type": "error", "error_type": "auth_error", "description": "no"})
-                    self.seen.append(recv(conn))  # cancel_session
+                    self.note(conn)  # cancel_session
                     send(conn, {"type": "success"})
                     return
                 send(conn, {"type": "success"})
-                self.seen.append(recv(conn))  # start_session
+                self.note(conn)  # start_session
                 send(conn, {"type": "success"})
             except (OSError, ValueError):
                 pass

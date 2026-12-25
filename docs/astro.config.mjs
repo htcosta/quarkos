@@ -91,7 +91,7 @@ export default defineConfig({
         ] },
         { label: 'Build', collapsed: true, items: [
           { slug: 'build/building' }, { slug: 'build/procedures' }, { slug: 'build/tools' }, { slug: 'build/pipeline' }, { slug: 'build/testing' },
-          { slug: 'build/verification' }, { slug: 'build/installer' }, { slug: 'build/boot-integrity' }, { slug: 'build/updates' },
+          { slug: 'build/verification' }, { slug: 'build/installer' }, { slug: 'build/boot-integrity' }, { slug: 'build/updates' }, { slug: 'build/lock-screen' },
         ] },
         { label: 'Design', collapsed: true, items: [
           { slug: 'design/identity' }, { slug: 'design/palette' }, { slug: 'design/generators' },
