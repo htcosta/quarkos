@@ -81,7 +81,7 @@ The same ten keys, plus one optional, in `[dark]` and in `[light]`. Give the dar
 | `text` | the text colour |
 | `text-muted` | secondary text: comments, hints, the inactive workspaces |
 | `line-strong` | borders, and the border of a window that is not focused |
-| `accent-solid` | the accent as a fill: the active workspace, the border of the focused window, the square of the wordmark on the login screen |
+| `accent-solid` | the accent as a fill: the active workspace, the border of the focused window, the circle of the wordmark on the login screen |
 | `accent-text` | the accent as text on the canvas: the prompt and the accent text of the programs |
 | `accent-surface` | the quiet ground behind an active item, a much weaker accent |
 | `accent-border` | the border of that surface |

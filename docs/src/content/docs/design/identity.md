@@ -9,23 +9,24 @@ The design system is code, and a theme is data. A theme is one small file of col
 
 Quiet and neutral, with one colour. The grounds are graphite in the dark theme (canvas `#0D0E11`) and a warm cream paper in the light theme (canvas `#FAEFD8`). The accent is the only vivid colour: **iris**, a blue-violet (`#8E9AFF` dark, `#483ED5` light), in the iris theme, and an orange signal (`#FB7A39` dark, `#C44405` light) in the signal theme. The two themes share every neutral, so the choice of a theme is the choice of one accent. The second accent is a pale neutral, not another hue, and the terminal and status colours are dusty tones (low chroma) that stay out of the way, so a screen full of output stays calm.
 
-The accent is used sparingly and for the same things everywhere: the active workspace and the tab in focus, the square of the wordmark on the login screen, and the border of the focused panel in `quarkos-control`. The bar buttons, the notifications and the login box are the grounds themselves.
+The accent is used sparingly and for the same things everywhere: the active workspace and the tab in focus, the circle of the wordmark on the login screen, and the border of the focused panel in `quarkos-control`. The bar buttons, the notifications and the login box are the grounds themselves.
 
 The wallpapers are the same idea drawn: neutral lines and shapes in the text colour of the theme, with the accent in one line or one glow. There are six (haze, contours, layers, silk, veil and shock), each in a dark and a light drawing, and they are drawn from the tokens of whichever theme is in use, so the same wallpaper is iris in one theme and orange in the other. The light ones sit on a ground a step darker than the windows, so a window never merges with the wallpaper. See [Look](/use/look/#wallpaper).
 
 ## The wordmark
 
-The name is always lower case, `quarkos`, set in Inter SemiBold with tight spacing and stored as an outline (`design/wordmark.json`, made by `design/make-wordmark.py`), so it looks the same everywhere without the font. The wordmark is the word in the text colour of the theme and mode plus a small square in the accent colour. The monogram is the `q` on an accent square.
+The name is always lower case, `quarkos`, set in Inter SemiBold with tight spacing and stored as an outline (`design/wordmark.json`, made by `design/make-wordmark.py`), so it looks the same everywhere without the font. The wordmark is the word in the text colour of the theme and mode plus a small circle in the accent colour, a full stop that is the same circle as the particles of the icon.
 
 <div class="q-brand">
-  <img src="/wordmark-sand.svg" alt="quarkos wordmark, light on dark" class="q-brand-dark" height="40">
-  <img src="/wordmark-ink.svg" alt="quarkos wordmark, dark on light" class="q-brand-light" height="40">
-  <img src="/monogram.svg" alt="quarkos icon: three particles" width="64" height="64">
+  <img src="/wordmark-sand.svg" alt="quarkos wordmark, light on dark" class="q-brand-dark" width="169" height="40">
+  <img src="/wordmark-ink.svg" alt="quarkos wordmark, dark on light" class="q-brand-light" width="169" height="40">
+  <img src="/monogram-sand.svg" alt="quarkos icon, for dark grounds: three particles" class="q-brand-dark" width="64" height="64">
+  <img src="/monogram-ink.svg" alt="quarkos icon, for light grounds: three particles" class="q-brand-light" width="64" height="64">
 </div>
 
 ## The icon
 
-The icon is three particles, like a quark: one in the accent, one in the second accent and one in the text colour, on the dark ground, in a square tile (`design/gen-theme.py` draws it from the theme tokens). It has no letter, so it reads the same at 16 px as at 128 px. It is the favicon of this site, the icon that `os-release` names, and the picture other tools find for the system. The wordmark keeps its own accent square. A second candidate, a Q with a square tail, is kept under [Decisions](/decisions/#the-icon).
+The icon is three particles, like a quark: one in the accent, one in the second accent and one in the text colour, with no tile and no background, so it sits on any ground (`design/gen-theme.py` draws it from the theme tokens). There is one drawing for dark grounds (the dark theme's colours) and one for light grounds (the light theme's), and a third for the places that cannot know the ground: the favicon of this site and the icon that `os-release` names, the picture other tools find for the system. That one has colours halfway between the two that hold 3:1 on both canvases, and a style that a browser uses to switch to the exact colours of its own mode. A second candidate, a Q with a round tail, is kept under [Decisions](/decisions/#the-icon).
 
 ## Type
 
@@ -47,10 +48,3 @@ Lines are not text. Boxes, rules and separators use their own token, `rule` (dar
 ## Where the tokens go
 
 The same tokens become the colours of the login screen, the wallpapers, sway and waybar, mako, the lock screen, Alacritty, Helix, btop, Atuin, the starship prompt, fzf, eza, sofka, the GTK file chooser, Brave's theme and this site. [Generators](/design/generators/) lists the file each one writes, and [Palette](/design/palette/) shows the values.
-
-<style>
-.q-brand { display: flex; gap: 2rem; align-items: center; flex-wrap: wrap; padding: 1.5rem; border: 1px solid var(--q-line); border-radius: var(--q-radius); background: var(--q-window); }
-.q-brand-light { display: none; }
-:root[data-theme='light'] .q-brand-dark { display: none; }
-:root[data-theme='light'] .q-brand-light { display: block; }
-</style>

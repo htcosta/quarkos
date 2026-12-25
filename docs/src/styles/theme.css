@@ -134,3 +134,9 @@ kbd { font-family: var(--q-font-mono); font-size: 0.8em; background: var(--q-rai
 :root[data-theme='light'] .on-dark { display: none; }
 :root[data-theme='light'] .on-light { display: block; }
 img.shot { display: block; width: 100%; height: auto; margin: 1.25rem 0; border: 1px solid var(--q-line-strong); border-radius: var(--q-radius); }
+
+/* the brand pictures (wordmark and icon): a dark and a light drawing, one shown per theme */
+.q-brand { display: flex; gap: 2rem; align-items: center; flex-wrap: wrap; padding: 1.5rem; border: 1px solid var(--q-line); border-radius: var(--q-radius); background: var(--q-window); }
+.q-brand-light { display: none; }
+:root[data-theme='light'] .q-brand-dark { display: none; }
+:root[data-theme='light'] .q-brand-light { display: block; }

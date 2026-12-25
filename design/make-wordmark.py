@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Outlines the wordmark from Inter SemiBold and writes design/wordmark.json: the word `quarkos` in
-Inter 600 with -0.025 em of letter spacing, kerned (HarfBuzz), and the `q` monogram. The accent square
+Inter 600 with -0.025 em of letter spacing, kerned (HarfBuzz), and the `q` monogram. The accent circle
 that ends the wordmark is drawn by gen-theme.py, because its colour is the theme's.
 
 Needs fontTools and uharfbuzz and the Inter font; the result is committed, so only a change of the

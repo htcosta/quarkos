@@ -210,33 +210,65 @@ assert "@IRIS@" in base
 for t in ("dark", "light"):
     write(f"{t}/starship.toml", base.replace("@IRIS@", "16"))
 
-# SVG assets: the wordmark is the word in the text colour and a square in the accent colour
+# SVG assets: the wordmark is the word in the text colour and a circle in the accent colour, the
+# same circle as the particles of the icon
 WP = W["wordmark_path"]; x0, y0, x1, y1 = W["bbox"]
 DOT = W["dot"]
 def wordmark_svg(fill, accent):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0:.1f} {y0:.1f} {x1 - x0 + DOT["gap"] + DOT["size"]:.1f} {y1 - y0:.1f}" role="img" aria-label="quarkos">'
-            f'<path fill="{fill}" d="{WP}"/><rect x="{x1 + DOT["gap"]:.1f}" y="-{DOT["size"]}" width="{DOT["size"]}" height="{DOT["size"]}" fill="{accent}"/></svg>\n')
+    d = DOT["size"]
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0:.1f} {y0:.1f} {x1 - x0 + DOT["gap"] + d:.1f} {y1 - y0:.1f}" role="img" aria-label="quarkos">'
+            f'<path fill="{fill}" d="{WP}"/><circle cx="{x1 + DOT["gap"] + d / 2:.2f}" cy="-{d / 2:.2f}" r="{d / 2:.2f}" fill="{accent}"/></svg>\n')
 def wm(t):
     return wordmark_svg(v(t, "text"), v(t, "accent-solid"))
 for t in ("dark", "light"):
     write(f"{t}/wordmark.svg", wm(t))
 
-def monogram(t, rx=0):
-    """the icon: three particles (a quark), in the accent, the second accent and the text colour, on
-    the ground of the theme; a square tile, as the square of the wordmark"""
-    dots = "".join(f'<circle cx="{x}" cy="{y}" r="17" fill="{v(t, k)}"/>'
-                   for x, y, k in ((64, 38, "accent-solid"), (38, 83, "accent-2"), (90, 83, "text")))
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="quarkos">'
-            f'<rect width="128" height="128" rx="{rx}" fill="{v(t, "canvas")}"/>{dots}</svg>\n')
+PARTICLES = ((64, 38, "accent-solid"), (38, 83, "accent-2"), (90, 83, "text"))
+# the box around the three particles, with an even margin, so the icon has no empty frame
+MONO_BOX = "14 10.5 100 100"
+def mono_open():
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{MONO_BOX}" role="img" aria-label="quarkos">'
+def monogram(t):
+    """the icon: three particles (a quark), in the accent, the second accent and the text colour of
+    the mode, and nothing else: no tile, so it sits on any ground of that mode"""
+    dots = "".join(f'<circle cx="{x}" cy="{y}" r="17" fill="{v(t, k)}"/>' for x, y, k in PARTICLES)
+    return mono_open() + dots + "</svg>\n"
+
+def _lum(h):
+    c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+def _ratio(a, b):
+    hi, lo = sorted((_lum(a), _lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+def _mix(a, b, w):
+    return "#" + "".join("%02X" % round(int(a[i:i + 2], 16) * (1 - w) + int(b[i:i + 2], 16) * w) for i in (1, 3, 5))
+def monogram_any():
+    """the icon for a place that cannot know the ground (a browser tab, the icon that os-release
+    names): each particle in the colour halfway between its dark and its light value, which holds
+    3:1 on both canvases, and a style that browsers use to switch to the exact colours of the mode
+    the system is in. A renderer that ignores the style keeps the halfway colours."""
+    # the weights keep the three apart and put every one between 3:1 on the dark canvas and 3:1 on
+    # the light one
+    weight = {"accent-solid": 0.5, "accent-2": 0.5, "text": 0.62}
+    mid = {k: _mix(v("dark", k), v("light", k), weight[k]) for _, _, k in PARTICLES}
+    for k, c in mid.items():
+        for m in ("dark", "light"):
+            assert _ratio(c, v(m, "canvas")) >= 3.0, (k, m, c)
+    dots = "".join(f'<circle class="p{i}" cx="{x}" cy="{y}" r="17" fill="{mid[k]}"/>'
+                   for i, (x, y, k) in enumerate(PARTICLES))
+    def rules(t):
+        return "".join(f".p{i}{{fill:{v(t, k)}}}" for i, (_, _, k) in enumerate(PARTICLES))
+    style = f"<style>@media (prefers-color-scheme:dark){{{rules('dark')}}}@media (prefers-color-scheme:light){{{rules('light')}}}</style>"
+    return mono_open() + style + dots + "</svg>\n"
 
 
 def icon_alt_f(t):
     """the other icon that was kept (docs/.../decisions.md, Open items): a Q whose tail is the
-    accent square"""
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="quarkos">'
-            f'<rect width="128" height="128" fill="{v(t, "canvas")}"/>'
+    accent circle, with no tile"""
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="14 14 100 100" role="img" aria-label="quarkos">'
             f'<circle cx="60" cy="60" r="34" fill="none" stroke="{v(t, "text")}" stroke-width="14"/>'
-            f'<rect x="74" y="74" width="30" height="30" fill="{v(t, "accent-solid")}"/></svg>\n')
+            f'<circle cx="92" cy="92" r="15" fill="{v(t, "accent-solid")}"/></svg>\n')
 
 def hexrgb(c): return [int(c[i:i + 2], 16) for i in (1, 3, 5)]
 
@@ -245,7 +277,7 @@ if IS_DEFAULT:
     # menu draw them), in the default theme
     write_sys("usr/share/quarkos/quarkos-wordmark-sand.svg", wm("dark"))
     write_sys("usr/share/quarkos/quarkos-wordmark-ink.svg", wm("light"))
-    write_sys("usr/share/quarkos/quarkos-monogram.svg", monogram("dark"))
+    write_sys("usr/share/quarkos/quarkos-monogram.svg", monogram_any())
 
     # docs site (docs/): the same tokens as CSS variables, and the brand SVGs
     # docs/src/styles/theme.css (written by hand) maps these --q-* variables onto Starlight's;
@@ -272,9 +304,11 @@ if IS_DEFAULT:
     write_docs("src/styles/tokens.json", json.dumps({t: {k: v(t, k) for k in TOKEN_KEYS} for t in ("dark", "light")}, indent=1) + "\n")
     write_docs("public/wordmark-sand.svg", wm("dark"))
     write_docs("public/wordmark-ink.svg", wm("light"))
-    write_docs("public/favicon.svg", monogram("dark"))
-    write_docs("public/monogram.svg", monogram("dark"))
-    write_docs("public/icon-option-f.svg", icon_alt_f("dark"))
+    write_docs("public/favicon.svg", monogram_any())
+    write_docs("public/monogram-sand.svg", monogram("dark"))
+    write_docs("public/monogram-ink.svg", monogram("light"))
+    write_docs("public/icon-option-f-sand.svg", icon_alt_f("dark"))
+    write_docs("public/icon-option-f-ink.svg", icon_alt_f("light"))
 
     # text console (the fallback under Plymouth). The kernel's text console wears the dark theme,
     # for when Plymouth is not drawing (emergency shell, a failure). `vt.default_{red,grn,blu}` set

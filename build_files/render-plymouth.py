@@ -24,7 +24,7 @@ LINE_STRONG = TOK["line-strong"]
 MUTED = TOK["text-muted"]
 TEXT = TOK["text"]
 WORDMARK = open(f"{BOOT}/wordmark.svg").read()
-PATHS = re.findall(r"<(?:path|rect)[^>]*/>", WORDMARK)
+PATHS = re.findall(r"<(?:path|rect|circle)[^>]*/>", WORDMARK)
 VIEWBOX = [float(x) for x in re.search(r'viewBox="([^"]+)"', WORDMARK).group(1).split()]
 
 
@@ -36,7 +36,7 @@ def render(svg, name, width=None, height=None):
     subprocess.run(cmd, input=svg.encode(), check=True)
 
 
-# One frame: 300 x 120 px, the wordmark 224 wide (the word and the accent square), the track 240
+# One frame: 300 x 120 px, the wordmark 224 wide (the word and the circle), the track 240
 # wide, the segment 64 wide.
 FW, FH = 300, 120
 WM_W = 224
