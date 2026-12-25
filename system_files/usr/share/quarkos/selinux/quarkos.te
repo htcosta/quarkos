@@ -61,6 +61,28 @@ unconfined_domain(quarkos_viewer_t)
 typeattribute quarkos_viewer_t nsswitch_domain, syslog_client_type, userdom_home_reader_type, netlabel_peer_type;
 domain_trans(unconfined_t, brave_exec_t, quarkos_viewer_t)
 
+# The session's control sockets, kept away from the browser (GitHub #97, F7). A browser that is
+# fully taken over could reach the sway IPC socket, the systemd --user manager and the session bus,
+# and through any of them start a command as the unconfined user (swaymsg exec, a transient unit,
+# StartTransientUnit): a way out of the SELinux confinement into a domain that has the network and
+# your files. The denies live in quarkos-brave.cil, for both browser domains (quarkos_browser).
+# The sway IPC and systemd sockets sit in the same runtime folder as the Wayland and PipeWire
+# sockets the browser must keep, under one label (user_runtime_t), so a deny on that label would
+# take Wayland and PipeWire too. They get a label of their own instead, quarkos_session_ipc_t, put
+# on them at session start by /usr/libexec/quarkos/confine-session-sockets (a sway exec line). The
+# relabel is by hand, not a file-context rule, because the sway IPC socket's name carries a pid and
+# no fc rule can match it; chcon on the live socket does not care about the name.
+gen_require(`
+	type user_runtime_t;
+')
+type quarkos_session_ipc_t;
+files_type(quarkos_session_ipc_t)
+# the user's own domain (unconfined_t) puts the label on and keeps using the sockets. unconfined_t
+# may relabel already, but a new type needs saying so: relabel to it, relabel away from the runtime
+# label the socket starts with, and read, write and stat the node.
+allow unconfined_t quarkos_session_ipc_t:sock_file { relabelto relabelfrom getattr setattr open read write };
+allow unconfined_t user_runtime_t:sock_file relabelfrom;
+
 # iwd: the Wi-Fi daemon NetworkManager drives (docs/src/content/docs/security/network.md).
 # Fedora's policy has no domain for it, so without
 # this it would run as unconfined_service_t. iwd does its Wi-Fi cryptography through the kernel's

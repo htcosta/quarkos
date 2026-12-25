@@ -184,6 +184,9 @@ for_window [app_id="quarkos-control"] floating enable, border pixel 1, resize se
 # xdg-desktop-portal requires: without it the portals (file chooser, screen sharing) do not start at
 # all.
 exec sh -c 'dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; exec systemctl --user start sway-session.target'
+# Give the sway IPC and systemd --user sockets a label of their own so the browser cannot reach them
+# (GitHub #97, see /usr/share/quarkos/selinux/quarkos.te). SWAYSOCK is in this exec's environment.
+exec /usr/libexec/quarkos/confine-session-sockets
 exec /usr/libexec/quarkos/sway-scale
 exec waybar --config /usr/share/quarkos/sway/waybar-config.jsonc --style $HOME/.config/quarkos/theme/waybar.css
 exec mako --config $HOME/.config/quarkos/theme/mako.conf

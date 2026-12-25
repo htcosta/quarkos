@@ -1,0 +1,30 @@
+#!/bin/sh
+# confine-session-sockets: give the session's control sockets a label of their own
+# (quarkos_session_ipc_t, see quarkos.te) so the browser domains can be denied them without losing
+# the Wayland and PipeWire sockets the browser needs. Run once from the sway config as an exec line,
+# where sway has put SWAYSOCK in the environment. The sockets keep this label for the life of the
+# session.
+#
+# Relabelled (both let an unconfined program run any command, which a browser must not reach):
+#   $SWAYSOCK                          the sway IPC socket (swaymsg exec runs a command)
+#   $XDG_RUNTIME_DIR/systemd/private   the systemd --user manager (a transient unit runs a command)
+# Not touched: the Wayland display and PipeWire sockets keep their own label (user_runtime_t), so
+# the browser still reaches them. The session bus is confined elsewhere (a filtering proxy in front
+# of the browser and a connectto deny, see the launcher and quarkos-brave.cil).
+#
+# A socket that is not there yet is skipped. A chcon failure is logged and does not stop the
+# session: the SELinux deny stays in force, so at worst a browser reaches a socket that kept its old
+# label, never one it should not.
+set -u
+label=quarkos_session_ipc_t
+runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+
+relabel() {
+    [ -n "$1" ] || return 0
+    [ -S "$1" ] || return 0
+    chcon -t "$label" "$1" 2> /dev/null \
+        || echo "confine-session-sockets: could not relabel $1" >&2
+}
+
+relabel "${SWAYSOCK:-}"
+relabel "$runtime/systemd/private"

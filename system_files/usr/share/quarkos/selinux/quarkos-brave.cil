@@ -48,3 +48,18 @@
 (deny quarkos_browser gconf_home_t (lnk_file (create write unlink rename setattr relabelfrom relabelto)))
 (deny quarkos_browser user_home_dir_t (dir (write add_name remove_name create rmdir rename reparent setattr relabelfrom relabelto)))
 (deny quarkos_browser user_home_dir_t (file (write append create unlink rename link setattr relabelfrom relabelto)))
+;
+; 3. The desktop session it runs in (GitHub #97, F7). A browser that is fully taken over could
+;    reach the sway IPC socket, the systemd --user manager and the session bus, and through any of
+;    them start a command as the unconfined user (swaymsg exec, a transient unit, a bus call).
+;    That is a way out of the confinement, into a domain with the network and your files.
+; The sway IPC and systemd --user sockets are relabelled quarkos_session_ipc_t at session start (see
+; quarkos.te and confine-session-sockets); connecting to a unix socket needs write on its node, so
+; denying that write cuts the browser off from them. The Wayland and PipeWire sockets keep their own
+; label (user_runtime_t) and are left alone, so the browser still reaches them.
+(deny quarkos_browser quarkos_session_ipc_t (sock_file (write open append)))
+; The session bus has a filtering proxy in front of the browser (xdg-dbus-proxy, see the launcher),
+; which passes only the portal and notification interfaces, nothing that starts a program. This deny
+; is the second wall: the browser cannot connect to the real session bus daemon directly, whatever
+; address a taken-over process finds, because connecting needs connectto on the daemon's socket.
+(deny quarkos_browser session_dbus_t (unix_stream_socket (connectto)))
