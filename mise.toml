@@ -53,8 +53,9 @@
 "github:astral-sh/ruff" = "0.17.8"
 # YAML
 yamllint = "1.38.0"
-# installs yamllint (a Python tool)
-"github:astral-sh/uv" = "0.14.0"
+# installs yamllint (a Python tool); named uv, with the alias below, because mise looks for the tool
+# "uv" to install a Python tool with
+uv = "0.14.0"
 # TOML
 "github:tamasfe/taplo" = "0.10.0"
 # spelling in code and docs
@@ -72,6 +73,10 @@ node = "26.15.1"
 "github:jqlang/jq" = { version = "1.8.2", version_prefix = "jq-" }
 # git hooks: the repository has no hook file yet
 "github:evilmartians/lefthook" = { version = "2.3.3", rename_exe = "lefthook" }
+
+# the tool uv comes from its own release page, like the others (see the comment on uv above)
+[tool_alias]
+uv = "github:astral-sh/uv"
 
 [env]
 IMAGE_NAME = "quarkos"
