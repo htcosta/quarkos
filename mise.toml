@@ -18,7 +18,9 @@ betterleaks = "2.0.3"
 # static analysis (SAST) and secrets, with its own rules
 "npm:@mondoohq/xgrep" = "0.147.0"
 # known vulnerabilities in go.mod and pnpm-lock.yaml
-osv-scanner = "2.7.1"
+# mise verifies the SLSA proof of an aqua tool only when the signer is named (the registry does not
+# name it for this one): the workflow of the SLSA generator that signs the releases
+osv-scanner = { version = "2.8.0", slsa_signer_identity = "https://github.com/slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@refs/tags/v2.1.0", slsa_signer_issuer = "https://token.actions.githubusercontent.com" }
 # Go vulnerabilities, only the ones whose function is called
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.11.0"
 # the SBOM of the image
