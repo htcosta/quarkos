@@ -1272,6 +1272,14 @@ check "etc: it lists the files" has "${out}" "! pam.d/system-auth (in a place th
 check "etc: ... the others quieter" has "${out}" "- hosts"
 check "etc: it names the command that accepts them" has "${out}" "quarkos check etc accept"
 check "etc: no line of it runs past 64 columns" [ "$(COLUMNS=64 etc | longest)" -le 64 ]
+# the security-key file and the login screen config are places that matter (audit 2026-12-25)
+printf 'M    u2f_mappings\nM    greetd/config.toml\n' >> "${EA}/changed"
+printf 'k\n' > "${TH}/etc/u2f_mappings"
+mkdir -p "${TH}/etc/greetd"
+printf 'k\n' > "${TH}/etc/greetd/config.toml"
+etc scan > /dev/null
+check "etc: the security-key file u2f_mappings is a place that matters" has "$(etc)" "! u2f_mappings (in a place that matters)"
+check "etc: the login screen config greetd is a place that matters" has "$(etc)" "! greetd/config.toml (in a place that matters)"
 : > "${TH}/run0.log"
 etcu > /dev/null
 check "etc: reading as a user never asks for the password" [ ! -s "${TH}/run0.log" ]
