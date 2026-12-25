@@ -7,16 +7,16 @@
 # An npm package and the platform packages beside it. The integrity is the SHA-512 of the tarball
 # that the registry signs. xgrep has no release on GitHub: npm is the only place it comes from.
 [tool."npm:@mondoohq/xgrep"]
-version = "0.147.0"
+version = "0.151.0"
 kind = "npm"
 [tool."npm:@mondoohq/xgrep".digests]
-"@mondoohq/xgrep@0.147.0" = "sha512-IyKXa69nYxjSYLCDgpyUjyPVIPLHL6WzDoriXYltRI9vHi34U8YClc99jwJA5qiOLzFtStitb51XIWrsqbaHBw=="
-"@mondoohq/xgrep_darwin_amd64@0.147.0" = "sha512-rJ0ailOwuGVXE10xzXh/MSSGm4g7STbuSJXQm5ABY5TcJ2w/4Gqg2v/ufHhJIE9KO4JbwdnFcY7dabI0cCLm9Q=="
-"@mondoohq/xgrep_darwin_arm64@0.147.0" = "sha512-OLiv7J1q6ntfUkDUnnUqHzmzp/5KEg5ZNqXz1p05kgIkYz+LhJUOvk5YXlF8mnMUFgcUbNyJts1Aml45CpMvag=="
-"@mondoohq/xgrep_linux_amd64@0.147.0" = "sha512-zx7vprBl03gmNnWd4NRbTMIpMd6f1blixnrqBS56Y10/ZF7NaOQ9/4OEkiMt8Axv2yOSAwfGWA9EgiHcjg3+Eg=="
-"@mondoohq/xgrep_linux_arm64@0.147.0" = "sha512-EhMYS9jcbq7TdHymPmHk2FL2rhgrCWVccCvcH1HdTocsrWgjZV6ucxU8h2teFoUjgxi5iSkZ9mOal2tTDlcFCQ=="
-"@mondoohq/xgrep_windows_amd64@0.147.0" = "sha512-buyobfn2YsxwSqTHxCQsx6AU3FNhyAqg8BMNDMWZivdAiof/5WV98g/XERm3doVMXzFknWcCbO8aRxYX2FmtFw=="
-"@mondoohq/xgrep_windows_arm64@0.147.0" = "sha512-ByvL/r6FkcaiM1Qx33D+steOZPsXusfleRhVW4J0KNPxuzZjW89OAGuClakBDWNF0kMNSIdj9eQ6M2V7I8EPNA=="
+"@mondoohq/xgrep@0.151.0" = "sha512-Bj526MK3qJqDbcC0ZNf9viBYA9pbw1OqZubddv3YHg9xSiw/CIVoKQUFtDZdn5IoSW0u3C2ltKrJy+j3UASjlw=="
+"@mondoohq/xgrep_darwin_amd64@0.151.0" = "sha512-oiqfPM/vPAF1ofZRow/j1Olk/75cYd2Z5DR+M+Cj93TvYrgc9Y1s79NjeQKqki7gAJoi8S5Sg0TfvdpRvjLY0w=="
+"@mondoohq/xgrep_darwin_arm64@0.151.0" = "sha512-KNShc6aeugm0IJlmV7AWWwCXU42G7Ws6suaw5Mas9oVgVoV7XhWizGp1LbkOUfOho1rnpVeUrYG3VUImAJ2/hg=="
+"@mondoohq/xgrep_linux_amd64@0.151.0" = "sha512-/RIEoECgzlzH7vv6K+muHRWWu4NFxatV3381BM2hejJZkyoj+3KoULSAGi9wDA6URW+Lpqedka99cUSTDK8HgQ=="
+"@mondoohq/xgrep_linux_arm64@0.151.0" = "sha512-aNwC5ZNmQZ4vvcp50DQvJhpKiHEXX6YAu6/EhiYlOzbDQHe+3QRVpXM4bT8NsUWduBkkd6RIWaRX9BEBdJ4QFg=="
+"@mondoohq/xgrep_windows_amd64@0.151.0" = "sha512-0+YrEQt9kKFekU/sNcNVgtv+LHfvopdmUnrd81It6Mmm15aIBENOY+EDb7jI4Dw1fcg6ymFPqbbyyojAXMwzyQ=="
+"@mondoohq/xgrep_windows_arm64@0.151.0" = "sha512-AuUMcqGGAif8gzrU96yh4qCMtVQzuKnp47EVxo3xAW5Hm04n6Imqqnq94lVJmrf1STorh39aUBWTxgOgLREqBw=="
 
 # A Python package and its dependencies: a digest of the RECORD of each, which lists the SHA-256 of
 # every file of the wheel, without the marks of who installed it. The compiled part of pyyaml
