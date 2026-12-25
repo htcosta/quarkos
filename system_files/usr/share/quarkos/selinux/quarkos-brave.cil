@@ -56,10 +56,10 @@
 ; The sway IPC and systemd --user sockets are relabelled quarkos_session_ipc_t at session start (see
 ; quarkos.te and confine-session-sockets); connecting to a unix socket needs write on its node, so
 ; denying that write cuts the browser off from them. The Wayland and PipeWire sockets keep their own
-; label (user_runtime_t) and are left alone, so the browser still reaches them.
+; label (user_tmp_t) and are left alone, so the browser still reaches them.
 (deny quarkos_browser quarkos_session_ipc_t (sock_file (write open append)))
 ; The session bus has a filtering proxy in front of the browser (xdg-dbus-proxy, see the launcher),
 ; which passes only the portal and notification interfaces, nothing that starts a program. This deny
 ; is the second wall: the browser cannot connect to the real session bus daemon directly, whatever
 ; address a taken-over process finds, because connecting needs connectto on the daemon's socket.
-(deny quarkos_browser session_dbus_t (unix_stream_socket (connectto)))
+(deny quarkos_browser unconfined_dbusd_t (unix_stream_socket (connectto)))

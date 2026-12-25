@@ -8,7 +8,7 @@
 # Relabelled (both let an unconfined program run any command, which a browser must not reach):
 #   $SWAYSOCK                          the sway IPC socket (swaymsg exec runs a command)
 #   $XDG_RUNTIME_DIR/systemd/private   the systemd --user manager (a transient unit runs a command)
-# Not touched: the Wayland display and PipeWire sockets keep their own label (user_runtime_t), so
+# Not touched: the Wayland display and PipeWire sockets keep their own label (user_tmp_t), so
 # the browser still reaches them. The session bus is confined elsewhere (a filtering proxy in front
 # of the browser and a connectto deny, see the launcher and quarkos-brave.cil).
 #

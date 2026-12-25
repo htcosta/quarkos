@@ -996,7 +996,7 @@ grep -q 'deny quarkos_browser gconf_home_t (dir' "$bc" 2>/dev/null && ok "the br
 # daemon, so a taken-over browser cannot start a command through swaymsg, a transient unit or the
 # bus
 grep -q 'deny quarkos_browser quarkos_session_ipc_t (sock_file' "$bc" 2>/dev/null && ok "the browser cannot reach the sway IPC or systemd --user sockets (quarkos_session_ipc_t)" || fail "quarkos-brave.cil does not deny quarkos_session_ipc_t: a browser could reach the sway IPC or systemd --user socket"
-grep -q 'deny quarkos_browser session_dbus_t (unix_stream_socket' "$bc" 2>/dev/null && ok "the browser cannot connect to the real session bus daemon (session_dbus_t)" || fail "quarkos-brave.cil does not deny connectto on session_dbus_t: a browser could reach the session bus directly"
+grep -q 'deny quarkos_browser unconfined_dbusd_t (unix_stream_socket' "$bc" 2>/dev/null && ok "the browser cannot connect to the real session bus daemon (unconfined_dbusd_t)" || fail "quarkos-brave.cil does not deny connectto on unconfined_dbusd_t: a browser could reach the session bus directly"
 grep -q 'quarkos_session_ipc_t' "$ROOT/usr/share/quarkos/selinux/quarkos.te" 2>/dev/null && ok "the session socket type quarkos_session_ipc_t is declared" || fail "quarkos.te does not declare quarkos_session_ipc_t"
 [ -x "$ROOT/usr/libexec/quarkos/confine-session-sockets" ] && ok "the session-socket relabel helper is installed" || fail "/usr/libexec/quarkos/confine-session-sockets is missing or not executable"
 grep -q '^exec /usr/libexec/quarkos/confine-session-sockets' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "sway labels the session sockets at startup" || fail "the sway config does not run confine-session-sockets"

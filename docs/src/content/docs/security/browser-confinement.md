@@ -4,10 +4,13 @@ description: "How the browser domains are cut off from the sway IPC socket, the 
 ---
 
 :::caution[Draft, awaiting validation in a VM]
-The policy, launcher and build changes described here are written but not yet verified on a running
-system. The [validation plan](#validation-plan-run-in-a-vm) at the end lists the exact queries that
-must come back denied and the browser and viewer launches that must still work. This page is the
-design of record for GitHub issue #97; the claims hold once that plan has passed.
+The policy compiles and loads cleanly on Fedora 45 (checked in a container: `semodule -i` of all six
+modules exits 0, and the `sesearch` queries below return the expected results). What is not yet
+verified is the running desktop: that `confine-session-sockets` labels the live sockets, that Brave
+keeps its window, sound, camera, screen sharing, portals and notifications through the proxy, and
+that the viewer still shows files. The [validation plan](#validation-plan-run-in-a-vm) at the end
+lists those steps. This page is the design of record for GitHub issue #97; the running-system claims
+hold once that plan has passed.
 :::
 
 [SELinux](/security/selinux/) already stops the browser from reaching your files and planting
@@ -40,7 +43,7 @@ genuinely needs:
 - **PipeWire** (`$XDG_RUNTIME_DIR/pipewire-N`), audio and video. Without it a call has no microphone,
   camera or screen sharing.
 
-On a stock session these sockets share one SELinux label (`user_runtime_t`). A deny written against
+On a stock session these sockets share one SELinux label (`user_tmp_t`). A deny written against
 that label would take Wayland and PipeWire with it and leave the browser unable to draw or play
 sound. So the sockets we want to deny need a label of their own, separate from the ones the browser
 keeps.
@@ -66,7 +69,7 @@ line at session start. `chcon` works on the live socket and does not care what t
 (deny quarkos_browser quarkos_session_ipc_t (sock_file (write open append)))
 ```
 
-Because the label is per socket, the Wayland and PipeWire sockets beside them keep `user_runtime_t`
+Because the label is per socket, the Wayland and PipeWire sockets beside them keep `user_tmp_t`
 and the browser still reaches them. The user's own shell (`unconfined_t`) keeps using all of these
 sockets: `swaymsg` and `systemctl --user` still work, because `unconfined_t` is allowed the write and
 `confine-session-sockets` is allowed to apply and remove the label (see the `allow unconfined_t`
@@ -94,7 +97,7 @@ ignores `DBUS_SESSION_BUS_ADDRESS` and opens the default bus path itself, it can
 bus daemon:
 
 ```
-(deny quarkos_browser session_dbus_t (unix_stream_socket (connectto)))
+(deny quarkos_browser unconfined_dbusd_t (unix_stream_socket (connectto)))
 ```
 
 ### 3. The viewer gets no bus at all
@@ -110,9 +113,9 @@ The denies are narrow on purpose. Every socket the browser touches, and what hap
 
 | Socket | Label after the change | Browser | Why |
 |---|---|---|---|
-| Wayland display (`wayland-N`) | `user_runtime_t` (unchanged) | keeps it | the window; not relabelled, not denied |
-| PipeWire (`pipewire-N`) | `user_runtime_t` (unchanged) | keeps it | sound, camera, screen sharing; not relabelled, not denied |
-| The bus proxy socket (`quarkos-brave-bus`) | `user_runtime_t` | keeps it | portals and notifications, filtered |
+| Wayland display (`wayland-N`) | `user_tmp_t` (unchanged) | keeps it | the window; not relabelled, not denied |
+| PipeWire (`pipewire-N`) | `user_tmp_t` (unchanged) | keeps it | sound, camera, screen sharing; not relabelled, not denied |
+| The bus proxy socket (`quarkos-brave-bus`) | `user_tmp_t` | keeps it | portals and notifications, filtered |
 | sway IPC (`sway-ipc.*.sock`) | `quarkos_session_ipc_t` | denied | `swaymsg exec` runs a command |
 | `systemd --user` (`systemd/private`) | `quarkos_session_ipc_t` | denied | a transient unit runs a command |
 | real session bus (`bus`) | unchanged | denied (proxy + `connectto`) | `StartTransientUnit` runs a command |
@@ -163,8 +166,8 @@ Build the image with these changes and boot it. In a desktop session, open a ter
 ```bash
 stat -c %C "$SWAYSOCK"                               # ...:quarkos_session_ipc_t:...
 stat -c %C "$XDG_RUNTIME_DIR/systemd/private"        # ...:quarkos_session_ipc_t:...
-stat -c %C "$XDG_RUNTIME_DIR/wayland-1"              # ...:user_runtime_t:... (unchanged)
-stat -c %C "$XDG_RUNTIME_DIR/pipewire-0"             # ...:user_runtime_t:... (unchanged)
+stat -c %C "$XDG_RUNTIME_DIR/wayland-1"              # ...:user_tmp_t:... (unchanged)
+stat -c %C "$XDG_RUNTIME_DIR/pipewire-0"             # ...:user_tmp_t:... (unchanged)
 ```
 
 If `wayland-N` or `pipewire-N` has come out as `quarkos_session_ipc_t`, stop: the helper is
@@ -176,12 +179,17 @@ relabelling too much and the browser will lose its display or sound. (The helper
 ```bash
 sesearch -A -s brave_t          -t quarkos_session_ipc_t -c sock_file          # no write/open
 sesearch -A -s quarkos_viewer_t -t quarkos_session_ipc_t -c sock_file          # no write/open
-sesearch -A -s brave_t          -t session_dbus_t        -c unix_stream_socket # no connectto
-sesearch -A -s brave_t          -t user_runtime_t        -c sock_file          # write still allowed
+sesearch -A -s brave_t          -t unconfined_dbusd_t        -c unix_stream_socket # no connectto
+sesearch -A -s brave_t          -t user_tmp_t        -c sock_file          # write still allowed
 ```
 
-The first three must return nothing for the denied permissions; the last must still show `write`
-(Wayland and PipeWire).
+A CIL `deny` is compiled by rewriting the allow rules, so `sesearch` does not show an empty result
+for a denied type: it shows an allow line against a `deny_rule_attr_*` attribute with the denied
+permissions taken out. For the sway and systemd socket the line must not list `write`, `open` or
+`append`; for the bus the `connectto` line must be gone entirely; and the `user_tmp_t` line must
+still list `write` (Wayland and PipeWire). The type names matter: on Fedora 45 the runtime sockets
+are `user_tmp_t` (not `user_runtime_t`) and the unconfined user's session bus daemon is
+`unconfined_dbusd_t` (there is no `session_dbus_t`).
 
 **A browser-domain process is refused, as the real user is not.**
 
@@ -192,7 +200,7 @@ swaymsg -t get_version >/dev/null && echo "user can reach sway IPC"
 # in the browser domain: this must fail with EACCES and log an avc denial
 runcon -t quarkos_viewer_t -- swaymsg exec true ; echo "exit=$?"
 runcon -t quarkos_viewer_t -- systemctl --user list-units >/dev/null ; echo "exit=$?"
-journalctl -b | grep 'avc:  denied' | grep -E 'quarkos_session_ipc_t|session_dbus_t'
+journalctl -b | grep 'avc:  denied' | grep -E 'quarkos_session_ipc_t|unconfined_dbusd_t'
 ```
 
 Both `runcon` lines must be non-zero and leave a denial in the journal. (`runcon` into a browser
