@@ -18,7 +18,7 @@
 # secrets in the history and in the files
 "github:betterleaks/betterleaks" = "2.0.3"
 # static analysis (SAST) and secrets, with its own rules
-"npm:@mondoohq/xgrep" = "0.147.0"
+"npm:@mondoohq/xgrep" = "0.151.0"
 # known vulnerabilities in go.mod and pnpm-lock.yaml
 # mise verifies an SLSA proof only when the signer is named: the workflow of the SLSA generator that
 # signs the releases
@@ -38,7 +38,7 @@
 "github:sigstore/cosign" = "2.5.3"
 
 # the Containerfile
-"github:hadolint/hadolint" = "2.16.1"
+"github:hadolint/hadolint" = "2.17.0"
 # shell scripts
 "github:koalaman/shellcheck" = "0.12.0"
 # shell formatting
