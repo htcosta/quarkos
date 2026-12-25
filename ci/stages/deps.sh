@@ -8,7 +8,7 @@
 #   tool-age     every tool pinned in mise.lock is at least ci/policy/release-age.toml days old
 #   tool-signed-lists  the checksums of mise.lock agree with the signed lists of the projects that
 #     publish one (ci/policy/tool-provenance.py)
-# tools: osv-scanner go:golang.org/x/vuln/cmd/govulncheck github:anchore/syft github:anchore/grant go node
+# tools: github:google/osv-scanner go:golang.org/x/vuln/cmd/govulncheck github:anchore/syft github:anchore/grant go node
 # apk: python3 gpg gpg-agent
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"

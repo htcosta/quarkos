@@ -55,6 +55,14 @@ class Check(unittest.TestCase):
         self.assertEqual(len(fails), 1)
         self.assertIn("delete", fails[0])
 
+    def test_a_tool_that_comes_through_the_aqua_registry_fails(self):
+        aqua = dict(entry("github-attestations"), backend="aqua:acme/tool")
+        direct = dict(entry("github-attestations"), backend="github:acme/tool")
+        fails, _ = self.run_check({"tool": aqua}, {})
+        self.assertEqual(len(fails), 1)
+        self.assertIn("aqua registry", fails[0])
+        self.assertEqual(self.run_check({"tool": direct}, {})[0], [])
+
     def test_a_tool_that_lost_the_proof_of_some_platforms_fails(self):
         fails, _ = self.run_check({"a": entry("github-attestations", None)}, {})
         self.assertEqual(len(fails), 1)

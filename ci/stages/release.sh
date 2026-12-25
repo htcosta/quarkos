@@ -14,7 +14,7 @@
 #   REGISTRY, REGISTRY_USER, REGISTRY_TOKEN
 # Writes ci-out/release-notes.md and ci-out/release-tag; the platform's adapter (ci/adapters/)
 # publishes the release page.
-# tools: cosign gh
+# tools: github:sigstore/cosign github:cli/cli
 # apk: skopeo
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"

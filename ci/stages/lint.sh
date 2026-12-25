@@ -1,7 +1,7 @@
 #!/bin/bash
 # Lint: the Containerfile, the shell scripts, the workflows, Go, Python, YAML, TOML, spelling, and
 # the repository's own rules.
-# tools: shellcheck github:mvdan/sh actionlint zizmor hadolint golangci-lint ruff uv yamllint taplo github:crate-ci/typos go jq
+# tools: github:koalaman/shellcheck github:mvdan/sh github:rhysd/actionlint github:zizmorcore/zizmor github:hadolint/hadolint github:golangci/golangci-lint github:astral-sh/ruff uv yamllint github:tamasfe/taplo github:crate-ci/typos go github:jqlang/jq
 # apk: python-3.14
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"

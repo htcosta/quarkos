@@ -2,7 +2,7 @@
 # The shell scripts and programs in system_files, against fake programs, quarkos recipes,
 # fetch-tools, the vendor repository files, the check of the accepted Go findings and the library of
 # the virtual machine test.
-# tools: jq
+# tools: github:jqlang/jq
 # apk: python-3.14 gpg gpg-agent coreutils findutils grep sed gawk diffutils util-linux openssl
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"

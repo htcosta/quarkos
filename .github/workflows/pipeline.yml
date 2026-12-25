@@ -589,7 +589,7 @@ jobs:
         env:
           MISE_DATA_DIR: /opt/mise
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: mise exec gh -- bash ci/adapters/github-release.sh
+        run: mise exec github:cli/cli -- bash ci/adapters/github-release.sh
 
   # the installer of the release: built from the image that was just signed and released, and
   # published as an image of its own (an ISO is too big for a release file)
@@ -631,7 +631,7 @@ jobs:
         env:
           MISE_DATA_DIR: /opt/mise
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: mise exec gh -- bash ci/adapters/github-release-installer.sh
+        run: mise exec github:cli/cli -- bash ci/adapters/github-release-installer.sh
 
   # The channels (docs: Pipeline, "Channels"). While the repository variable CHANNELS is 'true', a
   # version tag makes a CANDIDATE, not a release: the same gates, then this job signs the image with
@@ -690,7 +690,7 @@ jobs:
           MISE_DATA_DIR: /opt/mise
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CHANNEL: testing
-        run: mise exec gh -- bash ci/adapters/github-release.sh
+        run: mise exec github:cli/cli -- bash ci/adapters/github-release.sh
 
   # the installer of the candidate: built from the image that was just signed with the testing key,
   # published as an image of its own with the tag testing
@@ -733,7 +733,7 @@ jobs:
         env:
           MISE_DATA_DIR: /opt/mise
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: mise exec gh -- bash ci/adapters/github-release-installer.sh
+        run: mise exec github:cli/cli -- bash ci/adapters/github-release-installer.sh
 
   # The one verdict on the run, and the one check that has to be required: a job that a condition
   # skips counts as passed, so a required job that was skipped by mistake (the build, because deps

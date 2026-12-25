@@ -4,7 +4,7 @@
 # in tools-out/ (the Containerfile copies it into the image) with tools.lock.json, the list of what
 # was taken and how it was checked.
 # A failed check stops the stage, and so the build: nothing unverified is used.
-# tools: cosign jq
+# tools: github:sigstore/cosign github:jqlang/jq
 # apk: python-3.14 gpg
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
