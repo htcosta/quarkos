@@ -98,6 +98,7 @@ dnf5 install -y --setopt=install_weak_deps=False \
     wl-mirror \
     xdg-desktop-portal-wlr \
     xdg-desktop-portal-gtk \
+    xdg-dbus-proxy \
     xdg-user-dirs \
     dconf \
     greetd \
@@ -694,6 +695,9 @@ systemctl enable nftables.service
 systemctl enable usbguard.service
 # a user service, started in every user's session: notifies when USBGuard blocked a device
 systemctl --global enable quarkos-usbguard-notify.service
+# a user service of the graphical session: the filtering D-Bus proxy the browser talks to, so a
+# taken-over browser cannot use the session bus to start a program (GitHub #97, F7)
+systemctl --global enable quarkos-brave-bus-proxy.service
 # Software installed on the machine with quarkos recipes (VPN clients, password manager CLIs): their
 # units come from a systemd generator (nothing to enable here); the timer looks for new releases
 # daily (updates only for those switched on with `auto`)

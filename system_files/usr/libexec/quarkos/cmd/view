@@ -148,6 +148,10 @@ url="file://${page}#i=${first}"
 for a in "${args[@]}"; do url="${url}&${a}"; done
 
 export GSETTINGS_BACKEND=memory
+# The viewer needs no session bus at all: it shows local files, with no portal and no notifications.
+# Point D-Bus at a path that does not exist so nothing falls back to the real bus (GitHub #97); the
+# viewer's SELinux domain is denied the real bus and the session sockets as well.
+export DBUS_SESSION_BUS_ADDRESS="unix:path=${HOME}/.cache/BraveSoftware/no-session-bus"
 "${launcher[@]}" \
     --app="${url}" \
     --user-data-dir="${profile}" \

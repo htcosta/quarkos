@@ -6,4 +6,10 @@
 # programs in the user's settings folders, and dconf's database in /run/user is labelled as one of
 # them. Brave does not need dconf: it has its own settings.
 export GSETTINGS_BACKEND=memory
+# Talk to D-Bus only through the filtering proxy (quarkos-brave-bus-proxy.service, a user unit of
+# the session), which passes the portal and notification interfaces and nothing that can start a
+# program (GitHub #97). The browser's SELinux domain is denied the real session bus directly. The
+# proxy socket is in the runtime folder; the service starts with the session, well before this
+# launcher runs, and restarts on its own if it stops.
+export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/quarkos-brave-bus"
 exec /opt/brave.com/brave-origin/brave-origin "$@"

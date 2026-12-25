@@ -1,0 +1,22 @@
+[Unit]
+Description=Filtering D-Bus session proxy for the browser (quarkos, GitHub #97)
+# A browser runs only in a graphical session, and the real session bus must already be up. The proxy
+# passes only the portal and notification interfaces to the browser, nothing that can start a
+# program (org.freedesktop.systemd1, org.freedesktop.Flatpak and the rest are dropped).
+After=sway-session.target
+PartOf=sway-session.target
+ConditionPathExists=/usr/bin/xdg-dbus-proxy
+
+[Service]
+Type=simple
+# The browser is pointed at %t/quarkos-brave-bus (brave-origin sets DBUS_SESSION_BUS_ADDRESS to it).
+# %t is the user runtime folder; the real user bus is %t/bus. A stale socket from a crash is removed
+# first. The proxy runs in the user's own unconfined domain, so it can relay to the real bus; its
+# socket keeps the ordinary runtime label, which the browser domain may still reach.
+ExecStartPre=/usr/bin/rm -f %t/quarkos-brave-bus
+ExecStart=/usr/bin/xdg-dbus-proxy unix:path=%t/bus %t/quarkos-brave-bus --filter --talk=org.freedesktop.portal.Desktop --talk=org.freedesktop.portal.Documents --talk=org.freedesktop.Notifications
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=sway-session.target
