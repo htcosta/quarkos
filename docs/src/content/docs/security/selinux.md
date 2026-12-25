@@ -51,11 +51,14 @@ The browser is the largest piece of code that reads untrusted input all day, so 
 
 In practice, **files to upload have to be in `~/inbox`**, and a "Save as" elsewhere is refused. Camera, microphone, sound and screen sharing keep working for Google Meet, Zoom in the browser and Teams (the permission prompts per site are Brave's own). An external USB webcam or headset is blocked by [USBGuard](/security/usbguard/) until you allow it.
 
-### A limit of the confinement
+### Cut off from the desktop session
 
-The confinement stops the browser from reaching your files and planting itself, but it does not yet cut it off from the desktop session it runs in. A browser process that is fully taken over can still talk to the sway IPC socket, the `systemd --user` manager and the session bus, and through one of those start a program in your ordinary (unconfined) domain, which then has the network and your files. Chromium's own sandbox stands in front of a web page, so this is a second wall that has a gap, not an open door. Closing it (a labelled session socket and a filtering bus proxy, so the browser reaches only the portals and notifications it needs) is tracked work.
+The browser cannot reach your files or plant itself, and it is also cut off from the desktop session it runs in. A browser process that is fully taken over would otherwise talk to the sway IPC socket, the `systemd --user` manager or the session bus, and through any of them start a program in your ordinary (unconfined) domain, which then has the network and your files. See [browser confinement](/security/browser-confinement/) for the whole design. In short:
 
-Brave starts through `/usr/libexec/quarkos/brave-origin`, which sets `GSETTINGS_BACKEND=memory` so that its settings thread does not write into a folder that the policy protects.
+- The sway IPC socket and the `systemd --user` manager socket get a label of their own, `quarkos_session_ipc_t`, put on them at session start by `/usr/libexec/quarkos/confine-session-sockets`. The browser is denied the write that connecting to them needs. The Wayland and PipeWire sockets, in the same folder, keep their own label, so the browser still reaches the screen, sound and screen sharing.
+- The session bus runs behind a filtering proxy (`xdg-dbus-proxy`, the `quarkos-brave-bus-proxy` user service): the browser talks to the proxy, which passes only the portal and notification interfaces and nothing that starts a program. A second rule denies the browser a direct connection to the real bus daemon. The viewer gets no bus at all.
+
+Brave starts through `/usr/libexec/quarkos/brave-origin`, which sets `GSETTINGS_BACKEND=memory` so that its settings thread does not write into a folder that the policy protects, and points it at the bus proxy.
 
 ## Checking
 

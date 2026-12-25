@@ -991,6 +991,23 @@ done
 # makes): without it a taken-over browser could drop a program on PATH (H1)
 bc="$ROOT/usr/share/quarkos/selinux/quarkos-brave.cil"
 grep -q 'deny quarkos_browser gconf_home_t (dir' "$bc" 2>/dev/null && ok "the browser cannot write ~/.local (gconf_home_t): no program planted on PATH" || fail "quarkos-brave.cil does not deny gconf_home_t: a browser could write ~/.local/bin"
+# the browser must be cut off from the desktop session it runs in (GitHub #97, F7): the sway IPC
+# socket and the systemd --user manager (one label, quarkos_session_ipc_t) and the session bus
+# daemon, so a taken-over browser cannot start a command through swaymsg, a transient unit or the
+# bus
+grep -q 'deny quarkos_browser quarkos_session_ipc_t (sock_file' "$bc" 2>/dev/null && ok "the browser cannot reach the sway IPC or systemd --user sockets (quarkos_session_ipc_t)" || fail "quarkos-brave.cil does not deny quarkos_session_ipc_t: a browser could reach the sway IPC or systemd --user socket"
+grep -q 'deny quarkos_browser session_dbus_t (unix_stream_socket' "$bc" 2>/dev/null && ok "the browser cannot connect to the real session bus daemon (session_dbus_t)" || fail "quarkos-brave.cil does not deny connectto on session_dbus_t: a browser could reach the session bus directly"
+grep -q 'quarkos_session_ipc_t' "$ROOT/usr/share/quarkos/selinux/quarkos.te" 2>/dev/null && ok "the session socket type quarkos_session_ipc_t is declared" || fail "quarkos.te does not declare quarkos_session_ipc_t"
+[ -x "$ROOT/usr/libexec/quarkos/confine-session-sockets" ] && ok "the session-socket relabel helper is installed" || fail "/usr/libexec/quarkos/confine-session-sockets is missing or not executable"
+grep -q '^exec /usr/libexec/quarkos/confine-session-sockets' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "sway labels the session sockets at startup" || fail "the sway config does not run confine-session-sockets"
+# the filtering D-Bus proxy: the browser talks to it, not the real bus
+pkg_present xdg-dbus-proxy "the browser talks to the session bus only through a filtering proxy"
+[ -f "$ROOT/usr/lib/systemd/user/quarkos-brave-bus-proxy.service" ] && ok "the browser's D-Bus proxy user service is in the image" || fail "quarkos-brave-bus-proxy.service is missing"
+grep -q 'quarkos-brave-bus' "$ROOT/usr/libexec/quarkos/brave-origin" 2>/dev/null && ok "brave-origin points the browser at the D-Bus proxy" || fail "brave-origin does not set DBUS_SESSION_BUS_ADDRESS to the proxy socket"
+grep -q 'DBUS_SESSION_BUS_ADDRESS' "$ROOT/usr/libexec/quarkos/cmd/view" 2>/dev/null && ok "quarkos view gives the viewer no session bus" || fail "quarkos view does not point the viewer away from the session bus"
+if [ "$STATIC" = 1 ]; then
+  [ -n "$(find "$ROOT/etc/systemd/user" -name quarkos-brave-bus-proxy.service -path '*.wants/*' 2>/dev/null)" ] && ok "the browser's D-Bus proxy is enabled for the session" || fail "quarkos-brave-bus-proxy.service is not enabled (sway-session.target.wants)"
+fi
 if [ ! -x "$ROOT/etc/selinux/targeted/active/modules" ] && [ "$(id -u)" != 0 ]; then
   skip "installed policy modules: the folder is readable by root only (quarkos check audit --root)"
 else
@@ -1050,6 +1067,13 @@ except OSError: sys.exit(0)' && ok "AF_ALG sockets are refused" || fail "an AF_A
   fi
   # the viewer domain exists and is what quarkos view starts (a real start would open a window)
   grep -q 'quarkos_viewer_t' "$ROOT/usr/libexec/quarkos/cmd/view" 2>/dev/null && ok "quarkos view runs the browser in quarkos_viewer_t" || fail "quarkos view does not use quarkos_viewer_t"
+  # the sway IPC socket of this session must carry the session-socket label (confine-session-sockets
+  # relabels it at startup), so the browser's deny on that label has something to bite on
+  if [ -n "${SWAYSOCK:-}" ] && [ -S "${SWAYSOCK:-}" ]; then
+    [[ "$(stat -c %C "$SWAYSOCK" 2>/dev/null)" == *quarkos_session_ipc_t* ]] && ok "SELinux: the sway IPC socket is labelled quarkos_session_ipc_t" || fail "SELinux: the sway IPC socket is not labelled quarkos_session_ipc_t (confine-session-sockets did not run?)"
+  else
+    skip "SELinux: no sway IPC socket in this shell's environment (run it from the desktop session)"
+  fi
   grep -q brave_exec_t <<< "$(stat -c %C /opt/brave.com/brave-origin/brave 2>/dev/null)" && ok "the Brave binary has the brave_exec_t label" || fail "the Brave binary is not labelled brave_exec_t"
 elif [ "$STATIC" != 1 ]; then skip "SELinux is not enforcing: the live checks are skipped"
 fi

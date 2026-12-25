@@ -97,6 +97,7 @@ See [SELinux](/security/selinux/) for what each module does.
 | F4 | `quarkos.te`, `quarkos-brave.cil`: Brave runs in `brave_t` and cannot read keys or ordinary files in your home folder, nor plant persistence | files to upload must be in `~/inbox` |
 | F5 | `quarkos-inbox.cil`: no domain can execute, enter or map as code a file labelled `quarkos_inbox_t` (everything in `~/inbox`) | a downloaded program or a script with `chmod +x` does not start from there; copy it out first. `sh file.sh` still works |
 | F6 | `quarkos.te`, `quarkos-viewer.cil`: `quarkos view` runs the browser in `quarkos_viewer_t`: the denials of Brave, no network sockets, `~/inbox` read only, no camera | none: the viewer needs none of it |
+| F7 | `quarkos.te`, `quarkos-brave.cil`: the browser domains are cut off from the desktop session, the sway IPC socket and the `systemd --user` manager (labelled `quarkos_session_ipc_t`) and the session bus (a filtering `xdg-dbus-proxy` in front, and a `connectto` deny). See [browser confinement](/security/browser-confinement/) | the browser keeps Wayland, PipeWire and the portals; the viewer gets no bus |
 
 ## G. Services and attack surface
 
