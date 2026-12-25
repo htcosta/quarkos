@@ -515,18 +515,28 @@ case "${1:-list}" in
     [ -n "$file" ] || usage_error "quarkos theme add FILE"
     [ -f "$file" ] || die "no such file: $file"
     file=$(realpath "$file")
+    # Snapshot the file as you, and check and build only the snapshot, so the root step never opens
+    # a path you control. The path could be swapped for a root-only file between the check and the
+    # build, and the built theme is world readable, so its content would leak (M5). The snapshot is
+    # your own file, 0600, so a swap of it can expose only what you can already read.
+    snap=$(mktemp "${TMPDIR:-/tmp}/quarkos-theme.XXXXXX") || die "could not make a temporary file"
+    cat -- "$file" > "$snap" 2> /dev/null || { rm -f "$snap"; die "cannot read $file"; }
     # unprivileged first: a file that does not pass the check should not cost a password
-    name=$(theme_file_name "$file")
-    shipped "$name" && die "'$name' is the name of a theme of the image" "give your theme another name in $file"
+    name=$(theme_file_name "$snap")
+    shipped "$name" && { rm -f "$snap"; die "'$name' is the name of a theme of the image" "give your theme another name in $file"; }
     ui_title "quarkos theme add" "$name"
-    report=$(check_file "$file" || true)
+    report=$(check_file "$snap" || true)
     case "$report" in *"clears its contrast floor"*) ;; *)
       show_report "$report"
+      rm -f "$snap"
       die "the colours of this theme are below the contrast the text needs" "quarkos theme check $file"
       ;;
     esac
     ui_ok checked "every text colour clears its contrast floor"
-    as_root _add "$file" || die "the theme was not built" "quarkos theme add $file"
+    as_root _add "$snap"
+    rc=$?
+    rm -f "$snap"
+    [ "$rc" -eq 0 ] || die "the theme was not built" "quarkos theme add $file"
     ui_ok built "$name, in /etc/quarkos/themes"
     ui_next "quarkos theme set $name" "use it"
     ;;
