@@ -1,0 +1,11 @@
+#%PAM-1.0
+# The security key as a way to log in: included first by the auth stack of the login screen
+# (greetd), the lock screen (gtklock) and polkit (run0). `quarkos system key enroll` is what turns
+# it on for a user: it adds the user to /etc/u2f_mappings. Until then, and for every user who is not
+# in that file, this line fails at once and the password stack that follows is used as before. No
+# `nouserok` here, ever: it makes a user without a key succeed. `sufficient`: a key that is not
+# plugged in, a wrong PIN or no touch leaves the password as it was.
+# pinverification=1: the key needs its PIN as well as the touch, so a lost key alone opens nothing.
+# origin and appid are fixed: the default is pam://HOSTNAME, and a renamed computer would no longer
+# know its keys.
+auth       sufficient   pam_u2f.so authfile=/etc/u2f_mappings origin=pam://quarkos appid=pam://quarkos cue [cue_prompt=Touch your security key.] pinverification=1 userpresence=1

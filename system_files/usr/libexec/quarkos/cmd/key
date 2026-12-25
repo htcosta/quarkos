@@ -1,0 +1,444 @@
+#!/bin/bash
+# quarkos system key: a security key (a YubiKey or any FIDO2 key) for this computer. Nothing is on
+# until you ask: the image only carries the tools. Each verb is one use of the key:
+#
+#   quarkos system key [status]       the key that is plugged in and what it is used for
+#   quarkos system key enroll         use the key for login, lock screen and run0 (PIN and touch)
+#   quarkos system key remove         stop using it there: the password again, as before
+#   quarkos system key usbguard allow|forget   let USBGuard accept this key, and only this key
+#   quarkos system key lock on|off    lock the screen when the key is unplugged
+#   quarkos system key report         what the system sees of the key, to paste in a bug report
+#
+# The key takes the password's place only with its PIN and a touch (pinverification=1 in
+# /usr/lib/pam.d/quarkos-key): a lost key opens nothing. The password stays: with no key plugged in,
+# or a key that fails, it is asked as always. /etc/u2f_mappings is the list of who uses which key
+# (public data: a key handle and a public key); enroll adds your user to it, remove takes it out.
+# The login screen, the lock screen and polkit (run0) read the list through that one PAM file.
+# USBGuard blocks a security key plugged in after the first start: `usbguard allow` writes a rule
+# for this one (its descriptors and serial) in a file that is read before the rule that blocks
+# every device with a keyboard or HID interface.
+# QUARKOS_U2F_MAP, QUARKOS_KEY_CONF and QUARKOS_USBGUARD_DIR name other files (the tests). The
+# verbs that change the system start themselves as root (ui_need_root) after the arguments are
+# checked; enroll makes the credential as you (the key needs your PIN) and only the write is root.
+# Words that start with an underscore are the root half of a verb, started by the verb itself.
+# No -e: every step checks its own status and says what to do.
+# shellcheck disable=SC2034
+set -u
+# shellcheck source=/dev/null
+. "${QUARKOS_SHARE:-/usr/share/quarkos}/ui.sh"
+
+MAP=${QUARKOS_U2F_MAP:-/etc/u2f_mappings}
+CONF=${QUARKOS_KEY_CONF:-/etc/quarkos/key.conf}
+UGDIR=${QUARKOS_USBGUARD_DIR:-/etc/usbguard/rules.d}
+UGFILE="${UGDIR}/25-quarkos-key.conf"
+ORIGIN=pam://quarkos
+SELF=$(readlink -f "$0")
+
+help() {
+    ui_title "quarkos system key" "your security key"
+    ui_usage "quarkos system key [status|enroll|remove|usbguard allow|forget|lock on|off|report]"
+    ui_section verbs
+    UI_ROW_W=18
+    ui_row status "the key that is plugged in, and what it is used for"
+    ui_row enroll "login, lock screen and run0 with the key (PIN and touch)"
+    ui_row remove "stop using the key there, the password as before"
+    ui_row "usbguard allow" "let USBGuard accept this key and no other new one"
+    ui_row "usbguard forget" "take that rule away"
+    ui_row "lock on" "lock the screen when the key is unplugged"
+    ui_row "lock off" "do not"
+    ui_row report "what the system sees of the key, to paste in a bug report"
+    printf '\n'
+    ui_section examples
+    ui_example "quarkos system key enroll"
+    ui_example "quarkos system key usbguard allow"
+    ui_example "quarkos system key lock on"
+}
+
+# the security keys that are plugged in and not blocked: one line each, "VENDOR:PRODUCT|SERIAL|NAME"
+# (a bar, not a tab: read treats a tab as white space and drops an empty serial). A key is a hidraw
+# device that udev marked ID_SECURITY_TOKEN (the mark that lets the logged in user open it); what it
+# is comes from the USB device above it.
+keys() {
+    udevadm info --export-db 2> /dev/null | awk '
+        /^P: / { p = substr($0, 4); next }
+        /^E: / {
+            s = substr($0, 4); i = index(s, "=")
+            E[p, substr(s, 1, i - 1)] = substr(s, i + 1); known[p] = 1
+        }
+        END {
+            for (p in known) {
+                if (E[p, "SUBSYSTEM"] != "hidraw" || E[p, "ID_SECURITY_TOKEN"] != "1") continue
+                d = p
+                while (d != "" && E[d, "DEVTYPE"] != "usb_device") sub(/\/[^\/]*$/, "", d)
+                if (d == "" || (d in seen)) continue
+                seen[d] = 1
+                v = E[d, "ID_VENDOR_ID"]; m = E[d, "ID_MODEL_ID"]
+                if (v == "" || m == "") {
+                    split(E[d, "PRODUCT"], pr, "/")
+                    v = substr("0000" pr[1], length(pr[1]) + 1); m = substr("0000" pr[2], length(pr[2]) + 1)
+                }
+                n = E[d, "ID_MODEL_FROM_DATABASE"]
+                if (n == "") { n = E[d, "ID_MODEL"]; gsub(/_/, " ", n) }
+                if (n == "") n = "security key"
+                printf "%s:%s|%s|%s\n", tolower(v), tolower(m), E[d, "ID_SERIAL_SHORT"], n
+            }
+        }' | sort
+}
+
+# one_key: KEY_ID, KEY_SERIAL and KEY_NAME from the key that is plugged in; one only, so that what
+# is set up is the one the person means
+one_key() {
+    local all n
+    all=$(keys)
+    n=$(printf '%s\n' "$all" | grep -c .)
+    if [ "$n" -eq 0 ]; then
+        ui_error "no security key found" "plug the key in (a new one may be blocked by USBGuard: quarkos system key usbguard allow)"
+        return 1
+    fi
+    if [ "$n" -gt 1 ]; then
+        ui_error "$n security keys are plugged in" "unplug all but the one to set up"
+        return 1
+    fi
+    IFS='|' read -r KEY_ID KEY_SERIAL KEY_NAME <<< "$all"
+    return 0
+}
+
+key_text() { # ID SERIAL NAME
+    if [ -n "$2" ]; then printf '%s (%s, serial %s)' "$3" "$1" "$2"; else printf '%s (%s, no serial)' "$3" "$1"; fi
+}
+
+# how many keys the list has for a user
+enrolled_count() {
+    local line
+    line=$(awk -F: -v u="$1" '$1 == u { print; exit }' "$MAP" 2> /dev/null)
+    [ -n "$line" ] || { echo 0; return; }
+    printf '%s\n' "$line" | awk -F: '{ print NF - 1 }'
+}
+
+cmd_status() {
+    ui_extra "quarkos system key" status "$@"
+    local user n line id serial name lock
+    user=$(id -un)
+    ui_title "quarkos system key" "your security key"
+    if command -v pamu2fcfg > /dev/null 2>&1; then ui_ok "tools" "pam_u2f and ykman are in the image"; else ui_warn "tools" "pamu2fcfg is missing: the key cannot be set up"; fi
+    n=0
+    while IFS='|' read -r id serial name; do
+        [ -n "$id" ] || continue
+        n=$((n + 1))
+        ui_ok "key" "$(key_text "$id" "$serial" "$name")"
+    done <<< "$(keys)"
+    [ "$n" -gt 0 ] || ui_note "key" "none plugged in (or blocked by USBGuard)"
+    n=$(enrolled_count "$user")
+    if [ "$n" -gt 0 ]; then
+        ui_ok "login with the key" "$n key(s) for $user: login, lock screen and run0 ask for the PIN and a touch"
+    else
+        ui_note "login with the key" "not set up for $user, the password is used"
+    fi
+    if [ -r "$UGDIR" ]; then
+        if [ -e "$UGFILE" ]; then ui_ok "USBGuard" "a rule for one key"; else ui_note "USBGuard" "no rule for a key"; fi
+    else
+        ui_note "USBGuard" "root reads it: quarkos system key usbguard"
+    fi
+    line=$(sed -n 's/^lock_key=//p' "$CONF" 2> /dev/null | head -n1)
+    if [ -n "$line" ]; then ui_ok "lock when unplugged" "on for $line"; else ui_note "lock when unplugged" "off"; fi
+    if [ "$n" -eq 0 ]; then
+        ui_next "quarkos system key enroll" "use the key for login, lock screen and run0"
+    fi
+    return 0
+}
+
+cmd_enroll() {
+    ui_extra "quarkos system key" enroll "$@"
+    if [ "$(id -u)" -eq 0 ]; then
+        ui_error "enroll is for your own account, not for root" "quarkos system key enroll (without run0)"
+        return 1
+    fi
+    command -v pamu2fcfg > /dev/null 2>&1 || { ui_error "pamu2fcfg is not installed"; return 1; }
+    one_key || return 1
+    local user info cred
+    user=$(id -un)
+    ui_title "quarkos system key" "your security key"
+    ui_note "key" "$(key_text "$KEY_ID" "$KEY_SERIAL" "$KEY_NAME")"
+    # the key needs a PIN: without one the PIN check of the login could not be met. ykman says so
+    # in words ("not set"); when it says nothing (no ykman, another make) pamu2fcfg decides
+    if command -v ykman > /dev/null 2>&1; then
+        info=$(ykman fido info 2>&1 | tr '[:upper:]' '[:lower:]')
+        case "$info" in
+            *"not set"* | *"no pin"*)
+                ui_error "this key has no PIN yet" "ykman fido access change-pin"
+                return 1
+                ;;
+        esac
+    fi
+    ui_note "asks for" "the PIN of the key, then a touch"
+    printf '\n'
+    # -N: the credential needs the PIN when it is used. -n: only the credential, no user name. The
+    # prompts go to the terminal (stderr), only the credential to stdout.
+    cred=$(pamu2fcfg -o "$ORIGIN" -i "$ORIGIN" -N -n) || { ui_error "the key was not read, see the message above" "quarkos system key enroll"; return 1; }
+    cred=${cred#:}
+    printf '\n'
+    if ! cred_ok "$cred"; then
+        ui_error "pamu2fcfg answered with something that is not a credential"
+        return 1
+    fi
+    ui_run_root key "$SELF" _write "$user" "$cred" || { ui_error "the list of keys was not written" "quarkos system key enroll"; return 1; }
+    ui_ok "enrolled" "login, lock screen and run0 take the PIN and a touch of this key for $user"
+    ui_ok "password" "still works: with no key plugged in, or when you skip the key, it is asked"
+    ui_next "quarkos system key enroll" "run it again with a second key (a spare, kept somewhere else)"
+    ui_next "quarkos system key lock on" "lock the screen when the key is unplugged"
+}
+
+# what the system sees of the key, in plain lines, for the tests on real hardware and for a bug
+# report. It changes nothing and holds no secret: names, ids, serials, permissions and the first
+# line of each PAM file.
+cmd_report() {
+    ui_extra "quarkos system key" report "$@"
+    local d f svc
+    ui_title "quarkos system key" "what the system sees"
+    ui_section "udev"
+    for d in /sys/class/hidraw/hidraw*; do
+        [ -e "$d" ] || continue
+        f=/dev/${d##*/}
+        udevadm info -q property -p "$d" 2> /dev/null | grep -E '^(ID_SECURITY_TOKEN|ID_VENDOR_ID|ID_MODEL_ID|ID_SERIAL_SHORT|ID_MODEL|TAGS|CURRENT_TAGS)=' | sed "s|^|  ${f##*/} |"
+        if [ -r "$f" ] && [ -w "$f" ]; then ui_ok "$f" "you can open it"; else ui_warn "$f" "you cannot open it: $(stat -c '%A %U:%G' "$f" 2> /dev/null)"; fi
+    done
+    [ -n "$(ls /sys/class/hidraw 2> /dev/null)" ] || ui_note "hidraw" "no hidraw device (no key, or USBGuard blocks it)"
+    ui_section "keys"
+    keys | sed 's/^/  /'
+    ui_section "usbguard"
+    usbguard list-devices 2> /dev/null | grep -E 'with-interface \{[^}]*\b03:00:00\b' | cut -c1-200 | sed 's/^/  /'
+    [ -r "$UGDIR" ] && { [ -e "$UGFILE" ] && echo "  rule file: $UGFILE" || echo "  no rule file"; }
+    ui_section "pam"
+    for svc in greetd polkit-1 gtklock; do
+        f=/etc/pam.d/$svc
+        [ -f "$f" ] || f=/usr/lib/pam.d/$svc
+        printf '  %-9s %s\n' "$svc" "$(grep -E '^auth' "$f" 2> /dev/null | head -n1 | tr -s ' \t' ' ')"
+    done
+    printf '  %s\n' "$(rpm -q pam-u2f libfido2 yubikey-manager 2> /dev/null | tr '\n' ' ')"
+    ui_section "key"
+    if command -v ykman > /dev/null 2>&1; then ykman fido info 2>&1 | head -n 8 | sed 's/^/  /'; else echo "  ykman is not installed"; fi
+    ui_section "selinux (this boot)"
+    journalctl -b -q --no-pager _TRANSPORT=audit 2> /dev/null | grep -E 'denied.*(hidraw|u2f|key-removed|loginctl)' | cut -c1-220 | tail -n 8 | sed 's/^/  /'
+    ui_muted "(nothing under selinux means no denial, or the journal is root only: run0 journalctl)" 0
+}
+
+cmd_remove() {
+    ui_extra "quarkos system key" remove "$@"
+    local user n
+    user=$(id -un)
+    n=$(enrolled_count "$user")
+    ui_title "quarkos system key" "your security key"
+    if [ "$n" -eq 0 ]; then
+        ui_note "login with the key" "not set up for $user, nothing to remove"
+        return 0
+    fi
+    ui_run_root key "$SELF" _drop "$user" || { ui_error "the list of keys was not written" "quarkos system key remove"; return 1; }
+    ui_ok "removed" "$n key(s) of $user: login, lock screen and run0 ask for the password only"
+}
+
+# what a credential of pamu2fcfg looks like: KEYHANDLE,PUBLICKEY,TYPE,OPTIONS, in base64 and
+# letters, never a colon or a space (the list is split on colons)
+cred_ok() { [[ "$1" =~ ^[A-Za-z0-9+/=_-]+,[A-Za-z0-9+/=_-]+,[A-Za-z0-9]+,[A-Za-z0-9+_]*$ ]]; }
+
+# _write USER CREDENTIAL (root): add the credential to the line of USER, or make the line. The new
+# file is written beside the list and moved over it, so the login never reads half a list.
+_write() {
+    [ "$(id -u)" -eq 0 ] || { ui_error "_write is for the verbs of this program"; return 1; }
+    local user=$1 cred=$2 tmp
+    if ! [[ "$user" =~ ^[a-z_][a-z0-9_-]*$ ]] || ! getent passwd "$user" > /dev/null; then
+        ui_error "no such user: $user"
+        return 1
+    fi
+    cred_ok "$cred" || { ui_error "not a credential"; return 1; }
+    mkdir -p "$(dirname "$MAP")"
+    touch "$MAP"
+    tmp=$(mktemp "${MAP}.XXXXXX") || return 1
+    awk -F: -v u="$user" -v c="$cred" '
+        $1 == u { found = 1; if (index($0, ":" c) == 0) { print $0 ":" c } else { print }; next }
+        { print }
+        END { if (!found) print u ":" c }' "$MAP" > "$tmp" || { rm -f "$tmp"; return 1; }
+    chmod 0644 "$tmp"
+    mv "$tmp" "$MAP"
+}
+
+# _drop USER (root): the line of USER out of the list
+_drop() {
+    [ "$(id -u)" -eq 0 ] || { ui_error "_drop is for the verbs of this program"; return 1; }
+    local user=$1 tmp
+    [[ "$user" =~ ^[a-z_][a-z0-9_-]*$ ]] || { ui_error "no such user: $user"; return 1; }
+    [ -e "$MAP" ] || return 0
+    tmp=$(mktemp "${MAP}.XXXXXX") || return 1
+    awk -F: -v u="$user" '$1 != u' "$MAP" > "$tmp" || { rm -f "$tmp"; return 1; }
+    chmod 0644 "$tmp"
+    mv "$tmp" "$MAP"
+}
+
+# usbguard devices that can be a security key: not built in, with the FIDO HID interface 03:00:00
+ug_candidates() {
+    usbguard list-devices 2> /dev/null | grep -E 'with-interface \{[^}]*\b03:00:00\b' | grep -v 'with-connect-type "hardwired"'
+}
+
+# the rule for a device line of `usbguard list-devices`: allow, the id, serial, name, hash and
+# interfaces of the device; not its port and not its parent (the key is allowed in any port)
+ug_rule() {
+    sed -E -e 's/^[0-9]+: [a-z]+ /allow /' -e 's/ parent-hash "[^"]*"//' -e 's/ via-port "[^"]*"//' -e 's/ with-connect-type "[^"]*"//' <<< "$1"
+}
+
+cmd_usbguard() {
+    local verb=${1:-} dev=""
+    [ $# -eq 0 ] || shift
+    case "$verb" in
+        allow)
+            while [ $# -gt 0 ]; do
+                case "$1" in
+                    --device) dev=${2:-}; shift 2 || { ui_unknown "quarkos system key usbguard allow" option "--device"; } ;;
+                    *) ui_unknown "quarkos system key usbguard allow" option "$1" ;;
+                esac
+            done
+            [ -z "$dev" ] || [[ "$dev" =~ ^[0-9]+$ ]] || ui_unknown "quarkos system key usbguard allow" option "--device $dev"
+            ui_need_root key usbguard allow ${dev:+--device "$dev"}
+            ug_allow "$dev"
+            ;;
+        forget)
+            [ $# -eq 0 ] || ui_unknown "quarkos system key usbguard forget" option "$1"
+            ui_need_root key usbguard forget
+            ug_forget
+            ;;
+        "" | status)
+            ui_need_root key usbguard status
+            ug_status
+            ;;
+        *) ui_unknown "quarkos system key usbguard" verb "$verb" ;;
+    esac
+}
+
+ug_status() {
+    ui_title "quarkos system key" "USBGuard and the key"
+    if [ -e "$UGFILE" ]; then
+        ui_ok "USBGuard" "allows one key"
+        grep -v '^#' "$UGFILE" | sed 's/^/  /'
+    else
+        ui_note "USBGuard" "no rule for a key: a key plugged in after the first start is blocked"
+        ui_next "quarkos system key usbguard allow" "plug the key in first"
+    fi
+}
+
+ug_allow() {
+    local want=$1 lines n line id rules first after rule
+    lines=$(ug_candidates)
+    if [ -n "$want" ]; then
+        line=$(printf '%s\n' "$lines" | grep -E "^${want}: " | head -n1)
+        [ -n "$line" ] || { ui_error "device $want is not a security key USBGuard knows" "usbguard list-devices"; return 1; }
+    else
+        n=$(printf '%s\n' "$lines" | grep -c .)
+        if [ "$n" -eq 0 ]; then
+            ui_error "USBGuard sees no security key (a USB device with the FIDO interface 03:00:00)" "plug the key in, then: quarkos system key usbguard allow"
+            return 1
+        fi
+        if [ "$n" -gt 1 ]; then
+            ui_error "$n devices look like a security key" "unplug the others, or pick one: quarkos system key usbguard allow --device NUMBER"
+            printf '%s\n' "$lines" | cut -c1-110 >&2
+            return 1
+        fi
+        line=$lines
+    fi
+    id=${line%%:*}
+    rule=$(ug_rule "$line")
+    ui_title "quarkos system key" "USBGuard and the key"
+    ui_note "device" "$(printf '%s' "$line" | sed -n 's/.* name "\([^"]*\)".*/\1/p') ($(printf '%s' "$line" | sed -n 's/.* id \([0-9a-f:]*\) .*/\1/p'))"
+    mkdir -p "$UGDIR"
+    {
+        echo "# Written by quarkos system key usbguard allow: this security key and no other. It is read before"
+        echo "# 30-quarkos-storage.conf, which blocks every device with a keyboard or HID interface. A key"
+        echo "# whose firmware was updated has other descriptors: allow it again."
+        printf '%s\n' "$rule"
+    } > "${UGFILE}.new" || return 1
+    chmod 0600 "${UGFILE}.new"
+    mv "${UGFILE}.new" "$UGFILE"
+    ui_ok "rule file" "$UGFILE"
+    # the daemon reads its rules at start: put the rule in the running set too, before the first
+    # rule that blocks by interface, so that a key plugged in again is allowed without a restart
+    rules=$(usbguard list-rules 2> /dev/null)
+    first=$(awk -F: '/^[0-9]+: block with-interface/ { print $1; exit }' <<< "$rules")
+    if [ -n "$first" ] && [ "$first" -gt 1 ]; then
+        after=$((first - 1))
+        usbguard append-rule -t -a "$after" "$rule" > /dev/null 2>&1 || ui_warn "running rules" "not changed: the key is allowed after the next start of usbguard.service"
+    else
+        usbguard append-rule -t "$rule" > /dev/null 2>&1 || ui_warn "running rules" "not changed: the key is allowed after the next start of usbguard.service"
+    fi
+    if usbguard allow-device "$id" > /dev/null 2>&1; then
+        ui_ok "this key" "allowed now"
+    else
+        ui_warn "this key" "was not allowed now: unplug it and plug it in again"
+    fi
+    ui_next "quarkos system key enroll" "use the key for login, lock screen and run0"
+}
+
+ug_forget() {
+    local h ids i
+    ui_title "quarkos system key" "USBGuard and the key"
+    if [ ! -e "$UGFILE" ]; then
+        ui_note "USBGuard" "no rule for a key, nothing to take away"
+        return 0
+    fi
+    h=$(sed -n 's/.* hash "\([^"]*\)".*/\1/p' "$UGFILE" | head -n1)
+    rm -f "$UGFILE"
+    ui_ok "rule file" "removed"
+    if [ -n "$h" ]; then
+        ids=$(usbguard list-rules 2> /dev/null | grep -F " hash \"${h}\"" | sed -n 's/^\([0-9]*\):.*/\1/p')
+        for i in $ids; do usbguard remove-rule "$i" > /dev/null 2>&1; done
+    fi
+    ui_ok "running rules" "the key is no longer matched; it stays as it is until it is unplugged"
+}
+
+cmd_lock() {
+    local verb=${1:-} cur
+    [ $# -eq 0 ] || shift
+    case "$verb" in
+        on | off)
+            [ $# -eq 0 ] || ui_unknown "quarkos system key lock $verb" option "$1"
+            ui_need_root key lock "$verb"
+            lock_set "$verb"
+            ;;
+        "" | status)
+            cur=$(sed -n 's/^lock_key=//p' "$CONF" 2> /dev/null | head -n1)
+            ui_title "quarkos system key" "lock when the key is unplugged"
+            if [ -n "$cur" ]; then ui_ok "lock when unplugged" "on for $cur"; else ui_note "lock when unplugged" "off"; ui_next "quarkos system key lock on" "plug the key in first"; fi
+            ;;
+        *) ui_unknown "quarkos system key lock" verb "$verb" ;;
+    esac
+}
+
+lock_set() {
+    local want=$1 val tmp
+    ui_title "quarkos system key" "lock when the key is unplugged"
+    if [ "$want" = on ]; then
+        one_key || return 1
+        val=$KEY_ID
+        [ -z "$KEY_SERIAL" ] || val="${KEY_ID}/${KEY_SERIAL}"
+    fi
+    mkdir -p "$(dirname "$CONF")"
+    touch "$CONF"
+    tmp=$(mktemp "${CONF}.XXXXXX") || return 1
+    { grep -v '^lock_key=' "$CONF"; [ "$want" != on ] || printf 'lock_key=%s\n' "$val"; } > "$tmp"
+    chmod 0644 "$tmp"
+    mv "$tmp" "$CONF"
+    if [ "$want" = on ]; then
+        ui_ok "lock when unplugged" "on for $(key_text "$KEY_ID" "$KEY_SERIAL" "$KEY_NAME")"
+    else
+        ui_ok "lock when unplugged" "off"
+    fi
+}
+
+case "${1:-status}" in
+    -h | --help | help) help; exit 0 ;;
+    status) shift; cmd_status "$@" ;;
+    enroll) shift; cmd_enroll "$@" ;;
+    remove) shift; cmd_remove "$@" ;;
+    usbguard) shift; cmd_usbguard "$@" ;;
+    lock) shift; cmd_lock "$@" ;;
+    report) shift; cmd_report "$@" ;;
+    _write) shift; _write "$@" ;;
+    _drop) shift; _drop "$@" ;;
+    *) ui_unknown "quarkos system key" verb "$1" ;;
+esac

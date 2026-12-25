@@ -1,0 +1,4 @@
+# A USB device that goes away: quarkos-key-removed locks the screen when it is the security key
+# that `quarkos system key lock on` was set for. The program does nothing for any other device and
+# when the setting is off.
+ACTION=="remove", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", RUN+="/usr/libexec/quarkos/key-removed"

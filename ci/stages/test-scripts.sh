@@ -10,6 +10,7 @@
 export QUARKOS_REQUIRE_GPG=1
 gate scripts bash tests/test_scripts.sh
 gate programs bash tests/test_programs.sh
+gate key bash tests/test_key.sh
 gate portal-filechooser bash -c 'python3 tests/test_portal_filechooser.py > /dev/null'
 gate ui bash -c 'python3 tests/test_ui.py > /dev/null'
 gate tools bash -c 'python3 tests/test_tools.py > /dev/null'
