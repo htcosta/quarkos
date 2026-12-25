@@ -952,11 +952,16 @@ case "$KPL" in
   *pinverification=1*) ok "the key needs its PIN as well as the touch" ;;
   *) fail "quarkos-key does not ask for pinverification=1" ;;
 esac
-for svc in greetd polkit-1 gtklock; do
+for svc in greetd polkit-1; do
   f="$ROOT/etc/pam.d/$svc"
   [ -f "$f" ] || f="$ROOT/usr/lib/pam.d/$svc"
   [ "$(grep -E '^auth' "$f" 2>/dev/null | head -n1 | tr -s ' \t' ' ')" = 'auth include quarkos-key' ] && ok "$svc tries the key first" || fail "the first auth line of $svc is not 'auth include quarkos-key'"
 done
+# the lock screen (gtklock) must NOT include the key: its single password field would send the
+# password to the key as a PIN and could block the key after eight wrong tries
+gf="$ROOT/etc/pam.d/gtklock"
+[ -f "$gf" ] || gf="$ROOT/usr/lib/pam.d/gtklock"
+grep -qE '^auth.*quarkos-key' "$gf" 2>/dev/null && fail "gtklock includes quarkos-key: the lock screen would send the password to the key as its PIN" || ok "the lock screen does not send the password to the key as a PIN"
 [ -n "$(grep -rlE 'pam_u2f' "$ROOT/etc/pam.d" "$ROOT/usr/lib/pam.d" 2>/dev/null | grep -v '/quarkos-key$')" ] && fail "pam_u2f is used outside quarkos-key (system-auth must not ask for the key)" || ok "pam_u2f is in quarkos-key only, so passwd and the other services keep the password alone"
 if [ -e "$ROOT/etc/u2f_mappings" ]; then
   [ -z "$(find "$ROOT/etc/u2f_mappings" -perm /022 2>/dev/null)" ] && [ "$(stat -c %u "$ROOT/etc/u2f_mappings" 2>/dev/null)" = 0 ] && ok "/etc/u2f_mappings is owned by root and nobody else can write it" || fail "/etc/u2f_mappings is writable by another user or not owned by root"

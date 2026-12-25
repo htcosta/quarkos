@@ -1,13 +1,13 @@
 ---
 title: "Security key"
-description: "Use a YubiKey or any FIDO2 key for the login screen, the lock screen and run0, let USBGuard accept it, and lock the screen when it is unplugged."
+description: "Use a YubiKey or any FIDO2 key for the login screen and run0, let USBGuard accept it, and lock the screen when it is unplugged."
 ---
 
 A hardware security key can stand in for typing your password. Nothing uses one until you ask: the image carries the tools (`pcscd`, `ykman`, `pam_u2f`) and a way to set a key up, and every account keeps its password as before.
 
 ```bash
 quarkos system key               # the key that is plugged in, and what it is used for
-quarkos system key enroll        # use it for login, lock screen and run0
+quarkos system key enroll        # use it for the login screen and run0
 quarkos system key remove        # stop: the password again
 quarkos system key usbguard allow
 quarkos system key lock on
@@ -16,17 +16,21 @@ quarkos system key report        # what the system sees of the key, to paste in 
 
 ## What a key replaces
 
-With a key set up, the **login screen**, the **lock screen** and **run0** ask for the key's **PIN** and a **touch** instead of the password. The password is not given up:
+With a key set up, the **login screen** and **run0** ask for the key's **PIN** and a **touch** instead of the password. The password is not given up:
 
 - With no key plugged in, nothing changes: the password is asked.
 - A wrong PIN or a key that is not touched falls through to the password.
 - Only the PIN of the key and a touch open anything. A key without its PIN opens nothing, so a lost key is not a way in.
 
-The key never replaces the password for `passwd`, for the disk unlock or for anything else that is not the three places above. This is deliberate: one PAM file, `/usr/lib/pam.d/quarkos-key`, is included first by the login screen, the lock screen and polkit, and `system-auth` is untouched.
+The key never replaces the password for `passwd`, for the disk unlock or for anything else that is not the two places above. This is deliberate: one PAM file, `/usr/lib/pam.d/quarkos-key`, is included first by the login screen and polkit, and `system-auth` is untouched.
 
 The login screen asks for the password field as always. When a key is set up and plugged in, the first thing PAM asks is the key's PIN, so the field turns into "Security key PIN" and says so. Type the PIN and touch the key. **Esc** (or Enter with nothing typed) goes on with the password you already typed: it does not try a PIN, because every wrong PIN counts against the eight tries the key allows.
 
 In a terminal (`run0`) the PIN is asked first as well. To use the password instead of the key, unplug the key. A wrong PIN costs one of its tries and the password prompt follows.
+
+## The lock screen keeps the password
+
+The lock screen does **not** use the key: it unlocks with your account password only. The lock screen (gtklock) has a single field and cannot tell the key's PIN prompt from a password prompt, so it would send the password to the key as if it were the PIN. Each such attempt counts as a wrong PIN, and eight in a row block the key until it is reset, which erases every credential on it. Rather than risk that, the lock screen is left on the password. A lock screen that asks for the PIN and the password as separate steps, like the login screen, is planned.
 
 ## Set up a key
 

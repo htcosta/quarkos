@@ -737,11 +737,15 @@ grep -q pam_faillock /etc/pam.d/system-auth
 # lint: var-tmpfiles); without it `authselect check` is still valid and
 # authselect-apply-changes.service writes it again at boot (tested)
 rm -rf /var/lib/authselect
-# - the security key (quarkos system key): the login screen, the lock screen and polkit (run0) try
+# - the security key (quarkos system key): the login screen and polkit (run0) try
 #   /usr/lib/pam.d/quarkos-key first. It fails at once for everyone who has not enrolled a key, so
 #   nothing changes until then. It is a line before the first auth line of each service, and the
 #   build stops when a package changed the file so that the line is not there, or is not first.
-for f in /usr/lib/pam.d/greetd /usr/lib/pam.d/polkit-1 /etc/pam.d/gtklock; do
+#   The lock screen (gtklock) is left out on purpose: it has one password field and would answer
+#   the key's PIN prompt with the password, so unlocking by password with the key plugged in would
+#   count as a wrong PIN and could block the key after eight tries. A lock screen that asks for the
+#   PIN and the password as separate steps is tracked separately (quarkos-lock).
+for f in /usr/lib/pam.d/greetd /usr/lib/pam.d/polkit-1; do
   sed -i '0,/^auth/s//auth       include     quarkos-key\n&/' "${f}"
   [[ "$(grep -c '^auth.*quarkos-key' "${f}")" == 1 ]]
   [[ "$(grep '^auth' "${f}" | head -n1)" == *quarkos-key ]]

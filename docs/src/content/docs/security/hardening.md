@@ -150,7 +150,7 @@ Details of H1, H3, H6 and H7 are in [Network, DNS and time](/security/network/).
 | I3 | `login.defs`: `UMASK 027` (new files are not readable by other users) and `YESCRYPT_COST_FACTOR 8` |
 | I4 | USBGuard blocks every USB device that no rule allows. See [USBGuard](/security/usbguard/) |
 | I5 | The LUKS volume is unlocked by a passphrase, the TPM with a PIN, or the TPM alone, through `systemd-cryptsetup`. See [Disk unlock](/security/disk-unlock/) |
-| I6 | A security key is opt-in: `/usr/lib/pam.d/quarkos-key` is one `auth sufficient pam_u2f.so` line (PIN and touch, `pinverification=1`, never `nouserok`) that the login screen, the lock screen and polkit include first, and nothing else does. It fails at once for a user who is not in `/etc/u2f_mappings`, so the password stack follows as it did. See [Security key](/use/security-key/) |
+| I6 | A security key is opt-in: `/usr/lib/pam.d/quarkos-key` is one `auth sufficient pam_u2f.so` line (PIN and touch, `pinverification=1`, never `nouserok`) that the login screen and polkit (`run0`) include first, and nothing else does. The lock screen (gtklock) is left out on purpose: its single password field would send the password to the key as a PIN and could block the key, so it keeps the password. It fails at once for a user who is not in `/etc/u2f_mappings`, so the password stack follows as it did. See [Security key](/use/security-key/) |
 
 ## J. Supply chain
 
