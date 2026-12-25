@@ -38,5 +38,13 @@
 (deny quarkos_browser data_home_t (lnk_file (create write unlink rename setattr relabelfrom relabelto)))
 (deny quarkos_browser home_bin_t (file (write append create unlink rename link setattr relabelfrom relabelto)))
 (deny quarkos_browser home_bin_t (dir (write add_name remove_name create rmdir rename reparent setattr relabelfrom relabelto)))
+; ~/.local and a ~/.local/bin that a program makes carry gconf_home_t, not home_bin_t, so the
+; home_bin_t deny above did not cover them: a browser could create ~/.local/bin (first on PATH) and
+; drop a program there. Deny gconf_home_t too (audit 2026-12-25, H1). Brave keeps its own profile
+; and cache (brave_home_t); its data goes under ~/.local/share, which is data_home_t and denied
+; above, so this does not take anything a browser legitimately writes.
+(deny quarkos_browser gconf_home_t (file (write append create unlink rename link setattr relabelfrom relabelto)))
+(deny quarkos_browser gconf_home_t (dir (write add_name remove_name create rmdir rename reparent setattr relabelfrom relabelto)))
+(deny quarkos_browser gconf_home_t (lnk_file (create write unlink rename setattr relabelfrom relabelto)))
 (deny quarkos_browser user_home_dir_t (dir (write add_name remove_name create rmdir rename reparent setattr relabelfrom relabelto)))
 (deny quarkos_browser user_home_dir_t (file (write append create unlink rename link setattr relabelfrom relabelto)))

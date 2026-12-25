@@ -987,6 +987,10 @@ fi
 for f in quarkos.te quarkos.fc quarkos-sockets.cil quarkos-userns.cil quarkos-brave.cil quarkos-inbox.cil quarkos-viewer.cil; do
   [ -f "$ROOT/usr/share/quarkos/selinux/$f" ] && ok "policy source $f" || fail "missing /usr/share/quarkos/selinux/$f"
 done
+# the browser domains must be denied writes to gconf_home_t (~/.local and a ~/.local/bin a program
+# makes): without it a taken-over browser could drop a program on PATH (H1)
+bc="$ROOT/usr/share/quarkos/selinux/quarkos-brave.cil"
+grep -q 'deny quarkos_browser gconf_home_t (dir' "$bc" 2>/dev/null && ok "the browser cannot write ~/.local (gconf_home_t): no program planted on PATH" || fail "quarkos-brave.cil does not deny gconf_home_t: a browser could write ~/.local/bin"
 if [ ! -x "$ROOT/etc/selinux/targeted/active/modules" ] && [ "$(id -u)" != 0 ]; then
   skip "installed policy modules: the folder is readable by root only (quarkos check audit --root)"
 else

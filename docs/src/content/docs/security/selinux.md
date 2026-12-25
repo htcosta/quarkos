@@ -46,10 +46,14 @@ The `quarkos` module also holds these rules:
 The browser is the largest piece of code that reads untrusted input all day, so it is the one confined program.
 
 - It cannot read `~/.ssh` or `~/.gnupg`, and it cannot read ordinary files in your home folder (`~/data`, dot files, `~/.kube`, `~/.aws` and so on).
-- It cannot plant persistence: no writes to shell startup files, autostart entries, systemd user units, sway settings, `~/.local/bin` or new files in `~`.
+- It cannot plant persistence: no writes to shell startup files, autostart entries, systemd user units, sway settings, `~/.local` or `~/.local/bin` (both `gconf_home_t`), or new files in `~`.
 - It can read and write `~/inbox`, its own profile and cache (`~/.config/BraveSoftware`, `~/.cache/BraveSoftware`) and the certificate store (`~/.local/share/pki`).
 
 In practice, **files to upload have to be in `~/inbox`**, and a "Save as" elsewhere is refused. Camera, microphone, sound and screen sharing keep working for Google Meet, Zoom in the browser and Teams (the permission prompts per site are Brave's own). An external USB webcam or headset is blocked by [USBGuard](/security/usbguard/) until you allow it.
+
+### A limit of the confinement
+
+The confinement stops the browser from reaching your files and planting itself, but it does not yet cut it off from the desktop session it runs in. A browser process that is fully taken over can still talk to the sway IPC socket, the `systemd --user` manager and the session bus, and through one of those start a program in your ordinary (unconfined) domain, which then has the network and your files. Chromium's own sandbox stands in front of a web page, so this is a second wall that has a gap, not an open door. Closing it (a labelled session socket and a filtering bus proxy, so the browser reaches only the portals and notifications it needs) is tracked work.
 
 Brave starts through `/usr/libexec/quarkos/brave-origin`, which sets `GSETTINGS_BACKEND=memory` so that its settings thread does not write into a folder that the policy protects.
 

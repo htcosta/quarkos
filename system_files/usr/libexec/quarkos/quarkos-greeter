@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -I
 """quarkos greeter: the login screen. Runs under greetd inside cage (a kiosk Wayland compositor): the wordmark, a username field
 and a password field, nothing else. Talks to greetd over $GREETD_SOCK (length-prefixed JSON, see greetd-ipc(7)).
 
