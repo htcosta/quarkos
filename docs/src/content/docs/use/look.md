@@ -159,7 +159,7 @@ The lock screen shows the wallpaper too, in both themes: one square box (the ter
 
 ## The login screen
 
-One square box: the wordmark (the word in the text colour and a square in the accent colour), a user name field and a password field, each an underlined line and not a box, a line for the message, and under them the time and the date. The message line is always there, so a wrong-password message does not move the box. The field you type in gets one thin accent line. There is no hint text. The box is the terminal's colour in the light look and the window colour in the dark one. It is dark or light like your last change of variant, see above. See [Boot and login](/use/boot-and-login/#the-greeter).
+One square box: the wordmark (the word in the text colour and a circle in the accent colour), a user name field and a password field, each an underlined line and not a box, a line for the message, and under them the time and the date. The message line is always there, so a wrong-password message does not move the box. The field you type in gets one thin accent line. There is no hint text. The box is the terminal's colour in the light look and the window colour in the dark one. It is dark or light like your last change of variant, see above. See [Boot and login](/use/boot-and-login/#the-greeter).
 
 ## The lock screen
 

@@ -48,17 +48,17 @@ The files of a theme are in `system_files/usr/share/quarkos/themes/NAME/`, one f
 
 - `btop.theme`, `helix.toml`, `atuin.toml`, `starship.toml`, `fzf.opts` and `eza.colors`: the colours of the terminal tools. The prompt and `ls` (`starship.toml`, `eza.colors`) use colour numbers, not hex: the 16 of the terminal and slots 16 to 18, which `alacritty.toml` sets to the accent, the second accent and the strong line, so that text already printed follows a change of theme;
 - `colors.env`: the colours of the programs that read a file of `KEY='#RRGGBB'` lines (`quarkos-control`);
-- `wordmark.svg`: the word in the text colour plus a square in the accent colour;
+- `wordmark.svg`: the word in the text colour plus a circle in the accent colour;
 
 For the default theme only, `gen-theme.py` also writes the boot screens, which belong to the image and not to a theme, in `system_files/usr/share/quarkos/boot`:
 
 - `tokens.json`: the five colours Plymouth draws with (the dark ground, the text, the muted text, the strong line and the error colour);
-- `wordmark.svg`: the wordmark with its square in the text colour, no accent;
+- `wordmark.svg`: the wordmark with its circle in the text colour, no accent;
 - `grub/`: the boot menu, `theme.txt` and the selection pictures (the selected entry is marked by a 3 px bar in the text colour at its left).
 
 They have no theme because the unlock screen and the splash live in the initramfs and cannot follow one: they are the same for every theme and look.
 
-For the default theme only (iris), it also writes the logo SVGs (`usr/share/quarkos/quarkos-*.svg`), the kernel arguments that colour the text console (`usr/lib/bootc/kargs.d/10-quarkos.toml`) and, in `docs/`, the token stylesheet and JSON (`src/styles/quarkos-tokens.css`, `tokens.json`), the brand SVGs and the favicon.
+For the default theme only (iris), it also writes the logo SVGs (`usr/share/quarkos/quarkos-*.svg`), the kernel arguments that colour the text console (`usr/lib/bootc/kargs.d/10-quarkos.toml`) and, in `docs/`, the token stylesheet and JSON (`src/styles/quarkos-tokens.css`, `tokens.json`), the brand SVGs (the wordmark, and the icon with no tile in a dark, a light and a mode-neutral drawing) and the favicon.
 
 `gen-sway.py`, in each mode folder: `sway-colors.conf`, `waybar.css`, `mako.conf`, `alacritty.toml`, `sofka-skin.toml`, `gtklock.css` (the lock screen) and `greeter.css` (the login screen).
 
