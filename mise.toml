@@ -18,7 +18,7 @@ betterleaks = "2.0.3"
 # static analysis (SAST) and secrets, with its own rules
 "npm:@mondoohq/xgrep" = "0.147.0"
 # known vulnerabilities in go.mod and pnpm-lock.yaml
-osv-scanner = "2.8.0"
+osv-scanner = "2.7.1"
 # Go vulnerabilities, only the ones whose function is called
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.11.0"
 # the SBOM of the image
