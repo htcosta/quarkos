@@ -14,21 +14,21 @@
 # `python3 ci/policy/tool-pins.py compute TOOL` writes the new pin after a change of version.
 
 # secrets in the history and in the files
-betterleaks = "2.0.2"
+betterleaks = "2.0.3"
 # static analysis (SAST) and secrets, with its own rules
-"npm:@mondoohq/xgrep" = "0.146.0"
+"npm:@mondoohq/xgrep" = "0.147.0"
 # known vulnerabilities in go.mod and pnpm-lock.yaml
 osv-scanner = "2.7.1"
 # Go vulnerabilities, only the ones whose function is called
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.11.0"
 # the SBOM of the image
-"github:anchore/syft" = "1.57.2"
+"github:anchore/syft" = "1.58.0"
 # vulnerabilities in the image, read from the SBOM
-"github:anchore/grype" = "0.122.1"
+"github:anchore/grype" = "0.124.0"
 # security posture of the repository and of a running machine
 "github:mondoohq/cnspec" = "14.22.0"
 # licences in the SBOM
-"github:anchore/grant" = "0.8.0"
+"github:anchore/grant" = "0.8.1"
 # signs and verifies the image. NOT the newest (3.1.x): cosign 3 stores the signature in a form that
 # podman and bootc (containers/image) do not read, so a machine would refuse the image
 cosign = "2.5.3"
@@ -46,11 +46,11 @@ zizmor = "1.33.1"
 # Go
 golangci-lint = "2.16.0"
 # Python
-ruff = "0.17.7"
+ruff = "0.17.8"
 # YAML
 yamllint = "1.38.0"
 # installs yamllint (a Python tool)
-uv = "0.13.16"
+uv = "0.14.0"
 # TOML
 taplo = "0.10.0"
 # spelling in code and docs
@@ -59,11 +59,11 @@ taplo = "0.10.0"
 # the Go tests and the build of quarkos-control and the installer
 go = "1.27.5"
 # the documentation site
-node = "26.15.0"
+node = "26.15.1"
 # the documentation site's packages
-pnpm = "12.29.0"
+pnpm = "12.30.1"
 # the GitHub release and issue calls of the pipeline
-gh = "2.107.0"
+gh = "2.108.0"
 # JSON in the stage scripts
 jq = "1.8.2"
 # git hooks: the repository has no hook file yet
