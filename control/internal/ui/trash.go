@@ -251,7 +251,7 @@ func (t *trashTab) summaryPanel(w int) string {
 		s := t.side()
 		what := "everything in this trash"
 		if t.confirm == "purge" && s.cur.pos < len(s.t.Items) {
-			what = "'" + s.t.Items[s.cur.pos].Name + "'"
+			what = "'" + backend.CleanLine(s.t.Items[s.cur.pos].Name) + "'"
 		}
 		who := "your trash"
 		if t.onRoot {
@@ -285,9 +285,9 @@ func (t *trashTab) listPanel(w, h int) string {
 		for i := start; i < end; i++ {
 			it := s.t.Items[i]
 			sel := i == s.cur.pos
-			name := it.Name
+			name := backend.CleanLine(it.Name)
 			if it.Path != "" {
-				name = it.Path
+				name = backend.CleanLine(it.Path)
 			}
 			nm := name
 			if sel {

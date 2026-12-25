@@ -31,10 +31,14 @@ func TestLidParsingFollowsLogind(t *testing.T) {
 
 func TestAdminSteps(t *testing.T) {
 	s := WriteFileStep("Lid", "/etc/systemd/logind.conf.d/50-x.conf", "[Login]\nHandleLidSwitch=suspend\n", ReloadLogind)
-	for _, want := range []string{"install -d -m 0755 '/etc/systemd/logind.conf.d'", "cat > '/etc/systemd/logind.conf.d/50-x.conf' <<'QUARKOS_EOF'", "HandleLidSwitch=suspend", "systemctl kill -s HUP systemd-logind"} {
+	for _, want := range []string{"install -d -m 0755 '/etc/systemd/logind.conf.d'", "cat > '/etc/systemd/logind.conf.d/50-x.conf' <<'QUARKOS_EOF_", "HandleLidSwitch=suspend", "systemctl kill -s HUP systemd-logind"} {
 		if !strings.Contains(s.Script, want) {
 			t.Errorf("script lacks %q:\n%s", want, s.Script)
 		}
+	}
+	// install and cat are separate lines, not an && chain, so a failed install stops the shell
+	if strings.Contains(s.Script, "&& cat") {
+		t.Errorf("install and cat must not be chained with &&:\n%s", s.Script)
 	}
 	cmd := AdminCommand([]AdminStep{s})
 	if cmd.Args[0] != "run0" || cmd.Args[1] != "--background=" || cmd.Args[2] != "sh" || !strings.HasPrefix(cmd.Args[4], "set -e\n") {

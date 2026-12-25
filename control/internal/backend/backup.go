@@ -69,6 +69,10 @@ func (j BackupJob) Validate() error {
 		return errors.New("the job has no valid short name")
 	case strings.TrimSpace(j.Name) == "" || len(j.Name) > 40:
 		return errors.New("give the job a name of up to 40 characters")
+	case strings.ContainsFunc(j.Name, func(r rune) bool { return r < 0x20 || r == 0x7f }):
+		// the name goes into the unit text and a heredoc, so a line break would add a unit
+		// directive or close the heredoc early and run as root
+		return errors.New("the name cannot contain control characters")
 	case len(j.Paths) == 0:
 		return errors.New("choose at least one folder to back up")
 	case !hostOK.MatchString(j.Endpoint):
@@ -270,9 +274,17 @@ func GeneratePassword() string {
 // new one is there.
 func EncryptStep(id, tmp, oldPlain string) AdminStep {
 	dest := CredentialFile(id)
-	sc := fmt.Sprintf("install -d -m 0755 %s && systemd-creds encrypt --name=%s %s %s && chmod 0600 %s && rm -f %s\n", shq(filepath.Dir(dest)), CredentialName, shq(tmp), shq(dest), shq(dest), shq(tmp))
+	// One command per line. AdminCommand runs under `set -e`, where a command that fails in the
+	// middle of an && chain does not stop the shell, so a failed encrypt in an && chain would let
+	// the next step (removing the old plain key file) run and the only copy of the repository
+	// password could be lost. The old file is removed only after the new credential is really there.
+	sc := fmt.Sprintf("install -d -m 0755 %s\n", shq(filepath.Dir(dest)))
+	sc += fmt.Sprintf("systemd-creds encrypt --name=%s %s %s\n", CredentialName, shq(tmp), shq(dest))
+	sc += fmt.Sprintf("chmod 0600 %s\n", shq(dest))
+	sc += fmt.Sprintf("rm -f %s\n", shq(tmp))
 	body := "(encrypted with this machine's key: the keys and the password are not written anywhere in plain text)\n"
 	if oldPlain != "" {
+		sc += fmt.Sprintf("test -s %s\n", shq(dest))
 		sc += fmt.Sprintf("rm -f %s\n", shq(oldPlain))
 		body += "(the old plain file of the keys is removed)\n"
 	}

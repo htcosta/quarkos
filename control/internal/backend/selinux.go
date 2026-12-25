@@ -121,7 +121,7 @@ type journalEntry struct {
 func messageText(raw json.RawMessage) string {
 	var s string
 	if json.Unmarshal(raw, &s) == nil {
-		return s
+		return Clean(s)
 	}
 	var bs []byte
 	var ints []int
@@ -129,7 +129,7 @@ func messageText(raw json.RawMessage) string {
 		for _, i := range ints {
 			bs = append(bs, byte(i))
 		}
-		return string(bs)
+		return Clean(string(bs))
 	}
 	return ""
 }

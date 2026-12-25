@@ -1,6 +1,8 @@
 package backend
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"os/exec"
@@ -165,13 +167,26 @@ type AdminStep struct {
 	Script string
 }
 
-// WriteFileStep writes content to path (and creates the folder), then runs after.
+// WriteFileStep writes content to path (and creates the folder), then runs after. The heredoc
+// delimiter carries a random suffix, so no content can close it early and have the rest run as
+// root, and install and cat are separate lines so a failed install stops the shell (AdminCommand
+// runs under set -e, where a failure in the middle of an && chain does not).
 func WriteFileStep(title, path, content, after string) AdminStep {
-	s := fmt.Sprintf("install -d -m 0755 %s && cat > %s <<'QUARKOS_EOF'\n%sQUARKOS_EOF\n", shq(filepath.Dir(path)), shq(path), content)
+	eof := "QUARKOS_EOF_" + randHex()
+	s := fmt.Sprintf("install -d -m 0755 %s\n", shq(filepath.Dir(path)))
+	s += fmt.Sprintf("cat > %s <<'%s'\n%s%s\n", shq(path), eof, content, eof)
 	if after != "" {
 		s += after + "\n"
 	}
 	return AdminStep{Title: title, File: path, Body: content, Script: s}
+}
+
+// randHex is 16 hex characters for a unique heredoc delimiter. A read that fails leaves it all
+// zeros, which is still a delimiter no generated file content contains.
+func randHex() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
 }
 
 func shq(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
