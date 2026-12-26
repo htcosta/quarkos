@@ -250,16 +250,18 @@ class Soak:
                     self.failures.append(f"{f} (soak, at {int(self.elapsed() // 60)} min)")
 
     def enable_cores(self):
-        """Turn core dumps back on for this run, so a crash in the soak leaves a core that
-        capture_death can turn into a backtrace. The shipped image discards cores on purpose
-        (kernel.core_pattern, DumpCore=no, a core limit of 0); this is the test image, and the change
-        is live only and happens after quarkos check audit has already run (guest-collect, before the
-        session), so the audit of the image is not touched. gdb is in the test overlay, not the
-        shipped image. A plain path pattern writes the core straight to /var/crash; the masked
-        systemd-coredump units are not involved."""
+        """Turn core dumps back on for this run, so a crash in the soak is captured and can be turned
+        into a backtrace. The shipped image discards cores on purpose (kernel.core_pattern |/bin/false,
+        DumpCore=no, a core limit of 0, systemd-coredump masked); this is a live change on the
+        throwaway test VM, after quarkos check audit has already run (guest-collect, before the
+        session), so the image and its audit are not touched. systemd-coredump is installed (it is
+        only masked), so unmasking it and pointing core_pattern back at it stores the core and lets
+        coredumpctl print the stack, with no debugger added to the image."""
         cmd = (
-            "install -d -m 1777 /var/crash; "
-            "sysctl -w kernel.core_pattern='/var/crash/core.%e.%p.%s.%t' >/dev/null; "
+            "systemctl unmask systemd-coredump.socket systemd-coredump@.service >/dev/null 2>&1; "
+            "systemctl daemon-reload >/dev/null 2>&1; "
+            "systemctl start systemd-coredump.socket >/dev/null 2>&1; "
+            "sysctl -w kernel.core_pattern='|/usr/lib/systemd/systemd-coredump %P %u %g %s %t %c %h' >/dev/null; "
             f"for p in $(pgrep -u {self.s.uid}); do prlimit --core=unlimited --pid \"$p\" 2>/dev/null; done; "
             "echo core_pattern=$(cat /proc/sys/kernel/core_pattern)"
         )
@@ -284,7 +286,7 @@ class Soak:
             "journalctl _UID=1000 -p warning --no-pager -n 150 2>&1; "
             "echo; echo '=== greetd unit journal tail ==='; "
             "journalctl -u greetd --no-pager -n 80 2>&1; "
-            "echo; echo '=== cores in /var/crash ==='; ls -la /var/crash 2>&1; "
+            "echo; echo '=== coredumpctl list ==='; coredumpctl list --no-pager 2>&1 | tail -15; "
             "echo; echo '=== dmesg tail ==='; dmesg 2>&1 | tail -50; "
             "echo; echo '=== last sway/wlroots lines, whole boot ==='; "
             "journalctl -b --no-pager 2>&1 | grep -iE 'sway|wlr|assert|segfault|terminate|abort' | tail -60; "
@@ -299,28 +301,23 @@ class Soak:
         self.capture_backtrace()
 
     def capture_backtrace(self):
-        """Symbolise the newest core in /var/crash with gdb (in the test overlay) and append the
-        backtrace, so the report names the crash site and not only that sway is gone. debuginfod
-        fills in symbols over the guest network when it is reachable; without it gdb still prints the
-        frames it has from the binaries. Appended to soak/death-capture.txt; a short note is written
-        when there is no core (the shipped image, where cores are off and gdb is absent)."""
+        """Append the backtrace of the crash from systemd-coredump, so the report names the crash
+        site and not only that sway is gone. enable_cores turned core dumps back on for the run, so
+        the core is stored and coredumpctl prints the stack with libdw (no debugger in the image);
+        debuginfod fills in symbols over the guest network when it is reachable. systemd-coredump may
+        still be writing when sway is first seen gone, so the core is waited for. Appended to
+        soak/death-capture.txt; a short note is written when there is no core."""
         cmd = (
-            "echo; echo '=== gdb backtrace of the crashed program (newest core) ==='; "
-            "core=$(ls -t /var/crash/core.* 2>/dev/null | head -1); "
-            "if [ -z \"$core\" ]; then echo 'no core in /var/crash'; exit 0; fi; "
-            "command -v gdb >/dev/null || { echo 'no gdb in this image'; exit 0; }; "
-            "name=$(basename \"$core\" | cut -d. -f2); "
-            "prog=$(command -v \"$name\" 2>/dev/null || echo \"/usr/bin/$name\"); "
-            "echo \"core=$core program=$prog\"; "
+            "echo; echo '=== coredumpctl (crash backtrace) ==='; "
+            "for i in $(seq 1 30); do coredumpctl list --no-pager 2>/dev/null | grep -q . && break; sleep 2; done; "
+            "coredumpctl list --no-pager 2>&1 | tail -15; echo; "
             "DEBUGINFOD_URLS=https://debuginfod.fedoraproject.org/ DEBUGINFOD_TIMEOUT=20 "
-            "gdb -batch -nx -ex 'set pagination off' -ex 'set debuginfod enabled on' "
-            "-ex 'bt' -ex 'echo \\n=== all threads ===\\n' -ex 'thread apply all bt' "
-            "\"$prog\" \"$core\" 2>&1 | tail -250"
+            "coredumpctl info --no-pager 2>&1 | tail -250"
         )
         try:
             rc, text = self.s.guest.run(cmd, 360)
         except Exception as exc:
-            text = f"\n=== gdb backtrace ===\nbacktrace capture failed: {exc}\n"
+            text = f"\n=== coredumpctl backtrace ===\ncapture failed: {exc}\n"
         with open(os.path.join(self.dir, "death-capture.txt"), "a", encoding="utf-8") as fh:
             fh.write("\n" + text)
 

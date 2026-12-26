@@ -10,9 +10,6 @@ ARG MARK
 # which build of the overlay this is: the upgrade test (ci/stages/vmupdate.sh) tells its
 # images apart by it. It changes nothing else, and the other tests do not read it
 RUN echo "${MARK}" > /usr/share/quarkos/vmtest-mark
-# The test image carries gdb so a crash during the soak (ci/vm/soak.py) can be turned into a
-# backtrace from its core. The shipped image has neither gdb nor core dumps; this is the overlay.
-RUN dnf5 install -y --setopt=install_weak_deps=False gdb && dnf5 clean all
 COPY vmtest-kargs.toml /usr/lib/bootc/kargs.d/99-vmtest.toml
 COPY serial-autologin.conf /usr/lib/systemd/system/serial-getty@.service.d/50-vmtest.conf
 RUN mkdir -p /usr/lib/systemd/system/getty.target.wants \
