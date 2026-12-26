@@ -49,6 +49,11 @@ on:
         default: '180'
         required: false
         type: string
+      soak_seed:
+        description: 'Replay a specific soak: the seed of the random actions (empty: the run number, as usual). Use the seed from a failed run report to reproduce it.'
+        default: ''
+        required: false
+        type: string
 
 concurrency:
   group: pipeline-${{ github.ref }}
@@ -444,6 +449,7 @@ jobs:
           SECURE_BOOT: 'on'
           SESSION: '1'
           SOAK_MINUTES: ${{ github.event_name == 'workflow_dispatch' && inputs.soak_minutes || '180' }}
+          SOAK_SEED: ${{ github.event_name == 'workflow_dispatch' && inputs.soak_seed || '' }}
         run: bash ci/stages/vminstall.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()

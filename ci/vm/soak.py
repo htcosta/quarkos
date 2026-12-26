@@ -249,6 +249,33 @@ class Soak:
                 if f not in self.failures:
                     self.failures.append(f"{f} (soak, at {int(self.elapsed() // 60)} min)")
 
+    def capture_death(self):
+        """When a core program of the session died, record its last journal output, so the soak
+        report says why it died and not only that it is gone. sway's own stderr is piped to the
+        journal (-t quarkos-session by sway-session); the image discards core dumps on purpose, so
+        this journal is the one place the crash is named. Written to soak/death-capture.txt."""
+        if not any(p in f for f in self.failures for p in ("sway", "waybar", "mako", "greetd")):
+            return
+        cmd = (
+            "echo '=== journalctl -t quarkos-session (sway stderr) tail ==='; "
+            "journalctl -t quarkos-session --no-pager -n 500 2>&1 | tail -250; "
+            "echo; echo '=== user session journal (_UID=1000) warning+ tail ==='; "
+            "journalctl _UID=1000 -p warning --no-pager -n 150 2>&1; "
+            "echo; echo '=== greetd unit journal tail ==='; "
+            "journalctl -u greetd --no-pager -n 80 2>&1; "
+            "echo; echo '=== coredumpctl ==='; coredumpctl list --no-pager 2>&1 | tail -15; "
+            "echo; echo '=== dmesg tail ==='; dmesg 2>&1 | tail -50; "
+            "echo; echo '=== last sway/wlroots lines, whole boot ==='; "
+            "journalctl -b --no-pager 2>&1 | grep -iE 'sway|wlr|assert|segfault|terminate|abort' | tail -60; "
+            "echo; echo '=== core_pattern + limit ==='; cat /proc/sys/kernel/core_pattern; ulimit -c"
+        )
+        try:
+            rc, text = self.s.guest.run(cmd, 120)
+        except Exception as exc:
+            text = f"capture failed: {exc}"
+        with open(os.path.join(self.dir, "death-capture.txt"), "w", encoding="utf-8") as fh:
+            fh.write(text)
+
     def run(self):
         g = self.s.guest
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "guest-health.sh"), "rb") as fh:
@@ -275,6 +302,7 @@ class Soak:
                 self.log(f"action failed: {type(exc).__name__}: {exc}")
                 if not self.s.alive():
                     self.failures.append(f"sway ended (at {int(self.elapsed() // 60)} min)")
+        self.capture_death()
         self.sample()
         self.shot()
         out = self.summary()
