@@ -1,12 +1,14 @@
 #!/bin/bash
-# quarkos lock: locks the screen (gtklock, the session lock of the sway session): one square card
-# over the wallpaper with the user name, the password field, the time and the date, in the colours
-# of the current dark or light theme (~/.config/quarkos/theme/gtklock.css, a link that
-# quarkos theme points at the theme in use). The wallpaper is the one quarkos theme wallpaper
-# chose, the same as on the desktop and the login screen. Used by Super+Ctrl+l, by the idle program
-# and before suspend.
-# --daemonize returns once the screen IS locked (gtklock's parent waits for that), which swayidle's
-# -w relies on.
+# quarkos lock: locks the screen with quarkos-lock, our own ext-session-lock locker, so the
+# security key works on the lock screen the same way it does on the login screen (the key PIN and
+# the password are separate steps). One square card over the wallpaper with the user name, the
+# password field, the time and the date, in the colours of the current dark or light theme
+# (~/.config/quarkos/theme/gtklock.css, a link that quarkos theme points at the theme in use). Used
+# by Super+Ctrl+l, by the idle program and before suspend.
+# If quarkos-lock cannot lock (a compositor without ext-session-lock-v1), it falls back to gtklock,
+# so the screen always locks.
+# --daemonize returns once the screen IS locked (both lockers wait for that), which swayidle's -w
+# and the before-sleep hook rely on.
 # No set -e: a step that fails must not keep the screen from locking.
 # shellcheck source=/dev/null
 . "${QUARKOS_SHARE:-/usr/share/quarkos}/ui.sh"
@@ -14,19 +16,25 @@ case "${1:-}" in
     -h | --help | help)
         ui_title "quarkos lock" "lock the screen"
         ui_usage "quarkos lock"
-        printf 'The password of your account unlocks it. Programs keep running.\n'
+        printf 'The password of your account unlocks it, or your security key. Programs keep running.\n'
         exit 0
         ;;
 esac
+
+# quarkos-lock reads the theme's gtklock.css itself and runs PAM as this user. --daemonize returns
+# once it is locked; a non-zero exit means it could not lock (no ext-session-lock), so fall through.
+if /usr/libexec/quarkos/quarkos-lock --daemonize "$@"; then
+    exit 0
+fi
+
+# Fallback: gtklock. The theme link, then the shipped default; the user name goes into a copy of the
+# static layout (a user name is letters, digits, "_", "-" and ".": nothing for sed to trip on), and
+# the layout as shipped is used when there is no runtime folder to write that copy to.
 css="${XDG_CONFIG_HOME:-$HOME/.config}/quarkos/theme/gtklock.css"
 [ -r "$css" ] || css=/usr/share/quarkos/themes/iris/dark/gtklock.css
-# The layout is static XML, so the user name goes in here (a user name is letters, digits, "_", "-"
-# and ".": nothing for sed to trip on).
-# Without a runtime folder there is no private place for it, and the layout as shipped is used (a
-# lock screen has to lock): no file in /tmp.
 ui=/usr/share/quarkos/sway/gtklock.ui
 if [ -n "${XDG_RUNTIME_DIR:-}" ]; then
-  user=$(id -un | tr -cd 'A-Za-z0-9_.-')
-  sed "s/@USER@/$user/" /usr/share/quarkos/sway/gtklock.ui > "${XDG_RUNTIME_DIR}/quarkos-gtklock.ui" 2> /dev/null && ui="${XDG_RUNTIME_DIR}/quarkos-gtklock.ui"
+    user=$(id -un | tr -cd 'A-Za-z0-9_.-')
+    sed "s/@USER@/$user/" /usr/share/quarkos/sway/gtklock.ui > "${XDG_RUNTIME_DIR}/quarkos-gtklock.ui" 2> /dev/null && ui="${XDG_RUNTIME_DIR}/quarkos-gtklock.ui"
 fi
 exec gtklock --daemonize --style "$css" --layout "$ui" --time-format "%H:%M" --date-format "%A %-d %B" "$@"

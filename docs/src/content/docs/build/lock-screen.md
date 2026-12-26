@@ -1,33 +1,35 @@
 ---
 title: "Lock screen: quarkos-lock"
-description: "The design of a session lock of our own, so the security key works on the lock screen the way it does on the login screen: one shared auth path, two front-ends, a real ext-session-lock surface."
+description: "A session lock of our own, so the security key works on the lock screen the way it does on the login screen: one shared auth path, two front-ends, a real ext-session-lock surface."
 ---
 
-This is the design and the state of `quarkos-lock`, a Wayland session lock of our own. It exists so
-the security key can unlock the screen the way it already logs you in. It is **not the lock screen
-yet**: the lock screen is still stock `gtklock`, and stays `gtklock` until `quarkos-lock` is proven
-on real hardware and in the VM. Nothing here is wired into the build or replaces `gtklock`.
+`quarkos-lock` is the lock screen: a Wayland session lock of our own, so the security key can unlock
+the screen the way it already logs you in. It locks with a real `ext-session-lock-v1` surface and
+runs PAM in-process as the user, asking for the key's PIN and the password as separate steps.
+
+`gtklock` stays in the image only as a **fallback**: `quarkos lock` runs `quarkos-lock` first, and
+falls back to `gtklock` only on a compositor that does not support `ext-session-lock-v1`, so the
+screen always locks.
 
 ## Why
 
 On the login screen the key works: `quarkos-greeter` asks for the key's PIN in its own step, tells
 that PIN prompt apart from a password prompt, and never sends the password to the key as a PIN. On
-the lock screen it does not: `gtklock` has one password field and cannot tell the key's PIN prompt
-from a password prompt, so with the key plugged in it would answer the PIN prompt with the password.
-That is a wrong PIN, and eight wrong PINs block the key. For that reason the key was deliberately left
-out of `gtklock`'s PAM stack (see the loop in `build_files/build.sh` that prepends `quarkos-key` to
+the lock screen `gtklock` cannot do that: it has one password field and cannot tell the key's PIN
+prompt from a password prompt, so with the key plugged in it would answer the PIN prompt with the
+password. That is a wrong PIN, and eight wrong PINs block the key. For that reason the key is left out
+of `gtklock`'s PAM stack (see the loop in `build_files/build.sh` that prepends `quarkos-key` to
 `greetd` and `polkit-1` but not to `gtklock`). `quarkos-lock` asks for the PIN and the password as
-separate steps, like the greeter, so the key can go back on the lock screen.
+separate steps, like the greeter, so the key works on the lock screen too.
 
 See also the [security key](/use/security-key/) page for what the key does across the three screens.
 
 ## Architecture: one shared auth path, two front-ends, zero new daemons
 
-Two screens authenticate a user, and they now share one audited decision:
+Two screens authenticate a user, and they share one audited decision:
 
 - **The login screen** (`quarkos-greeter`) does not run PAM itself. `greetd`, a separate daemon, runs
-  PAM and relays each prompt to the greeter over a socket. `greetd` stays, for login only. We are not
-  replacing it.
+  PAM and relays each prompt to the greeter over a socket. `greetd` stays, for login only.
 - **The lock screen** (`quarkos-lock`) has no `greetd`: a locker is started inside the user's own
   session. So it runs the PAM conversation itself, as the logged-in user, the way `swaylock` and
   `gtklock` do. No new privileged daemon is added, and nothing runs as root for the unlock.
@@ -54,8 +56,8 @@ The only difference between the two screens is the transport and how they reach 
   PIN", and the next Enter re-runs the login with the PIN (or `SKIP_PIN` for an empty field or Esc).
 - A PAM conversation runs in one `pam_authenticate` call and cannot stop and resume. So the lock
   screen's `Conversation` fetches the PIN inside the conversation: when `answer_prompt` says
-  `need_pin`, it calls `get_pin()`, which on the real screen blocks the worker thread until the field
-  is filled (relabelled to "Security key PIN"), then asks `answer_prompt` again with the PIN.
+  `need_pin`, it calls `get_pin()`, which blocks the worker thread until the field is filled
+  (relabelled to "Security key PIN"), then asks `answer_prompt` again with the PIN.
 
 Both reach the same decision through the same function, so there is one auth path to audit and two
 UIs over it.
@@ -68,88 +70,95 @@ all input is captured, even if the locker process dies. The protocol for that on
 a lock either: layer shell is for panels and backgrounds, it does not give the session-lock
 guarantee, and a lock built on it can be bypassed. So the surface must speak `ext-session-lock-v1`.
 
-### The decision
+### The library
 
-Use **`gtk-session-lock`**, the GTK 3 library that implements `ext-session-lock-v1` and lets a normal
-GTK 3 window be a lock surface. It is the same library `gtklock` is built on. It is the counterpart
-for session lock of what `gtk-layer-shell` is for layer shell, and it ships GObject Introspection
-data, so it is usable straight from Python through `gi`, exactly as the greeter already uses GTK 3.
+`quarkos-lock` uses **`gtk-session-lock`**, the GTK 3 library that implements `ext-session-lock-v1`
+and lets a normal GTK 3 window be a lock surface. It is the same library `gtklock` is built on, it is
+the session-lock counterpart of `gtk-layer-shell`, and it ships GObject Introspection data, so it is
+usable straight from Python through `gi`, exactly as the greeter uses GTK 3. This keeps `quarkos-lock`
+pure Python and GTK 3, the same stack and look as the greeter, with no C helper and no new package:
+`gtk-session-lock` is a dependency of `gtklock`, which is installed, so the library
+(`/usr/lib64/libgtk-session-lock.so.0`) and its typelib
+(`/usr/lib64/girepository-1.0/GtkSessionLock-0.1.typelib`) are already in the image.
 
-This keeps `quarkos-lock` pure Python and GTK 3, the same stack as the greeter, with the same look.
-No C helper and no new library are needed.
+### The API it uses
 
-### Evidence it is on Fedora 45 and already in the image
+Confirmed against the installed `GtkSessionLock-0.1` typelib and
+`/usr/include/gtk-session-lock/gtk-session-lock.h` (gtk-session-lock 0.2.0 on Fedora 45). `LockApp`
+in `quarkos-lock` uses it like this:
 
-- The Fedora package `gtk-session-lock` ships both the shared library
-  `/usr/lib64/libgtk-session-lock.so.0` and the introspection typelib
-  `/usr/lib64/girepository-1.0/GtkSessionLock-0.1.typelib`. The typelib is what `gi` loads, so
-  `gi.require_version("GtkSessionLock", "0.1"); from gi.repository import GtkSessionLock` works with
-  the `python3-gobject-base` that is already installed.
-- `gtk-session-lock` is a dependency of `gtklock`, and `gtklock` is installed (`build_files/build.sh`,
-  the `dnf5 install` of the sway desktop). So the library and its typelib are already in the image.
-  Adding `quarkos-lock` needs no new package.
+- `GtkSessionLock.is_supported()` is checked first. If it is false (not Wayland, or no
+  `ext-session-lock-v1`), `quarkos-lock` refuses and `quarkos lock` falls back to `gtklock`.
+- `GtkSessionLock.prepare_lock()` returns a `Lock`. The `locked` and `finished` signals are connected
+  **before** locking, as the library requires.
+- `Lock.lock_lock()` performs the lock. Then, for each monitor, a GTK window is attached with
+  `Lock.new_surface(window, monitor)` (the compositor stretches it to cover that output) and shown.
+  The card with the field is on the primary monitor; the others are a blank covering surface, so
+  nothing shows behind the lock on any output.
+- The screen counts as locked only once the `locked` signal fires. If `finished` comes first the
+  compositor refused the lock: the process exits non-zero without clearing the session, so a failure
+  to lock is never mistaken for an unlock.
+- On a correct password or key, `Lock.unlock_and_destroy()` ends the lock and the process exits.
 
-### Options considered and rejected
+GTK and `gtk-session-lock` are imported only in the process that actually locks the screen, after the
+`--daemonize` fork, so the parent never opens a Wayland connection and the unit tests import the file
+with no display present.
 
-- **`gtk-layer-shell`**: wrong protocol (layer shell, not session lock). Not a real lock, and not
-  installed anyway.
-- **`pywayland` and `pycairo`, driving `ext-session-lock-v1` directly**: `python3-pywayland` is
-  packaged on Fedora 45 and can scan the protocol XML, so a pure-Python locker without GTK is
-  possible. But it means reimplementing all of the rendering by hand (no GTK widgets) for a
-  security-critical screen. `gtk-session-lock` gives the same protocol with the greeter's GTK stack,
-  so this is not needed.
-- **A small C helper**: not needed, because the GI binding exists. It would only be the fallback if
-  no Python path existed.
+## The --daemonize contract
+
+`quarkos lock` is called by `swayidle` with `-w` and `before-sleep` (see
+`system_files/usr/libexec/quarkos/idle`), which wait for the screen to be locked before switching the
+display off or suspending. So with `--daemonize`, `quarkos-lock` forks: the child sets up the lock and
+runs the GTK loop, and the parent returns only once the child reports, over a pipe, that the `locked`
+signal has fired (`b"1"`) or that it could not lock (`b"0"`, or the pipe closing). `gtklock`'s
+`--daemonize` behaves the same way, so the fallback keeps the contract.
 
 ## How PAM is done
 
-`quarkos-lock` runs PAM in-process as the user, through `libpam` with `ctypes` (see `_libpam_runner`
-in `quarkos-lock`). It builds a PAM conversation callback whose per-message decision is the shared
-`Conversation`, calls `pam_start`, `pam_authenticate` and `pam_end`, and maps the status to a message.
+`quarkos-lock` runs PAM in-process as the user, through `libpam` with `ctypes` (see `_libpam_runner`).
+It builds a PAM conversation callback whose per-message decision is the shared `Conversation`, calls
+`pam_start`, `pam_authenticate` and `pam_end`, and maps the status to a message. Each unlock attempt
+runs on a worker thread, so the key's touch and PAM never freeze the compositor.
 
 This works as the user because the image is already set up for it:
 
 - `unix_chkpwd` carries `cap_dac_read_search` (set in `build_files/build.sh`), so `pam_unix` can check
-  the password as a normal user. The comment there already names the lock screen as a reason this
-  helper keeps its capability.
+  the password as a normal user. The comment there names the lock screen as a reason it keeps the
+  capability.
 - `/etc/u2f_mappings` is mode `0644`, root-owned, writable only by root (written by
-  `quarkos system key enroll`, checked by `quarkos check audit`). It is public data (a key handle and
-  a public key), so `pam_u2f` can read it as the user. The `quarkos system key` text already says the
-  lock screen reads the list.
+  `quarkos system key enroll`). It is public data (a key handle and a public key), so `pam_u2f` reads
+  it as the user.
 
 ### Skipping the key without a wrong PIN
 
-When the field is empty or Esc was pressed, the key must be skipped, not answered with an empty PIN.
-Over `greetd` that is a response with no text. In a PAM conversation it is a conversation that returns
-an error for the PIN message (`PAM_CONV_ERR`): the `sufficient` `pam_u2f` then fails that attempt, and
-because it is `sufficient` the stack continues to `pam_unix`, which prompts for the password. The
-shared `answer_prompt` returns `("skip", None)` for this, and `Conversation.respond` turns it into a
-conversation error, never into an empty response string.
+When the field is empty or Esc was pressed, the key is skipped, not answered with an empty PIN. In a
+PAM conversation that is a conversation that returns an error for the PIN message (`PAM_CONV_ERR`): the
+`sufficient` `pam_u2f` then fails that attempt, and because it is `sufficient` the stack continues to
+`pam_unix`, which prompts for the password. The shared `answer_prompt` returns `("skip", None)` for
+this, and `Conversation.respond` turns it into a conversation error, never into an empty response.
 
-### The PAM service it needs (not shipped yet)
+### The PAM service
 
-`quarkos-lock` authenticates against the PAM service `quarkos-lock`. That service file is **not
-shipped** while `gtklock` is still the locker. When `quarkos-lock` is adopted, it needs
-`/etc/pam.d/quarkos-lock` with the key line first and then the password stack, the same shape
-`build_files/build.sh` gives `greetd` and `polkit-1`:
+`quarkos-lock` authenticates against the PAM service `quarkos-lock`, shipped at
+`/usr/lib/pam.d/quarkos-lock` with the key line first, the same shape `build_files/build.sh` gives
+`greetd` and `polkit-1`:
 
 ```
 #%PAM-1.0
 auth       include     quarkos-key
-auth       include     system-auth
+auth       substack    system-auth
+account    required    pam_nologin.so
 account    include     system-auth
-password   include     system-auth
-session    include     system-auth
 ```
 
-Wiring it in means adding `quarkos-lock` to the `build_files/build.sh` loop that prepends
-`quarkos-key` (so the same build check guards it), and that is left for the adoption change, not done
-here.
+Only the auth phase runs (a locker checks who is at the keyboard; it does not open a session or
+change a password). The file ships ready-made rather than being patched in, so `build_files/build.sh`
+asserts its first `auth` line is `quarkos-key`, and `quarkos check audit` checks the same on the
+installed system.
 
-## Unit tests
+## Tests
 
-The decision and the conversation are tested without a compositor and without real authentication,
-in the style of `tests/test_greeter.py`:
+The decision and the conversation are tested without a compositor and without real authentication:
 
 - `tests/test_auth.py` tests `answer_prompt` directly: a password prompt is answered with the
   password, a PIN prompt is told apart and answered only with the PIN, an empty or skipped PIN
@@ -157,31 +166,22 @@ in the style of `tests/test_greeter.py`:
 - `tests/test_lock.py` drives the lock screen's `Conversation` and `authenticate` against a fake PAM
   (modes: good, wrong, key, keyskip, keyfail), checking the PIN is never answered with the password,
   the touch message is shown, an empty PIN is never sent, and a key that fails falls through to the
-  password.
-- `tests/test_greeter.py` is unchanged in behaviour: it now imports the shared `quarkos_auth` the
-  same way the greeter does, so both screens are tested over the one decision.
+  password. It extracts only `Conversation` and `authenticate`, so no GTK or compositor is needed.
+- `tests/test_greeter.py` imports the shared `quarkos_auth` the same way the greeter does, so both
+  screens are tested over the one decision.
+- `tests/test_scripts.sh` checks the drift guards: `quarkos-lock` tries the key first and `gtklock`
+  does not include the key.
 
-All three are run by the `test-scripts` stage (`ci/stages/test-scripts.sh`).
+All are run by the `test-scripts` stage (`ci/stages/test-scripts.sh`).
 
-## What still needs a real compositor or a real PAM stack
+## Validation on a real compositor
 
-These parts are scaffolded with `TODO` markers in `quarkos-lock` and cannot be proven in a unit test:
+The surface, the `--daemonize` fork and the `libpam` glue need a real sway session, so they are
+validated in the VM and on hardware (see [testing](/build/testing/)):
 
-- **The `GtkSessionLock` surface.** The GI method names must be confirmed against the installed
-  `GtkSessionLock-0.1` typelib on the image (the C API is `gtk_session_lock_prepare_lock`,
-  `gtk_session_lock_lock_new_surface`, `gtk_session_lock_lock_lock`,
-  `gtk_session_lock_lock_unlock_and_destroy`, with the signals `locked` and `finished`). One surface
-  per monitor must cover every output. On `finished` (the compositor refused or dropped the lock) the
-  screen must stay locked and the process exit non-zero: a failure to lock is not a successful unlock.
-- **The `--daemonize` contract.** `quarkos lock` is called by `swayidle` with `-w` and `before-sleep`
-  (see `system_files/usr/libexec/quarkos/idle`), which wait for the screen to be locked before
-  suspend. So the daemonize mode must fork and let the parent return only once the `locked` signal has
-  fired, through a pipe from the child.
-- **The `libpam` glue.** On a real PAM stack, confirm that a conversation error on the PIN prompt
-  drops the `sufficient` `pam_u2f` through to the password, that the response strings are freed by PAM
-  without a double free, and that `pam_u2f` reads `/etc/u2f_mappings` as the user.
-- **The look.** It reads the theme's `gtklock.css`, the same file the current lock screen uses, so the
-  card should match; this is confirmed by eye in the VM.
-
-Until all of that is proven on real hardware and in the VM, `gtklock` on the password stays the
-default lock screen.
+- the lock surface appears under sway, covers every output, and captures input;
+- a correct password unlocks; a wrong one shows a message and stays locked;
+- with a key enrolled, the PIN step appears, the touch unlocks, and an empty PIN or Esc falls through
+  to the password without counting a wrong PIN against the key;
+- `--daemonize` returns only once the screen is locked, so `swayidle` suspends behind a locked screen;
+- the card matches the current lock screen, because it reads the theme's `gtklock.css`.

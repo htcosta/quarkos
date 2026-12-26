@@ -748,7 +748,7 @@ done
 # (a recipe offers it), so no policy force-installs one
 if grep -rqs 'ExtensionInstallForcelist' "$ROOT/etc/brave/policies/managed" 2>/dev/null; then fail "a Brave policy of the image force-installs an extension"; else ok "the image force-installs no Brave extension (the theme is installed by its own policy)"; fi
 section "Lock screen, login screen and wallpaper"
-rpm --root "${ROOT:-/}" -q gtklock > /dev/null 2>&1 && [ -x "$ROOT/usr/libexec/quarkos/cmd/lock" ] && [ -r "$ROOT/usr/share/quarkos/sway/gtklock.ui" ] && ok "the lock screen is gtklock with the quarkos layout" || fail "gtklock, quarkos lock or gtklock.ui is missing"
+[ -x "$ROOT/usr/libexec/quarkos/quarkos-lock" ] && grep -q 'quarkos-lock --daemonize' "$ROOT/usr/libexec/quarkos/cmd/lock" 2>/dev/null && rpm --root "${ROOT:-/}" -q gtklock > /dev/null 2>&1 && [ -r "$ROOT/usr/share/quarkos/sway/gtklock.ui" ] && ok "the lock screen is quarkos-lock (gtklock is the fallback, with the quarkos layout)" || fail "quarkos-lock, the gtklock fallback or gtklock.ui is missing"
 # one wallpaper for the desktop, the lock screen and the login screen: they all read the two links
 # that quarkos theme wallpaper keeps
 if [ -x "$ROOT/usr/libexec/quarkos/cmd/wallpaper" ] && [ -e "$ROOT/etc/quarkos/background/dark.png" ] && [ -e "$ROOT/etc/quarkos/background/light.png" ]; then ok "the wallpaper is one setting: quarkos theme wallpaper and the two links in /etc/quarkos/background (they resolve)"; else fail "quarkos theme wallpaper or the links in /etc/quarkos/background are missing or broken"; fi
@@ -903,7 +903,7 @@ if [ "$STATIC" != 1 ] && [ -d /sys/class/drm ]; then
 fi
 if grep -q -E '(^|[ "])erofs([ "]|$)' <<< "$(grep -v '^[[:space:]]*#' "$ROOT/etc/dracut.conf.d/92-quarkos-slim.conf" 2>/dev/null)"; then fail "the slim initramfs omits erofs: composefs cannot mount the root without it"; else ok "the slim initramfs keeps erofs (composefs needs it to mount the root)"; fi
 grep -q '^omit_drivers+=.*\blpfc\b' "$ROOT/etc/dracut.conf.d/92-quarkos-slim.conf" 2>/dev/null && ok "the initramfs leaves out server and legacy drivers (Fibre Channel, RAID cards, InfiniBand, network file systems)" || fail "etc/dracut.conf.d/92-quarkos-slim.conf is missing or does not omit the server drivers"
-pkg_absent swaylock "gtklock is the lock screen"
+pkg_absent swaylock "quarkos-lock locks the screen (gtklock is the fallback)"
 section "Desktop session: no launcher, run0 and the root shell"
 ! grep -q 'exec \$menu\|set \$menu' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "sway has no program launcher key" || fail "sway config still has the program launcher"
 grep -q 'run0 --background=' "$ROOT/etc/quarkos/zsh-aliases.zsh" 2>/dev/null && grep -q 'run0 --background=' "$ROOT/etc/profile.d/quarkos-sudo.sh" 2>/dev/null && ok "run0 does not tint the terminal red (zsh and bash)" || fail "run0 is not set to leave the background alone"
@@ -961,8 +961,14 @@ done
 # password to the key as a PIN and could block the key after eight wrong tries
 gf="$ROOT/etc/pam.d/gtklock"
 [ -f "$gf" ] || gf="$ROOT/usr/lib/pam.d/gtklock"
-grep -qE '^auth.*quarkos-key' "$gf" 2>/dev/null && fail "gtklock includes quarkos-key: the lock screen would send the password to the key as its PIN" || ok "the lock screen does not send the password to the key as a PIN"
-[ -n "$(grep -rlE 'pam_u2f' "$ROOT/etc/pam.d" "$ROOT/usr/lib/pam.d" 2>/dev/null | grep -v '/quarkos-key$')" ] && fail "pam_u2f is used outside quarkos-key (system-auth must not ask for the key)" || ok "pam_u2f is in quarkos-key only, so passwd and the other services keep the password alone"
+grep -qE '^auth.*quarkos-key' "$gf" 2>/dev/null && fail "gtklock includes quarkos-key: the lock screen would send the password to the key as its PIN" || ok "gtklock does not send the password to the key as a PIN"
+# quarkos-lock (the default locker) DOES ask for the key PIN and the password as separate steps, so
+# its pam file includes the key first, like greetd and polkit
+lf="$ROOT/etc/pam.d/quarkos-lock"
+[ -f "$lf" ] || lf="$ROOT/usr/lib/pam.d/quarkos-lock"
+[ "$(grep -E '^auth' "$lf" 2>/dev/null | head -n1 | tr -s ' \t' ' ')" = 'auth include quarkos-key' ] && ok "quarkos-lock tries the key first (the PIN and the password are separate steps)" || fail "the first auth line of quarkos-lock is not 'auth include quarkos-key'"
+# only a real directive counts, not a comment that names pam_u2f (quarkos-lock's comment does)
+[ -n "$(grep -rlE '^[^#]*pam_u2f' "$ROOT/etc/pam.d" "$ROOT/usr/lib/pam.d" 2>/dev/null | grep -v '/quarkos-key$')" ] && fail "pam_u2f is used outside quarkos-key (system-auth must not ask for the key)" || ok "pam_u2f is in quarkos-key only, so passwd and the other services keep the password alone"
 if [ -e "$ROOT/etc/u2f_mappings" ]; then
   [ -z "$(find "$ROOT/etc/u2f_mappings" -perm /022 2>/dev/null)" ] && [ "$(stat -c %u "$ROOT/etc/u2f_mappings" 2>/dev/null)" = 0 ] && ok "/etc/u2f_mappings is owned by root and nobody else can write it" || fail "/etc/u2f_mappings is writable by another user or not owned by root"
 fi

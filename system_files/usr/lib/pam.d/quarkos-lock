@@ -1,0 +1,13 @@
+#%PAM-1.0
+# quarkos lock screen (quarkos-lock): unlock the current session. The security key is tried first
+# (quarkos-key, pam_u2f sufficient); if it is not enrolled, not plugged in, or skipped, the password
+# stack runs. The lock screen asks for the key PIN and the password as separate steps, so the key's
+# PIN prompt is never answered with the password (unlike gtklock, which has one field). This is why
+# gtklock does not include quarkos-key and quarkos-lock does.
+# Only auth runs here: a locker checks who is at the keyboard, it does not open a session or change a
+# password. pam_unix verifies the password through unix_chkpwd (given the capability in build.sh), so
+# the locker needs no privilege of its own.
+auth       include     quarkos-key
+auth       substack    system-auth
+account    required    pam_nologin.so
+account    include     system-auth

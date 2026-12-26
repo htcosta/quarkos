@@ -1440,6 +1440,7 @@ mkdir -p "${AN}/usr/lib/pam.d" "${AN}/etc/pam.d"
 printf '%s\n' '#%PAM-1.0' 'auth       include     quarkos-key' 'auth       substack    system-auth' > "${AN}/usr/lib/pam.d/greetd"
 printf '%s\n' '#%PAM-1.0' 'auth       include     quarkos-key' 'auth       include      system-auth' > "${AN}/usr/lib/pam.d/polkit-1"
 printf '%s\n' 'auth include login' > "${AN}/etc/pam.d/gtklock"
+printf '%s\n' '#%PAM-1.0' 'auth       include     quarkos-key' 'auth       substack    system-auth' > "${AN}/usr/lib/pam.d/quarkos-lock"
 printf '%s\n' '#%PAM-1.0' 'auth sufficient pam_unix.so' > "${AN}/usr/lib/pam.d/system-auth"
 aun > "${AN}/out-good"
 for want in "OK    pcscd.socket enabled" "OK    quarkos-os-status.timer is enabled" \
@@ -1449,7 +1450,8 @@ for want in "OK    pcscd.socket enabled" "OK    quarkos-os-status.timer is enabl
     "OK    faillock: 10 failures in 15 minutes" "OK    pwquality: 14 characters" "OK    the session and the greeter set GTK_A11Y=none" \
     "OK    quarkos status collects its data under MemoryHigh=400M" "OK    the slow scans of quarkos status run at most once in 23 hours" \
     "OK    greetd tries the key first" "OK    polkit-1 tries the key first" \
-    "OK    the lock screen does not send the password to the key as a PIN" \
+    "OK    quarkos-lock tries the key first (the PIN and the password are separate steps)" \
+    "OK    gtklock does not send the password to the key as a PIN" \
     "OK    the key stack has no nouserok and no alwaysok" "OK    the key needs its PIN as well as the touch" \
     "OK    pam_u2f is in quarkos-key only" \
     "OK    mise: paranoid mode" "OK    mise: nothing is installed by itself" "OK    NetworkManager leaves the Wi-Fi MAC address to iwd" \
@@ -1477,6 +1479,7 @@ printf 'install uvcvideo /bin/false\n' >> "${AN}/usr/lib/modprobe.d/quarkos-blac
 # the key: nouserok and a service that does not try it first
 sed -i 's/pinverification=1/pinverification=1 nouserok/' "${AN}/usr/lib/pam.d/quarkos-key"
 sed -i '/quarkos-key/d' "${AN}/usr/lib/pam.d/greetd"
+sed -i '/quarkos-key/d' "${AN}/usr/lib/pam.d/quarkos-lock"
 printf '%s\n' 'auth sufficient pam_u2f.so authfile=/etc/u2f_mappings' >> "${AN}/usr/lib/pam.d/system-auth"
 # the lock screen must not carry the key: putting it back has to fail
 printf '%s\n' 'auth include quarkos-key' 'auth include login' > "${AN}/etc/pam.d/gtklock"
@@ -1486,6 +1489,7 @@ for want in "FAIL  the input chain of ${AN}/etc/nftables/quarkos.nft does not ha
     "FAIL  chrony.conf: 1 NTS sources (three promised)" "FAIL  chrony.conf lacks minsources 2" "FAIL  chrony.conf lacks noclientlog" \
     "FAIL  20-quarkos-dot.conf lacks an empty FallbackDNS=" "FAIL  20-quarkos-dot.conf lacks DNSSEC=allow-downgrade" \
     "FAIL  the first auth line of greetd is not 'auth include quarkos-key'" \
+    "FAIL  the first auth line of quarkos-lock is not 'auth include quarkos-key'" \
     "FAIL  gtklock includes quarkos-key: the lock screen would send the password to the key as its PIN" \
     "FAIL  quarkos-key has nouserok or alwaysok: a user with no key would be let in" \
     "FAIL  pam_u2f is used outside quarkos-key" \

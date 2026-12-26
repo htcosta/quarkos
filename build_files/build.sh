@@ -741,15 +741,19 @@ rm -rf /var/lib/authselect
 #   /usr/lib/pam.d/quarkos-key first. It fails at once for everyone who has not enrolled a key, so
 #   nothing changes until then. It is a line before the first auth line of each service, and the
 #   build stops when a package changed the file so that the line is not there, or is not first.
-#   The lock screen (gtklock) is left out on purpose: it has one password field and would answer
-#   the key's PIN prompt with the password, so unlocking by password with the key plugged in would
-#   count as a wrong PIN and could block the key after eight tries. A lock screen that asks for the
-#   PIN and the password as separate steps is tracked separately (quarkos-lock).
+#   The default lock screen (quarkos-lock) asks for the key PIN and the password as separate steps,
+#   so it includes quarkos-key too: it ships /usr/lib/pam.d/quarkos-lock with the key line already
+#   first (checked below). gtklock (the fallback locker, used only on a compositor without
+#   ext-session-lock) is left out on purpose: it has one password field and would answer the key's
+#   PIN prompt with the password, so unlocking by password with the key plugged in would count as a
+#   wrong PIN and could block the key after eight tries.
 for f in /usr/lib/pam.d/greetd /usr/lib/pam.d/polkit-1; do
   sed -i '0,/^auth/s//auth       include     quarkos-key\n&/' "${f}"
   [[ "$(grep -c '^auth.*quarkos-key' "${f}")" == 1 ]]
   [[ "$(grep '^auth' "${f}" | head -n1)" == *quarkos-key ]]
 done
+# quarkos-lock ships its pam file ready-made (not patched in): the first auth line must be the key
+[[ "$(grep '^auth' /usr/lib/pam.d/quarkos-lock | head -n1)" == *quarkos-key ]]
 # - F1: nothing may ptrace another process, not even root (container processes included); the
 #   SELinux boolean is stored in the policy store
 setsebool -P deny_ptrace=on

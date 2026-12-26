@@ -16,9 +16,9 @@ dies. A plain GTK window, or a layer-shell surface, would not be a real lock and
 
 The decision about the key PIN and the password is the shared quarkos_auth.answer_prompt, the same
 one the login screen uses. The conversation around it (Conversation, authenticate) has no GTK or
-compositor dependency and is unit-tested in tests/test_lock.py against a fake PAM. The surface and
-the libpam glue need a real compositor and a real PAM stack and are marked with TODO where that is
-so.
+compositor dependency and is unit-tested in tests/test_lock.py against a fake PAM. The surface
+(LockApp, through gtk-session-lock) and the libpam glue run only on a real compositor and a real PAM
+stack, so they are validated on the image, not in the unit tests.
 
 Styled by the gtklock.css of the theme in use, the same file the gtklock lock screen reads today
 (~/.config/quarkos/theme/gtklock.css, a link quarkos theme points at the theme in use).
@@ -26,7 +26,10 @@ Styled by the gtklock.css of the theme in use, the same file the gtklock lock sc
 import ctypes
 import ctypes.util
 import os
+import pwd
 import sys
+import threading
+import time
 
 # The decision about the security key PIN and the password is shared with the login screen, in one
 # audited file next to this one. SKIP_PIN is what the field gives to skip the key and use the
@@ -43,14 +46,25 @@ PAM_SUCCESS = 0
 PAM_AUTH_ERR = 7
 PAM_CONV_ERR = 19
 
-# The PAM service this locker authenticates against. It is not wired into the build yet: see
-# docs/src/content/docs/build/lock-screen.md for the /etc/pam.d/quarkos-lock file it needs (the
-# quarkos-key line first, then the password stack), which is not shipped until the locker is
-# validated on real hardware. gtklock stays the default locker until then.
+# The PAM service this locker authenticates against: /usr/lib/pam.d/quarkos-lock, which includes
+# quarkos-key first (the security key, sufficient) and then the password stack, the same shape the
+# login screen (greetd) gets. See docs/src/content/docs/build/lock-screen.md.
 PAM_SERVICE = os.environ.get("QUARKOS_LOCK_PAM_SERVICE", "quarkos-lock")
 
-CSS_DEFAULT = "/usr/share/quarkos/themes/iris/dark/gtklock.css"
 WORDMARK = os.environ.get("QUARKOS_LOCK_WORDMARK", "/usr/share/quarkos/quarkos-wordmark-sand.png")
+
+
+def _theme_css():
+    """The lock screen reads the gtklock.css of the theme in use, the link quarkos theme keeps at
+    ~/.config/quarkos/theme/gtklock.css, and falls back to the shipped iris dark one. Unlike the
+    greeter (which runs in cage and scales by hand), the lock runs under the session's own sway, so
+    the compositor scales it and the stylesheet needs no size substitution."""
+    override = os.environ.get("QUARKOS_LOCK_CSS")
+    if override:
+        return override
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    link = os.path.join(base, "quarkos", "theme", "gtklock.css")
+    return link if os.path.isfile(link) else "/usr/share/quarkos/themes/iris/dark/gtklock.css"
 
 
 class Conversation:
@@ -183,39 +197,299 @@ def _libpam_runner(service, username, conv):
         libpam.pam_end(handle, status)
 
 
-def _build_window(lock, monitor, username, css, get_pin, notify):
-    """Builds the card for one monitor and attaches it to the lock as a session-lock surface.
+# The gi modules load only in the process that locks the screen (_run_locker), after any
+# daemonize fork: importing GTK or touching Wayland before the fork would give the child a
+# broken connection, and the unit tests import this file with no display and no GTK. They are
+# filled in by _run_locker and used by LockApp.
+Gtk = Gdk = GdkPixbuf = GLib = GtkSessionLock = None
 
-    TODO(compositor): verify the GtkSessionLock GI method names against the installed
-    GtkSessionLock-0.1 typelib on the image (the C API is gtk_session_lock_prepare_lock,
-    gtk_session_lock_lock_new_surface, gtk_session_lock_lock_lock,
-    gtk_session_lock_lock_unlock_and_destroy, with the signals "locked" and "finished"), and that one
-    surface per monitor covers every output. The card below mirrors the greeter and gtklock.ui: the
-    wordmark, the time and date, the user name, one field and a message line."""
-    raise NotImplementedError("the session-lock surface needs a real compositor to build and test")
+
+def _current_username():
+    """The user whose session this is: a locker is started by that session and unlocks only it."""
+    return pwd.getpwuid(os.getuid()).pw_name
+
+
+class LockApp:
+    """Drives one locked session: a real ext-session-lock surface on every monitor (so nothing shows
+    behind the lock on any output), the card with the field on the primary one, and one unlock attempt
+    at a time on a worker thread so the key's touch and PAM never freeze the compositor.
+
+    The screen counts as locked only once gtk-session-lock emits "locked"; if "finished" comes first
+    the compositor refused the lock, so the process exits non-zero without clearing the session and
+    quarkos lock falls back to gtklock."""
+
+    def __init__(self, username, locked_fd=None):
+        self.username = username
+        # written once to tell a --daemonize parent the screen is locked (b"1") or not (b"0")
+        self.locked_fd = locked_fd
+        self.lock = None
+        self.locked = False
+        self.unlocked = False
+        self.busy = False  # a worker is running a PAM conversation
+        # the key's PIN is typed on the UI thread and handed to the worker through this event
+        self.pin_event = threading.Event()
+        self.pin_value = None
+        self.in_pin_step = False
+        self.entry = None
+        self.msg = None
+        self.clock = None
+        self.date = None
+
+    def build(self):
+        self._apply_css()
+        self.lock = GtkSessionLock.prepare_lock()
+        # the signals must be connected before locking, as the library requires
+        self.lock.connect("locked", self._on_locked)
+        self.lock.connect("finished", self._on_finished)
+        self.lock.lock_lock()
+        display = Gdk.Display.get_default()
+        primary = display.get_primary_monitor()
+        for i in range(display.get_n_monitors()):
+            monitor = display.get_monitor(i)
+            win = Gtk.Window()
+            win.set_decorated(False)
+            if (monitor == primary or (primary is None and i == 0)) and self.entry is None:
+                self._build_card(win)
+            # one surface per output, each stretched by the compositor to cover that output
+            self.lock.new_surface(win, monitor)
+            win.show_all()
+        if self.entry is not None:
+            self.entry.grab_focus()
+        self.tick()
+        GLib.timeout_add_seconds(1, self.tick)
+
+    def _build_card(self, win):
+        win.set_name("lock")
+        win.connect("key-press-event", self._on_key)
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        outer.set_halign(Gtk.Align.CENTER)
+        outer.set_valign(Gtk.Align.CENTER)
+        win.add(outer)
+
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        card.set_name("card")
+        outer.pack_start(card, False, False, 0)
+
+        if os.path.exists(WORDMARK):
+            try:
+                pixbuf = GdkPixbuf.Pixbuf.new_from_file(WORDMARK)
+                target = 220
+                pixbuf = pixbuf.scale_simple(
+                    target, int(pixbuf.get_height() * target / pixbuf.get_width()),
+                    GdkPixbuf.InterpType.BILINEAR)
+                logo = Gtk.Image.new_from_pixbuf(pixbuf)
+                logo.set_margin_bottom(14)
+                card.pack_start(logo, False, False, 0)
+            except Exception:
+                pass
+
+        # the node names match gtklock.css, so the theme's lock stylesheet styles this card too
+        self.clock = Gtk.Label(label="")
+        self.clock.set_name("clock-label")
+        card.pack_start(self.clock, False, False, 0)
+        self.date = Gtk.Label(label="")
+        self.date.set_name("date-label")
+        card.pack_start(self.date, False, False, 0)
+
+        user = Gtk.Label(label=self.username)
+        user.set_name("user-label")
+        card.pack_start(user, False, False, 0)
+
+        self.entry = Gtk.Entry()
+        self.entry.set_placeholder_text("Password")
+        self.entry.set_visibility(False)
+        self.entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
+        self.entry.connect("activate", lambda *_: self.submit())
+        card.pack_start(self.entry, False, False, 0)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.set_name("message-box")
+        self.msg = Gtk.Label(label="")
+        self.msg.set_line_wrap(True)
+        # the line is always there, so a message does not move the card
+        self.msg.set_size_request(-1, 18)
+        box.pack_start(self.msg, False, False, 0)
+        card.pack_start(box, False, False, 0)
+
+    def _apply_css(self):
+        try:
+            css = open(_theme_css()).read()
+        except OSError:
+            return
+        provider = Gtk.CssProvider()
+        provider.load_from_data(css.encode())
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    def tick(self):
+        now = time.localtime()
+        if self.clock is not None:
+            self.clock.set_text(time.strftime("%H:%M", now))
+            self.date.set_text(time.strftime("%A %-d %B", now))
+        return True
+
+    def _signal_parent(self, byte):
+        if self.locked_fd is not None:
+            try:
+                os.write(self.locked_fd, byte)
+                os.close(self.locked_fd)
+            except OSError:
+                pass
+            self.locked_fd = None
+
+    def _on_locked(self, *_):
+        self.locked = True
+        self._signal_parent(b"1")  # a --daemonize parent may return now: the screen is locked
+
+    def _on_finished(self, *_):
+        # the compositor ended the lock. If it never confirmed it, locking failed: tell the parent
+        # so quarkos lock falls back to gtklock, and do not leave the session unlocked silently.
+        if not self.locked:
+            self._signal_parent(b"0")
+        Gtk.main_quit()
+
+    def _unlock(self):
+        self.unlocked = True
+        try:
+            self.lock.unlock_and_destroy()
+            Gdk.Display.get_default().flush()  # let the unlock reach the compositor before we exit
+        except Exception:
+            pass
+        Gtk.main_quit()
+
+    def submit(self):
+        text = self.entry.get_text()
+        if self.in_pin_step:
+            # the field holds the key's PIN; empty (or Esc) skips the key and uses the password
+            self.in_pin_step = False
+            self.entry.set_sensitive(False)
+            self.entry.set_text("")
+            self._set_message("", False)
+            self.pin_value = text if text else SKIP_PIN
+            self.pin_event.set()
+            return
+        if self.busy:
+            return
+        self.busy = True
+        self.entry.set_sensitive(False)
+        self.entry.set_text("")  # do not keep the password in the field
+        self._set_message("", False)
+        threading.Thread(target=self._worker, args=(text,), daemon=True).start()
+
+    def _worker(self, password):
+        message = authenticate(self.username, password, self._get_pin, self._notify)
+        GLib.idle_add(self._finished, message)
+
+    def _get_pin(self):
+        """Called on the worker thread when the key asks for its PIN: switch the field to the PIN and
+        block until the UI has it (the next Enter, or Esc to skip)."""
+        self.pin_event.clear()
+        self.pin_value = None
+        GLib.idle_add(self._enter_pin_mode)
+        self.pin_event.wait()
+        return self.pin_value
+
+    def _enter_pin_mode(self):
+        self.in_pin_step = True
+        self.entry.set_placeholder_text("Security key PIN")
+        self.entry.set_sensitive(True)
+        self.entry.grab_focus()
+        self._set_message("Type the PIN, then touch the key. Esc: use the password.", False)
+        return False
+
+    def _notify(self, text):
+        GLib.idle_add(self._set_message, text, False)
+
+    def _set_message(self, text, is_error):
+        # #error-label in gtklock.css is the error colour; the default sits under #message-box label
+        self.msg.set_name("error-label" if is_error else "")
+        self.msg.set_text(text)
+        return False
+
+    def _finished(self, message):
+        if message is None:
+            self._unlock()
+            return False
+        self.busy = False
+        self.in_pin_step = False
+        self.entry.set_placeholder_text("Password")
+        self.entry.set_sensitive(True)
+        self.entry.set_text("")
+        self.entry.grab_focus()
+        self._set_message(message, True)
+        return False
+
+    def _on_key(self, _widget, event):
+        if event.keyval == Gdk.KEY_Escape:
+            if self.in_pin_step:
+                self.in_pin_step = False
+                self.entry.set_sensitive(False)
+                self.entry.set_text("")
+                self.pin_value = SKIP_PIN
+                self.pin_event.set()
+                return True
+            self.entry.set_text("")
+            self._set_message("", False)
+            return True
+        return False
+
+
+def _run_locker(username, locked_fd):
+    """The process that actually locks the screen. Imports GTK here, after any daemonize fork, so a
+    --daemonize parent never opens a Wayland connection. Returns 0 only after a successful unlock."""
+    global Gtk, Gdk, GdkPixbuf, GLib, GtkSessionLock
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("Gdk", "3.0")
+        gi.require_version("GdkPixbuf", "2.0")
+        gi.require_version("GtkSessionLock", "0.1")
+        from gi.repository import Gdk as gdk, GdkPixbuf as gdkpixbuf, GLib as glib, Gtk as gtk
+        from gi.repository import GtkSessionLock as gtksessionlock
+        Gtk, Gdk, GdkPixbuf, GLib, GtkSessionLock = gtk, gdk, gdkpixbuf, glib, gtksessionlock
+        supported = GtkSessionLock.is_supported()
+        why = "this compositor does not support ext-session-lock-v1"
+    except Exception as exc:
+        # GTK or gtk-session-lock missing, or no Wayland: do not pretend; quarkos lock falls back
+        supported, why = False, f"cannot start the session lock ({exc})"
+    if not supported:
+        # refuse rather than put up a window that is not a real lock
+        print(f"quarkos-lock: {why}", file=sys.stderr)
+        if locked_fd is not None:
+            os.write(locked_fd, b"0")
+            os.close(locked_fd)
+        return 1
+    app = LockApp(username, locked_fd)
+    app.build()
+    Gtk.main()
+    return 0 if app.unlocked else 1
 
 
 def main():
-    # TODO(compositor): the GTK and GtkSessionLock entry point. The shape, so the shipping work is
-    # clear and the daemonize contract swayidle relies on is not forgotten:
-    #   import gi; gi.require_version("Gtk", "3.0"); gi.require_version("GtkSessionLock", "0.1")
-    #   from gi.repository import Gtk, GtkSessionLock, GLib
-    #   if not GtkSessionLock.is_supported(): fail loudly and keep gtklock as the locker
-    #   lock = GtkSessionLock.prepare_lock(); build one window per monitor with _build_window;
-    #   connect "locked" and "finished"; lock.lock(); run the GTK main loop.
-    # On "finished" (the compositor refused or dropped the lock) the screen is NOT unlocked: that is
-    # a failure to lock, not a successful unlock, so exit non-zero without clearing the session.
-    # --daemonize must fork and let the parent return only once "locked" has fired (a pipe from the
-    # child), because swayidle's -w and before-sleep wait for the lock to be up before suspend.
-    # Each unlock attempt runs authenticate() on a worker thread so the key's touch does not freeze
-    # the UI; get_pin relabels the field to "Security key PIN" and blocks on a threading.Event until
-    # the next Enter, which supplies the PIN or SKIP_PIN for an empty field or Esc.
-    print(
-        "quarkos-lock: the session-lock surface is not implemented yet; the lock screen is still"
-        " gtklock. See docs/src/content/docs/build/lock-screen.md.",
-        file=sys.stderr,
-    )
-    return 1
+    daemonize = "--daemonize" in sys.argv[1:]
+    username = _current_username()
+    if not daemonize:
+        return _run_locker(username, None)
+    # --daemonize: fork, and let the parent return only once the child reports the screen is locked
+    # (b"1") or that it could not be locked (b"0", or the pipe closing). swayidle's -w and the
+    # before-sleep hook wait for this before switching the display off or suspending.
+    read_fd, write_fd = os.pipe()
+    if os.fork() > 0:
+        os.close(write_fd)
+        try:
+            status = os.read(read_fd, 1)
+        finally:
+            os.close(read_fd)
+        return 0 if status == b"1" else 1
+    os.close(read_fd)
+    os.setsid()
+    try:
+        return _run_locker(username, write_fd)
+    finally:
+        try:
+            os.close(write_fd)
+        except OSError:
+            pass
 
 
 if __name__ == "__main__":
