@@ -25,7 +25,7 @@ Inside a stage, each tool runs as a gate (a failure fails the stage) or as a rep
 | push to `main` | everything up to the audit and the virtual machine tests (`vmtest`, `vminstall`, `vmupdate`), with a candidate image `sha-<commit>` pushed. Nothing is released, and the three-hour soak does not run |
 | Monday, 04:17 UTC | the same as a push to `main`, and the soak: `main` is built and tested on the current Fedora packages, so a release can be cut when it is green |
 | a tag `YYYYMMDD.N` | the same, with that version in the image and the soak, and then the release stage and the iso stage |
-| manual (`workflow_dispatch`) | the same as a push to `main`, and the soak, for as many minutes as the input `soak_minutes` says (180 by default) |
+| manual (`workflow_dispatch`) | the same as a push to `main`, and the soak, for as many minutes as the input `soak_minutes` says (180 by default); `soak_seed` replays the exact actions of a run that failed |
 
 The quick stages run at once, and `build` waits for all of them and for `tools`, so a lint error does not cost a build.
 

@@ -249,11 +249,32 @@ class Soak:
                 if f not in self.failures:
                     self.failures.append(f"{f} (soak, at {int(self.elapsed() // 60)} min)")
 
+    def enable_cores(self):
+        """Turn core dumps back on for this run, so a crash in the soak leaves a core that
+        capture_death can turn into a backtrace. The shipped image discards cores on purpose
+        (kernel.core_pattern, DumpCore=no, a core limit of 0); this is the test image, and the change
+        is live only and happens after quarkos check audit has already run (guest-collect, before the
+        session), so the audit of the image is not touched. gdb is in the test overlay, not the
+        shipped image. A plain path pattern writes the core straight to /var/crash; the masked
+        systemd-coredump units are not involved."""
+        cmd = (
+            "install -d -m 1777 /var/crash; "
+            "sysctl -w kernel.core_pattern='/var/crash/core.%e.%p.%s.%t' >/dev/null; "
+            f"for p in $(pgrep -u {self.s.uid}); do prlimit --core=unlimited --pid \"$p\" 2>/dev/null; done; "
+            "echo core_pattern=$(cat /proc/sys/kernel/core_pattern)"
+        )
+        try:
+            rc, text = self.s.guest.run(cmd, 60)
+            self.log(f"cores on: {text.strip().splitlines()[-1] if text.strip() else 'done'}")
+        except Exception as exc:
+            self.log(f"enable_cores failed: {exc}")
+
     def capture_death(self):
         """When a core program of the session died, record its last journal output, so the soak
         report says why it died and not only that it is gone. sway's own stderr is piped to the
-        journal (-t quarkos-session by sway-session); the image discards core dumps on purpose, so
-        this journal is the one place the crash is named. Written to soak/death-capture.txt."""
+        journal (-t quarkos-session by sway-session), and the soak turned core dumps back on
+        (enable_cores), so capture_backtrace can symbolise the core too. Written to
+        soak/death-capture.txt."""
         if not any(p in f for f in self.failures for p in ("sway", "waybar", "mako", "greetd")):
             return
         cmd = (
@@ -263,7 +284,7 @@ class Soak:
             "journalctl _UID=1000 -p warning --no-pager -n 150 2>&1; "
             "echo; echo '=== greetd unit journal tail ==='; "
             "journalctl -u greetd --no-pager -n 80 2>&1; "
-            "echo; echo '=== coredumpctl ==='; coredumpctl list --no-pager 2>&1 | tail -15; "
+            "echo; echo '=== cores in /var/crash ==='; ls -la /var/crash 2>&1; "
             "echo; echo '=== dmesg tail ==='; dmesg 2>&1 | tail -50; "
             "echo; echo '=== last sway/wlroots lines, whole boot ==='; "
             "journalctl -b --no-pager 2>&1 | grep -iE 'sway|wlr|assert|segfault|terminate|abort' | tail -60; "
@@ -275,11 +296,39 @@ class Soak:
             text = f"capture failed: {exc}"
         with open(os.path.join(self.dir, "death-capture.txt"), "w", encoding="utf-8") as fh:
             fh.write(text)
+        self.capture_backtrace()
+
+    def capture_backtrace(self):
+        """Symbolise the newest core in /var/crash with gdb (in the test overlay) and append the
+        backtrace, so the report names the crash site and not only that sway is gone. debuginfod
+        fills in symbols over the guest network when it is reachable; without it gdb still prints the
+        frames it has from the binaries. Appended to soak/death-capture.txt; a short note is written
+        when there is no core (the shipped image, where cores are off and gdb is absent)."""
+        cmd = (
+            "echo; echo '=== gdb backtrace of the crashed program (newest core) ==='; "
+            "core=$(ls -t /var/crash/core.* 2>/dev/null | head -1); "
+            "if [ -z \"$core\" ]; then echo 'no core in /var/crash'; exit 0; fi; "
+            "command -v gdb >/dev/null || { echo 'no gdb in this image'; exit 0; }; "
+            "name=$(basename \"$core\" | cut -d. -f2); "
+            "prog=$(command -v \"$name\" 2>/dev/null || echo \"/usr/bin/$name\"); "
+            "echo \"core=$core program=$prog\"; "
+            "DEBUGINFOD_URLS=https://debuginfod.fedoraproject.org/ DEBUGINFOD_TIMEOUT=20 "
+            "gdb -batch -nx -ex 'set pagination off' -ex 'set debuginfod enabled on' "
+            "-ex 'bt' -ex 'echo \\n=== all threads ===\\n' -ex 'thread apply all bt' "
+            "\"$prog\" \"$core\" 2>&1 | tail -250"
+        )
+        try:
+            rc, text = self.s.guest.run(cmd, 360)
+        except Exception as exc:
+            text = f"\n=== gdb backtrace ===\nbacktrace capture failed: {exc}\n"
+        with open(os.path.join(self.dir, "death-capture.txt"), "a", encoding="utf-8") as fh:
+            fh.write("\n" + text)
 
     def run(self):
         g = self.s.guest
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "guest-health.sh"), "rb") as fh:
             g.put("/tmp/health.sh", fh.read())
+        self.enable_cores()
         end = self.t0 + self.minutes * 60
         next_sample = next_shot = next_lock = self.t0
         next_lock = self.t0 + 25 * 60
