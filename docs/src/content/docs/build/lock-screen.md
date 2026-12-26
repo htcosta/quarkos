@@ -176,12 +176,20 @@ All are run by the `test-scripts` stage (`ci/stages/test-scripts.sh`).
 
 ## Validation on a real compositor
 
-The surface, the `--daemonize` fork and the `libpam` glue need a real sway session, so they are
-validated in the VM and on hardware (see [testing](/build/testing/)):
+The surface, the `--daemonize` fork and the `libpam` glue need a real sway session. Confirmed on a
+sway session from the image (headless wlroots):
 
-- the lock surface appears under sway, covers every output, and captures input;
-- a correct password unlocks; a wrong one shows a message and stays locked;
+- `GtkSessionLock.is_supported()` is true, and the GI method and signal names (`locked`, `finished`)
+  match the installed `GtkSessionLock-0.1` typelib;
+- `lock_lock()` plus one `new_surface()` per output raises the lock and the `locked` signal fires;
+- `quarkos-lock --daemonize` returns `0` only once the screen is locked, so `swayidle` suspends
+  behind a locked screen;
+- the card renders with the theme (it reads the theme's `gtklock.css`): the wordmark, the time and
+  the date, the user name and the password field.
+
+Left for a session with real input and a key (the physical-hardware pass):
+
+- a correct password unlocks and a wrong one shows a message and stays locked (the decision is unit
+  tested, and the `unlock_and_destroy` surface call is confirmed above);
 - with a key enrolled, the PIN step appears, the touch unlocks, and an empty PIN or Esc falls through
-  to the password without counting a wrong PIN against the key;
-- `--daemonize` returns only once the screen is locked, so `swayidle` suspends behind a locked screen;
-- the card matches the current lock screen, because it reads the theme's `gtklock.css`.
+  to the password without counting a wrong PIN against the key.
