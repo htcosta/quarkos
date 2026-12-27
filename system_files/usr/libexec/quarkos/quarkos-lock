@@ -61,20 +61,17 @@ EXIT_CANNOT_LOCK = 3  # no session lock here: no Wayland, no ext-session-lock-v1
 CRASH_LIMIT = 5
 CRASH_FRESH = 60
 
-WORDMARK = os.environ.get("QUARKOS_LOCK_WORDMARK", "/usr/share/quarkos/quarkos-wordmark-sand.png")
 
-
-def _theme_css():
-    """The lock screen reads the gtklock.css of the theme in use, the link quarkos theme keeps at
-    ~/.config/quarkos/theme/gtklock.css, and falls back to the shipped iris dark one. Unlike the
+def _theme_file(name, override):
+    """A file of the theme in use and its dark or light mode: ~/.config/quarkos/theme is a link that
+    quarkos theme points at its folder. Without it, the one of the shipped iris dark. Unlike the
     greeter (which runs in cage and scales by hand), the lock runs under the session's own sway, so
     the compositor scales it and the stylesheet needs no size substitution."""
-    override = os.environ.get("QUARKOS_LOCK_CSS")
-    if override:
-        return override
+    if os.environ.get(override):
+        return os.environ[override]
     base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    link = os.path.join(base, "quarkos", "theme", "gtklock.css")
-    return link if os.path.isfile(link) else "/usr/share/quarkos/themes/iris/dark/gtklock.css"
+    path = os.path.join(base, "quarkos", "theme", name)
+    return path if os.path.isfile(path) else f"/usr/share/quarkos/themes/iris/dark/{name}"
 
 
 class Conversation:
@@ -310,9 +307,10 @@ class LockApp:
         card.set_name("card")
         outer.pack_start(card, False, False, 0)
 
-        if os.path.exists(WORDMARK):
+        wordmark = _theme_file("wordmark.png", "QUARKOS_LOCK_WORDMARK")
+        if os.path.exists(wordmark):
             try:
-                pixbuf = GdkPixbuf.Pixbuf.new_from_file(WORDMARK)
+                pixbuf = GdkPixbuf.Pixbuf.new_from_file(wordmark)
                 target = 220
                 pixbuf = pixbuf.scale_simple(
                     target, int(pixbuf.get_height() * target / pixbuf.get_width()),
@@ -353,7 +351,7 @@ class LockApp:
 
     def _apply_css(self):
         try:
-            css = open(_theme_css()).read()
+            css = open(_theme_file("gtklock.css", "QUARKOS_LOCK_CSS")).read()
         except OSError:
             return
         provider = Gtk.CssProvider()
