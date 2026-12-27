@@ -256,20 +256,39 @@ class Soak:
         throwaway test VM, after quarkos check audit has already run (guest-collect, before the
         session), so the image and its audit are not touched. systemd-coredump is installed (it is
         only masked), so unmasking it and pointing core_pattern back at it stores the core and lets
-        coredumpctl print the stack, with no debugger added to the image."""
+        coredumpctl print the stack, with no debugger added to the image. sway also needs
+        fs.suid_dumpable=2 from before the login (run_boot.py sets it). What was found, set and
+        tried on a throwaway process goes to soak/core-setup.txt."""
         cmd = (
-            "systemctl unmask systemd-coredump.socket systemd-coredump@.service >/dev/null 2>&1; "
-            "systemctl daemon-reload >/dev/null 2>&1; "
-            "systemctl start systemd-coredump.socket >/dev/null 2>&1; "
-            "sysctl -w kernel.core_pattern='|/usr/lib/systemd/systemd-coredump %P %u %g %s %t %c %h' >/dev/null; "
-            f"for p in $(pgrep -u {self.s.uid}); do prlimit --core=unlimited --pid \"$p\" 2>/dev/null; done; "
-            "echo core_pattern=$(cat /proc/sys/kernel/core_pattern)"
+            "echo '=== core state before ==='; "
+            "sysctl kernel.core_pattern kernel.core_pipe_limit fs.suid_dumpable 2>&1; "
+            "echo coredump_socket=$(systemctl is-active systemd-coredump.socket 2>&1); "
+            "ls -l /etc/systemd/system/systemd-coredump.socket 2>&1 | head -1; "
+            "echo '=== enabling ==='; "
+            "systemctl unmask systemd-coredump.socket systemd-coredump@.service 2>&1; "
+            "systemctl daemon-reload 2>&1; "
+            "systemctl start systemd-coredump.socket 2>&1; "
+            "sysctl -w kernel.core_pattern='|/usr/lib/systemd/systemd-coredump %P %u %g %s %t %c %h' 2>&1; "
+            "sysctl -w kernel.core_pipe_limit=16 2>&1; "
+            f"for p in $(pgrep -u {self.s.uid}); do prlimit --core=unlimited:unlimited --pid \"$p\" 2>/dev/null; done; "
+            "echo '=== core state after ==='; "
+            "echo core_pattern=$(cat /proc/sys/kernel/core_pattern); "
+            "echo coredump_socket=$(systemctl is-active systemd-coredump.socket 2>&1); "
+            "SW=$(pidof sway); echo sway_pid=$SW; "
+            "grep -iE 'core' /proc/$SW/limits 2>/dev/null; "
+            "echo '=== self-test: crash a throwaway process ==='; "
+            "sleep 25 & TP=$!; prlimit --core=unlimited:unlimited --pid $TP 2>/dev/null; "
+            "kill -SEGV $TP 2>/dev/null; sleep 5; "
+            "coredumpctl list --no-pager 2>&1 | tail -6"
         )
         try:
-            rc, text = self.s.guest.run(cmd, 60)
-            self.log(f"cores on: {text.strip().splitlines()[-1] if text.strip() else 'done'}")
+            rc, text = self.s.guest.run(cmd, 90)
         except Exception as exc:
-            self.log(f"enable_cores failed: {exc}")
+            text = f"enable_cores failed: {exc}"
+        with open(os.path.join(self.dir, "core-setup.txt"), "w", encoding="utf-8") as fh:
+            fh.write(text + "\n")
+        lines = [ln for ln in text.splitlines() if ln.strip()]
+        self.log(f"cores on: {lines[-1] if lines else 'done'}")
 
     def capture_death(self):
         """When a core program of the session died, record its last journal output, so the soak
@@ -309,10 +328,13 @@ class Soak:
         soak/death-capture.txt; a short note is written when there is no core."""
         cmd = (
             "echo; echo '=== coredumpctl (crash backtrace) ==='; "
-            "for i in $(seq 1 30); do coredumpctl list --no-pager 2>/dev/null | grep -q . && break; sleep 2; done; "
+            "for i in $(seq 1 45); do coredumpctl list --no-pager 2>/dev/null | grep -q sway && break; sleep 2; done; "
             "coredumpctl list --no-pager 2>&1 | tail -15; echo; "
+            "echo '--- systemd-coredump journal ---'; "
+            "journalctl -t systemd-coredump --no-pager -n 40 2>&1 | tail -40; echo; "
+            "echo '--- stored cores ---'; ls -l /var/lib/systemd/coredump/ 2>&1 | tail -10; echo; "
             "DEBUGINFOD_URLS=https://debuginfod.fedoraproject.org/ DEBUGINFOD_TIMEOUT=20 "
-            "coredumpctl info --no-pager 2>&1 | tail -250"
+            "coredumpctl info sway --no-pager 2>&1 | tail -250"
         )
         try:
             rc, text = self.s.guest.run(cmd, 360)

@@ -106,6 +106,9 @@ def main(argv):
             if args.soak_minutes:
                 import soak
                 after = lambda s, config: soak.run(s, config, args.soak_minutes, args.soak_seed, out)  # noqa: E731
+                # set before the login: sway has a file capability, so it is not dumpable, and the
+                # kernel fixes that when it starts. Without this a crash leaves soak.py no core
+                guest.run("sysctl -w fs.suid_dumpable=2", 30)
             session_result = session.run(vm, guest, out, args.session_user, args.session_password, after=after)
             soak_result = session_result.pop("after", None)
         time.sleep(args.idle)
