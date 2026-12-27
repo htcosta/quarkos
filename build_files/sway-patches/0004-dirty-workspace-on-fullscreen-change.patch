@@ -3,7 +3,7 @@ Subject: tree/container: mark the workspace dirty when its fullscreen container 
 The screen is drawn from the state copied from dirty nodes. When the fullscreen
 pointer of a workspace changed and only a parent container was arranged, the
 screen kept the old container, even a destroyed one, and sway segfaulted. Not
-upstream (2026-12-26).
+upstream (2026-12-27): https://github.com/swaywm/sway/issues/9509
 
 diff --git a/sway/tree/container.c b/sway/tree/container.c
 index b4ae24ab..fa35c27a 100644

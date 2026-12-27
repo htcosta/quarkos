@@ -33,6 +33,9 @@ CRASHERS = (
     ("the only window leaves its fullscreen split",
      ("workspace crash-a", "exec alacritty", "exec alacritty", "floating toggle", "splitv",
       "focus parent", "fullscreen", "focus child", "move container to workspace crash-a")),
+    ("a layout change removes a fullscreen split",  # github.com/swaywm/sway/issues/9509
+     ("workspace crash-c", "exec alacritty", "layout stacking", "focus parent", "layout tabbed",
+      "fullscreen toggle", "split toggle", "layout tabbed")),
     ("a move removes the split that is moved",
      ("workspace crash-b", "exec alacritty", "exec alacritty", "splitv", "exec alacritty", "splitv",
       "focus parent", "layout splith", "focus left", "kill", "focus parent", "focus parent", "move up")),
