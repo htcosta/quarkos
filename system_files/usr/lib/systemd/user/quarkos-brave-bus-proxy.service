@@ -1,0 +1,37 @@
+[Unit]
+Description=Filtering D-Bus session proxy for the browser (quarkos)
+After=graphical-session-pre.target
+PartOf=sway-session.target
+
+[Service]
+Type=simple
+# The browser is pointed at %t/quarkos-brave-bus (brave-origin). The real bus is %t/bus. Only these
+# portals can be called, not every one the service has: some of the others install a launcher or an
+# autostart entry. Everything else on the bus, systemd first, does not exist for the browser. It
+# reads the version of a portal before it uses it (Properties): without that it shows a file dialog
+# of its own.
+ExecStartPre=/usr/bin/rm -f %t/quarkos-brave-bus
+ExecStart=/usr/bin/xdg-dbus-proxy unix:path=%t/bus %t/quarkos-brave-bus --filter \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.portal.FileChooser.* \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.portal.ScreenCast.* \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.portal.Camera.* \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.portal.Settings.* \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.portal.Inhibit.* \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.portal.OpenURI.* \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.portal.Request.* \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.portal.Session.* \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.host.portal.Registry.* \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.DBus.Properties.* \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.DBus.Introspectable.* \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.DBus.Peer.* \
+    --broadcast=org.freedesktop.portal.Desktop=* \
+    --talk=org.freedesktop.portal.Documents \
+    --talk=org.freedesktop.Notifications
+# the socket is there once the start is over, so a launcher that waited for the start can use it
+ExecStartPost=/bin/sh -c 'until [ -S %t/quarkos-brave-bus ]; do sleep 0.05; done'
+TimeoutStartSec=10
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=sway-session.target

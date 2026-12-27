@@ -193,6 +193,35 @@ class Pages(unittest.TestCase):
         self.assertEqual(keys[0], ("type", "vda"))
 
 
+class Probe(unittest.TestCase):
+    """judge_probe: the verdict on what a browser domain reached in the session"""
+
+    def setUp(self):
+        self.control = {n: True for n in session.BROWSER_MAY | session.BROWSER_MAY_NOT}
+        self.good = {n: n in session.BROWSER_MAY for n in self.control} | {"domain": "brave_t"}
+
+    def judge(self, **changed):
+        return session.judge_probe("brave_t", self.good | changed, self.control)
+
+    def test_its_own_sockets_and_nothing_else_is_right(self):
+        self.assertEqual(self.judge(), [])
+
+    def test_a_way_out_and_a_lost_function_are_named(self):
+        self.assertEqual(self.judge(podman=True), ["it reaches podman"])
+        self.assertEqual(self.judge(pipewire=False), ["it does not reach pipewire"])
+        self.assertEqual(self.judge(**{"virtual keyboard on the browser's socket": True}),
+                         ["its wayland socket has a virtual keyboard"])
+
+    def test_a_probe_in_another_domain_shows_nothing(self):
+        self.assertEqual(self.judge(domain="unconfined_t"), ["the probe ran in unconfined_t"])
+
+    def test_a_refusal_counts_only_when_an_ordinary_program_gets_through(self):
+        self.control["podman"] = False
+        self.assertEqual(self.judge(), ["an ordinary program does not reach podman either"])
+        self.control["podman"] = None
+        self.assertEqual(self.judge(), ["nothing to try for podman"])
+
+
 class Reuse(unittest.TestCase):
     def test_a_browser_that_is_open_takes_the_second_start_and_makes_no_window(self):
         open_ = [{"id": 5, "app_id": "brave-origin", "name": "x", "pid": 9}]

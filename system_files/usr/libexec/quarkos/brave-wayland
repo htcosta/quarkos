@@ -1,0 +1,119 @@
+#!/usr/bin/python3 -I
+"""A Wayland socket for the browser, whose clients sway treats as sandboxed.
+
+sway offers every ordinary client a virtual keyboard, screenshots, the clipboard manager and more. A
+browser that is taken over could use the first one to press Super+space and type a command into the
+terminal that opens. A client that comes in through a security context (wp_security_context_v1, the
+protocol Flatpak uses for this) is not offered any of them, only what a normal window needs.
+
+This makes such a socket, $XDG_RUNTIME_DIR/quarkos-brave-wayland, tells systemd when it is ready, and
+keeps it open until the compositor goes away. The browser is started with WAYLAND_DISPLAY set to it
+(brave-origin, quarkos view), and SELinux keeps it away from sway's own socket
+(quarkos-brave.cil). It speaks the few messages it needs itself, so no Wayland library is needed.
+"""
+import os
+import socket
+import struct
+import sys
+
+NAME = "quarkos-brave-wayland"
+MANAGER = "wp_security_context_manager_v1"
+# the object numbers this client gives out; 1 is always the display
+DISPLAY, REGISTRY, SYNC, CONTEXTS, CONTEXT, DONE = range(1, 7)
+
+
+class Wayland:
+    """The compositor's end of the connection: requests out, events in."""
+
+    def __init__(self, path):
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.connect(path)
+        self.data = b""
+
+    def request(self, target, opcode, body=b"", fds=()):
+        message = struct.pack("=II", target, (8 + len(body)) << 16 | opcode) + body
+        if fds:
+            socket.send_fds(self.sock, [message], fds)
+        else:
+            self.sock.sendall(message)
+
+    def event(self):
+        """(object, opcode, body), or None when the compositor went away"""
+        while len(self.data) < 8 or len(self.data) < struct.unpack("=II", self.data[:8])[1] >> 16:
+            more = self.sock.recv(65536)
+            if not more:
+                return None
+            self.data += more
+        target, word = struct.unpack("=II", self.data[:8])
+        body, self.data = self.data[8:word >> 16], self.data[word >> 16:]
+        if target == DISPLAY and word & 0xffff == 0:
+            raise RuntimeError(f"the compositor refused a request: {body[12:].rstrip(bytes(1))!r}")
+        return target, word & 0xffff, body
+
+    def until(self, callback):
+        """events until the answer to the sync request with this number"""
+        self.request(DISPLAY, 0, number(callback))
+        seen = []
+        while True:
+            event = self.event()
+            if event is None:
+                raise RuntimeError("the compositor closed the connection")
+            if event[0] == callback:
+                return seen
+            seen.append(event)
+
+
+def number(*values):
+    return struct.pack(f"={len(values)}I", *values)
+
+
+def text(value):
+    raw = value.encode() + b"\0"
+    return number(len(raw)) + raw + b"\0" * (-len(raw) % 4)
+
+
+def ready():
+    """tells systemd (Type=notify) that the socket can be used"""
+    address = os.environ.get("NOTIFY_SOCKET")
+    if address:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as notify:
+            notify.connect("\0" + address[1:] if address[0] == "@" else address)
+            notify.sendall(b"READY=1")
+
+
+def main():
+    folder = os.environ["XDG_RUNTIME_DIR"]
+    wayland = Wayland(os.path.join(folder, os.environ["WAYLAND_DISPLAY"]))
+    wayland.request(DISPLAY, 1, number(REGISTRY))
+    found = None
+    for target, opcode, body in wayland.until(SYNC):
+        if target == REGISTRY and opcode == 0:
+            name, length = struct.unpack("=II", body[:8])
+            if body[8:8 + length - 1].decode() == MANAGER:
+                found = name
+    if found is None:
+        print(f"brave-wayland: the compositor has no {MANAGER}", file=sys.stderr)
+        return 1
+    wayland.request(REGISTRY, 0, number(found) + text(MANAGER) + number(1, CONTEXTS))
+
+    path = os.path.join(folder, NAME)
+    if os.path.lexists(path):
+        os.unlink(path)
+    listener = socket.socket(socket.AF_UNIX)
+    listener.bind(path)
+    listener.listen(16)
+    # the compositor stops taking clients when the other end of this pipe closes: when this ends
+    closed, _keep = os.pipe()
+    wayland.request(CONTEXTS, 1, number(CONTEXT), [listener.fileno(), closed])
+    wayland.request(CONTEXT, 1, text("quarkos"))
+    wayland.request(CONTEXT, 2, text("brave-origin"))
+    wayland.request(CONTEXT, 4)
+    wayland.until(DONE)
+    ready()
+    while wayland.event() is not None:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

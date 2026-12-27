@@ -51,11 +51,15 @@ The browser is the largest piece of code that reads untrusted input all day, so 
 
 In practice, **files to upload have to be in `~/inbox`**, and a "Save as" elsewhere is refused. Camera, microphone, sound and screen sharing keep working for Google Meet, Zoom in the browser and Teams (the permission prompts per site are Brave's own). An external USB webcam or headset is blocked by [USBGuard](/security/usbguard/) until you allow it.
 
-### A limit of the confinement
+### Cut off from the desktop session
 
-The confinement stops the browser from reaching your files and planting itself, but it does not yet cut it off from the desktop session it runs in. A browser process that is fully taken over can still talk to the sway IPC socket, the `systemd --user` manager and the session bus, and through one of those start a program in your ordinary (unconfined) domain, which then has the network and your files. Chromium's own sandbox stands in front of a web page, so this is a second wall that has a gap, not an open door. Closing it (a labelled session socket and a filtering bus proxy, so the browser reaches only the portals and notifications it needs) is tracked work.
+A browser that is fully taken over must not start a program in your ordinary domain either, which has the network and your files. So it is cut off from the session it runs in ([Browser confinement](/security/browser-confinement/) has the whole design):
 
-Brave starts through `/usr/libexec/quarkos/brave-origin`, which sets `GSETTINGS_BACKEND=memory` so that its settings thread does not write into a folder that the policy protects.
+- It may use four sockets of the session: the sound (two), a Wayland socket of its own and a D-Bus proxy of its own. Every other one is refused: sway's IPC, `systemd --user`, the session bus, the SSH and GPG agents.
+- Its Wayland socket offers no virtual keyboard and no screenshots, and its bus passes only the portals and the notifications. The viewer gets no bus at all.
+- It cannot start podman, whose domain may read every file.
+
+Brave starts through `/usr/libexec/quarkos/brave-origin`, which points it at those sockets and sets `GSETTINGS_BACKEND=memory`, so that its settings thread does not write into a folder that the policy protects.
 
 ## Checking
 

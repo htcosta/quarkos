@@ -42,6 +42,34 @@ CRASHERS = (
 )
 
 
+# What confine_probe.py must find: what a browser domain may reach and what it may not. What it may
+# not reach has to be in reach of an ordinary program, or the test shows nothing.
+BROWSER_MAY = {"the browser's wayland socket", "a window on the browser's socket", "the browser's bus",
+               "pipewire", "pulseaudio", "the mode of pulseaudio's folder", "memory that the session shares"}
+BROWSER_MAY_NOT = {"sway ipc", "systemd user manager", "session bus", "sway's wayland socket",
+                   "virtual keyboard", "gpg agent", "ssh agent", "podman socket",
+                   "a unit in the runtime folder", "a file in the runtime folder", "a terminal", "podman"}
+# there on every machine: a null for one of these is a fault of the test
+PROBE_NEEDS = {"sway ipc", "systemd user manager", "session bus", "sway's wayland socket", "a terminal",
+               "virtual keyboard", "podman", "a unit in the runtime folder",
+               "a file in the runtime folder", *BROWSER_MAY}
+
+
+def judge_probe(domain, found, control):
+    """the problems of one browser domain, given what it reached and what an ordinary program did"""
+    problems = []
+    if found.get("domain") != domain:
+        return [f"the probe ran in {found.get('domain')}"]
+    problems += [f"nothing to try for {n}" for n in sorted(PROBE_NEEDS) if control.get(n) is None]
+    problems += [f"an ordinary program does not reach {n} either" for n in sorted(BROWSER_MAY_NOT)
+                 if control.get(n) is False]
+    problems += [f"it reaches {n}" for n in sorted(BROWSER_MAY_NOT) if found.get(n)]
+    problems += [f"it does not reach {n}" for n in sorted(BROWSER_MAY) if not found.get(n)]
+    if found.get("virtual keyboard on the browser's socket"):
+        problems.append("its wayland socket has a virtual keyboard")
+    return problems
+
+
 def qcodes(combo):
     """'Mod4+Shift+l' -> ['meta_l', 'shift', 'l']; None for a key that this does not know"""
     out = []
@@ -419,6 +447,74 @@ class Session:
                 self.fail(f"locked, {title}: {problem}")
                 return  # the screen may still be locked: nothing after this would be a fair test
 
+    def confinement(self):
+        """what the two browser domains reach in the session (confine_probe.py), and what the filter
+        of their bus lets through"""
+        g, folder = self.guest, "/var/lib/quarkos-probe"
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "confine_probe.py"), "rb") as fh:
+            probe = fh.read()
+        g.run(f"mkdir -p {folder} && cp /usr/bin/python3 {folder}/python3 && chmod -R a+rX {folder} "
+              f"&& chcon -t brave_exec_t {folder}/python3")
+        g.put(f"{folder}/probe.py", probe)
+        g.run(f"chmod a+r {folder}/probe.py")
+        before = self.windows()
+        self.sway("exec alacritty")  # a terminal of the user, for the probe to try to open
+        win, _ = self.new_window(before, 60)
+        found = {}
+        for domain, start in (("unconfined_t", "/usr/bin/python3"), ("brave_t", f"{folder}/python3"),
+                              ("quarkos_viewer_t", f"runcon -t quarkos_viewer_t -- {folder}/python3")):
+            out = f"/tmp/probe-{domain}"
+            g.run(f"rm -f {out}")
+            # through sway, so that it is a program of the session, and through a pipe, because the
+            # browser domains may not write to a file of the user in /tmp
+            shared = f"/run/user/{self.uid}/quarkos-probe"
+            self.sway(f"\"exec 'PYTHONHOME=/usr {start} {folder}/probe.py 2>&1 9<>{shared} | cat > {out}'\"")
+            text = ""
+            for _ in range(20):
+                time.sleep(2)
+                rc, text = g.run(f"cat {out}", 15)
+                if rc == 0 and text.strip():
+                    break
+            try:
+                found[domain] = json.loads(text.strip().splitlines()[-1])
+            except (ValueError, IndexError):
+                found[domain] = {"domain": f"no result: {text.strip()[-200:]}"}
+        if win:
+            self.close(win)
+        for domain in ("brave_t", "quarkos_viewer_t"):
+            problems = judge_probe(domain, found[domain], found["unconfined_t"])
+            self.step(f"confinement: {domain}", judged=True, ok=not problems,
+                      result="; ".join(problems) or "it reaches its own sockets and nothing else")
+            for problem in problems:
+                self.fail(f"confinement of {domain}: {problem}")
+        self.bus_filter()
+
+    def bus_filter(self):
+        """calls through the browser's bus: a portal it needs answers, systemd is not there"""
+        def call(address, args):
+            rc, out = self.guest.run(
+                f"runuser -u {self.user} -- env XDG_RUNTIME_DIR=/run/user/{self.uid} busctl "
+                f"--address=unix:path=/run/user/{self.uid}/{address} --timeout=20 {args} 2>&1", 40)
+            return rc == 0, out.strip()[-160:]
+        portal = "org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop org.freedesktop.portal."
+        units = ("call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager "
+                 "GetUnit s dbus.socket")
+        problems = []
+        for what, address, args, want in (
+                ("systemd on the session bus", "bus", units, True),
+                ("systemd", "quarkos-brave-bus", units, False),
+                ("the settings portal", "quarkos-brave-bus", "call " + portal + "Settings ReadAll as 0", True),
+                # what Brave asks first, and without an answer it shows a file dialog of its own
+                ("the version of the file portal", "quarkos-brave-bus",
+                 "get-property " + portal + "FileChooser version", True)):
+            reached, said = call(address, args)
+            if reached != want:
+                problems.append(f"{what} {'answers' if reached else 'does not answer'} ({said})")
+        self.step("confinement: the browser's bus", judged=True, ok=not problems,
+                  result="; ".join(problems) or "the portals answer, systemd is not there")
+        for problem in problems:
+            self.fail(f"the browser's bus: {problem}")
+
     def window_handling(self):
         """CRASHERS, one after the other: sway must take every command and still be there"""
         for title, commands in CRASHERS:
@@ -502,6 +598,8 @@ def run(vm, guest, out, user, password, config_path="/usr/share/quarkos/sway/con
                 break
         if s.alive():
             s.lock_handling()
+        if s.alive():
+            s.confinement()
         if s.alive():
             s.window_handling()
         if after and s.alive():

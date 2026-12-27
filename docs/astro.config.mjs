@@ -87,7 +87,7 @@ export default defineConfig({
         ] },
         { label: 'Security', collapsed: true, items: [
           { slug: 'security/overview' }, { slug: 'security/disk-unlock' }, { slug: 'security/network' }, { slug: 'security/usbguard' },
-          { slug: 'security/browser' }, { slug: 'security/selinux' }, { slug: 'security/etc-drift' }, { slug: 'security/developer-tools' }, { slug: 'security/hardening' }, { slug: 'security/image-findings' },
+          { slug: 'security/browser' }, { slug: 'security/selinux' }, { slug: 'security/browser-confinement' }, { slug: 'security/etc-drift' }, { slug: 'security/developer-tools' }, { slug: 'security/hardening' }, { slug: 'security/image-findings' },
         ] },
         { label: 'Build', collapsed: true, items: [
           { slug: 'build/building' }, { slug: 'build/procedures' }, { slug: 'build/tools' }, { slug: 'build/pipeline' }, { slug: 'build/testing' },

@@ -148,6 +148,14 @@ url="file://${page}#i=${first}"
 for a in "${args[@]}"; do url="${url}&${a}"; done
 
 export GSETTINGS_BACKEND=memory
+# The viewer needs no session bus at all: it shows local files, with no portal and no notifications.
+# It is pointed at a path that does not exist, and gets the browser's Wayland socket (see
+# brave-origin). SELinux refuses it the session's own sockets.
+export DBUS_SESSION_BUS_ADDRESS="unix:path=${HOME}/.cache/BraveSoftware/no-session-bus"
+if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    systemctl --user start quarkos-brave-wayland.service
+    export WAYLAND_DISPLAY=quarkos-brave-wayland
+fi
 "${launcher[@]}" \
     --app="${url}" \
     --user-data-dir="${profile}" \
