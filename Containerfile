@@ -9,6 +9,15 @@ COPY scripts/wrapcomments.py /scripts/wrapcomments.py
 # The command-line tools, fetched and verified before the build (ci/run.sh tools).
 COPY tools-out /tools_rootfs
 
+# sway, rebuilt from Fedora's source with the crash fixes of build_files/sway-patches. The same
+# base as the image, so that it is built against the libraries it will run with.
+FROM quay.io/fedora/fedora-bootc:45 AS sway
+RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    --mount=type=cache,dst=/var/cache \
+    --mount=type=cache,dst=/var/log \
+    --mount=type=tmpfs,dst=/tmp \
+    /ctx/build-sway.sh /out
+
 # The Fedora release is chosen here. It is not pinned by digest on purpose: every build takes the
 # current image of this tag, and base-watch (ci/stages/base-watch.sh) opens an issue when a newer
 # Fedora release is out. To move to it, change the number and run `mise run verify:image`.
@@ -22,6 +31,7 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \
+    --mount=type=bind,from=sway,source=/out,target=/sway-rpms \
     /ctx/build.sh
 
 RUN bootc container lint

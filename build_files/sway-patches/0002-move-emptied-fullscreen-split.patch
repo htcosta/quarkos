@@ -1,0 +1,23 @@
+Subject: commands/move: do not focus nothing when a move empties the fullscreen split
+
+Moving the only child of a fullscreen split to the workspace it is on runs
+workspace_focus_fullscreen() while the split is empty and not yet reaped, so
+seat_set_raw_focus() gets NULL and sway segfaults. Not upstream (2026-12-26).
+
+diff --git a/sway/commands/move.c b/sway/commands/move.c
+index 43fce0d6..959d42eb 100644
+--- a/sway/commands/move.c
++++ b/sway/commands/move.c
+@@ -104,7 +104,11 @@ static void workspace_focus_fullscreen(struct sway_workspace *workspace) {
+ 		if (focus_ws == workspace) {
+ 			struct sway_node *new_focus =
+ 				seat_get_focus_inactive(seat, &workspace->fullscreen->node);
+-			seat_set_raw_focus(seat, new_focus);
++			// NULL when the fullscreen container is a split that this move has just emptied:
++			// cmd_move_container reaps it, and picks the focus, when we return
++			if (new_focus) {
++				seat_set_raw_focus(seat, new_focus);
++			}
+ 		}
+ 	}
+ }

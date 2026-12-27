@@ -27,6 +27,18 @@ SKIPPED = {"quarkos-theme": "it changes the theme and asks for the administrator
            "quarkos-osd": "it needs the sound or the screen's light, which the machine does not have"}
 
 
+# Window operations that sway 1.12 crashed on (build_files/sway-patches/), each on its own
+# workspace. They go over IPC, and each "exec alacritty" and "kill" is waited for.
+CRASHERS = (
+    ("the only window leaves its fullscreen split",
+     ("workspace crash-a", "exec alacritty", "exec alacritty", "floating toggle", "splitv",
+      "focus parent", "fullscreen", "focus child", "move container to workspace crash-a")),
+    ("a move removes the split that is moved",
+     ("workspace crash-b", "exec alacritty", "exec alacritty", "splitv", "exec alacritty", "splitv",
+      "focus parent", "layout splith", "focus left", "kill", "focus parent", "focus parent", "move up")),
+)
+
+
 def qcodes(combo):
     """'Mod4+Shift+l' -> ['meta_l', 'shift', 'l']; None for a key that this does not know"""
     out = []
@@ -327,6 +339,39 @@ class Session:
         if not unlocked:
             self.fail("the lock screen did not unlock with the account's password")
 
+    def window_handling(self):
+        """CRASHERS, one after the other: sway must take every command and still be there"""
+        for title, commands in CRASHERS:
+            problem, opened = "", []
+            for command in commands:
+                before = self.windows()
+                rc, out = self.sway(command)
+                if rc != 0:
+                    problem = f"'{command}' failed: {out.strip()[-200:]}"
+                elif command == "exec alacritty":
+                    win, _ = self.new_window(before, 60)
+                    if win:
+                        opened.append(win)
+                    else:
+                        problem = "a terminal did not open"
+                elif command == "kill":
+                    time.sleep(3)
+                if problem:
+                    break
+            time.sleep(1)
+            alive = self.alive()
+            problem = problem if alive else "sway ended"
+            self.step(f"window handling: {title}", judged=True, ok=not problem,
+                      result=problem or "sway is still there")
+            if problem:
+                self.fail(f"window handling, {title}: {problem}")
+            if not alive:
+                return
+            left = {w["id"] for w in self.windows() or []}
+            for win in opened:
+                if win["id"] in left:
+                    self.close(win)
+
     def alive(self):
         rc, _ = self.guest.run(f"pgrep -u {self.user} -x sway > /dev/null", 15)
         return rc == 0
@@ -375,6 +420,8 @@ def run(vm, guest, out, user, password, config_path="/usr/share/quarkos/sway/con
             if not s.alive():
                 s.fail(f"sway ended after {b['combo']} ({b['command']})")
                 break
+        if s.alive():
+            s.window_handling()
         if after and s.alive():
             result["after"] = after(s, config)
         rc, mem = guest.run("free -m", 15)

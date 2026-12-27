@@ -1,0 +1,20 @@
+Subject: commands/move: a moved split can be squashed away
+
+workspace_squash() at the end of a directional move can destroy the split that
+was moved, and arrange_workspace() then gets its NULL workspace and sway
+segfaults. Not upstream (2026-12-26).
+
+diff --git a/sway/commands/move.c b/sway/commands/move.c
+index 959d42eb..770a053e 100644
+--- a/sway/commands/move.c
++++ b/sway/commands/move.c
+@@ -734,7 +734,8 @@ static struct cmd_results *cmd_move_in_direction(
+ 		arrange_root();
+ 	} else {
+ 		arrange_workspace(old_ws);
+-		if (new_ws != old_ws) {
++		// no workspace when the moved container was a split that workspace_squash() removed
++		if (new_ws && new_ws != old_ws) {
+ 			arrange_workspace(new_ws);
+ 		}
+ 	}
