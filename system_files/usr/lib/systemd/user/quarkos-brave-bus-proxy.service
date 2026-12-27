@@ -1,20 +1,31 @@
 [Unit]
-Description=Filtering D-Bus session proxy for the browser (quarkos, GitHub #97)
-# A browser runs only in a graphical session, and the real session bus must already be up. The proxy
-# passes only the portal and notification interfaces to the browser, nothing that can start a
-# program (org.freedesktop.systemd1, org.freedesktop.Flatpak and the rest are dropped).
-After=sway-session.target
+Description=Filtering D-Bus session proxy for the browser (quarkos)
+After=graphical-session-pre.target
 PartOf=sway-session.target
-ConditionPathExists=/usr/bin/xdg-dbus-proxy
 
 [Service]
 Type=simple
-# The browser is pointed at %t/quarkos-brave-bus (brave-origin sets DBUS_SESSION_BUS_ADDRESS to it).
-# %t is the user runtime folder; the real user bus is %t/bus. A stale socket from a crash is removed
-# first. The proxy runs in the user's own unconfined domain, so it can relay to the real bus; its
-# socket keeps the ordinary runtime label, which the browser domain may still reach.
+# The browser is pointed at %t/quarkos-brave-bus (brave-origin). The real bus is %t/bus. Only these
+# portals can be called, not every one the service has: some of the others install a launcher or an
+# autostart entry. Everything else on the bus, systemd first, does not exist for the browser.
 ExecStartPre=/usr/bin/rm -f %t/quarkos-brave-bus
-ExecStart=/usr/bin/xdg-dbus-proxy unix:path=%t/bus %t/quarkos-brave-bus --filter --talk=org.freedesktop.portal.Desktop --talk=org.freedesktop.portal.Documents --talk=org.freedesktop.Notifications
+ExecStart=/usr/bin/xdg-dbus-proxy unix:path=%t/bus %t/quarkos-brave-bus --filter \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.portal.FileChooser.* \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.portal.ScreenCast.* \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.portal.Camera.* \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.portal.Settings.* \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.portal.Inhibit.* \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.portal.OpenURI.* \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.portal.Request.* \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.portal.Session.* \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.host.portal.Registry.* \
+    --call=org.freedesktop.portal.Desktop=org.freedesktop.DBus.* \
+    --broadcast=org.freedesktop.portal.Desktop=* \
+    --talk=org.freedesktop.portal.Documents \
+    --talk=org.freedesktop.Notifications
+# the socket is there once the start is over, so a launcher that waited for the start can use it
+ExecStartPost=/bin/sh -c 'until [ -S %t/quarkos-brave-bus ]; do sleep 0.05; done'
+TimeoutStartSec=10
 Restart=on-failure
 RestartSec=2
 

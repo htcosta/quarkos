@@ -699,9 +699,9 @@ systemctl enable nftables.service
 systemctl enable usbguard.service
 # a user service, started in every user's session: notifies when USBGuard blocked a device
 systemctl --global enable quarkos-usbguard-notify.service
-# a user service of the graphical session: the filtering D-Bus proxy the browser talks to, so a
-# taken-over browser cannot use the session bus to start a program (GitHub #97, F7)
-systemctl --global enable quarkos-brave-bus-proxy.service
+# user services of the graphical session: the browser's own Wayland and D-Bus sockets, so that a
+# taken-over browser cannot use the session's to start a program (GitHub #97, F7)
+systemctl --global enable quarkos-brave-wayland.service quarkos-brave-bus-proxy.service
 # Software installed on the machine with quarkos recipes (VPN clients, password manager CLIs): their
 # units come from a systemd generator (nothing to enable here); the timer looks for new releases
 # daily (updates only for those switched on with `auto`)

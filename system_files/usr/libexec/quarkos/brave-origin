@@ -6,10 +6,14 @@
 # programs in the user's settings folders, and dconf's database in /run/user is labelled as one of
 # them. Brave does not need dconf: it has its own settings.
 export GSETTINGS_BACKEND=memory
-# Talk to D-Bus only through the filtering proxy (quarkos-brave-bus-proxy.service, a user unit of
-# the session), which passes the portal and notification interfaces and nothing that can start a
-# program (GitHub #97). The browser's SELinux domain is denied the real session bus directly. The
-# proxy socket is in the runtime folder; the service starts with the session, well before this
-# launcher runs, and restarts on its own if it stops.
-export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/quarkos-brave-bus"
+# In a desktop session the browser gets two sockets of its own instead of the session's: Wayland
+# without the virtual keyboard and the screenshots (quarkos-brave-wayland.service), and a D-Bus
+# proxy that passes the portals and the notifications (quarkos-brave-bus-proxy.service). SELinux
+# refuses it the session's own ones (quarkos-brave.cil), so without these two it would not open a
+# window. The start waits until both are ready.
+if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; then
+    systemctl --user start quarkos-brave-wayland.service quarkos-brave-bus-proxy.service
+    export WAYLAND_DISPLAY=quarkos-brave-wayland
+    export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR}/quarkos-brave-bus"
+fi
 exec /opt/brave.com/brave-origin/brave-origin "$@"

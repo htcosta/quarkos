@@ -53,12 +53,13 @@ In practice, **files to upload have to be in `~/inbox`**, and a "Save as" elsewh
 
 ### Cut off from the desktop session
 
-The browser cannot reach your files or plant itself, and it is also cut off from the desktop session it runs in. A browser process that is fully taken over would otherwise talk to the sway IPC socket, the `systemd --user` manager or the session bus, and through any of them start a program in your ordinary (unconfined) domain, which then has the network and your files. See [browser confinement](/security/browser-confinement/) for the whole design. In short:
+A browser that is fully taken over must not start a program in your ordinary domain either, which has the network and your files. So it is cut off from the session it runs in ([Browser confinement](/security/browser-confinement/) has the whole design):
 
-- The sway IPC socket and the `systemd --user` manager socket get a label of their own, `quarkos_session_ipc_t`, put on them at session start by `/usr/libexec/quarkos/confine-session-sockets`. The browser is denied the write that connecting to them needs. The Wayland and PipeWire sockets, in the same folder, keep their own label, so the browser still reaches the screen, sound and screen sharing.
-- The session bus runs behind a filtering proxy (`xdg-dbus-proxy`, the `quarkos-brave-bus-proxy` user service): the browser talks to the proxy, which passes only the portal and notification interfaces and nothing that starts a program. A second rule denies the browser a direct connection to the real bus daemon. The viewer gets no bus at all.
+- It may use four sockets of the session: the sound (two), a Wayland socket of its own and a D-Bus proxy of its own. Every other one is refused: sway's IPC, `systemd --user`, the session bus, the SSH and GPG agents.
+- Its Wayland socket offers no virtual keyboard and no screenshots, and its bus passes only the portals and the notifications. The viewer gets no bus at all.
+- It cannot start podman, whose domain may read every file.
 
-Brave starts through `/usr/libexec/quarkos/brave-origin`, which sets `GSETTINGS_BACKEND=memory` so that its settings thread does not write into a folder that the policy protects, and points it at the bus proxy.
+Brave starts through `/usr/libexec/quarkos/brave-origin`, which points it at those sockets and sets `GSETTINGS_BACKEND=memory`, so that its settings thread does not write into a folder that the policy protects.
 
 ## Checking
 
