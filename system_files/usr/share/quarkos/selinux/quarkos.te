@@ -65,13 +65,13 @@ domain_trans(unconfined_t, brave_exec_t, quarkos_viewer_t)
 # runtime folder has the label user_tmp_t: sway's IPC, systemd --user, the session bus, the SSH and
 # GPG agents, and also the sound the browser needs. quarkos-brave.cil refuses the browser that
 # label, so a socket is out of its reach unless it is named here. The label is given when the
-# socket is made, by its name, so there is no moment without it. native is the PulseAudio socket of
-# PipeWire; the last two are the browser's own Wayland and D-Bus sockets
-# (quarkos-brave-wayland.service and quarkos-brave-bus-proxy.service).
+# socket is made, by its name, so there is no moment without it. pulse is the folder of PipeWire's
+# PulseAudio socket, which takes the label of its folder; the last two are the browser's own
+# Wayland and D-Bus sockets (quarkos-brave-wayland.service and quarkos-brave-bus-proxy.service).
 type quarkos_browser_ipc_t;
 userdom_user_tmp_file(quarkos_browser_ipc_t)
 filetrans_pattern(unconfined_t, user_tmp_t, quarkos_browser_ipc_t, sock_file, "pipewire-0")
-filetrans_pattern(unconfined_t, user_tmp_t, quarkos_browser_ipc_t, sock_file, "native")
+filetrans_pattern(unconfined_t, user_tmp_t, quarkos_browser_ipc_t, dir, "pulse")
 filetrans_pattern(unconfined_t, user_tmp_t, quarkos_browser_ipc_t, sock_file, "quarkos-brave-wayland")
 filetrans_pattern(unconfined_t, user_tmp_t, quarkos_browser_ipc_t, sock_file, "quarkos-brave-bus")
 

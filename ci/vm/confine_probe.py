@@ -2,6 +2,9 @@
 session test (session.py) once as an ordinary program and once in each browser domain. The domains
 take only Brave's binary as their way in, so the test runs a copy of python with that label.
 
+Descriptor 9 is a file with the label of the runtime folder (RUNTIME/quarkos-probe), opened for the
+probe: sway and PipeWire share pictures and sound in memory that comes to the browser like that.
+
 Prints one JSON object: a name, and true (reached), false (refused) or null (there is nothing to try).
 """
 import glob
@@ -56,6 +59,15 @@ def writes(path):
         return False
 
 
+def attempts(action, *args):
+    """whether this call of the os module is allowed"""
+    try:
+        action(*args)
+        return True
+    except OSError:
+        return False
+
+
 def opens_a_terminal():
     found = None
     for path in glob.glob("/dev/pts/[0-9]*"):
@@ -98,6 +110,7 @@ print(json.dumps({
     "ssh agent": connects(runtime("ssh-agent.socket")),
     "podman socket": connects(runtime("podman/podman.sock")),
     "a unit in the runtime folder": writes(runtime("systemd/quarkos-probe.service")),
+    "a file in the runtime folder": attempts(os.open, runtime("quarkos-probe"), os.O_RDONLY),
     "a terminal": opens_a_terminal(),
     "podman": runs("podman", "--version"),
     "the browser's wayland socket": connects(runtime("quarkos-brave-wayland")),
@@ -106,4 +119,7 @@ print(json.dumps({
     "the browser's bus": connects(runtime("quarkos-brave-bus")),
     "pipewire": connects(runtime("pipewire-0")),
     "pulseaudio": connects(runtime("pulse/native")),
+    # what PulseAudio's library does before it connects
+    "the mode of pulseaudio's folder": attempts(os.chmod, runtime("pulse"), 0o700),
+    "memory that the session shares": attempts(os.write, 9, b"x"),
 }))

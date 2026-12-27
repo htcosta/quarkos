@@ -49,9 +49,12 @@ and `quarkos.te` names the four that it may use. They get a label of their own, 
 | `quarkos-brave-wayland` | the browser's own Wayland socket |
 | `quarkos-brave-bus` | the browser's own session bus |
 
-The label comes from the name at the moment the socket is made (a named type transition), so nothing
-has to be relabelled and there is no moment without it. If a socket is missing its label, the browser
+The label comes from the name of the socket, or of its folder for `pulse`, at the moment it is made (a
+named type transition), so nothing has to be relabelled and there is no moment without it. If a socket is missing its label, the browser
 loses that function. It never gains one.
+
+Files follow the same rule: the browser can neither open nor make one in that folder. It may write into
+one that it is handed already open, because sway and PipeWire share pictures and sound that way.
 
 The browser's own temporary files and its single-instance socket are in `/tmp`, with another label
 (`tmp_t`), and are not affected.
@@ -78,7 +81,8 @@ call these, and for the browser nothing else is on the bus:
 - notifications (`org.freedesktop.Notifications`).
 
 The portal service has more than these. Some of the others install a launcher or an autostart entry, so
-the proxy names each allowed interface. The daemon itself also refuses the browser (`connectto` on
+the proxy names each allowed interface. Brave reads the version of a portal before it uses it, so
+reading properties is allowed too: without that it shows a file dialog of its own. The daemon itself also refuses the browser (`connectto` on
 `unconfined_dbusd_t`), as a second wall.
 
 The viewer gets no bus. It is pointed at a path that does not exist.
@@ -106,6 +110,10 @@ each image, in a virtual machine: `ci/vm/confine_probe.py` runs once as an ordin
 reach everything, and once in each browser domain, which must reach its own four sockets only. The
 domains take only Brave's binary as their way in, so the probe is a copy of Python with that label;
 `runcon -t brave_t -- some-command` fails for that reason alone and proves nothing.
+
+What the browser must still be able to do was tried by hand in a virtual machine, with the rules on and
+off: a window, sound, a microphone, sharing a screen, the file dialog, a notification, the clipboard
+and `quarkos view`. A camera and a real call need a real computer.
 
 `quarkos check audit` checks the rules, the services and, in the session, the labels of the sockets.
 

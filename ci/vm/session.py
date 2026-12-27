@@ -45,13 +45,14 @@ CRASHERS = (
 # What confine_probe.py must find: what a browser domain may reach and what it may not. What it may
 # not reach has to be in reach of an ordinary program, or the test shows nothing.
 BROWSER_MAY = {"the browser's wayland socket", "a window on the browser's socket", "the browser's bus",
-               "pipewire", "pulseaudio"}
+               "pipewire", "pulseaudio", "the mode of pulseaudio's folder", "memory that the session shares"}
 BROWSER_MAY_NOT = {"sway ipc", "systemd user manager", "session bus", "sway's wayland socket",
                    "virtual keyboard", "gpg agent", "ssh agent", "podman socket",
-                   "a unit in the runtime folder", "a terminal", "podman"}
+                   "a unit in the runtime folder", "a file in the runtime folder", "a terminal", "podman"}
 # there on every machine: a null for one of these is a fault of the test
 PROBE_NEEDS = {"sway ipc", "systemd user manager", "session bus", "sway's wayland socket", "a terminal",
-               "virtual keyboard", "podman", "a unit in the runtime folder", *BROWSER_MAY}
+               "virtual keyboard", "podman", "a unit in the runtime folder",
+               "a file in the runtime folder", *BROWSER_MAY}
 
 
 def judge_probe(domain, found, control):
@@ -389,7 +390,8 @@ class Session:
             g.run(f"rm -f {out}")
             # through sway, so that it is a program of the session, and through a pipe, because the
             # browser domains may not write to a file of the user in /tmp
-            self.sway(f"\"exec 'PYTHONHOME=/usr {start} {folder}/probe.py 2>&1 | cat > {out}'\"")
+            shared = f"/run/user/{self.uid}/quarkos-probe"
+            self.sway(f"\"exec 'PYTHONHOME=/usr {start} {folder}/probe.py 2>&1 9<>{shared} | cat > {out}'\"")
             text = ""
             for _ in range(20):
                 time.sleep(2)
@@ -417,14 +419,17 @@ class Session:
                 f"runuser -u {self.user} -- env XDG_RUNTIME_DIR=/run/user/{self.uid} busctl "
                 f"--address=unix:path=/run/user/{self.uid}/{address} --timeout=20 {args} 2>&1", 40)
             return rc == 0, out.strip()[-160:]
-        portal = "call org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop org.freedesktop."
+        portal = "org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop org.freedesktop.portal."
         units = ("call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager "
                  "GetUnit s dbus.socket")
         problems = []
         for what, address, args, want in (
                 ("systemd on the session bus", "bus", units, True),
                 ("systemd", "quarkos-brave-bus", units, False),
-                ("the settings portal", "quarkos-brave-bus", portal + "portal.Settings ReadAll as 0", True)):
+                ("the settings portal", "quarkos-brave-bus", "call " + portal + "Settings ReadAll as 0", True),
+                # what Brave asks first, and without an answer it shows a file dialog of its own
+                ("the version of the file portal", "quarkos-brave-bus",
+                 "get-property " + portal + "FileChooser version", True)):
             reached, said = call(address, args)
             if reached != want:
                 problems.append(f"{what} {'answers' if reached else 'does not answer'} ({said})")

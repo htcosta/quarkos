@@ -55,11 +55,19 @@
 ;    connect to no socket with the label of the runtime folder. The ones it needs have a label of
 ;    their own (quarkos_browser_ipc_t, see quarkos.te).
 (deny quarkos_browser user_tmp_t (sock_file (write append create unlink rename link setattr relabelfrom relabelto)))
+; Fedora's policy has a label of its own for the socket of the session bus.
+(deny quarkos_browser session_dbusd_tmp_t (sock_file (write append create unlink rename link setattr relabelfrom relabelto)))
 ; It cannot add, replace or remove anything there either: systemd --user reads units from
-; $XDG_RUNTIME_DIR/systemd. Its own temporary files in /tmp carry tmp_t, another label.
+; $XDG_RUNTIME_DIR/systemd. Nor can it open a file with that label, there or in /tmp. Writing is not
+; denied: the memory that sway and PipeWire share with it (a picture, a buffer of sound) has this
+; label too, and it gets that as an open file. Its own files in /tmp carry tmp_t, another label.
 (deny quarkos_browser user_tmp_t (dir (write add_name remove_name create rmdir rename reparent setattr relabelfrom relabelto)))
-(deny quarkos_browser user_tmp_t (file (write append create unlink rename link setattr relabelfrom relabelto)))
+(deny quarkos_browser user_tmp_t (file (open create unlink rename link setattr relabelfrom relabelto)))
 (deny quarkos_browser user_tmp_t (lnk_file (create write unlink rename setattr relabelfrom relabelto)))
+; The folder of the sound socket is its own type too: PulseAudio's library sets the mode of that
+; folder before it connects. The browser cannot put another socket in its place.
+(deny quarkos_browser quarkos_browser_ipc_t (dir (write add_name remove_name create rmdir rename reparent relabelfrom relabelto)))
+(deny quarkos_browser quarkos_browser_ipc_t (sock_file (create unlink rename link setattr relabelfrom relabelto)))
 ; The second wall for the bus: the daemon refuses the connection, whatever path leads to it.
 (deny quarkos_browser unconfined_dbusd_t (unix_stream_socket (connectto)))
 ; It cannot open a terminal of yours, to type into it or to write on it.
