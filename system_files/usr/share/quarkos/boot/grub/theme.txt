@@ -6,7 +6,7 @@ terminal-font: "Unifont Regular 16"
 
 + image {
     file = "wordmark.png"
-    left = 50%-112
+    left = 50%-84
     top = 38%-21
 }
 

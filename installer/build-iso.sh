@@ -85,7 +85,7 @@ if [ ! -f "$WORK/efi/EFI/BOOT/themes/quarkos/wordmark.png" ]; then
   svg="$(dirname "$GRUBTHEME")/wordmark.svg"
   test -f "$svg" || { echo "no wordmark.svg next to the GRUB theme ($svg)" >&2; exit 1; }
   $PODMAN run --rm ${PODMAN_RUN_OPTS:-} --network none -v "$WORK/efi/EFI/BOOT/themes/quarkos:/out" -v "$svg:/wordmark.svg:ro" localhost/isotools:45 \
-    rsvg-convert -w 224 /wordmark.svg -o /out/wordmark.png
+    rsvg-convert -w 168 /wordmark.svg -o /out/wordmark.png
 fi
 cat > "$WORK/efi/EFI/BOOT/grub.cfg" <<GRUB
 set default=0

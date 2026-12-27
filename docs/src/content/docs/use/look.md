@@ -104,7 +104,7 @@ Both wear the theme you chose, with its accent. The lock screen follows the live
 
 ### The boot screens have no theme
 
-The boot menu (GRUB), the disk unlock screen and the boot splash (Plymouth) are neutral: the dark ground, the icon and the wordmark in the text colour, and greys, with no accent. They are the same for iris, signal and a theme you add, and they stay dark when you change to the light variant. The unlock screen and the splash live in the initramfs, which a running machine cannot change, so they could not follow a theme, and a menu that did would disagree with them. The theme, with its accent, starts at the login screen.
+The boot menu (GRUB), the disk unlock screen and the boot splash (Plymouth) are neutral: the dark ground, the wordmark in the text colour, and greys, with no accent. They are the same for iris, signal and a theme you add, and they stay dark when you change to the light variant. The unlock screen and the splash live in the initramfs, which a running machine cannot change, so they could not follow a theme, and a menu that did would disagree with them. The theme, with its accent, starts at the login screen.
 
 ## Wallpaper
 

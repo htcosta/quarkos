@@ -223,9 +223,8 @@ def mark(arcs, dot, at=""):
             f'<circle class="dot"{at} cx="64" cy="64" r="22" fill="{dot}"/>')
 
 # SVG assets: the wordmark is the word in the text colour and a circle in the accent colour, the
-# same kind of circle as the dot of the icon. The boot screens and the docs put the icon before it,
-# as tall as the word; the login screen does not. No groups: render-plymouth.py takes the shapes
-# one by one.
+# same kind of circle as the dot of the icon. The docs site puts the icon before it, as tall as
+# the word; the boot screens and the login screen do not.
 WP = W["wordmark_path"]; x0, y0, x1, y1 = W["bbox"]
 DOT = W["dot"]
 ICON_GAP = 36
@@ -347,7 +346,7 @@ if IS_DEFAULT:
     B = "usr/share/quarkos/boot"
     boot = {k: v("dark", k) for k in ("ground", "text", "text-muted", "line-strong", "error")}
     write_sys(f"{B}/tokens.json", json.dumps(boot, indent=2) + "\n")
-    write_sys(f"{B}/wordmark.svg", wordmark_svg(boot["text"], boot["text"], with_icon=True))
+    write_sys(f"{B}/wordmark.svg", wordmark_svg(boot["text"], boot["text"]))
     gdir = os.path.join(SF, B, "grub")
     os.makedirs(gdir, exist_ok=True)
     # nine slices of the selection box: only the west one is drawn (the bar, 3 px, then 9 clear
@@ -364,7 +363,7 @@ terminal-font: "{FONT}"
 
 + image {{
     file = "wordmark.png"
-    left = 50%-112
+    left = 50%-84
     top = 38%-21
 }}
 

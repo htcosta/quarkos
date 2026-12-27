@@ -53,7 +53,7 @@ The files of a theme are in `system_files/usr/share/quarkos/themes/NAME/`, one f
 For the default theme only, `gen-theme.py` also writes the boot screens, which belong to the image and not to a theme, in `system_files/usr/share/quarkos/boot`:
 
 - `tokens.json`: the five colours Plymouth draws with (the dark ground, the text, the muted text, the strong line and the error colour);
-- `wordmark.svg`: the icon and the wordmark, all in the text colour, no accent;
+- `wordmark.svg`: the wordmark with its circle in the text colour, no accent;
 - `grub/`: the boot menu, `theme.txt` and the selection pictures (the selected entry is marked by a 3 px bar in the text colour at its left).
 
 They have no theme because the unlock screen and the splash live in the initramfs and cannot follow one: they are the same for every theme and look.
