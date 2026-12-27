@@ -22,7 +22,7 @@ QCODE = {"mod4": "meta_l", "super": "meta_l", "mod1": "alt", "alt": "alt", "ctrl
 # one. A terminal is any of these, so a change of terminal needs no change here
 WINDOW_PROGRAMS = {"kitty", "alacritty", "foot", "wezterm", "xterm", "xdg-terminal-exec", "brave-origin", "brave",
                    "quarkos-control"}
-LOCK_PROGRAMS = {"quarkos-lock", "gtklock", "swaylock"}
+LOCK_PROGRAMS = {"quarkos-lock"}
 SKIPPED = {"quarkos-theme": "it changes the theme and asks for the administrator password",
            "quarkos-osd": "it needs the sound or the screen's light, which the machine does not have"}
 

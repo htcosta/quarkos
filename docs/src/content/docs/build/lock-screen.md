@@ -7,20 +7,19 @@ description: "A session lock of our own, so the security key works on the lock s
 the screen the way it already logs you in. It locks with a real `ext-session-lock-v1` surface and
 runs PAM in-process as the user, asking for the key's PIN and the password as separate steps.
 
-`gtklock` stays in the image only as a **fallback**: `quarkos lock` runs `quarkos-lock` first, and
-falls back to `gtklock` only on a compositor that does not support `ext-session-lock-v1`, so the
-screen always locks.
+It is the only locker in the image. sway, the only desktop, always supports
+`ext-session-lock-v1`. If the screen could not be locked all the same, `quarkos lock` fails and shows
+a notification that stays, so nobody walks away from a screen that is still open.
 
 ## Why
 
 On the login screen the key works: `quarkos-greeter` asks for the key's PIN in its own step, tells
 that PIN prompt apart from a password prompt, and never sends the password to the key as a PIN. On
-the lock screen `gtklock` cannot do that: it has one password field and cannot tell the key's PIN
-prompt from a password prompt, so with the key plugged in it would answer the PIN prompt with the
-password. That is a wrong PIN, and eight wrong PINs block the key. For that reason the key is left out
-of `gtklock`'s PAM stack (see the loop in `build_files/build.sh` that prepends `quarkos-key` to
-`greetd` and `polkit-1` but not to `gtklock`). `quarkos-lock` asks for the PIN and the password as
-separate steps, like the greeter, so the key works on the lock screen too.
+the lock screen a stock locker (`gtklock`, `swaylock`) cannot do that: it has one password field and
+cannot tell the key's PIN prompt from a password prompt, so with the key plugged in it would answer
+the PIN prompt with the password. That is a wrong PIN, and eight wrong PINs block the key.
+`quarkos-lock` asks for the PIN and the password as separate steps, like the greeter, so the key works
+on the lock screen too.
 
 See also the [security key](/use/security-key/) page for what the key does across the three screens.
 
@@ -31,8 +30,8 @@ Two screens authenticate a user, and they share one audited decision:
 - **The login screen** (`quarkos-greeter`) does not run PAM itself. `greetd`, a separate daemon, runs
   PAM and relays each prompt to the greeter over a socket. `greetd` stays, for login only.
 - **The lock screen** (`quarkos-lock`) has no `greetd`: a locker is started inside the user's own
-  session. So it runs the PAM conversation itself, as the logged-in user, the way `swaylock` and
-  `gtklock` do. No new privileged daemon is added, and nothing runs as root for the unlock.
+  session. So it runs the PAM conversation itself, as the logged-in user, the way every
+  Wayland locker does. No new privileged daemon is added, and nothing runs as root for the unlock.
 
 The one thing both must get right is the key: try the key's PIN, wait for the touch, otherwise fall
 through to the password, and never send an empty PIN. That rule lives in exactly one file:
@@ -73,13 +72,11 @@ guarantee, and a lock built on it can be bypassed. So the surface must speak `ex
 ### The library
 
 `quarkos-lock` uses **`gtk-session-lock`**, the GTK 3 library that implements `ext-session-lock-v1`
-and lets a normal GTK 3 window be a lock surface. It is the same library `gtklock` is built on, it is
-the session-lock counterpart of `gtk-layer-shell`, and it ships GObject Introspection data, so it is
+and lets a normal GTK 3 window be a lock surface. It is the session-lock counterpart of `gtk-layer-shell`, and it ships GObject Introspection data, so it is
 usable straight from Python through `gi`, exactly as the greeter uses GTK 3. This keeps `quarkos-lock`
-pure Python and GTK 3, the same stack and look as the greeter, with no C helper and no new package:
-`gtk-session-lock` is a dependency of `gtklock`, which is installed, so the library
-(`/usr/lib64/libgtk-session-lock.so.0`) and its typelib
-(`/usr/lib64/girepository-1.0/GtkSessionLock-0.1.typelib`) are already in the image.
+pure Python and GTK 3, the same stack and look as the greeter, with no C helper.
+`build_files/build.sh` installs it by name, and `quarkos check audit` checks that its typelib
+(`/usr/lib64/girepository-1.0/GtkSessionLock-0.1.typelib`) is there.
 
 ### The API it uses
 
@@ -88,7 +85,8 @@ Confirmed against the installed `GtkSessionLock-0.1` typelib and
 in `quarkos-lock` uses it like this:
 
 - `GtkSessionLock.is_supported()` is checked first. If it is false (not Wayland, or no
-  `ext-session-lock-v1`), `quarkos-lock` refuses and `quarkos lock` falls back to `gtklock`.
+  `ext-session-lock-v1`), `quarkos-lock` refuses rather than
+  put up a window that is not a lock.
 - `GtkSessionLock.prepare_lock()` returns a `Lock`. The `locked` and `finished` signals are connected
   **before** locking, as the library requires.
 - `Lock.lock_lock()` performs the lock. Then, for each monitor, a GTK window is attached with
@@ -128,8 +126,7 @@ with no display present.
 `system_files/usr/libexec/quarkos/idle`), which wait for the screen to be locked before switching the
 display off or suspending. So with `--daemonize`, `quarkos-lock` forks: the child starts the locker,
 and the parent returns only once the locker reports, over a pipe, that the `locked` signal has fired
-(`b"1"`), or once the pipe closes because it could not lock. `gtklock`'s
-`--daemonize` behaves the same way, so the fallback keeps the contract.
+(`b"1"`), or once the pipe closes because it could not lock.
 
 ## How PAM is done
 
@@ -188,8 +185,8 @@ The decision and the conversation are tested without a compositor and without re
   parts are taken out of the file, so no GTK or compositor is needed.
 - `tests/test_greeter.py` imports the shared `quarkos_auth` the same way the greeter does, so both
   screens are tested over the one decision.
-- `tests/test_scripts.sh` checks the drift guards: `quarkos-lock` tries the key first and `gtklock`
-  does not include the key.
+- `tests/test_scripts.sh` checks the drift guards: `quarkos-lock` tries the key first, and
+  `quarkos lock` fails and says so when the screen did not lock.
 
 All are run by the `test-scripts` stage (`ci/stages/test-scripts.sh`).
 
