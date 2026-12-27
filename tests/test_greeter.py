@@ -9,6 +9,7 @@ import os
 import re
 import socket
 import struct
+import sys
 import tempfile
 import threading
 import unittest
@@ -18,11 +19,20 @@ GREETER = os.path.join(os.path.dirname(HERE), "system_files", "usr", "libexec", 
 
 
 def load():
-    """The constants and the three functions of the conversation, without the GTK window."""
+    """The transport functions of the greeter, without the GTK window, plus the shared decision they
+    call. The PIN and password decision is not in the greeter any more: it lives in quarkos_auth,
+    next to it, so the lock screen shares it. The test imports it the way the greeter does and puts
+    it in the namespace login() runs in."""
+    auth_dir = os.path.dirname(GREETER)
+    if auth_dir not in sys.path:
+        sys.path.insert(0, auth_dir)
+    import quarkos_auth
     tree = ast.parse(open(GREETER).read())
-    keep = [n for n in tree.body if (isinstance(n, ast.FunctionDef) and n.name in ("_read_exact", "request", "login", "is_pin_prompt"))
-            or (isinstance(n, ast.Assign) and any(getattr(t, "id", "") in ("SESSION_CMD", "SOCK_TIMEOUT", "NEED_PIN", "SKIP_PIN") for t in n.targets))]
-    ns = {"json": json, "socket": socket, "struct": struct, "os": os, "re": re}
+    keep = [n for n in tree.body if (isinstance(n, ast.FunctionDef) and n.name in ("_read_exact", "request", "login"))
+            or (isinstance(n, ast.Assign) and any(getattr(t, "id", "") in ("SESSION_CMD", "SOCK_TIMEOUT") for t in n.targets))]
+    ns = {"json": json, "socket": socket, "struct": struct, "os": os, "re": re,
+          "answer_prompt": quarkos_auth.answer_prompt, "is_pin_prompt": quarkos_auth.is_pin_prompt,
+          "NEED_PIN": quarkos_auth.NEED_PIN, "SKIP_PIN": quarkos_auth.SKIP_PIN}
     exec(compile(ast.Module(keep, []), GREETER, "exec"), ns)
     return ns
 

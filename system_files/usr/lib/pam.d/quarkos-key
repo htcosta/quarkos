@@ -1,6 +1,6 @@
 #%PAM-1.0
 # The security key as a way to log in: included first by the auth stack of the login screen
-# (greetd), the lock screen (gtklock) and polkit (run0). `quarkos system key enroll` is what turns
+# (greetd), the lock screen (quarkos-lock) and polkit (run0). `quarkos system key enroll` is what turns
 # it on for a user: it adds the user to /etc/u2f_mappings. Until then, and for every user who is not
 # in that file, this line fails at once and the password stack that follows is used as before. No
 # `nouserok` here, ever: it makes a user without a key succeed. `sufficient`: a key that is not

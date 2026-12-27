@@ -209,10 +209,10 @@ cmd_report() {
     usbguard list-devices 2> /dev/null | grep -E 'with-interface \{[^}]*\b03:00:00\b' | cut -c1-200 | sed 's/^/  /'
     [ -r "$UGDIR" ] && { [ -e "$UGFILE" ] && echo "  rule file: $UGFILE" || echo "  no rule file"; }
     ui_section "pam"
-    for svc in greetd polkit-1 gtklock; do
+    for svc in greetd polkit-1 quarkos-lock; do
         f=/etc/pam.d/$svc
         [ -f "$f" ] || f=/usr/lib/pam.d/$svc
-        printf '  %-9s %s\n' "$svc" "$(grep -E '^auth' "$f" 2> /dev/null | head -n1 | tr -s ' \t' ' ')"
+        printf '  %-12s %s\n' "$svc" "$(grep -E '^auth' "$f" 2> /dev/null | head -n1 | tr -s ' \t' ' ')"
     done
     printf '  %s\n' "$(rpm -q pam-u2f libfido2 yubikey-manager 2> /dev/null | tr '\n' ' ')"
     ui_section "key"
