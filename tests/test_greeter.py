@@ -58,12 +58,20 @@ class FakeGreetd:
         self.t = threading.Thread(target=self.run, daemon=True)
         self.t.start()
 
+    def note(self, conn):
+        # record only a real message: once the greeter has its answer (NEED_PIN after a cancel) it
+        # closes the socket, and a recv on a closed socket returns None, which was never a message
+        # the greeter sent. Appending it made the "nothing more was sent" check race the close.
+        msg = recv(conn)
+        if msg is not None:
+            self.seen.append(msg)
+        return msg
+
     def run(self):
         conn, _ = self.srv.accept()
         with conn:
             try:
-                msg = recv(conn)
-                self.seen.append(msg)
+                self.note(conn)
                 if self.mode == "silent":
                     conn.settimeout(10)
                     conn.recv(1)  # wait until the greeter gives up and closes
@@ -75,23 +83,23 @@ class FakeGreetd:
                     # a security key in the PAM stack: its PIN first, then (on a key that fails
                     # or is skipped) the password
                     send(conn, {"type": "auth_message", "auth_message_type": "secret", "auth_message": "Please enter the PIN: "})
-                    self.seen.append(recv(conn))
+                    self.note(conn)
                     if self.mode == "key":
                         send(conn, {"type": "auth_message", "auth_message_type": "info", "auth_message": "Please touch the device."})
-                        self.seen.append(recv(conn))
+                        self.note(conn)
                         send(conn, {"type": "success"})
-                        self.seen.append(recv(conn))  # start_session
+                        self.note(conn)  # start_session
                         send(conn, {"type": "success"})
                         return
                 send(conn, {"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password: "})
-                self.seen.append(recv(conn))
+                self.note(conn)
                 if self.mode == "wrong":
                     send(conn, {"type": "error", "error_type": "auth_error", "description": "no"})
-                    self.seen.append(recv(conn))  # cancel_session
+                    self.note(conn)  # cancel_session
                     send(conn, {"type": "success"})
                     return
                 send(conn, {"type": "success"})
-                self.seen.append(recv(conn))  # start_session
+                self.note(conn)  # start_session
                 send(conn, {"type": "success"})
             except (OSError, ValueError):
                 pass
