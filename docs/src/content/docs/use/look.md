@@ -104,7 +104,7 @@ Both wear the theme you chose, with its accent. The lock screen follows the live
 
 ### The boot screens have no theme
 
-The boot menu (GRUB), the disk unlock screen and the boot splash (Plymouth) are neutral: the dark ground, the wordmark in the text colour, and greys, with no accent. They are the same for iris, signal and a theme you add, and they stay dark when you change to the light variant. The unlock screen and the splash live in the initramfs, which a running machine cannot change, so they could not follow a theme, and a menu that did would disagree with them. The theme, with its accent, starts at the login screen.
+The boot menu (GRUB), the disk unlock screen and the boot splash (Plymouth) are neutral: the dark ground, the wordmark (icon and word) in the text colour, and greys, with no accent. They are the same for iris, signal and a theme you add, and they stay dark when you change to the light variant. The unlock screen and the splash live in the initramfs, which a running machine cannot change, so they could not follow a theme, and a menu that did would disagree with them. The theme, with its accent, starts at the login screen.
 
 ## Wallpaper
 
@@ -159,7 +159,7 @@ The lock screen shows the wallpaper too, in both themes: one square box (the ter
 
 ## The login screen
 
-One square box: the wordmark (the word in the text colour and a circle in the accent colour), a user name field and a password field, each an underlined line and not a box, a line for the message, and under them the time and the date. The message line is always there, so a wrong-password message does not move the box. The field you type in gets one thin accent line. There is no hint text. The box is the terminal's colour in the light look and the window colour in the dark one. It is dark or light like your last change of variant, see above. See [Boot and login](/use/boot-and-login/#the-greeter).
+One square box: the wordmark (the icon, the word in the text colour and a circle in the accent colour), a user name field and a password field, each an underlined line and not a box, a line for the message, and under them the time and the date. The message line is always there, so a wrong-password message does not move the box. The field you type in gets one thin accent line. There is no hint text. The box is the terminal's colour in the light look and the window colour in the dark one. It is dark or light like your last change of variant, see above. See [Boot and login](/use/boot-and-login/#the-greeter).
 
 ## The lock screen
 

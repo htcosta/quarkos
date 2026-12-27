@@ -36,10 +36,10 @@ def render(svg, name, width=None, height=None):
     subprocess.run(cmd, input=svg.encode(), check=True)
 
 
-# One frame: 300 x 120 px, the wordmark 224 wide (the word and the circle), the track 240
-# wide, the segment 64 wide.
-FW, FH = 300, 120
-WM_W = 224
+# One frame: 320 x 120 px, the wordmark 298 wide (the icon, the word and the circle), the track
+# 240 wide, the segment 64 wide.
+FW, FH = 320, 120
+WM_W = 298
 scale = WM_W / VIEWBOX[2]
 wm_h = VIEWBOX[3] * scale
 wm_x = (FW - WM_W) / 2 - VIEWBOX[0] * scale

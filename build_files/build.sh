@@ -510,8 +510,8 @@ for theme in /usr/share/quarkos/themes/*/; do
     /usr/libexec/quarkos/theme-render "${theme%/}"
 done
 # The boot menu has no theme (the same neutral screens for every theme): its wordmark is drawn once.
-# GRUB draws a picture at its own size, so it is 168 px wide: the left = 50%-84 in its theme.txt.
-rsvg-convert -w 168 /usr/share/quarkos/boot/wordmark.svg -o /usr/share/quarkos/boot/grub/wordmark.png
+# GRUB draws a picture at its own size, so it is 224 px wide: the left = 50%-112 in its theme.txt.
+rsvg-convert -w 224 /usr/share/quarkos/boot/wordmark.svg -o /usr/share/quarkos/boot/grub/wordmark.png
 # The wallpaper in use: two links in /etc (kept over updates; quarkos theme wallpaper and
 # quarkos theme change them). sway, gtklock and the greeter read only these. The theme and the
 # wallpaper the machine starts with are in /etc/quarkos/theme.conf.

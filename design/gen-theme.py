@@ -210,68 +210,50 @@ assert "@IRIS@" in base
 for t in ("dark", "light"):
     write(f"{t}/starship.toml", base.replace("@IRIS@", "16"))
 
-# SVG assets: the wordmark is the word in the text colour and a circle in the accent colour, the
-# same kind of circle as the dot of the icon
-WP = W["wordmark_path"]; x0, y0, x1, y1 = W["bbox"]
-DOT = W["dot"]
-def wordmark_svg(fill, accent):
-    d = DOT["size"]
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0:.1f} {y0:.1f} {x1 - x0 + DOT["gap"] + d:.1f} {y1 - y0:.1f}" role="img" aria-label="quarkos">'
-            f'<path fill="{fill}" d="{WP}"/><circle cx="{x1 + DOT["gap"] + d / 2:.2f}" cy="-{d / 2:.2f}" r="{d / 2:.2f}" fill="{accent}"/></svg>\n')
-def wm(t):
-    return wordmark_svg(v(t, "text"), v(t, "accent-solid"))
-for t in ("dark", "light"):
-    write(f"{t}/wordmark.svg", wm(t))
-
 # the icon, in a 128 square: a dot inside three equal arcs, with the gaps at the top, lower right
 # and lower left
 def _point(deg):
     a = math.radians(deg)
     return f"{64 + 52 * math.cos(a):.2f} {64 + 52 * math.sin(a):.2f}"
 ARCS = " ".join(f"M {_point(mid - 38)} A 52 52 0 0 1 {_point(mid + 38)}" for mid in (-30, 90, 210))
-def mark(arcs, dot):
-    return (f'<path class="arcs" d="{ARCS}" fill="none" stroke="{arcs}" stroke-width="11" stroke-linecap="round"/>'
-            f'<circle class="dot" cx="64" cy="64" r="22" fill="{dot}"/>')
+# from the outer edge of one side arc to the other: radius 52 and half of the stroke, twice
+ARCS_WIDTH = 115
+def mark(arcs, dot, at=""):
+    return (f'<path class="arcs"{at} d="{ARCS}" fill="none" stroke="{arcs}" stroke-width="11" stroke-linecap="round"/>'
+            f'<circle class="dot"{at} cx="64" cy="64" r="22" fill="{dot}"/>')
+
+# SVG assets: the wordmark is the icon, the word in the text colour and a circle in the accent
+# colour, the same kind of circle as the dot of the icon. The icon is as tall as the word, so the
+# picture keeps the height of the word. No groups: render-plymouth.py takes the shapes one by one.
+WP = W["wordmark_path"]; x0, y0, x1, y1 = W["bbox"]
+DOT = W["dot"]
+ICON_GAP = 36
+def wordmark_svg(fill, accent):
+    d = DOT["size"]
+    icon = y1 - y0
+    left = x0 - ICON_GAP - icon
+    k = icon / ARCS_WIDTH
+    at = f' transform="translate({left + icon / 2 - 64 * k:.2f} {(y0 + y1) / 2 - 64 * k:.2f}) scale({k:.4f})"'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{left:.1f} {y0:.1f} {x1 + DOT["gap"] + d - left:.1f} {icon:.1f}" role="img" aria-label="quarkos">'
+            f'{mark(fill, accent, at)}<path fill="{fill}" d="{WP}"/><circle cx="{x1 + DOT["gap"] + d / 2:.2f}" cy="-{d / 2:.2f}" r="{d / 2:.2f}" fill="{accent}"/></svg>\n')
+def wm(t):
+    return wordmark_svg(v(t, "text"), v(t, "accent-solid"))
+for t in ("dark", "light"):
+    write(f"{t}/wordmark.svg", wm(t))
+
 def mono_open():
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="quarkos">'
 def monogram(t):
     """the icon: the arcs in the text colour of the mode and the dot (a quark) in the accent, and
     nothing else: no tile, so it sits on any ground of that mode"""
     return mono_open() + mark(v(t, "text"), v(t, "accent-solid")) + "</svg>\n"
-
-def _lum(h):
-    c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-    c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
-    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
-def _ratio(a, b):
-    hi, lo = sorted((_lum(a), _lum(b)), reverse=True)
-    return (hi + 0.05) / (lo + 0.05)
-def _mix(a, b, w):
-    return "#" + "".join("%02X" % round(int(a[i:i + 2], 16) * (1 - w) + int(b[i:i + 2], 16) * w) for i in (1, 3, 5))
-def monogram_any():
-    """the icon for a place that cannot know the ground (a browser tab, the icon that os-release
-    names): each part in a colour between its dark and its light value, which holds 3:1 on both
-    canvases, and a style that browsers use to switch to the exact colours of the mode the system
-    is in. A renderer that ignores the style keeps the in-between colours."""
-    # the weights keep the two apart and put both between 3:1 on the dark canvas and 3:1 on the
-    # light one
-    weight = {"accent-solid": 0.5, "text": 0.62}
-    mid = {k: _mix(v("dark", k), v("light", k), weight[k]) for k in weight}
-    for k, c in mid.items():
-        for m in ("dark", "light"):
-            assert _ratio(c, v(m, "canvas")) >= 3.0, (k, m, c)
-    def rules(t):
-        return f".arcs{{stroke:{v(t, 'text')}}}.dot{{fill:{v(t, 'accent-solid')}}}"
-    style = f"<style>@media (prefers-color-scheme:dark){{{rules('dark')}}}@media (prefers-color-scheme:light){{{rules('light')}}}</style>"
-    return mono_open() + style + mark(mid["text"], mid["accent-solid"]) + "</svg>\n"
-
-
-def icon_alt_f(t):
-    """the other icon that was kept (docs/.../decisions.md, Open items): a Q whose tail is the
-    accent circle, with no tile"""
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="14 14 100 100" role="img" aria-label="quarkos">'
-            f'<circle cx="60" cy="60" r="34" fill="none" stroke="{v(t, "text")}" stroke-width="14"/>'
-            f'<circle cx="92" cy="92" r="15" fill="{v(t, "accent-solid")}"/></svg>\n')
+def monogram_switching():
+    """the icon for a place that cannot say which mode it wants (a browser tab, the icon that
+    os-release names): the dark drawing, and a style with which a browser switches to the light one.
+    A renderer that ignores the style keeps the dark drawing, the look quarkos starts with."""
+    rules = f".arcs{{stroke:{v('light', 'text')}}}.dot{{fill:{v('light', 'accent-solid')}}}"
+    style = f"<style>@media (prefers-color-scheme:light){{{rules}}}</style>"
+    return mono_open() + style + mark(v("dark", "text"), v("dark", "accent-solid")) + "</svg>\n"
 
 def hexrgb(c): return [int(c[i:i + 2], 16) for i in (1, 3, 5)]
 
@@ -280,7 +262,7 @@ if IS_DEFAULT:
     # menu draw them), in the default theme
     write_sys("usr/share/quarkos/quarkos-wordmark-sand.svg", wm("dark"))
     write_sys("usr/share/quarkos/quarkos-wordmark-ink.svg", wm("light"))
-    write_sys("usr/share/quarkos/quarkos-monogram.svg", monogram_any())
+    write_sys("usr/share/quarkos/quarkos-monogram.svg", monogram_switching())
 
     # docs site (docs/): the same tokens as CSS variables, and the brand SVGs
     # docs/src/styles/theme.css (written by hand) maps these --q-* variables onto Starlight's;
@@ -307,11 +289,9 @@ if IS_DEFAULT:
     write_docs("src/styles/tokens.json", json.dumps({t: {k: v(t, k) for k in TOKEN_KEYS} for t in ("dark", "light")}, indent=1) + "\n")
     write_docs("public/wordmark-sand.svg", wm("dark"))
     write_docs("public/wordmark-ink.svg", wm("light"))
-    write_docs("public/favicon.svg", monogram_any())
+    write_docs("public/favicon.svg", monogram_switching())
     write_docs("public/monogram-sand.svg", monogram("dark"))
     write_docs("public/monogram-ink.svg", monogram("light"))
-    write_docs("public/icon-option-f-sand.svg", icon_alt_f("dark"))
-    write_docs("public/icon-option-f-ink.svg", icon_alt_f("light"))
 
     # text console (the fallback under Plymouth). The kernel's text console wears the dark theme,
     # for when Plymouth is not drawing (emergency shell, a failure). `vt.default_{red,grn,blu}` set
@@ -380,7 +360,7 @@ terminal-font: "{FONT}"
 
 + image {{
     file = "wordmark.png"
-    left = 50%-84
+    left = 50%-112
     top = 38%-21
 }}
 
