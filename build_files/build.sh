@@ -87,7 +87,7 @@ dnf5 install -y --setopt=install_weak_deps=False \
     sway-config-minimal \
     swaybg \
     swayidle \
-    gtklock \
+    gtk-session-lock \
     waybar \
     mako \
     libnotify \
@@ -473,7 +473,7 @@ unset GOCACHE GOMODCACHE GOPATH GOTOOLCHAIN GOFLAGS CGO_ENABLED
 ln -s quarkos-control /usr/bin/qctl
 ln -s quarkos /usr/bin/q
 
-# quarkos look: the wallpapers are drawn and rendered from SVG here (sway's swaybg and the gtklock
+# quarkos look: the wallpapers are drawn and rendered from SVG here (sway's swaybg and the lock
 # CSS read PNG).
 # Boot splash and disk unlock screen: Plymouth's script plugin (themes/quarkos/quarkos.script lays
 # out the quarkos graphics: wordmark, unlock box, dots, labels), drawn on the firmware framebuffer
@@ -513,8 +513,8 @@ done
 # GRUB draws a picture at its own size, so it is 168 px wide: the left = 50%-84 in its theme.txt.
 rsvg-convert -w 168 /usr/share/quarkos/boot/wordmark.svg -o /usr/share/quarkos/boot/grub/wordmark.png
 # The wallpaper in use: two links in /etc (kept over updates; quarkos theme wallpaper and
-# quarkos theme change them). sway, gtklock and the greeter read only these. The theme and the
-# wallpaper the machine starts with are in /etc/quarkos/theme.conf.
+# quarkos theme change them). sway, the lock screen and the greeter read only these. The theme and
+# the wallpaper the machine starts with are in /etc/quarkos/theme.conf.
 (
     export QUARKOS_ETC=/etc/quarkos QUARKOS_SHARE=/usr/share/quarkos
     . /usr/share/quarkos/theme-lib.sh
@@ -745,15 +745,16 @@ rm -rf /var/lib/authselect
 #   /usr/lib/pam.d/quarkos-key first. It fails at once for everyone who has not enrolled a key, so
 #   nothing changes until then. It is a line before the first auth line of each service, and the
 #   build stops when a package changed the file so that the line is not there, or is not first.
-#   The lock screen (gtklock) is left out on purpose: it has one password field and would answer
-#   the key's PIN prompt with the password, so unlocking by password with the key plugged in would
-#   count as a wrong PIN and could block the key after eight tries. A lock screen that asks for the
-#   PIN and the password as separate steps is tracked separately (quarkos-lock).
+#   The lock screen (quarkos-lock) asks for the key PIN and the password as separate steps,
+#   so it includes quarkos-key too: it ships /usr/lib/pam.d/quarkos-lock with the key line already
+#   first (checked below).
 for f in /usr/lib/pam.d/greetd /usr/lib/pam.d/polkit-1; do
   sed -i '0,/^auth/s//auth       include     quarkos-key\n&/' "${f}"
   [[ "$(grep -c '^auth.*quarkos-key' "${f}")" == 1 ]]
   [[ "$(grep '^auth' "${f}" | head -n1)" == *quarkos-key ]]
 done
+# quarkos-lock ships its pam file ready-made (not patched in): the first auth line must be the key
+[[ "$(grep '^auth' /usr/lib/pam.d/quarkos-lock | head -n1)" == *quarkos-key ]]
 # - F1: nothing may ptrace another process, not even root (container processes included); the
 #   SELinux boolean is stored in the policy store
 setsebool -P deny_ptrace=on
@@ -778,7 +779,7 @@ update-crypto-policies --set FUTURE:RSA2048
 #   made in the installer is in wheel). sudo goes with --nodeps in case a package still lists it as
 #   a requirement. Two helpers still need a privilege and get
 #   it as a file capability instead of a setuid bit: fusermount3 (FUSE mounts) and unix_chkpwd
-#   (pam_unix checking the password for the lock screen, gtklock).
+#   (pam_unix checking the password for the lock screen, quarkos-lock).
 #   polkit's agent helper is started by a systemd socket instead of being setuid. `passwd` then
 #   needs run0 (`run0 passwd <user>`).
 rpm -q sudo > /dev/null 2>&1 && rpm -e --nodeps sudo

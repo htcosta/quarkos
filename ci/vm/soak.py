@@ -14,7 +14,7 @@ import time
 import session
 
 # what "certain" means: the programs of the session. A crashed browser renderer is only a note
-CORE = {"sway", "waybar", "mako", "greetd", "kitty", "alacritty", "foot", "gtklock", "quarkos-control", "systemd", "dbus-broker",
+CORE = {"sway", "waybar", "mako", "greetd", "kitty", "alacritty", "foot", "quarkos-control", "systemd", "dbus-broker",
         "pipewire", "wireplumber", "NetworkManager", "iwd", "systemd-logind", "systemd-resolved"}
 BAD_KERNEL = "kernel_bad"
 LOW_MEMORY_KB = 200 * 1024

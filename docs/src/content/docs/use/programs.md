@@ -7,7 +7,7 @@ The package list is short on purpose: anything not named here is not in the imag
 
 | Area | Program |
 |---|---|
-| Session | greetd with `quarkos-greeter` (in the `cage` kiosk compositor), sway, swayidle, gtklock (the lock screen, started by `quarkos lock`), swaybg |
+| Session | greetd with `quarkos-greeter` (in the `cage` kiosk compositor), sway, swayidle, `quarkos-lock` (the lock screen, started by `quarkos lock`), swaybg |
 | Bar, notifications | waybar (transparent; workspace buttons on the left; on the right one entry per VPN client you installed, the date and time, on a laptop the battery percentage, and a gear that opens the control center), mako. There is no program launcher: start programs from a terminal, Super+Return starts the browser |
 | Screenshots, clipboard | grim, slurp, wl-clipboard. There is **no clipboard history** on purpose: nothing records what you copy, passwords included |
 | Terminal and shell | [Alacritty](/use/terminal/) (borderless and a little see-through; sway does the tiling, stacking and tabs), zsh, starship, atuin, fzf, ripgrep, fd, jq, btop. A new account has **no bash dot files**: zsh is the shell, and a login bash still gets mise and the eza `ls` from `/etc/profile.d` |

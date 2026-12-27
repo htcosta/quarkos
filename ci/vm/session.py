@@ -22,7 +22,7 @@ QCODE = {"mod4": "meta_l", "super": "meta_l", "mod1": "alt", "alt": "alt", "ctrl
 # one. A terminal is any of these, so a change of terminal needs no change here
 WINDOW_PROGRAMS = {"kitty", "alacritty", "foot", "wezterm", "xterm", "xdg-terminal-exec", "brave-origin", "brave",
                    "quarkos-control"}
-LOCK_PROGRAMS = {"quarkos-lock", "gtklock", "swaylock"}
+LOCK_PROGRAMS = {"quarkos-lock"}
 SKIPPED = {"quarkos-theme": "it changes the theme and asks for the administrator password",
            "quarkos-osd": "it needs the sound or the screen's light, which the machine does not have"}
 
@@ -316,8 +316,7 @@ class Session:
         t = time.monotonic()
         locked = False
         while time.monotonic() - t < 25:
-            rc, _ = g.run(f"pgrep -u {self.user} -f 'gtklock|swaylock' > /dev/null", 15)
-            if rc == 0:
+            if self.lockers():
                 locked = True
                 break
             time.sleep(1.5)
@@ -327,20 +326,98 @@ class Session:
             self.step(name, judged=True, ok=False, result="the screen did not lock", shot=shot)
             self.fail(f"{b['combo']} ({b['command']}) did not lock the screen")
             return
-        type_text(self.vm.qmp, self.password + "\n")
-        t = time.monotonic()
-        unlocked = False
-        while time.monotonic() - t < 40:
-            rc, _ = g.run(f"pgrep -u {self.user} -f 'gtklock|swaylock' > /dev/null", 15)
-            if rc != 0:
-                unlocked = True
-                break
-            time.sleep(1.5)
+        unlocked = self.unlock()
         shot2 = self.shot(name + " (after the password)")
         self.step(name, judged=True, ok=unlocked, result="locked, and unlocked with the password" if unlocked
                   else "locked, but the password did not unlock it", shot=shot, shot2=shot2)
         if not unlocked:
             self.fail("the lock screen did not unlock with the account's password")
+
+    def lockers(self):
+        """the processes that hold the lock, the newest last"""
+        rc, out = self.guest.run(f"pgrep -u {self.user} -f '^/usr/bin/python3 -I [^ ]*/quarkos-lock'", 15)
+        return [int(p) for p in out.split() if p.isdigit()] if rc == 0 else []
+
+    def unlock(self):
+        """the password on the keyboard; True when no locker is left"""
+        type_text(self.vm.qmp, self.password + "\n")
+        t = time.monotonic()
+        while time.monotonic() - t < 40:
+            if not self.lockers():
+                return True
+            time.sleep(1.5)
+        return False
+
+    def outputs(self):
+        """the names of the monitors that are on"""
+        rc, out = self.sway("-t get_outputs -r")
+        found = json.loads(out[out.index("["):]) if rc == 0 else []
+        return [o["name"] for o in found if o.get("active")]
+
+    def cable(self, name, state):
+        """The cable of the machine's own monitor: "off" pulls it, "detect" puts it back. sway then
+        destroys the monitor and makes it anew, as with a real cable; "output NAME disable" would keep
+        its lock surface. The kernel sends no event for a state set by hand, so one is made, with
+        the mark that sway looks for."""
+        rule = 'SUBSYSTEM=="drm", ACTION=="change", KERNEL=="card[0-9]*", ENV{HOTPLUG}="1"'
+        rules = "/run/udev/rules.d"
+        self.guest.run(f"mkdir -p {rules} && echo '{rule}' > {rules}/99-vmtest.rules && udevadm control --reload; "
+                       f"for c in /sys/class/drm/card*-{name}; do echo {state} > $c/status; done; "
+                       f"udevadm trigger --action=change --subsystem-match=drm; udevadm settle; "
+                       f"rm {rules}/99-vmtest.rules; udevadm control --reload", 40)
+        time.sleep(4)
+
+    def lock_handling(self):
+        """What would lock a person out: a monitor goes away while the screen is locked, or the locker
+        crashes. The password must still unlock."""
+        real = self.outputs()[0]
+
+        def dropout():
+            self.cable(real, "off")
+            gone = not self.outputs()
+            self.cable(real, "detect")
+            return "" if gone and self.outputs() else "the monitor did not go and come back"
+
+        def first():
+            self.cable(real, "off")
+            return "" if self.outputs() and real not in self.outputs() else "the monitor did not go"
+
+        def second():
+            for name in self.outputs():
+                if name != real:
+                    self.sway(f"output {name} unplug")
+            time.sleep(3)
+            return "" if self.outputs() == [real] else "the monitor did not go"
+
+        def crash():
+            before = self.lockers()
+            self.guest.run(f"kill -SEGV {before[-1]}", 15)
+            time.sleep(4)
+            now = self.lockers()
+            return "" if now and now[-1] != before[-1] else "no new locker was started"
+
+        # the field can be on either of two monitors, so each of them is taken away once
+        for title, action in (("the monitor drops out and comes back", dropout),
+                              ("the first of two monitors is unplugged", first),
+                              ("the second of two monitors is unplugged", second),
+                              ("the locker crashes", crash)):
+            if action in (first, second) and len(self.outputs()) < 2:
+                self.sway("create_output")
+                time.sleep(3)
+            self.sway("exec quarkos lock")
+            time.sleep(4)
+            problem = "" if self.lockers() else "the screen did not lock"
+            problem = problem or action()
+            shot = self.shot(f"locked, {title}")
+            if not problem and not self.unlock():
+                problem = "the password did not unlock it"
+            if real not in self.outputs():
+                self.cable(real, "detect")
+            self.step(f"locked: {title}", judged=True, ok=not problem,
+                      result=problem or "the password unlocks it", shot=shot)
+            if problem:
+                self.fail(f"locked, {title}: {problem}")
+                return  # the screen may still be locked: nothing after this would be a fair test
 
     def window_handling(self):
         """CRASHERS, one after the other: sway must take every command and still be there"""
@@ -423,6 +500,8 @@ def run(vm, guest, out, user, password, config_path="/usr/share/quarkos/sway/con
             if not s.alive():
                 s.fail(f"sway ended after {b['combo']} ({b['command']})")
                 break
+        if s.alive():
+            s.lock_handling()
         if s.alive():
             s.window_handling()
         if after and s.alive():

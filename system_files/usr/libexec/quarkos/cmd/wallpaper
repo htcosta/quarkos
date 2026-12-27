@@ -10,8 +10,8 @@
 #              when it is dark
 #   light.png  the picture of sway and the lock screen in the light theme, and of the login screen
 #              when it is light
-# Nothing else names a wallpaper file: sway (sway-colors.conf), gtklock (gtklock.css) and the
-# greeter (greeter.css) all read those two links, so they cannot drift apart. /etc is kept over
+# Nothing else names a wallpaper file: sway (sway-colors.conf), the lock screen (gtklock.css) and
+# the greeter (greeter.css) all read those two links, so they cannot drift apart. /etc is kept over
 # image updates, so the choice stays. The running desktop is told to show the new picture at once;
 # the lock and login screens read it the next time they appear.
 #

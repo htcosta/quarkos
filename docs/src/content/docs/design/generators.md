@@ -60,7 +60,7 @@ They have no theme because the unlock screen and the splash live in the initramf
 
 For the default theme only (iris), it also writes the logo SVGs (`usr/share/quarkos/quarkos-*.svg`), the kernel arguments that colour the text console (`usr/lib/bootc/kargs.d/10-quarkos.toml`) and, in `docs/`, the token stylesheet and JSON (`src/styles/quarkos-tokens.css`, `tokens.json`), the brand SVGs (the wordmark, and the icon with no tile in a dark, a light and a mode-neutral drawing) and the favicon.
 
-`gen-sway.py`, in each mode folder: `sway-colors.conf`, `waybar.css`, `mako.conf`, `alacritty.toml`, `sofka-skin.toml`, `gtklock.css` (the lock screen) and `greeter.css` (the login screen).
+`gen-sway.py`, in each mode folder: `sway-colors.conf`, `waybar.css`, `mako.conf`, `alacritty.toml`, `sofka-skin.toml`, `gtklock.css` (the lock screen; the name is that of an older locker, kept for the themes people added) and `greeter.css` (the login screen).
 
 `gen-gtk.py`: `gtk/index.theme` and `gtk/gtk-3.0/gtk.css` in each mode folder. The theme styles every GTK3 window, in practice the file chooser that the portal shows for Brave. It imports GTK's built-in Adwaita for the widget structure and replaces its colours with the tokens. `quarkos theme` sets the `gtk-theme` key together with the colour scheme, so the theme follows the switch live.
 
@@ -78,7 +78,7 @@ A theme you add is built into `/etc/quarkos/themes/NAME/` with the same layout: 
 
 Nothing is copied into a home folder any more. A program finds the colours of the theme in use through links:
 
-- `~/.config/quarkos/theme` points at the folder of the theme and mode in use (`/usr/share/quarkos/themes/NAME/MODE`, or `/etc/quarkos/themes/NAME/MODE` for a theme you added). sway, waybar, mako, gtklock, sofka, the prompt, fzf, eza, the status box and `quarkos-control` read their files through it;
+- `~/.config/quarkos/theme` points at the folder of the theme and mode in use (`/usr/share/quarkos/themes/NAME/MODE`, or `/etc/quarkos/themes/NAME/MODE` for a theme you added). sway, waybar, mako, the lock screen, sofka, the prompt, fzf, eza, the status box and `quarkos-control` read their files through it;
 - Alacritty reads `~/.config/quarkos/alacritty-theme.toml`, a link to the file itself, because it watches the file and not the folder;
 - Helix, btop and Atuin read a theme by name, `quarkos`, from a link in their own config folder (`~/.config/helix/themes/quarkos.toml` and so on);
 - the GTK theme is a link in `~/.local/share/themes/`;
