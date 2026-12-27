@@ -348,19 +348,46 @@ class Session:
             time.sleep(1.5)
         return False
 
+    def outputs(self):
+        """the names of the monitors that are on"""
+        rc, out = self.sway("-t get_outputs -r")
+        found = json.loads(out[out.index("["):]) if rc == 0 else []
+        return [o["name"] for o in found if o.get("active")]
+
+    def cable(self, name, state):
+        """The cable of the machine's own monitor: "off" pulls it, "detect" puts it back. sway then
+        destroys the monitor and makes it anew, as with a real cable; "output NAME disable" would keep
+        its lock surface. The kernel sends no event for a state set by hand, so one is made, with
+        the mark that sway looks for."""
+        rule = 'SUBSYSTEM=="drm", ACTION=="change", KERNEL=="card[0-9]*", ENV{HOTPLUG}="1"'
+        rules = "/run/udev/rules.d"
+        self.guest.run(f"mkdir -p {rules} && echo '{rule}' > {rules}/99-vmtest.rules && udevadm control --reload; "
+                       f"for c in /sys/class/drm/card*-{name}; do echo {state} > $c/status; done; "
+                       f"udevadm trigger --action=change --subsystem-match=drm; udevadm settle; "
+                       f"rm {rules}/99-vmtest.rules; udevadm control --reload", 40)
+        time.sleep(4)
+
     def lock_handling(self):
-        """What would lock a person out: the monitor goes away and comes back while the screen is
-        locked, and the locker crashes. The password must still unlock after both."""
-        def monitor():
-            rc, out = self.sway("-t get_outputs -r")
-            names = [o["name"] for o in json.loads(out[out.index("["):]) if o.get("active")] if rc == 0 else []
-            if not names:
-                return "no monitor was found"
-            for state in ("disable", "enable"):
-                for name in names:
-                    self.sway(f"output {name} {state}")
-                time.sleep(3)
-            return ""
+        """What would lock a person out: a monitor goes away while the screen is locked, or the locker
+        crashes. The password must still unlock."""
+        real = self.outputs()[0]
+
+        def dropout():
+            self.cable(real, "off")
+            gone = not self.outputs()
+            self.cable(real, "detect")
+            return "" if gone and self.outputs() else "the monitor did not go and come back"
+
+        def first():
+            self.cable(real, "off")
+            return "" if self.outputs() and real not in self.outputs() else "the monitor did not go"
+
+        def second():
+            for name in self.outputs():
+                if name != real:
+                    self.sway(f"output {name} unplug")
+            time.sleep(3)
+            return "" if self.outputs() == [real] else "the monitor did not go"
 
         def crash():
             before = self.lockers()
@@ -369,7 +396,14 @@ class Session:
             now = self.lockers()
             return "" if now and now[-1] != before[-1] else "no new locker was started"
 
-        for title, action in (("the monitor goes away and comes back", monitor), ("the locker crashes", crash)):
+        # the field can be on either of two monitors, so each of them is taken away once
+        for title, action in (("the monitor drops out and comes back", dropout),
+                              ("the first of two monitors is unplugged", first),
+                              ("the second of two monitors is unplugged", second),
+                              ("the locker crashes", crash)):
+            if action in (first, second) and len(self.outputs()) < 2:
+                self.sway("create_output")
+                time.sleep(3)
             self.sway("exec quarkos lock")
             time.sleep(4)
             problem = "" if self.lockers() else "the screen did not lock"
@@ -377,6 +411,8 @@ class Session:
             shot = self.shot(f"locked, {title}")
             if not problem and not self.unlock():
                 problem = "the password did not unlock it"
+            if real not in self.outputs():
+                self.cable(real, "detect")
             self.step(f"locked: {title}", judged=True, ok=not problem,
                       result=problem or "the password unlocks it", shot=shot)
             if problem:

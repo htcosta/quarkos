@@ -208,8 +208,10 @@ sway session from the image (headless wlroots):
 - with a PAM module that asks for a PIN and a touch in place of `pam_u2f`: the PIN unlocks, it is never
   sent empty, and the password is never sent as the PIN.
 
-The [session test](/build/testing/#the-session-in-the-pipeline) repeats the password, the lost monitor
-and the crash on every image, in a virtual machine and with its real keyboard.
+The [session test](/build/testing/#the-session-in-the-pipeline) repeats the password, the unplugged
+monitors and the crash on every image, in a virtual machine and with its keyboard. Suspend and resume
+was tried there by hand: the screen is locked before the machine sleeps, and the password unlocks it
+afterwards.
 
 Left for real hardware: a real key (the PIN step, the touch, and the count of wrong PINs), real
-monitors and docks, and suspend and resume.
+monitors and docks, and the suspend of a real laptop.
