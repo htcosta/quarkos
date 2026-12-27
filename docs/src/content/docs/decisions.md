@@ -39,7 +39,7 @@ The rule: Fedora's package when it is close enough to upstream, the developer's 
 
 ## Desktop
 
-- **sway, stock, Wayland only.** Xwayland is disabled and its package removed.
+- **sway, Wayland only.** Xwayland is disabled and its package removed. sway is Fedora's source package with nothing changed but fixes for crashes ([Building](/build/building/#sway-with-crash-fixes)): a compositor that dies takes the whole session with it.
 - **No program launcher.** Super+Return starts Brave, and the keys and the bar cover the programs that are used.
 - **Alacritty, with no tmux and no terminal panes.** The terminal is Alacritty and sway does what tmux did for windows: tiles, stacking and tabs, with names for the workspaces ([Windows and workspaces](/use/windows/)). Persistent sessions were not used. kitty was the terminal for a while, for its own panes and tabs; sway does the same job for every program, not only for terminals.
 - **No clipboard history.** What is copied would be stored on disk, passwords included.

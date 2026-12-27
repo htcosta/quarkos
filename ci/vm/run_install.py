@@ -331,9 +331,11 @@ def main(argv):
         rc = run_boot.main(["--disk", args.disk, "--out", out, "--code", args.code, "--vars", args.vars, "--keep-vars",
                             "--image", args.image, "--memory", "6144" if args.session else "4096", "--cpus", "4" if args.session else "2",
                             "--idle", str(args.idle),
-                            *(["--session-user", "tester", "--session-password", password] if args.session else []),
+                            # --opt=value, not --opt value: a random secret can begin with "-" and
+                            # argparse would then read it as a flag ("expected one argument")
+                            *(["--session-user", "tester", f"--session-password={password}"] if args.session else []),
                             *(["--soak-minutes", str(args.soak_minutes), "--soak-seed", str(args.soak_seed)] if args.soak_minutes else []),
-                            "--unlock", args.unlock, "--secret", pin if args.unlock == "tpm-pin" else (facts.get("recovery_key") or passphrase),
+                            "--unlock", args.unlock, f"--secret={pin if args.unlock == 'tpm-pin' else (facts.get('recovery_key') or passphrase)}",
                             *(["--tpm-socket", args.tpm_socket] if args.tpm_socket else []), "--how", how])
         page = os.path.join(out, "report.md")
         text = open(page, encoding="utf-8").read()
