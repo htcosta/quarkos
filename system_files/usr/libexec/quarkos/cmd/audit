@@ -324,6 +324,12 @@ if [ -f "$chk_conf" ]; then
   grep -q '^noclientlog' "$chk_conf" && ok "chrony: no log of the clients" || fail "chrony.conf lacks noclientlog"
 else fail "missing $chk_conf"; fi
 grep -q '^xwayland disable' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "sway: Xwayland disabled" || fail "sway config does not disable Xwayland"
+if [ "$RPM_OK" = 1 ]; then
+  case "$(rpmq --qf '%{RELEASE}' sway 2> /dev/null)" in
+    *.quarkos) ok "sway is the build with the crash fixes (build_files/sway-patches)" ;;
+    *) fail "sway is not the build with quarkos's crash fixes" ;;
+  esac
+fi
 
 section "DNS over TLS (H6)"
 dot="$ROOT/usr/lib/systemd/resolved.conf.d/20-quarkos-dot.conf"

@@ -114,6 +114,10 @@ dnf5 install -y --setopt=install_weak_deps=False \
     alsa-sof-firmware \
     rsms-inter-fonts \
     glibc-langpack-en
+# sway is Fedora's package rebuilt with our crash fixes (build-sway.sh): it takes the place of the
+# one installed above, which brought in what sway needs. These two packages were compiled a moment
+# ago in our own stage, from source whose signature it checked, so they carry no signature
+rpm -Uvh --nosignature /sway-rpms/*.rpm
 
 # Network and radios, on any laptop (no radio, camera, audio or reader may be left out, see
 # docs/src/content/docs/start/install.md):

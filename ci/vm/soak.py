@@ -249,10 +249,105 @@ class Soak:
                 if f not in self.failures:
                     self.failures.append(f"{f} (soak, at {int(self.elapsed() // 60)} min)")
 
+    def enable_cores(self):
+        """Turn core dumps back on for this run, so a crash in the soak is captured and can be turned
+        into a backtrace. The shipped image discards cores on purpose (kernel.core_pattern |/bin/false,
+        DumpCore=no, a core limit of 0, systemd-coredump masked); this is a live change on the
+        throwaway test VM, after quarkos check audit has already run (guest-collect, before the
+        session), so the image and its audit are not touched. systemd-coredump is installed (it is
+        only masked), so unmasking it and pointing core_pattern back at it stores the core and lets
+        coredumpctl print the stack, with no debugger added to the image. sway also needs
+        fs.suid_dumpable=2 from before the login (run_boot.py sets it). What was found, set and
+        tried on a throwaway process goes to soak/core-setup.txt."""
+        cmd = (
+            "echo '=== core state before ==='; "
+            "sysctl kernel.core_pattern kernel.core_pipe_limit fs.suid_dumpable 2>&1; "
+            "echo coredump_socket=$(systemctl is-active systemd-coredump.socket 2>&1); "
+            "ls -l /etc/systemd/system/systemd-coredump.socket 2>&1 | head -1; "
+            "echo '=== enabling ==='; "
+            "systemctl unmask systemd-coredump.socket systemd-coredump@.service 2>&1; "
+            "systemctl daemon-reload 2>&1; "
+            "systemctl start systemd-coredump.socket 2>&1; "
+            "sysctl -w kernel.core_pattern='|/usr/lib/systemd/systemd-coredump %P %u %g %s %t %c %h' 2>&1; "
+            "sysctl -w kernel.core_pipe_limit=16 2>&1; "
+            f"for p in $(pgrep -u {self.s.uid}); do prlimit --core=unlimited:unlimited --pid \"$p\" 2>/dev/null; done; "
+            "echo '=== core state after ==='; "
+            "echo core_pattern=$(cat /proc/sys/kernel/core_pattern); "
+            "echo coredump_socket=$(systemctl is-active systemd-coredump.socket 2>&1); "
+            "SW=$(pidof sway); echo sway_pid=$SW; "
+            "grep -iE 'core' /proc/$SW/limits 2>/dev/null; "
+            "echo '=== self-test: crash a throwaway process ==='; "
+            "sleep 25 & TP=$!; prlimit --core=unlimited:unlimited --pid $TP 2>/dev/null; "
+            "kill -SEGV $TP 2>/dev/null; sleep 5; "
+            "coredumpctl list --no-pager 2>&1 | tail -6"
+        )
+        try:
+            rc, text = self.s.guest.run(cmd, 90)
+        except Exception as exc:
+            text = f"enable_cores failed: {exc}"
+        with open(os.path.join(self.dir, "core-setup.txt"), "w", encoding="utf-8") as fh:
+            fh.write(text + "\n")
+        lines = [ln for ln in text.splitlines() if ln.strip()]
+        self.log(f"cores on: {lines[-1] if lines else 'done'}")
+
+    def capture_death(self):
+        """When a core program of the session died, record its last journal output, so the soak
+        report says why it died and not only that it is gone. sway's own stderr is piped to the
+        journal (-t quarkos-session by sway-session), and the soak turned core dumps back on
+        (enable_cores), so capture_backtrace can symbolise the core too. Written to
+        soak/death-capture.txt."""
+        if not any(p in f for f in self.failures for p in ("sway", "waybar", "mako", "greetd")):
+            return
+        cmd = (
+            "echo '=== journalctl -t quarkos-session (sway stderr) tail ==='; "
+            "journalctl -t quarkos-session --no-pager -n 500 2>&1 | tail -250; "
+            "echo; echo '=== user session journal (_UID=1000) warning+ tail ==='; "
+            "journalctl _UID=1000 -p warning --no-pager -n 150 2>&1; "
+            "echo; echo '=== greetd unit journal tail ==='; "
+            "journalctl -u greetd --no-pager -n 80 2>&1; "
+            "echo; echo '=== coredumpctl list ==='; coredumpctl list --no-pager 2>&1 | tail -15; "
+            "echo; echo '=== dmesg tail ==='; dmesg 2>&1 | tail -50; "
+            "echo; echo '=== last sway/wlroots lines, whole boot ==='; "
+            "journalctl -b --no-pager 2>&1 | grep -iE 'sway|wlr|assert|segfault|terminate|abort' | tail -60; "
+            "echo; echo '=== core_pattern + limit ==='; cat /proc/sys/kernel/core_pattern; ulimit -c"
+        )
+        try:
+            rc, text = self.s.guest.run(cmd, 120)
+        except Exception as exc:
+            text = f"capture failed: {exc}"
+        with open(os.path.join(self.dir, "death-capture.txt"), "w", encoding="utf-8") as fh:
+            fh.write(text)
+        self.capture_backtrace()
+
+    def capture_backtrace(self):
+        """Append the backtrace of the crash from systemd-coredump, so the report names the crash
+        site and not only that sway is gone. enable_cores turned core dumps back on for the run, so
+        the core is stored and coredumpctl prints the stack with libdw (no debugger in the image);
+        debuginfod fills in symbols over the guest network when it is reachable. systemd-coredump may
+        still be writing when sway is first seen gone, so the core is waited for. Appended to
+        soak/death-capture.txt; a short note is written when there is no core."""
+        cmd = (
+            "echo; echo '=== coredumpctl (crash backtrace) ==='; "
+            "for i in $(seq 1 45); do coredumpctl list --no-pager 2>/dev/null | grep -q sway && break; sleep 2; done; "
+            "coredumpctl list --no-pager 2>&1 | tail -15; echo; "
+            "echo '--- systemd-coredump journal ---'; "
+            "journalctl -t systemd-coredump --no-pager -n 40 2>&1 | tail -40; echo; "
+            "echo '--- stored cores ---'; ls -l /var/lib/systemd/coredump/ 2>&1 | tail -10; echo; "
+            "DEBUGINFOD_URLS=https://debuginfod.fedoraproject.org/ DEBUGINFOD_TIMEOUT=20 "
+            "coredumpctl info sway --no-pager 2>&1 | tail -250"
+        )
+        try:
+            rc, text = self.s.guest.run(cmd, 360)
+        except Exception as exc:
+            text = f"\n=== coredumpctl backtrace ===\ncapture failed: {exc}\n"
+        with open(os.path.join(self.dir, "death-capture.txt"), "a", encoding="utf-8") as fh:
+            fh.write("\n" + text)
+
     def run(self):
         g = self.s.guest
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "guest-health.sh"), "rb") as fh:
             g.put("/tmp/health.sh", fh.read())
+        self.enable_cores()
         end = self.t0 + self.minutes * 60
         next_sample = next_shot = next_lock = self.t0
         next_lock = self.t0 + 25 * 60
@@ -275,6 +370,7 @@ class Soak:
                 self.log(f"action failed: {type(exc).__name__}: {exc}")
                 if not self.s.alive():
                     self.failures.append(f"sway ended (at {int(self.elapsed() // 60)} min)")
+        self.capture_death()
         self.sample()
         self.shot()
         out = self.summary()
