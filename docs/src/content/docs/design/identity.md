@@ -15,7 +15,7 @@ The wallpapers are the same idea drawn: neutral lines and shapes in the text col
 
 ## The wordmark
 
-The name is always lower case, `quarkos`, set in Inter SemiBold with tight spacing and stored as an outline (`design/wordmark.json`, made by `design/make-wordmark.py`), so it looks the same everywhere without the font. The wordmark is the icon, then the word in the text colour of the theme and mode, then a small circle in the accent colour, a full stop, the same kind of circle as the dot of the icon. The icon is as tall as the word.
+The name is always lower case, `quarkos`, set in Inter SemiBold with tight spacing and stored as an outline (`design/wordmark.json`, made by `design/make-wordmark.py`), so it looks the same everywhere without the font. The wordmark is the word in the text colour of the theme and mode plus a small circle in the accent colour, a full stop, the same kind of circle as the dot of the icon. On the boot screens and on this site the icon stands before it, as tall as the word; the login screen shows the wordmark alone.
 
 <div class="q-brand">
   <img src="/wordmark-sand.svg" alt="quarkos wordmark, light on dark" class="q-brand-dark" width="224" height="40">

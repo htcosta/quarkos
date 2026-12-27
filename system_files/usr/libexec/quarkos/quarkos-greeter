@@ -147,7 +147,7 @@ class Greeter(Gtk.Window):
 
         if os.path.exists(WORDMARK):
             pixbuf = GdkPixbuf.Pixbuf.new_from_file(WORDMARK)
-            target = int(316 * self.scale)
+            target = int(250 * self.scale)
             pixbuf = pixbuf.scale_simple(target, int(pixbuf.get_height() * target / pixbuf.get_width()), GdkPixbuf.InterpType.BILINEAR)
             logo = Gtk.Image.new_from_pixbuf(pixbuf)
             logo.set_margin_bottom(int(18 * self.scale))

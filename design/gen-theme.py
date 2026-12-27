@@ -222,22 +222,26 @@ def mark(arcs, dot, at=""):
     return (f'<path class="arcs"{at} d="{ARCS}" fill="none" stroke="{arcs}" stroke-width="11" stroke-linecap="round"/>'
             f'<circle class="dot"{at} cx="64" cy="64" r="22" fill="{dot}"/>')
 
-# SVG assets: the wordmark is the icon, the word in the text colour and a circle in the accent
-# colour, the same kind of circle as the dot of the icon. The icon is as tall as the word, so the
-# picture keeps the height of the word. No groups: render-plymouth.py takes the shapes one by one.
+# SVG assets: the wordmark is the word in the text colour and a circle in the accent colour, the
+# same kind of circle as the dot of the icon. The boot screens and the docs put the icon before it,
+# as tall as the word; the login screen does not. No groups: render-plymouth.py takes the shapes
+# one by one.
 WP = W["wordmark_path"]; x0, y0, x1, y1 = W["bbox"]
 DOT = W["dot"]
 ICON_GAP = 36
-def wordmark_svg(fill, accent):
+def wordmark_svg(fill, accent, with_icon=False):
     d = DOT["size"]
-    icon = y1 - y0
-    left = x0 - ICON_GAP - icon
-    k = icon / ARCS_WIDTH
-    at = f' transform="translate({left + icon / 2 - 64 * k:.2f} {(y0 + y1) / 2 - 64 * k:.2f}) scale({k:.4f})"'
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{left:.1f} {y0:.1f} {x1 + DOT["gap"] + d - left:.1f} {icon:.1f}" role="img" aria-label="quarkos">'
-            f'{mark(fill, accent, at)}<path fill="{fill}" d="{WP}"/><circle cx="{x1 + DOT["gap"] + d / 2:.2f}" cy="-{d / 2:.2f}" r="{d / 2:.2f}" fill="{accent}"/></svg>\n')
-def wm(t):
-    return wordmark_svg(v(t, "text"), v(t, "accent-solid"))
+    left, icon = x0, ""
+    if with_icon:
+        tall = y1 - y0
+        left = x0 - ICON_GAP - tall
+        k = tall / ARCS_WIDTH
+        at = f' transform="translate({left + tall / 2 - 64 * k:.2f} {(y0 + y1) / 2 - 64 * k:.2f}) scale({k:.4f})"'
+        icon = mark(fill, accent, at)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{left:.1f} {y0:.1f} {x1 + DOT["gap"] + d - left:.1f} {y1 - y0:.1f}" role="img" aria-label="quarkos">'
+            f'{icon}<path fill="{fill}" d="{WP}"/><circle cx="{x1 + DOT["gap"] + d / 2:.2f}" cy="-{d / 2:.2f}" r="{d / 2:.2f}" fill="{accent}"/></svg>\n')
+def wm(t, with_icon=False):
+    return wordmark_svg(v(t, "text"), v(t, "accent-solid"), with_icon)
 for t in ("dark", "light"):
     write(f"{t}/wordmark.svg", wm(t))
 
@@ -283,12 +287,12 @@ if IS_DEFAULT:
                ":root[data-theme='light'] {\n" + token_block("light") + "  color-scheme: light;\n}\n"
                "")
     # Starlight's logo option imports these
-    write_docs("src/assets/wordmark-sand.svg", wm("dark"))
-    write_docs("src/assets/wordmark-ink.svg", wm("light"))
+    write_docs("src/assets/wordmark-sand.svg", wm("dark", with_icon=True))
+    write_docs("src/assets/wordmark-ink.svg", wm("light", with_icon=True))
     # the same tokens as JSON, for the code-block themes in astro.config.mjs
     write_docs("src/styles/tokens.json", json.dumps({t: {k: v(t, k) for k in TOKEN_KEYS} for t in ("dark", "light")}, indent=1) + "\n")
-    write_docs("public/wordmark-sand.svg", wm("dark"))
-    write_docs("public/wordmark-ink.svg", wm("light"))
+    write_docs("public/wordmark-sand.svg", wm("dark", with_icon=True))
+    write_docs("public/wordmark-ink.svg", wm("light", with_icon=True))
     write_docs("public/favicon.svg", monogram_switching())
     write_docs("public/monogram-sand.svg", monogram("dark"))
     write_docs("public/monogram-ink.svg", monogram("light"))
@@ -343,7 +347,7 @@ if IS_DEFAULT:
     B = "usr/share/quarkos/boot"
     boot = {k: v("dark", k) for k in ("ground", "text", "text-muted", "line-strong", "error")}
     write_sys(f"{B}/tokens.json", json.dumps(boot, indent=2) + "\n")
-    write_sys(f"{B}/wordmark.svg", wordmark_svg(boot["text"], boot["text"]))
+    write_sys(f"{B}/wordmark.svg", wordmark_svg(boot["text"], boot["text"], with_icon=True))
     gdir = os.path.join(SF, B, "grub")
     os.makedirs(gdir, exist_ok=True)
     # nine slices of the selection box: only the west one is drawn (the bar, 3 px, then 9 clear

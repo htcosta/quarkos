@@ -110,7 +110,7 @@ The full list is in [Hardening](/security/hardening/) and the [overview](/securi
 
 ### The icon
 
-The icon is one quark, a dot in the accent colour inside three arcs in the text colour (for the three colour charges a quark can carry), with no tile or background, in a drawing for dark grounds and one for light grounds. It was chosen on 2026-12-27, for now: it has no letter and a single dot fits the name. At 16 px the gaps in the circle are barely visible. It replaced three particles. It also stands left of the word in the wordmark, so the boot screens, the login screen and this site show it. The decision stays open until it has been seen on a real machine, on the boot screens, the login screen and in the tab bar.
+The icon is one quark, a dot in the accent colour inside three arcs in the text colour (for the three colour charges a quark can carry), with no tile or background, in a drawing for dark grounds and one for light grounds. It was chosen on 2026-12-27, for now: it has no letter and a single dot fits the name. At 16 px the gaps in the circle are barely visible. It replaced three particles. It also stands left of the wordmark on the boot screens and on this site, not on the login screen. The decision stays open until it has been seen on a real machine, on the boot screens and in the tab bar.
 
 <div class="q-brand">
   <img src="/monogram-sand.svg" alt="The icon in use: a dot inside three arcs" class="q-brand-dark" width="96" height="96">
