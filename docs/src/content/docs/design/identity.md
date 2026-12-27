@@ -15,18 +15,18 @@ The wallpapers are the same idea drawn: neutral lines and shapes in the text col
 
 ## The wordmark
 
-The name is always lower case, `quarkos`, set in Inter SemiBold with tight spacing and stored as an outline (`design/wordmark.json`, made by `design/make-wordmark.py`), so it looks the same everywhere without the font. The wordmark is the word in the text colour of the theme and mode plus a small circle in the accent colour, a full stop that is the same circle as the particles of the icon.
+The name is always lower case, `quarkos`, set in Inter SemiBold with tight spacing and stored as an outline (`design/wordmark.json`, made by `design/make-wordmark.py`), so it looks the same everywhere without the font. The wordmark is the word in the text colour of the theme and mode plus a small circle in the accent colour, a full stop, the same kind of circle as the dot of the icon.
 
 <div class="q-brand">
   <img src="/wordmark-sand.svg" alt="quarkos wordmark, light on dark" class="q-brand-dark" width="169" height="40">
   <img src="/wordmark-ink.svg" alt="quarkos wordmark, dark on light" class="q-brand-light" width="169" height="40">
-  <img src="/monogram-sand.svg" alt="quarkos icon, for dark grounds: three particles" class="q-brand-dark" width="64" height="64">
-  <img src="/monogram-ink.svg" alt="quarkos icon, for light grounds: three particles" class="q-brand-light" width="64" height="64">
+  <img src="/monogram-sand.svg" alt="quarkos icon, for dark grounds: a dot inside three arcs" class="q-brand-dark" width="64" height="64">
+  <img src="/monogram-ink.svg" alt="quarkos icon, for light grounds: a dot inside three arcs" class="q-brand-light" width="64" height="64">
 </div>
 
 ## The icon
 
-The icon is three particles, like a quark: one in the accent, one in the second accent and one in the text colour, with no tile and no background, so it sits on any ground (`design/gen-theme.py` draws it from the theme tokens). There is one drawing for dark grounds (the dark theme's colours) and one for light grounds (the light theme's), and a third for the places that cannot know the ground: the favicon of this site and the icon that `os-release` names, the picture other tools find for the system. That one has colours halfway between the two that hold 3:1 on both canvases, and a style that a browser uses to switch to the exact colours of its own mode. A second candidate, a Q with a round tail, is kept under [Decisions](/decisions/#the-icon).
+The icon is one quark: a dot in the accent colour inside three arcs in the text colour, with no tile and no background, so it sits on any ground (`design/gen-theme.py` draws it from the theme tokens). There is one drawing for dark grounds (the dark theme's colours) and one for light grounds (the light theme's), and a third for the places that cannot know the ground: the favicon of this site and the icon that `os-release` names, the picture other tools find for the system. That one has colours between the two that hold 3:1 on both canvases, and a style that a browser uses to switch to the exact colours of its own mode. A second candidate, a Q with a round tail, is kept under [Decisions](/decisions/#the-icon).
 
 ## Type
 

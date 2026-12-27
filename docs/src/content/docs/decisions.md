@@ -110,11 +110,11 @@ The full list is in [Hardening](/security/hardening/) and the [overview](/securi
 
 ### The icon
 
-The icon is three particles (a quark) in the accent, the second accent and the text colour, with no tile or background, in a drawing for dark grounds and one for light grounds. It was chosen on 2026-12-22 from eight drawings, for now: it has no letter and keeps its shape at 16 px. The other one kept is a Q whose tail is the accent circle of the wordmark, closer to what a distribution logo usually looks like. The decision stays open until the icon has been seen on a real machine, in the tab bar, the login screen and the system tray.
+The icon is one quark, a dot in the accent colour inside three arcs in the text colour (for the three colour charges a quark can carry), with no tile or background, in a drawing for dark grounds and one for light grounds. It was chosen on 2026-12-27, for now: it has no letter and a single dot fits the name. At 16 px the gaps in the circle are barely visible. It replaced three particles. The other one kept is a Q whose tail is the accent circle of the wordmark, closer to what a distribution logo usually looks like. The decision stays open until the icon has been seen on a real machine, in the tab bar, the login screen and the system tray.
 
 <div class="q-brand">
-  <img src="/monogram-sand.svg" alt="The icon in use: three particles" class="q-brand-dark" width="96" height="96">
-  <img src="/monogram-ink.svg" alt="The icon in use: three particles" class="q-brand-light" width="96" height="96">
+  <img src="/monogram-sand.svg" alt="The icon in use: a dot inside three arcs" class="q-brand-dark" width="96" height="96">
+  <img src="/monogram-ink.svg" alt="The icon in use: a dot inside three arcs" class="q-brand-light" width="96" height="96">
   <img src="/icon-option-f-sand.svg" alt="The other candidate: a Q with a round tail" class="q-brand-dark" width="96" height="96">
   <img src="/icon-option-f-ink.svg" alt="The other candidate: a Q with a round tail" class="q-brand-light" width="96" height="96">
 </div>
