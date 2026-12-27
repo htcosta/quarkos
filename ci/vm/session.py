@@ -316,8 +316,7 @@ class Session:
         t = time.monotonic()
         locked = False
         while time.monotonic() - t < 25:
-            rc, _ = g.run(f"pgrep -u {self.user} -f 'gtklock|swaylock' > /dev/null", 15)
-            if rc == 0:
+            if self.lockers():
                 locked = True
                 break
             time.sleep(1.5)
@@ -327,20 +326,62 @@ class Session:
             self.step(name, judged=True, ok=False, result="the screen did not lock", shot=shot)
             self.fail(f"{b['combo']} ({b['command']}) did not lock the screen")
             return
-        type_text(self.vm.qmp, self.password + "\n")
-        t = time.monotonic()
-        unlocked = False
-        while time.monotonic() - t < 40:
-            rc, _ = g.run(f"pgrep -u {self.user} -f 'gtklock|swaylock' > /dev/null", 15)
-            if rc != 0:
-                unlocked = True
-                break
-            time.sleep(1.5)
+        unlocked = self.unlock()
         shot2 = self.shot(name + " (after the password)")
         self.step(name, judged=True, ok=unlocked, result="locked, and unlocked with the password" if unlocked
                   else "locked, but the password did not unlock it", shot=shot, shot2=shot2)
         if not unlocked:
             self.fail("the lock screen did not unlock with the account's password")
+
+    def lockers(self):
+        """the processes that hold the lock, the newest last"""
+        rc, out = self.guest.run(f"pgrep -u {self.user} -f '^/usr/bin/python3 -I [^ ]*/quarkos-lock'", 15)
+        return [int(p) for p in out.split() if p.isdigit()] if rc == 0 else []
+
+    def unlock(self):
+        """the password on the keyboard; True when no locker is left"""
+        type_text(self.vm.qmp, self.password + "\n")
+        t = time.monotonic()
+        while time.monotonic() - t < 40:
+            if not self.lockers():
+                return True
+            time.sleep(1.5)
+        return False
+
+    def lock_handling(self):
+        """What would lock a person out: the monitor goes away and comes back while the screen is
+        locked, and the locker crashes. The password must still unlock after both."""
+        def monitor():
+            rc, out = self.sway("-t get_outputs -r")
+            names = [o["name"] for o in json.loads(out[out.index("["):]) if o.get("active")] if rc == 0 else []
+            if not names:
+                return "no monitor was found"
+            for state in ("disable", "enable"):
+                for name in names:
+                    self.sway(f"output {name} {state}")
+                time.sleep(3)
+            return ""
+
+        def crash():
+            before = self.lockers()
+            self.guest.run(f"kill -SEGV {before[-1]}", 15)
+            time.sleep(4)
+            now = self.lockers()
+            return "" if now and now[-1] != before[-1] else "no new locker was started"
+
+        for title, action in (("the monitor goes away and comes back", monitor), ("the locker crashes", crash)):
+            self.sway("exec quarkos lock")
+            time.sleep(4)
+            problem = "" if self.lockers() else "the screen did not lock"
+            problem = problem or action()
+            shot = self.shot(f"locked, {title}")
+            if not problem and not self.unlock():
+                problem = "the password did not unlock it"
+            self.step(f"locked: {title}", judged=True, ok=not problem,
+                      result=problem or "the password unlocks it", shot=shot)
+            if problem:
+                self.fail(f"locked, {title}: {problem}")
+                return  # the screen may still be locked: nothing after this would be a fair test
 
     def window_handling(self):
         """CRASHERS, one after the other: sway must take every command and still be there"""
@@ -423,6 +464,8 @@ def run(vm, guest, out, user, password, config_path="/usr/share/quarkos/sway/con
             if not s.alive():
                 s.fail(f"sway ended after {b['combo']} ({b['command']})")
                 break
+        if s.alive():
+            s.lock_handling()
         if s.alive():
             s.window_handling()
         if after and s.alive():

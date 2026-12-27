@@ -93,12 +93,30 @@ in `quarkos-lock` uses it like this:
   **before** locking, as the library requires.
 - `Lock.lock_lock()` performs the lock. Then, for each monitor, a GTK window is attached with
   `Lock.new_surface(window, monitor)` (the compositor stretches it to cover that output) and shown.
-  The card with the field is on the primary monitor; the others are a blank covering surface, so
-  nothing shows behind the lock on any output.
+  One of them has the card with the field, the others are a blank covering surface, so nothing shows
+  behind the lock on any output.
 - The screen counts as locked only once the `locked` signal fires. If `finished` comes first the
-  compositor refused the lock: the process exits non-zero without clearing the session, so a failure
-  to lock is never mistaken for an unlock.
+  compositor refused the lock. sway does that only when the screen is locked already (the idle
+  timeout locked it, and then the computer goes to sleep), so `quarkos lock` reports success and
+  adds no second locker.
 - On a correct password or key, `Lock.unlock_and_destroy()` ends the lock and the process exits.
+
+### Monitors that come and go
+
+A monitor can be plugged in or go away while the screen is locked: a dock, a cable, a display that
+drops out while it is off. `LockApp` follows the display's `monitor-added` and `monitor-removed`
+signals: a new monitor gets its surface, and the window of one that went away is destroyed. sway gives
+the keyboard to one of the lock windows, and to another one when that window goes away, so there is one
+card and it **moves to the window that has the keyboard**. What was typed moves with it. With no
+monitor left, the card waits for the next one. Without this, taking away the monitor with the field
+would leave a locked screen with nowhere to type.
+
+### A locker that crashes
+
+A crash does not unlock the screen: the compositor keeps it locked, with a red background and nothing
+to type into. So the locker runs in a process of its own, and `supervise()` starts another one when it
+ends in any other way than an unlock. sway accepts a new locker for a lock whose locker is gone. After
+five crashes in a row, each within a minute of its start, it gives up and the screen stays locked.
 
 GTK and `gtk-session-lock` are imported only in the process that actually locks the screen, after the
 `--daemonize` fork, so the parent never opens a Wayland connection and the unit tests import the file
@@ -108,9 +126,9 @@ with no display present.
 
 `quarkos lock` is called by `swayidle` with `-w` and `before-sleep` (see
 `system_files/usr/libexec/quarkos/idle`), which wait for the screen to be locked before switching the
-display off or suspending. So with `--daemonize`, `quarkos-lock` forks: the child sets up the lock and
-runs the GTK loop, and the parent returns only once the child reports, over a pipe, that the `locked`
-signal has fired (`b"1"`) or that it could not lock (`b"0"`, or the pipe closing). `gtklock`'s
+display off or suspending. So with `--daemonize`, `quarkos-lock` forks: the child starts the locker,
+and the parent returns only once the locker reports, over a pipe, that the `locked` signal has fired
+(`b"1"`), or once the pipe closes because it could not lock. `gtklock`'s
 `--daemonize` behaves the same way, so the fallback keeps the contract.
 
 ## How PAM is done
@@ -166,7 +184,8 @@ The decision and the conversation are tested without a compositor and without re
 - `tests/test_lock.py` drives the lock screen's `Conversation` and `authenticate` against a fake PAM
   (modes: good, wrong, key, keyskip, keyfail), checking the PIN is never answered with the password,
   the touch message is shown, an empty PIN is never sent, and a key that fails falls through to the
-  password. It extracts only `Conversation` and `authenticate`, so no GTK or compositor is needed.
+  password. It also drives `supervise()` with lockers that crash, cannot lock or unlock. Only these
+  parts are taken out of the file, so no GTK or compositor is needed.
 - `tests/test_greeter.py` imports the shared `quarkos_auth` the same way the greeter does, so both
   screens are tested over the one decision.
 - `tests/test_scripts.sh` checks the drift guards: `quarkos-lock` tries the key first and `gtklock`
@@ -185,11 +204,15 @@ sway session from the image (headless wlroots):
 - `quarkos-lock --daemonize` returns `0` only once the screen is locked, so `swayidle` suspends
   behind a locked screen;
 - the card renders with the theme (it reads the theme's `gtklock.css`): the wordmark, the time and
-  the date, the user name and the password field.
+  the date, the user name and the password field;
+- with a virtual keyboard and the real `libpam`: the password unlocks, a wrong or an empty one does not;
+- the password still unlocks after a monitor went away half way through typing it, after a new one
+  came, after all of them went and one came back, and after the locker was killed;
+- with a PAM module that asks for a PIN and a touch in place of `pam_u2f`: the PIN unlocks, it is never
+  sent empty, and the password is never sent as the PIN.
 
-Left for a session with real input and a key (the physical-hardware pass):
+The [session test](/build/testing/#the-session-in-the-pipeline) repeats the password, the lost monitor
+and the crash on every image, in a virtual machine and with its real keyboard.
 
-- a correct password unlocks and a wrong one shows a message and stays locked (the decision is unit
-  tested, and the `unlock_and_destroy` surface call is confirmed above);
-- with a key enrolled, the PIN step appears, the touch unlocks, and an empty PIN or Esc falls through
-  to the password without counting a wrong PIN against the key.
+Left for real hardware: a real key (the PIN step, the touch, and the count of wrong PINs), real
+monitors and docks, and suspend and resume.

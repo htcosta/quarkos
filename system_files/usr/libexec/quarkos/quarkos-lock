@@ -9,8 +9,8 @@ its PIN before the password, and that PIN prompt is told apart from a password p
 only with what was typed for it, never with the password and never with an empty PIN (every wrong PIN
 counts against the eight the key allows). An empty field or Esc skips the key and uses the password.
 
-The lock surface is a real ext-session-lock-v1 surface, created through gtk-session-lock (the GTK 3
-library gtklock also uses, shipped as GtkSessionLock-0.1.typelib). That protocol is what makes the
+The lock surface is a real ext-session-lock-v1 surface, created through gtk-session-lock (a GTK 3
+library, shipped with GtkSessionLock-0.1.typelib). That protocol is what makes the
 compositor guarantee nothing shows behind the lock and all input is captured even if this process
 dies. A plain GTK window, or a layer-shell surface, would not be a real lock and could be bypassed.
 
@@ -20,8 +20,9 @@ compositor dependency and is unit-tested in tests/test_lock.py against a fake PA
 (LockApp, through gtk-session-lock) and the libpam glue run only on a real compositor and a real PAM
 stack, so they are validated on the image, not in the unit tests.
 
-Styled by the gtklock.css of the theme in use, the same file the gtklock lock screen reads today
-(~/.config/quarkos/theme/gtklock.css, a link quarkos theme points at the theme in use).
+Styled by the gtklock.css of the theme in use (~/.config/quarkos/theme/gtklock.css, a link quarkos
+theme points at the theme in use). The file has the name of the locker this one replaced, because a
+theme somebody added with quarkos theme add has it under that name.
 """
 import ctypes
 import ctypes.util
@@ -50,6 +51,15 @@ PAM_CONV_ERR = 19
 # quarkos-key first (the security key, sufficient) and then the password stack, the same shape the
 # login screen (greetd) gets. See docs/src/content/docs/build/lock-screen.md.
 PAM_SERVICE = os.environ.get("QUARKOS_LOCK_PAM_SERVICE", "quarkos-lock")
+
+# How the process that locks the screen ends. Anything else (a signal, 1 from an exception) means
+# that it crashed, and supervise() starts it again.
+EXIT_DONE = 0  # unlocked, or the screen was locked already by another locker
+EXIT_CANNOT_LOCK = 3  # no session lock here: no Wayland, no ext-session-lock-v1, no GTK
+
+# A locker that crashes is started again this many times, unless it had run for CRASH_FRESH seconds.
+CRASH_LIMIT = 5
+CRASH_FRESH = 60
 
 WORDMARK = os.environ.get("QUARKOS_LOCK_WORDMARK", "/usr/share/quarkos/quarkos-wordmark-sand.png")
 
@@ -155,13 +165,7 @@ class _PamConv(ctypes.Structure):
 
 def _libpam_runner(service, username, conv):
     """Drives libpam: pam_start, pam_authenticate, pam_end. The conversation callback hands each
-    message to conv.respond and builds the response array PAM frees. Returns the PAM status.
-
-    TODO(real-pam): this path needs a configured /etc/pam.d/<service> and real credentials, so it is
-    validated on the image, not in the unit tests. Confirm there that a conv error on the PIN prompt
-    drops the sufficient pam_u2f through to the password stack, that the response strings are freed
-    by PAM without a double free, and that pam_u2f reads /etc/u2f_mappings as the user (the file is
-    mode 0644, root-owned, so a read as the user is allowed)."""
+    message to conv.respond and builds the response array PAM frees. Returns the PAM status."""
     libpam = ctypes.CDLL(ctypes.util.find_library("pam") or "libpam.so.0", use_errno=True)
     libc = ctypes.CDLL(ctypes.util.find_library("c") or "libc.so.6", use_errno=True)
     libc.calloc.restype = ctypes.c_void_p
@@ -211,25 +215,30 @@ def _current_username():
 
 class LockApp:
     """Drives one locked session: a real ext-session-lock surface on every monitor (so nothing shows
-    behind the lock on any output), the card with the field on the primary one, and one unlock attempt
-    at a time on a worker thread so the key's touch and PAM never freeze the compositor.
+    behind the lock on any output), one card with the field, and one unlock attempt at a time on a
+    worker thread so the key's touch and PAM never freeze the compositor.
 
-    The screen counts as locked only once gtk-session-lock emits "locked"; if "finished" comes first
-    the compositor refused the lock, so the process exits non-zero without clearing the session and
-    quarkos lock falls back to gtklock."""
+    Monitors come and go while the screen is locked (a dock, a display that drops out while it is
+    off), so the surfaces follow them. There is one card, and it moves to the window that has the
+    keyboard: the field is always where the typing goes, and what was typed moves with it.
+
+    The screen counts as locked only once gtk-session-lock emits "locked". "finished" before that is
+    the compositor saying no, and sway does that for one reason: the screen is locked already."""
 
     def __init__(self, username, locked_fd=None):
         self.username = username
-        # written once to tell a --daemonize parent the screen is locked (b"1") or not (b"0")
+        # written once (b"1") to tell a --daemonize parent that the screen is locked
         self.locked_fd = locked_fd
         self.lock = None
         self.locked = False
-        self.unlocked = False
+        self.done = False  # unlocked, or somebody else holds the lock
         self.busy = False  # a worker is running a PAM conversation
         # the key's PIN is typed on the UI thread and handed to the worker through this event
         self.pin_event = threading.Event()
         self.pin_value = None
         self.in_pin_step = False
+        self.windows = {}  # the lock window of each monitor
+        self.card = None
         self.entry = None
         self.msg = None
         self.clock = None
@@ -237,34 +246,65 @@ class LockApp:
 
     def build(self):
         self._apply_css()
+        self._build_card()
         self.lock = GtkSessionLock.prepare_lock()
         # the signals must be connected before locking, as the library requires
         self.lock.connect("locked", self._on_locked)
         self.lock.connect("finished", self._on_finished)
         self.lock.lock_lock()
         display = Gdk.Display.get_default()
-        primary = display.get_primary_monitor()
+        display.connect("monitor-added", lambda _display, monitor: self._add_monitor(monitor))
+        display.connect("monitor-removed", lambda _display, monitor: self._remove_monitor(monitor))
         for i in range(display.get_n_monitors()):
-            monitor = display.get_monitor(i)
-            win = Gtk.Window()
-            win.set_decorated(False)
-            if (monitor == primary or (primary is None and i == 0)) and self.entry is None:
-                self._build_card(win)
-            # one surface per output, each stretched by the compositor to cover that output
-            self.lock.new_surface(win, monitor)
-            win.show_all()
-        if self.entry is not None:
-            self.entry.grab_focus()
+            self._add_monitor(display.get_monitor(i))
         self.tick()
         GLib.timeout_add_seconds(1, self.tick)
 
-    def _build_card(self, win):
+    def _add_monitor(self, monitor):
+        """One surface per output, stretched by the compositor to cover it."""
+        if monitor in self.windows:
+            return
+        win = Gtk.Window()
         win.set_name("lock")
+        win.set_decorated(False)
         win.connect("key-press-event", self._on_key)
-        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        # the compositor gives the keyboard to one of the windows, and to another one when that
+        # window's monitor goes away
+        win.connect("focus-in-event", lambda window, _event: self._move_card(window))
+        self.windows[monitor] = win
+        if self.card.get_parent() is None:
+            self._move_card(win)
+        self.lock.new_surface(win, monitor)
+        win.show_all()
+
+    def _remove_monitor(self, monitor):
+        win = self.windows.pop(monitor, None)
+        if win is None:
+            return
+        if self.card.get_parent() is win:
+            win.remove(self.card)
+            # with no monitor left the card waits for the next one
+            for other in self.windows.values():
+                self._move_card(other)
+                break
+        GtkSessionLock.unmap_lock_window(win)
+        win.destroy()
+
+    def _move_card(self, win):
+        parent = self.card.get_parent()
+        if parent is not win:
+            if parent is not None:
+                parent.remove(self.card)
+            win.add(self.card)
+            self.card.show_all()
+        # without selecting: the next key would replace what was typed before the move
+        self.entry.grab_focus_without_selecting()
+        return False
+
+    def _build_card(self):
+        self.card = outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         outer.set_halign(Gtk.Align.CENTER)
         outer.set_valign(Gtk.Align.CENTER)
-        win.add(outer)
 
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
         card.set_name("card")
@@ -342,19 +382,20 @@ class LockApp:
         self._signal_parent(b"1")  # a --daemonize parent may return now: the screen is locked
 
     def _on_finished(self, *_):
-        # the compositor ended the lock. If it never confirmed it, locking failed: tell the parent
-        # so quarkos lock falls back to gtklock, and do not leave the session unlocked silently.
+        # Before "locked": another locker holds the lock (the idle timeout locked the screen, and
+        # now the computer goes to sleep), so the screen is locked and there is nothing to do here.
+        # After it: the compositor took the lock away, which it does not do by itself.
         if not self.locked:
-            self._signal_parent(b"0")
+            self.done = True
+            self._signal_parent(b"1")
+            self.lock.destroy()
         Gtk.main_quit()
 
     def _unlock(self):
-        self.unlocked = True
-        try:
-            self.lock.unlock_and_destroy()
-            Gdk.Display.get_default().flush()  # let the unlock reach the compositor before we exit
-        except Exception:
-            pass
+        self.lock.unlock_and_destroy()
+        # wait until the compositor has it: leaving before that would leave the screen locked
+        Gdk.Display.get_default().sync()
+        self.done = True
         Gtk.main_quit()
 
     def submit(self):
@@ -436,7 +477,8 @@ class LockApp:
 
 def _run_locker(username, locked_fd):
     """The process that actually locks the screen. Imports GTK here, after any daemonize fork, so a
-    --daemonize parent never opens a Wayland connection. Returns 0 only after a successful unlock."""
+    --daemonize parent never opens a Wayland connection. Returns one of the EXIT_ codes, or 1 when
+    the lock ended in a way it should not."""
     global Gtk, Gdk, GdkPixbuf, GLib, GtkSessionLock
     try:
         import gi
@@ -450,29 +492,58 @@ def _run_locker(username, locked_fd):
         supported = GtkSessionLock.is_supported()
         why = "this compositor does not support ext-session-lock-v1"
     except Exception as exc:
-        # GTK or gtk-session-lock missing, or no Wayland: do not pretend; quarkos lock falls back
+        # GTK or gtk-session-lock missing, or no Wayland: do not pretend
         supported, why = False, f"cannot start the session lock ({exc})"
     if not supported:
         # refuse rather than put up a window that is not a real lock
         print(f"quarkos-lock: {why}", file=sys.stderr)
-        if locked_fd is not None:
-            os.write(locked_fd, b"0")
-            os.close(locked_fd)
-        return 1
+        return EXIT_CANNOT_LOCK
     app = LockApp(username, locked_fd)
     app.build()
     Gtk.main()
-    return 0 if app.unlocked else 1
+    return EXIT_DONE if app.done else 1
+
+
+def supervise(start, pause=time.sleep, clock=time.monotonic):
+    """Runs start() (it returns the exit status of one locker) and starts another locker when that
+    one crashed. A crash does not unlock the screen: the compositor keeps it locked, but with nothing
+    to type the password in, and sway accepts a new locker for it. Returns the last status."""
+    crashes = 0
+    while True:
+        began = clock()
+        status = start()
+        if status in (EXIT_DONE, EXIT_CANNOT_LOCK):
+            return status
+        crashes = 1 if clock() - began >= CRASH_FRESH else crashes + 1
+        print(f"quarkos-lock: the locker ended with status {status}", file=sys.stderr)
+        if crashes > CRASH_LIMIT:
+            return status
+        pause(min(crashes, 3) * 0.5)
+
+
+def _fork_locker(username, locked_fd):
+    """One locker in a process of its own, so that a crash inside GTK is only that process."""
+    pid = os.fork()
+    if pid == 0:
+        status = 1
+        try:
+            status = _run_locker(username, locked_fd)
+        except Exception as exc:
+            print(f"quarkos-lock: {exc!r}", file=sys.stderr)
+        finally:
+            sys.stderr.flush()
+            os._exit(status)
+    return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
 
 
 def main():
     daemonize = "--daemonize" in sys.argv[1:]
     username = _current_username()
     if not daemonize:
-        return _run_locker(username, None)
-    # --daemonize: fork, and let the parent return only once the child reports the screen is locked
-    # (b"1") or that it could not be locked (b"0", or the pipe closing). swayidle's -w and the
-    # before-sleep hook wait for this before switching the display off or suspending.
+        return supervise(lambda: _fork_locker(username, None))
+    # --daemonize: fork, and let the parent return only once a locker reports the screen is locked
+    # (b"1") or none could lock it (the pipe closing). swayidle's -w and the before-sleep hook wait
+    # for this before switching the display off or suspending.
     read_fd, write_fd = os.pipe()
     if os.fork() > 0:
         os.close(write_fd)
@@ -483,13 +554,8 @@ def main():
         return 0 if status == b"1" else 1
     os.close(read_fd)
     os.setsid()
-    try:
-        return _run_locker(username, write_fd)
-    finally:
-        try:
-            os.close(write_fd)
-        except OSError:
-            pass
+    # the write end stays open here, so the parent keeps waiting while a crashed locker is replaced
+    return supervise(lambda: _fork_locker(username, write_fd))
 
 
 if __name__ == "__main__":

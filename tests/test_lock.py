@@ -1,14 +1,17 @@
 #!/usr/bin/python3
 """Tests of the unlock logic of quarkos-lock against a fake PAM: the conversation, the security key's
 PIN told apart from the password, an empty or skipped PIN never sent, and a key that fails falling
-through to the password. The locker needs GTK and a real compositor, so only its PAM logic is taken
+through to the password. And of supervise(), which starts another locker when one crashed. The locker needs GTK and a real compositor, so only its PAM logic is taken
 out of the file (the same way tests/test_greeter.py does it). Run: python3 tests/test_lock.py (also
 run by the test-scripts stage)."""
 import ast
 import os
 import re
 import sys
+import time
 import unittest
+from contextlib import redirect_stderr
+from io import StringIO
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCK = os.path.join(os.path.dirname(HERE), "system_files", "usr", "libexec", "quarkos", "quarkos-lock")
@@ -19,7 +22,7 @@ PAM_TEXT_INFO = 4
 
 
 def load():
-    """Conversation and authenticate from quarkos-lock, without the GTK or ctypes code, plus the
+    """Conversation, authenticate and supervise from quarkos-lock, without the GTK or ctypes code, plus the
     shared decision they call. Only these nodes are kept and compiled, so the file's top-level
     imports never run and no compositor or PAM library is needed. The PIN and password decision
     (is_pin_prompt, SKIP_PIN, answer_prompt) is the shared quarkos_auth, imported the way the lock
@@ -30,16 +33,17 @@ def load():
     import quarkos_auth
     tree = ast.parse(open(LOCK).read())
     consts = ("PAM_SUCCESS", "PAM_AUTH_ERR", "PAM_CONV_ERR", "PAM_PROMPT_ECHO_OFF",
-              "PAM_PROMPT_ECHO_ON", "PAM_TEXT_INFO", "PAM_ERROR_MSG", "PAM_SERVICE")
+              "PAM_PROMPT_ECHO_ON", "PAM_TEXT_INFO", "PAM_ERROR_MSG", "PAM_SERVICE",
+              "EXIT_DONE", "EXIT_CANNOT_LOCK", "CRASH_LIMIT", "CRASH_FRESH")
     keep = []
     for node in tree.body:
-        if isinstance(node, ast.FunctionDef) and node.name == "authenticate":
+        if isinstance(node, ast.FunctionDef) and node.name in ("authenticate", "supervise"):
             keep.append(node)
         elif isinstance(node, ast.ClassDef) and node.name == "Conversation":
             keep.append(node)
         elif isinstance(node, ast.Assign) and any(getattr(t, "id", "") in consts for t in node.targets):
             keep.append(node)
-    ns = {"re": re, "os": os, "answer_prompt": quarkos_auth.answer_prompt,
+    ns = {"re": re, "os": os, "sys": sys, "time": time, "answer_prompt": quarkos_auth.answer_prompt,
           "is_pin_prompt": quarkos_auth.is_pin_prompt, "SKIP_PIN": quarkos_auth.SKIP_PIN}
     exec(compile(ast.Module(keep, []), LOCK, "exec"), ns)
     return ns
@@ -149,6 +153,42 @@ class UnlockTests(unittest.TestCase):
         self.assertTrue(pin("Enter PIN:"))
         self.assertFalse(pin("Password: "))
         self.assertFalse(pin("Current password for pinky: "))
+
+
+class SuperviseTests(unittest.TestCase):
+    """supervise(start) with lockers that end the way the list says, and a clock of its own."""
+
+    def play(self, statuses, runs_for=1):
+        ns, self.now, self.started = load(), 0, 0
+
+        def start():
+            self.started += 1
+            self.now += runs_for
+            return statuses[min(self.started, len(statuses)) - 1]
+        with redirect_stderr(StringIO()):
+            return ns["supervise"](start, pause=lambda _seconds: None, clock=lambda: self.now), ns
+
+    def test_an_unlock_ends_it(self):
+        self.assertEqual(self.play([0])[0], 0)
+        self.assertEqual(self.started, 1)
+
+    def test_a_crash_starts_another_locker(self):
+        # a signal is a negative status, an exception is 1
+        self.assertEqual(self.play([-11, 1, 0])[0], 0)
+        self.assertEqual(self.started, 3)
+
+    def test_a_locker_that_cannot_lock_is_not_tried_again(self):
+        self.assertEqual(self.play([3])[0], 3)
+        self.assertEqual(self.started, 1)
+
+    def test_it_gives_up_on_a_locker_that_always_crashes(self):
+        status, ns = self.play([-11])
+        self.assertEqual(status, -11)
+        self.assertEqual(self.started, ns["CRASH_LIMIT"] + 1)
+
+    def test_crashes_far_apart_do_not_add_up(self):
+        self.assertEqual(self.play([-11] * 20 + [0], runs_for=3600)[0], 0)
+        self.assertEqual(self.started, 21)
 
 
 if __name__ == "__main__":
