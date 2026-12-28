@@ -2,6 +2,7 @@ package backend
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -322,5 +323,25 @@ func TestProblemSetKeepsOnlyTheLatestTimesOfAMessageSeenManyTimes(t *testing.T) 
 	r := ps.result()
 	if r[0].Count != 5000 || len(r[0].Times) != 12 || r[0].Times[0].UnixMicro() != 1000000+4999 {
 		t.Fatalf("count %d, times %d, newest %v", r[0].Count, len(r[0].Times), r[0].Times[0].UnixMicro())
+	}
+}
+
+func TestKnownProblemsFromAFreshLaptop(t *testing.T) {
+	for msg, want := range map[string]string{
+		"Failed to start bootloader-update.service - Update bootloader on boot.":                                  "2023 Secure Boot",
+		"bootloader-update.service: Failed with result 'exit-code'.":                                              "2023 Secure Boot",
+		"alsa-lib main.c:1745:(load_state) Cannot open /var/lib/alsa/asound.state for reading":                    "sound levels",
+		"Document portal fuse mount point unknown: GDBus.Error: The name org.freedesktop.portal.Documents is not": "document portal",
+		"i801_smbus 0000:00:1f.4: SMBus is busy, can't use it!":                                                   "management bus",
+		"device (/net/connman/iwd/0): error setting IPv4 forwarding to '0': Resource temporarily unavailable":     "Wi-Fi Direct",
+	} {
+		b, err := json.Marshal(map[string]string{"MESSAGE": msg, "PRIORITY": "4", "SYSLOG_IDENTIFIER": "x", "__REALTIME_TIMESTAMP": "1"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ps := ParseProblems(string(b), nil)
+		if len(ps) != 1 || !strings.Contains(ps[0].Explains, want) {
+			t.Errorf("%q: want an explanation with %q, got %+v", msg, want, ps)
+		}
 	}
 }

@@ -97,6 +97,21 @@ var knownProblems = []struct{ match, text string }{
 	{"atomic commit failed", "A screen could not take the new picture right then (it was busy, for example while being switched on). It tries again."},
 	{"failed to download metadata", "The firmware update list could not be fetched (no network at that moment). It is tried again later."},
 	{"AF_ALG", "A program asked for the kernel's crypto sockets, which quarkos refuses on purpose (see SELinux)."},
+	{"bootloader-update.service", "The boot loader was not updated and the computer starts as before. Usually the firmware lacks Microsoft's 2023 Secure Boot certificate: run fwupdmgr update, or see journalctl -b -u bootloader-update.service."},
+	{"asound.state", "No sound levels are saved yet, which is normal on a new installation. They are written at shutdown."},
+	{"org.freedesktop.portal.Documents", "quarkos turns off the Flatpak document portal on purpose."},
+	{"unrecognized JEDEC id", "The kernel does not know the flash chip that holds the firmware, so it leaves it alone. Harmless."},
+	{"SMBus is busy", "The firmware was using a small management bus of the mainboard at that moment. Harmless."},
+	{"TDX not supported", "The processor has no Intel TDX, a server feature for protected virtual machines. Harmless."},
+	{"kauditd_printk_skb", "Many security audit records came at once and the kernel printed only some of them. Harmless."},
+	{"no PCM in topology for HDMI", "The sound chip has more HDMI outputs than its firmware serves. Harmless."},
+	{"widget card binding deferred", "The parts of the sound card appeared one after the other and the driver waited for the rest. Harmless."},
+	{"net/connman/iwd/0): error setting IPv4 forwarding", "NetworkManager tried to set up Wi-Fi Direct, which has no real network interface. Harmless."},
+	{"Thermald can't run on this platform", "This ThinkPad manages its temperature itself, so the thermald service stays out. Harmless."},
+	{"using dummy regulator", "The firmware does not describe a power supply of a chip, so the kernel assumes it is on. Harmless."},
+	{"mapping multiple BARs", "The memory error driver (igen6) shares a part of the chipset with another driver. Harmless."},
+	{"ENERGY_PERF_BIAS", "The firmware had the processor set to full performance and the kernel set it to balanced."},
+	{"no address or irqs in _CRS", "The firmware describes a hardware timer incompletely; the kernel uses other timers. Harmless."},
 }
 
 // problemSet groups journal JSON lines one at a time, so a very large journal needs only as much

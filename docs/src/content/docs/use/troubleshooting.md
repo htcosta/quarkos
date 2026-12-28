@@ -107,7 +107,7 @@ Global tools install only from the lock. Add the tool to `~/.config/mise/config.
 
 ## `systemctl status` says "degraded": bootloader-update.service failed
 
-`bootupd` updates the boot loader (shim and GRUB) at boot. It **refuses** when Secure Boot is on and the firmware's key database lacks Microsoft's *UEFI CA 2023* certificate, because a boot loader signed only by the new certificate would not start on that machine. The unit then fails at every boot, harmlessly (the old boot loader keeps working; nothing was changed), and the system shows "degraded". The Security section of [quarkos-control](/use/control/) shows it as "Boot loader: updates are blocked".
+`bootupd` updates the boot loader (shim and GRUB) at boot. It **refuses** when Secure Boot is on and the firmware's key database lacks Microsoft's *UEFI CA 2023* certificate, because a boot loader signed only by the new certificate would not start on that machine. It checks this before it looks for an update, so it happens on a new installation too. The unit then fails at every boot, harmlessly (the old boot loader keeps working; nothing was changed), and the system shows "degraded". The Security section of [quarkos-control](/use/control/) shows it as "Boot loader: updates are blocked".
 
 ```bash
 journalctl -b -u bootloader-update.service     # the reason is the last line
