@@ -619,7 +619,9 @@ func toSoftware(t *testing.T, fb *Fake) (tea.Model, *model) {
 func TestSoftwareCanBeSkippedWithNothingTicked(t *testing.T) {
 	m, mm := toSoftware(t, &Fake{})
 	want(t, m, "Software")
-	m = key(t, m, "enter")
+	m = key(t, m, "enter") // no programs
+	want(t, m, "Brave extensions")
+	m = key(t, m, "enter") // no extensions
 	if mm.pages[mm.cur].name() != "summary" {
 		t.Fatalf("nothing ticked must go straight on, on %s", mm.pages[mm.cur].name())
 	}
@@ -633,20 +635,27 @@ func TestSoftwareCanBeSkippedWithNothingTicked(t *testing.T) {
 	}
 }
 
-func TestSoftwareOnlyPasswordManagersAskForAnExtension(t *testing.T) {
+func TestSoftwareOffersEveryExtensionWithoutItsProgram(t *testing.T) {
 	m, mm := toSoftware(t, &Fake{})
 	for i := 0; i < 3; i++ { // the three VPN clients only
 		m = key(t, m, "down")
 	}
 	m = key(t, m, " ")
+	m = key(t, m, "enter")
+	for _, w := range []string{"Brave extensions", "[ ] 1Password ", "[ ] Bitwarden ", "[ ] Proton Pass "} {
+		want(t, m, w)
+	}
 	m = key(t, m, "down")
-	m = key(t, m, " ")
+	m = key(t, m, " ") // Bitwarden
 	m = key(t, m, "enter")
 	if mm.pages[mm.cur].name() != "summary" {
-		t.Fatalf("VPN clients have no extension to ask about: on %s", mm.pages[mm.cur].name())
+		t.Fatalf("on %s", mm.pages[mm.cur].name())
 	}
-	if got := strings.Join(mm.a.Software.Recipes, ","); got != "netbird,twingate" {
-		t.Errorf("recipes %s", got)
+	if got := mm.a.Software.Summary(); got != "Bitwarden Brave extension, NetBird" {
+		t.Errorf("software: %q", got)
+	}
+	if p := mm.a.Software.Problems(); len(p) != 0 {
+		t.Errorf("problems: %v", p)
 	}
 }
 
@@ -701,6 +710,25 @@ func TestSoftwareWithoutNetworkIsReportedOnTheLastPage(t *testing.T) {
 		for _, w := range c.wants {
 			want(t, m, w)
 		}
+	}
+}
+
+func TestAnExtensionIsListedOnTheLastPageWhenItsProgramIsNot(t *testing.T) {
+	m, mm := newModel(t, &Fake{NoNetwork: true})
+	mm.a.Disk.Device = "/dev/nvme0n1"
+	mm.a.Software = answers.Software{Recipes: []string{"proton-pass-cli"}, BraveExtensions: []string{"proton-pass-cli"}}
+	ip := pageIndex(mm, "install")
+	mm.cur = ip
+	m = runCmd(t, m, mm.pages[ip].enter(mm), 0)
+	for i := 0; i < 60 && mm.pages[mm.cur].name() != "done"; i++ {
+		m = runCmd(t, m, mm.pages[ip].(*installPage).wait(), 0)
+	}
+	// the panel with the list is below the edge of the test console: ask for its text
+	if got := installedSoftware(mm.a.Software, mm.result); got != "Proton Pass Brave extension" {
+		t.Errorf("set up: %q", got)
+	}
+	if got := softwareNote(mm.result); !strings.HasPrefix(got, "Proton Pass CLI could not be installed") {
+		t.Errorf("note: %q", got)
 	}
 }
 
