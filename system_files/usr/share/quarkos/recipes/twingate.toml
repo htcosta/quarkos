@@ -16,7 +16,7 @@ package = "twingate-latest"
 [files]
 "usr/sbin/twingated" = "sbin/twingated"
 "usr/bin/twingate-classic" = "bin/twingate-classic"
-# the client reaches it at /usr/bin/twingate-notifier, a link the image ships: the sign-in goes through it
+# the sign-in goes through it; the client reaches it at a link the image ships in /usr/bin
 "usr/bin/twingate-notifier" = "bin/twingate-notifier"
 
 # default settings copied into /etc when missing, never overwritten
