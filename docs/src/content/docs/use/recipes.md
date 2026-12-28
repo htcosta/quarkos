@@ -110,6 +110,8 @@ The commands (`op`, `bw`, `pass-cli`, `netbird`, `tailscale`, `twingate`) are on
 
 **`login NAME`** is for the VPN clients. The vendor's login (`netbird up`, `tailscale up`, `twingate setup`, the `login` entry of the recipe's `[commands]`) has to talk to the client's service, which only root can reach, so `quarkos recipes login` runs it as root, with the program of the recipe, and keeps your terminal: the login link and its questions appear as they do for the vendor's own command. It ends with `quarkos recipes status` as the next step. A password manager logs in as **you**, because it keeps your session in your own folder: `login` refuses it and names the vendor command to run.
 
+**Twingate** signs you in through a small program of its own that runs in your session. After the login, run `twingate desktop-start` as yourself: a notification with the sign-in link appears when Twingate needs one. `twingate-notifier console` prints the link in the terminal instead. Turning the connection on from `quarkos-control` does not start it for you.
+
 ## Where each one comes from, and what is checked
 
 Every recipe is shown by `quarkos recipes list` with one of three levels, and every install records which one applied:
