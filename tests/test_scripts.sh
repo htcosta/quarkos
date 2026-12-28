@@ -476,9 +476,10 @@ mkdir -p "${F}/bin"
 printf 'iso-bytes-iso-bytes' > "${F}/q.iso"
 printf 'dev' > "${F}/stick"
 for n in dd sudo; do printf '#!/bin/sh\nprintf "%%s %%s\\n" "$(basename "$0")" "$*" >> "%s/calls"\n' "${F}" > "${F}/bin/${n}"; done
-printf '#!/bin/sh\ncase "$*" in *MOUNTPOINTS*) cat "%s/mounted" 2>/dev/null ;; *PKNAME*) echo sda ;; *) echo "sdz 1G Test usb" ;; esac\n' "${F}" > "${F}/bin/lsblk"
+printf '#!/bin/sh\ncase "$*" in *MOUNTPOINTS*) cat "%s/mounted" 2>/dev/null ;; *PKNAME*) echo sda ;; *"-bdno SIZE"*) cat "%s/size" ;; *) echo "sdz 1G Test usb" ;; esac\n' "${F}" "${F}" > "${F}/bin/lsblk"
 printf '#!/bin/sh\necho /dev/sda1\n' > "${F}/bin/findmnt"
-printf '#!/bin/sh\ncat "%s/size"\n' "${F}" > "${F}/bin/blockdev"
+# blockdev opens the device, so for a person who is not root it fails
+printf '#!/bin/sh\necho "blockdev: Permission denied" >&2\nexit 1\n' > "${F}/bin/blockdev"
 chmod +x "${F}"/bin/*
 flash() { # flash ANSWER ARGS... -> the output and the status of flash.sh
     local answer="$1"

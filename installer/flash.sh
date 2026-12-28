@@ -96,7 +96,8 @@ if [ -n "$root_disk" ] && [ "$DEVICE" = "/dev/$root_disk" ]; then
   die "$DEVICE holds the running system"
 fi
 need=$(stat -c %s "$ISO")
-have=$(blockdev --getsize64 "$DEVICE" 2> /dev/null || stat -c %s "$DEVICE")
+# lsblk, not blockdev: blockdev has to open the device, which only root may
+have=$(lsblk -bdno SIZE "$DEVICE" | tr -d ' ')
 [ "$have" -ge "$need" ] || die "$DEVICE ($have bytes) is smaller than the ISO ($need bytes)"
 
 echo
