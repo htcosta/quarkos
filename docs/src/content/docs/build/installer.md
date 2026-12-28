@@ -36,7 +36,7 @@ The answers file has the sections `image`, `disk`, `encryption`, `user`, `host`,
 
 ## The screen
 
-`internal/ui/chrome.go` is the frame: `panel` (a titled box), `leadText` (paragraphs of at most 62 cells with a blank line between them), the list of steps, the key line, and `frame`, which puts the header, steps, page and keys in a block of at most 104 x 36 cells and centres it. Corners are straight and only symbols the Linux console font has are used (box lines, bullets, blocks, `>` and `[x]`), because the console has no rounded corners, check marks, arrows or ellipsis. A page only returns its lead text and panels. The block fits an 80 x 25 console.
+`internal/ui/chrome.go` is the frame: `panel` (a titled box), `leadText` (paragraphs of 62 cells, up to 96 in a wide block, with a blank line between them), the list of steps, the key line, and `frame`, which puts the header, steps, page and keys in a block of two thirds of the console each way (from 104 x 36 to 150 x 46 cells) and centres it. Corners are straight and only symbols the Linux console font has are used (box lines, bullets, blocks, `>` and `[x]`), because the console has no rounded corners, check marks, arrows or ellipsis. A page only returns its lead text and panels. The block fits an 80 x 25 console.
 
 `QUARKOS_DUMP=1 go test ./internal/ui -run TestWholeFlow -v` prints every screen of the flow, and `QUARKOS_SIZE=80x25` picks another console size.
 

@@ -446,7 +446,24 @@ func TestPasswordMatchFeedbackIsLive(t *testing.T) {
 	want(t, m, "the two passwords are the same")
 }
 
-// On a roomy console the page is a block of 104 x 36 cells in the middle of the screen; on a small
+// The block grows with a large console and keeps its smallest size on a middling one.
+func TestBlockGrowsWithTheConsole(t *testing.T) {
+	for _, c := range []struct{ w, h, bw, bh int }{
+		{80, 25, 80, 25},
+		{100, 36, 100, 36},
+		{160, 48, 106, 36},
+		{180, 56, 120, 37},
+		{240, 67, 150, 44},
+		{320, 100, 150, 46},
+	} {
+		m := &model{w: c.w, h: c.h}
+		if bw, bh := m.blockSize(); bw != c.bw || bh != c.bh {
+			t.Errorf("%dx%d: a block of %dx%d, want %dx%d", c.w, c.h, bw, bh, c.bw, c.bh)
+		}
+	}
+}
+
+// On a roomy console the page is a block in the middle of the screen; on a small
 // one it fills the screen and the steps become a strip.
 func TestPageIsABlockInTheMiddleOfARoomyScreen(t *testing.T) {
 	m := New(context.Background(), &Fake{}, answers.Defaults())

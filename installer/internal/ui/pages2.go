@@ -577,7 +577,8 @@ func (p *softwarePage) view(m *model, w int) string {
 	}
 	lead := leadText(w,
 		"All of this is optional and is not part of the system image. It is downloaded from the vendors and checked at the end of the installation, so it needs a network connection.",
-		"Tick nothing to skip. Anything left out can be installed later with: quarkos recipes install NAME")
+		"Tick nothing to skip. Anything left out can be installed later:",
+		"quarkos recipes install NAME")
 	return compose(lead, panel("Software", "", p.pick.view(w-6), w, kFocus))
 }
 

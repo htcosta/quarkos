@@ -56,7 +56,7 @@ bash flash.sh /dev/sdb
 
 ## The eleven questions
 
-The screen is a block of at most 104 by 36 characters in the middle of the console, drawn like [quarkos-control](/use/control/): a header with the image facts, the steps on the left (`[x]` done, `>` where you are, `[ ]` to come), the page in titled panels, and the keys on the last line. Under 100 columns the steps become a line at the top. The two password fields tell you at every key whether the two texts are the same. Every page checks its answers and says what is wrong in plain words. **Esc** goes back one page, **Ctrl+C** asks whether to quit. Nothing is written until the summary.
+The screen is a block in the middle of the console, two thirds of its width and height (at least 104 by 36 characters, at most 150 by 46, and the whole console when it is smaller), drawn like [quarkos-control](/use/control/): a header with the image facts, the steps on the left (`[x]` done, `>` where you are, `[ ]` to come), the page in titled panels, and the keys on the last line. Under 100 columns the steps become a line at the top. The two password fields tell you at every key whether the two texts are the same. Every page checks its answers and says what is wrong in plain words. **Esc** goes back one page, **Ctrl+C** asks whether to quit. Nothing is written until the summary.
 
 | # | Page | What it asks | What it checks |
 |---|---|---|---|
