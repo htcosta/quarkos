@@ -7,6 +7,9 @@ the quarkos GTK theme) but without the sidebar and with the typed location field
 path, Tab completes it, Enter opens it (dialogs that allow several files keep the breadcrumb, see simplify()). Everything else the portal asks for is handled here: open one or many files, folders, save,
 save several files, filters, choices, the "open read-only" switch.
 
+In the home folder only ~/inbox can be picked, for opening and for saving: Brave's SELinux domain cannot use anything else there, so
+the dialog says so instead of handing back a file the browser then fails to read. SELinux is what enforces it, not this program.
+
 It is started by D-Bus on demand (org.freedesktop.impl.portal.desktop.quarkos) and exits after a minute with no dialog open. Only the
 OpenFile / SaveFile / SaveFiles methods exist; everything else the portal needs stays with xdg-desktop-portal-gtk (see
 /etc/xdg-desktop-portal/sway-portals.conf). Log lines go to the journal (journalctl --user -t quarkos-portal-filechooser).
@@ -89,6 +92,25 @@ def find_widgets(widget, type_name, found=None):
     return found
 
 
+def inbox_dir():
+    return os.path.expanduser("~/inbox")
+
+
+def outside_inbox(path):
+    """True for a path in the home folder that is not in ~/inbox, whatever links lead there."""
+    real = os.path.realpath(path)
+
+    def inside(root):
+        root = os.path.realpath(root)
+        return real == root or real.startswith(root + os.sep)
+
+    return inside(os.path.expanduser("~")) and not inside(inbox_dir())
+
+
+def default_folder():
+    return inbox_dir() if os.path.isdir(inbox_dir()) else os.path.expanduser("~")
+
+
 class Dialog:
     """One open file dialog, answering one portal request."""
 
@@ -98,6 +120,7 @@ class Dialog:
         self.filters = {}  # Gtk.FileFilter -> the portal's (name, [(type, pattern)])
         self.choice_widgets = []  # (id, widget, has_options)
         self.read_only_check = None
+        self.refusal = None
         self.answered = False
 
         multiple = bool(options.get("multiple", False))
@@ -160,15 +183,18 @@ class Dialog:
         current_file = options.get("current_file")
         if current_file:
             path = path_from_bytes(current_file)
-            if os.path.exists(path):
+            if os.path.exists(path) and not outside_inbox(path):
                 self.dialog.set_filename(path)
                 return
             folder = os.path.dirname(path) if not folder else folder
-        if kind == "save" and options.get("current_name"):
-            self.dialog.set_current_name(options["current_name"])
+        if kind == "save":
+            # a file that is there but cannot be picked keeps its name
+            name = options.get("current_name") or (os.path.basename(path) if current_file and os.path.exists(path) else "")
+            if name:
+                self.dialog.set_current_name(name)
         folder_path = path_from_bytes(folder) if folder else ""
-        if not folder_path or not os.path.isdir(folder_path):
-            folder_path = os.path.expanduser("~")
+        if not folder_path or not os.path.isdir(folder_path) or outside_inbox(folder_path):
+            folder_path = default_folder()
         self.dialog.set_current_folder(folder_path)
         self.start_folder = folder_path
 
@@ -207,7 +233,7 @@ class Dialog:
             # picked: with the typed location field open GTK ignores rows selected in the list and
             # returns nothing, so those dialogs keep the breadcrumb.
             if self.action != Gtk.FileChooserAction.SAVE and not self.options.get("multiple", False):
-                folder = getattr(self, "start_folder", os.path.expanduser("~"))
+                folder = getattr(self, "start_folder", default_folder())
                 for chooser in find_widgets(self.dialog, "FileChooserWidget"):
                     chooser.emit("location-popup", folder.rstrip("/") + "/")
         except Exception:  # a different GTK: the plain dialog still works
@@ -229,7 +255,14 @@ class Dialog:
         if self.kind == "savefiles":
             folder = dialog.get_filename()
             names = [path_from_bytes(f) for f in self.options.get("files", [])]
-            results["uris"] = GLib.Variant("as", [Gio.File.new_for_path(os.path.join(folder, n)).get_uri() for n in names])
+            picked = [folder] + [os.path.join(folder, n) for n in names]
+        else:
+            picked = dialog.get_filenames() if self.kind == "open" else [dialog.get_filename()]
+        if any(path and outside_inbox(path) for path in picked):
+            self.refuse()
+            return
+        if self.kind == "savefiles":
+            results["uris"] = GLib.Variant("as", [Gio.File.new_for_path(path).get_uri() for path in picked[1:]])
         else:
             uris = dialog.get_uris() if self.kind == "open" else [dialog.get_uri()]
             results["uris"] = GLib.Variant("as", [u for u in uris if u])
@@ -246,6 +279,13 @@ class Dialog:
         if self.read_only_check is not None:
             results["writable"] = GLib.Variant("b", not self.read_only_check.get_active())
         self.finish(0, results)
+
+    # the dialog stays open and says why
+    def refuse(self):
+        if self.refusal is None:
+            self.refusal = Gtk.Label(label="Only files in ~/inbox can be used here. Move or copy the file there first.")
+            self.dialog.get_content_area().pack_start(self.refusal, False, False, 6)
+        self.refusal.show()
 
     def finish(self, response, results):
         if self.answered:
