@@ -552,9 +552,9 @@ func (t *netTab) connsPanel(w, h int) string {
 	start, end := t.cur.window(len(t.conns), max(h-2, 1))
 	for i := start; i < end; i++ {
 		c := t.conns[i]
-		dot := styMuted.Render("○ ")
+		dot := styMuted.Render(glyphNote + " ")
 		if c.Active {
-			dot = styGood.Render("● ")
+			dot = styGood.Render(glyphOK + " ")
 		}
 		name := pad(c.Name, max(10, w-4-26))
 		sel := i == t.cur.pos && t.focus == npConns
@@ -612,7 +612,7 @@ func (t *netTab) editPanel(w, h int) string {
 	if !c.Active {
 		lines = append(lines, styMuted.Render("This connection is not in use: A saves it, it applies when you use it."))
 	} else {
-		lines = append(lines, styWarn.Render("▲")+" A fixed address can cut you off. After A you have "+fmt.Sprint(netConfirmSeconds)+" s to", "  press y, or it goes back to the old settings.")
+		lines = append(lines, styWarn.Render(glyphWarn)+" A fixed address can cut you off. After A you have "+fmt.Sprint(netConfirmSeconds)+" s to", "  press y, or it goes back to the old settings.")
 	}
 	if t.err != "" {
 		lines = append(lines, styBad.Render(clip(t.err, w-4)))
@@ -662,9 +662,9 @@ func (t *netTab) timePanel(w, h int) string {
 		}
 		return ""
 	}
-	sync := styWarn.Render("▲ not synchronised")
+	sync := styWarn.Render(glyphWarn + " not synchronised")
 	if t.clock.Synced {
-		sync = styGood.Render("●") + " synchronised"
+		sync = styGood.Render(glyphOK) + " synchronised"
 	}
 	servers := strings.Join(t.servers, ", ")
 	if t.editing == "servers" {
@@ -705,7 +705,7 @@ func (t *netTab) View(w, h int) string {
 		body := []string{
 			fmt.Sprintf("%s now has the new settings.", t.appName), "If you can still reach what you need, keep them.",
 			styWarn.Render(strings.Repeat("█", t.left)) + styMuted.Render(strings.Repeat("░", max(netConfirmSeconds-t.left, 0))) + fmt.Sprintf("  reverting in %d s", t.left), "",
-			styAccent.Render("y") + " keep   " + styAccent.Render("n") + " go back now   (no answer goes back)",
+			question(styBold.Render("y") + " keep   " + styBold.Render("n") + " go back now   (no answer goes back)"),
 		}
 		return lipgloss.Place(w, h, lipgloss.Center, lipgloss.Center, panel("Keep the new network settings?", "", strings.Join(body, "\n"), min(w, 80), len(body)+2, true))
 	}

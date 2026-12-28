@@ -221,7 +221,7 @@ func (t *trashTab) row(label, dir string, s *tsSide, root bool, shown bool) stri
 	case root && !s.loaded && s.err != "":
 		v = styWarn.Render(s.err)
 	case root && !s.loaded:
-		v = styMuted.Render("locked: only root can read it. ") + styAccent.Render("u") + styMuted.Render(" asks for your password")
+		v = styMuted.Render("locked: only root can read it. ") + styBold.Render("u") + styMuted.Render(" asks for your password")
 	case !s.loaded && s.err != "":
 		v = styWarn.Render(s.err)
 	case !s.loaded:
@@ -257,7 +257,7 @@ func (t *trashTab) summaryPanel(w int) string {
 		if t.onRoot {
 			who = "root's trash (asks for your password)"
 		}
-		lines = append(lines, styBad.Render("Delete "+what+" from "+who+" for good? ")+styAccent.Render("y")+styMuted.Render(" / ")+styAccent.Render("n"))
+		lines = append(lines, question(styBad.Render("Delete "+what+" from "+who+" for good? ")+styBold.Render("y")+styMuted.Render(" / ")+styBold.Render("n")))
 	}
 	for i := range lines {
 		lines[i] = fit(lines[i], w-4)
@@ -274,7 +274,7 @@ func (t *trashTab) listPanel(w, h int) string {
 	var rows []string
 	switch {
 	case t.onRoot && !s.loaded:
-		rows = []string{styMuted.Render("Root's trash is locked. Press ") + styAccent.Render("u") + styMuted.Render(": the password is asked by the system (run0), nothing else is unlocked.")}
+		rows = []string{styMuted.Render("Root's trash is locked. Press ") + styBold.Render("u") + styMuted.Render(": the password is asked by the system (run0), nothing else is unlocked.")}
 	case !s.loaded:
 		rows = []string{styMuted.Render("reading...")}
 	case len(s.t.Items) == 0:

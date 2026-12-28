@@ -579,7 +579,7 @@ func (t *screensTab) View(w, h int) string {
 		return t.dialog("Keep "+t.pending+"?", []string{
 			fmt.Sprintf("Reverting in %d seconds if there is nothing to see or you do not answer.", t.left),
 			styWarn.Render(strings.Repeat("█", t.left)) + styMuted.Render(strings.Repeat("░", max(confirmSeconds-t.left, 0))), "",
-			styAccent.Render("y") + " keep   " + styAccent.Render("n") + " revert"}, w, h)
+			question(styBold.Render("y") + " keep   " + styBold.Render("n") + " revert")}, w, h)
 	case scrConfirmForget:
 		r, _ := t.selected()
 		return t.dialog("Forget "+r.setting.Label+"?", []string{"Its saved settings are deleted; it is set up from scratch when plugged in."}, w, h)
@@ -615,7 +615,7 @@ func (t *screensTab) View(w, h int) string {
 		return panel("Layout for "+t.target.Label(), "extend or mirror", strings.Join(out, "\n"), w, min(len(out)+2, h), true)
 	}
 	if t.err != "" {
-		return panel("Displays", "", styBad.Render(clip(t.err, w-4)), w, 4, true)
+		return panel("Displays", "", styBad.Render(glyphBad+" "+clip(t.err, w-6)), w, 4, true)
 	}
 	if len(t.rows) == 0 {
 		return panel("Displays", "", styMuted.Render("No screens reported by sway (is this a sway session?)"), w, 4, true)
@@ -638,9 +638,9 @@ func (t *screensTab) View(w, h int) string {
 		selRow := i == t.cur.pos
 		if r.connected {
 			o := r.out
-			dot := styMuted.Render("○ ")
+			dot := styMuted.Render(glyphNote + " ")
 			if o.Active {
-				dot = styGood.Render("● ")
+				dot = styGood.Render(glyphOK + " ")
 			}
 			label := pad(o.Label(), max(16, w-60))
 			if selRow {

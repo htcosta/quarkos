@@ -295,7 +295,7 @@ func (t *trTab) nowPanel(w int) string {
 		src = styGood.Render("every program") + styMuted.Render(" (collector on)")
 	}
 	if t.paused {
-		src += "  " + styWarn.Render("‖ paused")
+		src += "  " + styWarn.Render(glyphWarn+" paused")
 	}
 	var tabs []string
 	for i, v := range trViews {
@@ -307,7 +307,7 @@ func (t *trTab) nowPanel(w int) string {
 	}
 	note := styMuted.Render("collector off")
 	if t.collector.Active {
-		note = styGood.Render("● collector on")
+		note = styGood.Render(glyphOK + " collector on")
 		if t.collector.Enabled {
 			note += styMuted.Render(", at boot")
 		}

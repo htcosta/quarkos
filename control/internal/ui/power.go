@@ -405,12 +405,12 @@ func fmtIdle(sec int) string {
 func (t *powerTab) profilePanel(w, h int) string {
 	var out []string
 	if t.err != "" {
-		out = []string{styBad.Render(clip(t.err, w-4)), styMuted.Render("power-profiles-daemon has to be running.")}
+		out = []string{styBad.Render(glyphBad + " " + clip(t.err, w-6)), styMuted.Render("power-profiles-daemon has to be running.")}
 	}
 	for i, p := range t.ps {
 		dot := "  "
 		if p.Active {
-			dot = styGood.Render("● ")
+			dot = styGood.Render(glyphOK + " ")
 		}
 		label := pad(p.Label, 12)
 		if i == t.prof.pos && t.focus == pnProfile {
