@@ -4,13 +4,12 @@
 # sudo is not installed on quarkos (docs/src/content/docs/security/hardening.md D2): run0 is
 # the replacement. The alias is only a convenience for the common case (`sudo cmd`); run0 has its
 # own options (`run0 --user=name cmd`, not `sudo -u name cmd`).
-# run0 also sets the terminal title to an emoji (a red circle) that the font cannot draw, so it
-# shows as a box in the title of the window
+# run0 also sets the terminal title to an emoji (a red circle): keep the window title plain
 export SYSTEMD_ADJUST_TERMINAL_TITLE=0
 alias sudo="run0"
 alias view="quarkos view"
 # run0 paints the terminal background red and puts an emoji in front of the prompt while a root
-# shell is open. The font has no glyph for that emoji, and the red rows are hard to read:
+# shell is open. The red rows are hard to read:
 # --background= (empty) leaves the colours alone. The prompt of a root shell says it with a red
 # "root" instead (starship).
 alias run0="run0 --background="

@@ -1619,6 +1619,13 @@ check "trash-it: rm -f of a missing file says nothing and succeeds" bash -c 'out
 # the Brave starting point of a new account (a profile made from /etc/skel)
 BS="${SF}/etc/skel/.config/BraveSoftware/Brave-Origin"
 check "brave: a new profile has a First Run file, so Brave shows no welcome tour" [ -e "${BS}/First Run" ]
+check "brave: a new profile draws web text in Inter and code in the terminal font" python3 -c '
+import json, sys
+f = json.load(open(sys.argv[1]))["webkit"]["webprefs"]["fonts"]
+assert f["standard"] == f["sansserif"] == {"Zyyy": "Inter"}, f
+assert f["fixed"] == {"Zyyy": "JetBrainsMono Nerd Font Mono"}, f
+' "${BS}/Default/Preferences"
+check "fonts: the image installs an emoji font, or emoji are empty boxes" grep -qE '^ +google-noto-color-emoji-fonts \\$' "${SF}/../build_files/build.sh"
 check "brave: the bookmarks file is valid and has the quarkos docs in the bar" python3 -c '
 import json, sys
 b = json.load(open(sys.argv[1]))
