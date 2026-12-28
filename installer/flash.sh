@@ -23,12 +23,12 @@ KEY=""
 COSIGN="${QUARKOS_COSIGN:-cosign}" # (the tests name another program here)
 # the public keys of the two channels, the same as etc/pki/containers/ in the repository
 STABLE_KEY='-----BEGIN PUBLIC KEY-----
-MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhjTM29PUBU1nVFoj4Z1nDcbFW8Ou
-/skMf3LtWwMF8UfjcboO+nbyfFP9GO3KvotfzxwJaAYBm35kYIcHOp2VhQ==
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEy1iOCpbIKY4K6iv74xJvy56JRtS5
+IOruuuiyg7xUhrCBNOCbfYCd+8I3fyjkVllnkVejZW8aipS7kUiYWLmI9g==
 -----END PUBLIC KEY-----'
 TESTING_KEY='-----BEGIN PUBLIC KEY-----
-MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE4rNug+YTLjGTW2zUxdkXwZHr2gsF
-pCa9Kmo3BA80GAujxGOCpUUd1EpZpV8sWd+QQJCZzZOQBsayRNkMYUO7Rg==
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEIpAkw6/fY8m0YE20fSQBIZLQB/AN
+AnzoxdsI32mrgEy1Sb2fpf2d7Cx7gn9unbTKVzJMBDZsGUmT6705i1h90A==
 -----END PUBLIC KEY-----'
 die() { echo "flash: $*" >&2; exit 1; }
 
