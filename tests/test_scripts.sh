@@ -1448,6 +1448,7 @@ for want in "OK    pcscd.socket enabled" "OK    quarkos-os-status.timer is enabl
     "OK    chrony: no log of the clients" "OK    resolved: no fallback servers" "OK    resolved: DNSSEC is checked" \
     "OK    nftables.service reloads and stops only the quarkos table" "OK    input chain policy is drop" \
     "OK    faillock: 10 failures in 15 minutes" "OK    pwquality: 14 characters" "OK    the session and the greeter set GTK_A11Y=none" \
+    "OK    the user services get NO_AT_BRIDGE and GTK_A11Y from sway" \
     "OK    quarkos status collects its data under MemoryHigh=400M" "OK    the slow scans of quarkos status run at most once in 23 hours" \
     "OK    greetd tries the key first" "OK    polkit-1 tries the key first" \
     "OK    quarkos-lock tries the key first (the PIN and the password are separate steps)" \
@@ -1469,6 +1470,7 @@ printf 'a1 = "1.0"\na2 = "1.0"\na3 = "1.0"\na4 = "1.0"\na5 = "1.0"\n' >> "${AN}/
 sed -i 's/^deny = 10/deny = 3/' "${AN}/etc/security/faillock.conf"
 sed -i 's/^minlen = 14/minlen = 8/' "${AN}/etc/security/pwquality.conf.d/10-quarkos.conf"
 sed -i 's/ GTK_A11Y=none//' "${AN}/usr/libexec/quarkos/sway-session"
+sed -i '/import-environment/s/ NO_AT_BRIDGE GTK_A11Y//g' "${AN}/usr/share/quarkos/sway/config"
 sed -i '/^MemoryHigh=/d' "${AN}/usr/lib/systemd/user/quarkos-motd.service"
 sed -i 's/:-82800/:-0/' "${AN}/usr/libexec/quarkos/quarkos-motd-gather"
 rm "${AN}/etc/systemd/system/sockets.target.wants/pcscd.socket" "${AN}/etc/systemd/system/timers.target.wants/quarkos-os-status.timer" \
@@ -1491,7 +1493,8 @@ for want in "FAIL  the input chain of ${AN}/etc/nftables/quarkos.nft does not ha
     "FAIL  pam_u2f is used outside quarkos-key" \
     "FAIL  the sway config does not bind Super+n" "FAIL  /etc/mise/config.toml lacks paranoid = true" \
     "FAIL  the global mise list has 9 tools" "FAIL  faillock.conf lacks deny = 10" "FAIL  pwquality 10-quarkos.conf lacks minlen = 14" \
-    "FAIL  GTK_A11Y=none is missing" "FAIL  quarkos-motd.service lacks MemoryHigh=400M" "FAIL  quarkos-motd-gather does not limit its scans" \
+    "FAIL  GTK_A11Y=none is missing" "FAIL  the sway config does not hand NO_AT_BRIDGE and GTK_A11Y" \
+    "FAIL  quarkos-motd.service lacks MemoryHigh=400M" "FAIL  quarkos-motd-gather does not limit its scans" \
     "FAIL  pcscd.socket is not enabled" "FAIL  quarkos-os-status.timer is not enabled" \
     "FAIL  quarkos-motd.timer is not enabled for users" "FAIL  uvcvideo must not be blocked"; do
     check "audit: taken out, it fails: ${want#FAIL  }" grep -qF -- "${want}" "${AN}/out-bad"
@@ -1762,6 +1765,10 @@ check "grammars: no name twice" bash -c "[ -z \"\$(printf '%s\n' \"\$1\" | sort 
 for g in python rust go bash toml yaml json markdown markdown_inline hcl sql comment regex; do
     check "grammars: ${g} is in the list" bash -c "printf '%s\n' \"\$1\" | grep -qx \"\$2\"" _ "${G}" "${g}"
 done
+
+# thinkpad_acpi is in the initramfs; without the sound core it logs "Unknown symbol snd_*"
+check "initramfs: snd and soundcore are not left out (thinkpad_acpi needs them)" \
+    bash -c '! grep "^omit_drivers" "$1" | grep -qE "[ \"](snd|soundcore)[ \"]"' _ system_files/etc/dracut.conf.d/92-quarkos-slim.conf
 
 echo "${passes} passed, ${fails} failed"
 [ "${fails}" = 0 ]
