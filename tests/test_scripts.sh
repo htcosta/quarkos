@@ -565,6 +565,9 @@ printf '' > "${RW}/ws.json"
 check "workspace-rename: no sway session is an error" bash -c '! QUARKOS_TEST_WS='"${RW}"'/ws.json PATH="'"${RW}"'/bin:${PATH}" "'"${SF}"'/usr/libexec/quarkos/cmd/workspace" x'
 check "sway config: Super+Shift+r renames the workspace" grep -q 'bindsym $mod+Shift+r exec quarkos workspace' "${SF}/usr/share/quarkos/sway/config"
 check "sway config: Super+3 goes by number, so a named workspace is still found" grep -q 'bindsym $mod+3 workspace number 3' "${SF}/usr/share/quarkos/sway/config"
+popup_id=$(sed -n 's/^for_window \[app_id="\(\^brave-\[a-p\][^"]*\)"\] floating enable.*/\1/p' "${SF}/usr/share/quarkos/sway/config" | head -1)
+check "sway config: an extension's own window (Bitwarden popped out) floats" bash -c '[ -n "$1" ] && echo brave-nngceckbapebfimnlniiiahkandclblb-Default | grep -qE -- "$1"' _ "${popup_id}"
+check "sway config: the browser window and the viewer do not match the extension rule" bash -c '! printf "%s\n" brave-origin brave-__usr_share_quarkos_viewer_index.html-Default | grep -qE -- "$1"' _ "${popup_id}"
 check "sway config: the rename window floats" grep -q 'app_id="quarkos-prompt"] floating enable' "${SF}/usr/share/quarkos/sway/config"
 
 # A scratch machine for the theme scripts: /etc/quarkos and /usr/share/quarkos in a folder, with two
