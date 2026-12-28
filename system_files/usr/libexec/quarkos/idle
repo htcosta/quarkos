@@ -2,8 +2,8 @@
 # idle: the session's swayidle (started from the sway config). It locks the screen, switches
 # the display off and, if asked to, suspends, after the times in ~/.config/quarkos/idle.conf
 # (written by quarkos-control, Power; seconds, 0 means never), with one set of times on battery and
-# one on mains power. Without the file: lock after 5 minutes, display off after 10, never suspend,
-# the same on both.
+# one on mains power. Without the file: lock after 5 minutes, display off after 10, the same on both;
+# suspend after 15 minutes on battery, never on mains power.
 # It locks before every suspend. In a virtual machine the display is never switched off: powering
 # off the virtual output makes the host's VNC/SPICE viewer lose the display ("cannot connect to
 # display") and the console stays dark until something wakes the output again, while a virtual
@@ -74,8 +74,8 @@ signature() {
 
 start_swayidle() {
     local lock=300 display=600 suspend=0 dim=0 src=battery k v
-    on_mains || dim=30
     on_mains && src=ac
+    [ "${src}" = battery ] && dim=30 suspend=900
     if [ -r "${CONF}" ]; then
         while IFS='=' read -r k v; do
             [[ "${v}" =~ ^[0-9]+$ ]] || continue

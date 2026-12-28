@@ -25,8 +25,8 @@ type IdleConfig struct {
 	DimBattery, DimAC         int // the backlight goes down to 30 % after this long without input
 }
 
-// DefaultIdle is what the idle handler did before it could be configured.
-var DefaultIdle = IdleConfig{LockBattery: 300, LockAC: 300, DisplayBattery: 600, DisplayAC: 600, DimBattery: 30}
+// DefaultIdle is what the idle handler does without a file.
+var DefaultIdle = IdleConfig{LockBattery: 300, LockAC: 300, DisplayBattery: 600, DisplayAC: 600, SuspendBattery: 900, DimBattery: 30}
 
 // IdlePath is overridable for tests.
 var IdlePath = func() string {
