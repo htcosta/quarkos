@@ -123,8 +123,8 @@ func panelBox(title, note, body string, w, h, vpad int, k kind) string {
 	return strings.Join(out, "\n")
 }
 
-// leadText is the paragraph or two above the panels of a page: each paragraph wrapped to 62 cells (a
-// comfortable line), up to 96 in a wide block, a blank line between them.
+// leadText is the paragraph or two above the panels of a page: each paragraph wrapped to 62 cells
+// (a comfortable line), up to 96 in a wide block, a blank line between them.
 func leadText(w int, paras ...string) string {
 	w = min(w, max(62, min(w*3/4, 96)))
 	var out []string
