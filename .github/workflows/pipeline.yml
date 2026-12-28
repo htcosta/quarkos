@@ -22,7 +22,7 @@
 #     but never releases. The tag "stable" never points at an image that was not tested and signed
 #
 # What it needs once, in the repository settings (Settings > Secrets and variables > Actions):
-# COSIGN_PRIVATE_KEY and COSIGN_PASSWORD (the signing key; its public half is
+# COSIGN_STABLE_PRIVATE_KEY and COSIGN_STABLE_PASSWORD (the signing key; its public half is
 # system_files/etc/pki/containers/quarkos-cosign.pub). The image is published with the repository's
 # own token, no other secret.
 #
@@ -564,8 +564,8 @@ jobs:
       REGISTRY: ghcr.io
       REGISTRY_USER: ${{ github.actor }}
       REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
-      COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+      COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_STABLE_PRIVATE_KEY }}
+      COSIGN_PASSWORD: ${{ secrets.COSIGN_STABLE_PASSWORD }}
     container: cgr.dev/chainguard/wolfi-base@sha256:349d1adbd25aa286f696c7b98fecf82e61949dffb6bc10f408958125ef678464
     steps:
       - run: apk add --no-cache bash git ca-certificates-bundle libstdc++ libatomic
@@ -615,8 +615,8 @@ jobs:
       REGISTRY: ghcr.io
       REGISTRY_USER: ${{ github.actor }}
       REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
-      COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+      COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_STABLE_PRIVATE_KEY }}
+      COSIGN_PASSWORD: ${{ secrets.COSIGN_STABLE_PASSWORD }}
       SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
     container:
       image: cgr.dev/chainguard/wolfi-base@sha256:349d1adbd25aa286f696c7b98fecf82e61949dffb6bc10f408958125ef678464
