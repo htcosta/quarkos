@@ -53,6 +53,7 @@ Screenshots go to `~/inbox/screenshots` and onto the clipboard, with a notificat
 | <kbd>Print</kbd> | select an area |
 | <kbd>Shift</kbd> <kbd>Print</kbd> | the whole screen |
 | <kbd>Super</kbd> <kbd>Print</kbd> | a window |
+| <kbd>Super</kbd> <kbd>m</kbd> | before a call: the microphone of a Bluetooth headset on or off. While it is on the sound is mono, and a red microphone shows in the bar |
 | volume, mute, microphone mute, brightness keys | work while the screen is locked, and each shows its result in a [notification](/use/notifications/) |
 
 The screen locks after 5 minutes and before suspend, and the display switches off after 10 minutes (on a virtual machine it never does). On battery the screen dims after 30 seconds and the computer suspends after 15 minutes; on mains power it does not suspend by itself. All the times are yours to change in the Power section of [quarkos-control](/use/control/#power-when-to-turn-things-off).
