@@ -244,7 +244,7 @@ func (t *screensTab) Actions() *actionMenu {
 	}
 	items := []actionItem{{"e", onoff, false}}
 	if o.Active {
-		items = append(items, actionItem{"m", "Resolution…", false}, actionItem{"s", "Scale…", false}, actionItem{"l", "Layout: extend, mirror, only this screen…", false},
+		items = append(items, actionItem{"m", "Resolution…", false}, actionItem{"s", "Scale…", false}, actionItem{"l", "Position: left, right, above, below, mirror…", false},
 			actionItem{"t", "Rotate", false}, actionItem{"+", "Brighter", false}, actionItem{"-", "Dimmer", false})
 	}
 	items = append(items, actionItem{"r", "Refresh", false})

@@ -322,13 +322,18 @@ func (t *screensTab) key(m tea.KeyMsg) (tab, tea.Cmd) {
 			t.mode = scrList
 			o, mode := t.target, t.modes[t.pick.pos]
 			prev := o.CurrentMode
+			set := func(m backend.Mode) func() error {
+				return func() error {
+					return backend.Resize(o.Name, func() error { return backend.SetOutputMode(o.Name, m) })
+				}
+			}
 			undo := func() error {
 				if prev == nil {
 					return nil
 				}
-				return backend.SetOutputMode(o.Name, *prev)
+				return set(*prev)()
 			}
-			return t, t.apply("Resolution "+mode.Label(), func() error { return backend.SetOutputMode(o.Name, mode) }, undo)
+			return t, t.apply("Resolution "+mode.Label(), set(mode), undo)
 		}
 		return t, nil
 	case scrScalePick:
@@ -344,9 +349,12 @@ func (t *screensTab) key(m tea.KeyMsg) (tab, tea.Cmd) {
 			t.mode = scrList
 			o, sc := t.target, t.scales[t.pick.pos]
 			prev := o.Scale
-			return t, t.apply("Scale "+sc.Percent(),
-				func() error { return backend.SetOutputScale(o.Name, sc.Scale) },
-				func() error { return backend.SetOutputScale(o.Name, prev) })
+			set := func(s float64) func() error {
+				return func() error {
+					return backend.Resize(o.Name, func() error { return backend.SetOutputScale(o.Name, s) })
+				}
+			}
+			return t, t.apply("Scale "+sc.Percent(), set(sc.Scale), set(prev))
 		}
 		return t, nil
 	case scrLayoutPick:
@@ -434,9 +442,12 @@ func (t *screensTab) key(m tea.KeyMsg) (tab, tea.Cmd) {
 		if prev == "" {
 			prev = "normal"
 		}
-		return t, t.apply("Rotation "+next,
-			func() error { return backend.SetOutputTransform(o.Name, next) },
-			func() error { return backend.SetOutputTransform(o.Name, prev) })
+		set := func(tr string) func() error {
+			return func() error {
+				return backend.Resize(o.Name, func() error { return backend.SetOutputTransform(o.Name, tr) })
+			}
+		}
+		return t, t.apply("Rotation "+next, set(next), set(prev))
 	case "m":
 		if !o.Active || len(o.Modes) == 0 {
 			return t, fail(fmt.Errorf("%s is off", o.Name))
@@ -502,14 +513,14 @@ func (t *screensTab) applyLayout(o backend.Output, c layoutChoice) tea.Cmd {
 	}
 	switch c.kind {
 	case "extend":
-		px, py := o.Rect.X, o.Rect.Y
+		prev, next := backend.Positions(t.outs), backend.Arrange(t.outs, o.Name, c.x, c.y)
 		return t.apply("Layout: "+c.label, func() error {
 			if err := backend.StopMirror(); err != nil {
 				return err
 			}
-			return backend.SetOutputPos(o.Name, c.x, c.y)
+			return backend.SetPositions(next)
 		}, func() error {
-			if err := backend.SetOutputPos(o.Name, px, py); err != nil {
+			if err := backend.SetPositions(prev); err != nil {
 				return err
 			}
 			return restoreMirror()
@@ -555,7 +566,7 @@ func (t *screensTab) Help() string {
 	case scrConfirmForget:
 		return "y forget  ·  any other key cancels"
 	}
-	return "↑↓ select  ·  enter actions  ·  e on/off  ·  m resolution  ·  s scale  ·  l layout (extend, mirror)  ·  t rotate  ·  + - brightness  ·  f forget  ·  r refresh"
+	return "↑↓ select  ·  enter actions  ·  e on/off  ·  m resolution  ·  s scale  ·  l position (left, right, above, below, mirror)  ·  t rotate  ·  + - brightness  ·  f forget  ·  r refresh"
 }
 
 func modeText(o backend.Output) string {
