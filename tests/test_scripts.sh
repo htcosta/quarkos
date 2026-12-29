@@ -574,6 +574,9 @@ printf '' > "${RW}/ws.json"
 check "workspace-rename: no sway session is an error" bash -c '! QUARKOS_TEST_WS='"${RW}"'/ws.json PATH="'"${RW}"'/bin:${PATH}" "'"${SF}"'/usr/libexec/quarkos/cmd/workspace" x'
 check "sway config: Super+Shift+r renames the workspace" grep -q 'bindsym $mod+Shift+r exec quarkos workspace' "${SF}/usr/share/quarkos/sway/config"
 check "sway config: Super+3 goes by number, so a named workspace is still found" grep -q 'bindsym $mod+3 workspace number 3' "${SF}/usr/share/quarkos/sway/config"
+popup_id=$(sed -n 's/^for_window \[app_id="\(\^brave-\[a-p\][^"]*\)"\] floating enable.*/\1/p' "${SF}/usr/share/quarkos/sway/config" | head -1)
+check "sway config: an extension's own window (Bitwarden popped out) floats" bash -c '[ -n "$1" ] && echo brave-nngceckbapebfimnlniiiahkandclblb-Default | grep -qE -- "$1"' _ "${popup_id}"
+check "sway config: the browser window and the viewer do not match the extension rule" bash -c '! printf "%s\n" brave-origin brave-__usr_share_quarkos_viewer_index.html-Default | grep -qE -- "$1"' _ "${popup_id}"
 check "sway config: the rename window floats" grep -q 'app_id="quarkos-prompt"] floating enable' "${SF}/usr/share/quarkos/sway/config"
 
 # A scratch machine for the theme scripts: /etc/quarkos and /usr/share/quarkos in a folder, with two
@@ -820,11 +823,16 @@ th theme set iris > /dev/null
 check "search: the block of the theme is written" has "$(bsf)" "rule-iris"
 check "search: the rule you added is still there" has "$(bsf)" "my own rule"
 check "search: the other keys of Local State are kept" grep -q free_tier_accepted "${BSD}/Local State"
+bsflags() { python3 -c 'import json,sys; print(",".join(json.load(open(sys.argv[1]))["browser"]["enabled_labs_experiments"]))' "${BSD}/Local State"; }
+check "search: an older profile gets Brave's filter cache turned off" [ "$(bsflags)" = "brave-adblock-dat-cache@2" ]
 th theme set signal > /dev/null
 check "search: a theme change replaces the block" has "$(bsf)" "rule-signal"
 check "search: and leaves no second block" [ "$(bsf | grep -c 'brave search begin')" = 1 ]
 check "search: and not the old one" hasnt "$(bsf)" "rule-iris"
 check "search: a second run says nothing changed" has "$(th theme apply)" "already in the colours of signal"
+python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["browser"]["enabled_labs_experiments"]=["other-flag@1","brave-adblock-dat-cache@1"]; json.dump(d,open(p,"w"))' "${BSD}/Local State"
+th theme apply > /dev/null
+check "search: your own choice for that flag, and your other flags, stay" [ "$(bsflags)" = "other-flag@1,brave-adblock-dat-cache@1" ]
 mkdir -p "${TH}/runbin"
 printf '#!/bin/sh\nexit 0\n' > "${TH}/runbin/pgrep"
 chmod +x "${TH}/runbin/pgrep"
@@ -1628,6 +1636,13 @@ check "trash-it: rm -f of a missing file says nothing and succeeds" bash -c 'out
 # the Brave starting point of a new account (a profile made from /etc/skel)
 BS="${SF}/etc/skel/.config/BraveSoftware/Brave-Origin"
 check "brave: a new profile has a First Run file, so Brave shows no welcome tour" [ -e "${BS}/First Run" ]
+check "brave: a new profile draws web text in Inter and code in the terminal font" python3 -c '
+import json, sys
+f = json.load(open(sys.argv[1]))["webkit"]["webprefs"]["fonts"]
+assert f["standard"] == f["sansserif"] == {"Zyyy": "Inter"}, f
+assert f["fixed"] == {"Zyyy": "JetBrainsMono Nerd Font Mono"}, f
+' "${BS}/Default/Preferences"
+check "fonts: the image installs an emoji font, or emoji are empty boxes" grep -qE '^ +google-noto-color-emoji-fonts \\$' "${SF}/../build_files/build.sh"
 check "brave: the bookmarks file is valid and has the quarkos docs in the bar" python3 -c '
 import json, sys
 b = json.load(open(sys.argv[1]))

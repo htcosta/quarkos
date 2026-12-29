@@ -15,6 +15,11 @@ rules you added yourself. For the default theme it also writes the starting prof
 Brave-Origin "Local State" of /etc/skel, with the filters in it and the Origin first-run answer, and
 the Preferences that switch Developer mode on (the filters do nothing without it).
 
+That Local State also turns off Brave's cache of compiled filters (the brave://flags entry
+brave-adblock-dat-cache). With the cache on, the custom filters of a new profile wait until every
+filter list of Brave is downloaded, so the first page has no theme, and filters changed while Brave
+is closed are not read at the next start.
+
 Needs only python3."""
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -131,9 +136,14 @@ write(os.path.join(OUT, "brave-search.filters"), text)
 if SYSTEM and g.NAME == "iris":
     # the starting profile of a new account: the free edition accepted (Brave Origin's first-run
     # page) and the Brave Search colours of the default theme
-    state = {"brave": {"origin": {"free_tier_accepted": True}, "ad_block": {"custom_filters": text}}}
+    state = {"brave": {"origin": {"free_tier_accepted": True}, "ad_block": {"custom_filters": text}},
+             "browser": {"enabled_labs_experiments": ["brave-adblock-dat-cache@2"]}}
     base = os.path.join(SF, "etc/skel/.config/BraveSoftware/Brave-Origin")
     write(os.path.join(base, "Local State"), json.dumps(state, separators=(",", ":")) + "\n")
     # custom filters only work with Developer mode on (Shields, Content Filters)
-    write(os.path.join(base, "Default/Preferences"), json.dumps({"brave": {"ad_block": {"developer_mode": True}}}, separators=(",", ":")) + "\n")
+    # Zyyy is the script of everything that has no own entry
+    fonts = {k: {"Zyyy": v} for k, v in (("standard", "Inter"), ("serif", "Liberation Serif"),
+             ("sansserif", "Inter"), ("fixed", "JetBrainsMono Nerd Font Mono"))}
+    prefs = {"brave": {"ad_block": {"developer_mode": True}}, "webkit": {"webprefs": {"fonts": fonts}}}
+    write(os.path.join(base, "Default/Preferences"), json.dumps(prefs, separators=(",", ":")) + "\n")
 print("brave search files written:", g.NAME)
