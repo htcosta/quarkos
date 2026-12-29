@@ -59,6 +59,7 @@ A `~/.config/sway/config` of your own replaces the system configuration entirely
 | Unit | What it does |
 |---|---|
 | `quarkos-usbguard-init.service` | before the USBGuard daemon, on the first boot only: writes the rules that allow every USB device connected at that moment, see [USBGuard](/security/usbguard/) |
+| `getty@tty3.service` | the one text login, on `Ctrl+Alt+F3`, for when the desktop does not work. It asks for your password; `Ctrl+Alt+F1` goes back. The other terminals have no login |
 | `nftables.service` | loads the firewall table `inet quarkos` |
 | `quarkos-os-status.timer` | 3 minutes after boot and then daily: asks bootc whether a newer image exists, see [Updates](/use/updates/) |
 | `quarkos-etc-drift.timer` | 4 minutes after boot and then daily: compares `/etc` with the baseline, see [Changes in /etc](/security/etc-drift/) |

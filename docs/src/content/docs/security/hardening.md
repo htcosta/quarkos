@@ -146,7 +146,7 @@ Details of H1, H3, H6 and H7 are in [Network, DNS and time](/security/network/).
 
 | ID | Item |
 |---|---|
-| I1 | `faillock` through authselect (`with-faillock`): 10 failed attempts within 15 minutes lock the account for 15 minutes, at the login screen, the lock screen and `run0`. Root is not locked out (`/etc/security/faillock.conf`) |
+| I1 | `faillock` through authselect (`with-faillock`): 10 failed attempts within 15 minutes lock the account for 15 minutes, at the login screen, the text login, the lock screen and `run0`. Root is not locked out (`/etc/security/faillock.conf`) |
 | I2 | `pwquality`: at least 14 characters, no character class rules, no dictionary words, not the user name, enforced for root too (`/etc/security/pwquality.conf.d/10-quarkos.conf`) |
 | I3 | `login.defs`: `UMASK 027` (new files are not readable by other users) and `YESCRYPT_COST_FACTOR 8` |
 | I4 | USBGuard blocks every USB device that no rule allows. See [USBGuard](/security/usbguard/) |
@@ -218,7 +218,7 @@ systemd can run a service with most of the system hidden from it: no access to h
 
 | Service | Why |
 |---|---|
-| `greetd`, `getty@tty1`, `user@1000` | they start your sessions, and a session inherits the sandbox of the service that starts it: a restriction here would be a restriction on every program you run |
+| `greetd`, `getty@tty3`, `user@1000` | they start your sessions, and a session inherits the sandbox of the service that starts it: a restriction here would be a restriction on every program you run |
 | `ostree-finalize-staged-hold` | its command runs with the `+` prefix, which ignores the sandbox settings, and it holds the boot partition open for an update |
 
 These stay at scores of 9.4 to 9.8. They are listed so that nobody mistakes them for forgotten items.
