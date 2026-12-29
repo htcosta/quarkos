@@ -15,8 +15,8 @@ type Recipe struct {
 	Title string
 	// Desc is the one line the question shows.
 	Desc string
-	// Extension says that the recipe can also install its official Brave extension (it has an
-	// [extension] table), which the installer then asks about.
+	// Extension says that the recipe has an official Brave extension (an [extension] table), which
+	// the installer asks about, with or without the program.
 	Extension bool
 }
 
@@ -42,6 +42,11 @@ func FindRecipe(name string) (Recipe, bool) {
 
 // Has says whether the recipe is chosen.
 func (s Software) Has(name string) bool { return contains(s.Recipes, name) }
+
+// ExtensionTitle names the recipe's Brave extension where its program is not meant.
+func (r Recipe) ExtensionTitle() string {
+	return strings.TrimSuffix(r.Title, " CLI") + " Brave extension"
+}
 
 // WantsExtension says whether the recipe's Brave extension is chosen.
 func (s Software) WantsExtension(name string) bool { return contains(s.BraveExtensions, name) }
@@ -75,8 +80,6 @@ func (s Software) Problems() []string {
 			p = append(p, fmt.Sprintf("software: brave_extensions names an unknown recipe %q", n))
 		case !r.Extension:
 			p = append(p, fmt.Sprintf("software: %s has no Brave extension", n))
-		case !s.Has(n):
-			p = append(p, fmt.Sprintf("software: brave_extensions has %s, which is not in recipes", n))
 		case seen[n]:
 			p = append(p, fmt.Sprintf("software: extension %q is listed twice", n))
 		}
@@ -89,14 +92,15 @@ func (s Software) Problems() []string {
 func (s Software) Summary() string {
 	var l []string
 	for _, r := range Recipes {
-		if !s.Has(r.Name) {
-			continue
+		ext := r.Extension && s.WantsExtension(r.Name)
+		switch {
+		case s.Has(r.Name) && ext:
+			l = append(l, r.Title+" + Brave extension")
+		case s.Has(r.Name):
+			l = append(l, r.Title)
+		case ext:
+			l = append(l, r.ExtensionTitle())
 		}
-		t := r.Title
-		if r.Extension && s.WantsExtension(r.Name) {
-			t += " + Brave extension"
-		}
-		l = append(l, t)
 	}
 	return strings.Join(l, ", ")
 }

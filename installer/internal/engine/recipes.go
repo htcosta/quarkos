@@ -19,7 +19,8 @@ const networkProbe = "https://proton.me"
 const recipesTool = "/usr/bin/quarkos"
 
 // SoftwareMessages says, in plain words, which of the chosen software was not installed and how to
-// install it later. Empty when everything chosen was installed (or nothing was chosen).
+// install it later, the programs first. Empty when everything chosen was installed (or nothing
+// was chosen).
 func (r Result) SoftwareMessages() []string {
 	var out []string
 	for _, n := range r.SoftwareFailed {
@@ -28,6 +29,13 @@ func (r Result) SoftwareMessages() []string {
 			title = rc.Title
 		}
 		out = append(out, title+" could not be installed (no network?). Install it later: quarkos recipes install "+n)
+	}
+	for _, n := range r.ExtensionsFailed {
+		title := n
+		if rc, ok := answers.FindRecipe(n); ok {
+			title = rc.ExtensionTitle()
+		}
+		out = append(out, "The "+title+" could not be turned on. Turn it on later: quarkos recipes extension "+n+" on")
 	}
 	return out
 }
@@ -43,48 +51,83 @@ func chosenRecipes(s answers.Software) []answers.Recipe {
 	return l
 }
 
+// chosenExtensions returns the recipes whose Brave extension was chosen, in the order of the table.
+func chosenExtensions(s answers.Software) []answers.Recipe {
+	var l []answers.Recipe
+	for _, r := range answers.Recipes {
+		if r.Extension && s.WantsExtension(r.Name) {
+			l = append(l, r)
+		}
+	}
+	return l
+}
+
 // recipes installs the software the person chose into the new system with quarkos recipes, run in
-// a chroot of the deployment. It never fails the installation: the system is complete without the
-// software, which can be installed later, so whatever goes wrong is logged and remembered in
-// e.st.recipesFailed for the last page.
+// a chroot of the deployment. A Brave extension is turned on by itself: it needs no network here
+// (Brave downloads it) and no program. It never fails the installation: the system is complete
+// without the software, which can be installed later, so whatever goes wrong is logged and
+// remembered for the last page.
 func (e *Engine) recipes(ctx context.Context) {
-	todo := chosenRecipes(e.A.Software)
-	if len(todo) == 0 {
+	programs := chosenRecipes(e.A.Software)
+	extensions := chosenExtensions(e.A.Software)
+	if len(programs) == 0 && len(extensions) == 0 {
 		return
 	}
-	fail := func(from int) {
-		for _, r := range todo[from:] {
+	failPrograms := func(l []answers.Recipe) {
+		for _, r := range l {
 			e.st.recipesFailed = append(e.st.recipesFailed, r.Name)
 		}
 	}
+	failExtensions := func(l []answers.Recipe) {
+		for _, r := range l {
+			e.st.extensionsFailed = append(e.st.extensionsFailed, r.Name)
+		}
+	}
 	e.log("optional software: %s", softwareList(e.A.Software))
-	if _, err := e.cmd(ctx, "curl", "-fsS", "--max-time", "10", "-o", "/dev/null", networkProbe); err != nil {
-		e.log("optional software skipped: no network (%v)", err)
-		fail(0)
+	if len(programs) > 0 {
+		if _, err := e.cmd(ctx, "curl", "-fsS", "--max-time", "10", "-o", "/dev/null", networkProbe); err != nil {
+			e.log("optional software skipped: no network (%v)", err)
+			failPrograms(programs)
+			programs = nil
+		}
+	}
+	if len(programs) == 0 && len(extensions) == 0 {
 		return
 	}
 	undo, err := e.enterDeployment(ctx)
 	defer undo()
 	if err != nil {
 		e.log("optional software skipped: the installed system could not be prepared (%v)", err)
-		fail(0)
+		failExtensions(extensions)
+		failPrograms(programs)
 		return
 	}
-	for i, r := range todo {
+	// the tool must not touch systemd of a system that is not running: it only writes the files
+	// that its units are generated from at the first boot
+	tool := func(args ...string) error {
+		args = append([]string{e.st.deploy, recipesTool, "recipes"}, args...)
+		_, err := e.run(ctx, sys.Cmd{Name: "chroot", Args: args, Env: []string{"QUARKOS_RECIPES_NO_SYSTEMCTL=1"}})
+		return err
+	}
+	for i, r := range extensions {
 		if ctx.Err() != nil {
-			fail(i)
+			failExtensions(extensions[i:])
+			failPrograms(programs)
 			return
 		}
-		args := []string{e.st.deploy, recipesTool, "recipes", "install", r.Name}
-		if r.Extension && e.A.Software.WantsExtension(r.Name) {
-			args = append(args, "--extension")
+		if err := tool("extension", r.Name, "on"); err != nil {
+			e.log("optional software: the %s was not turned on: %v", r.ExtensionTitle(), err)
+			failExtensions(extensions[i : i+1])
 		}
-		// the tool must not touch systemd of a system that is not running: it only writes the files
-		// that its units are generated from at the first boot
-		_, err := e.run(ctx, sys.Cmd{Name: "chroot", Args: args, Env: []string{"QUARKOS_RECIPES_NO_SYSTEMCTL=1"}})
-		if err != nil {
+	}
+	for i, r := range programs {
+		if ctx.Err() != nil {
+			failPrograms(programs[i:])
+			return
+		}
+		if err := tool("install", r.Name); err != nil {
 			e.log("optional software: %s was not installed: %v", r.Name, err)
-			e.st.recipesFailed = append(e.st.recipesFailed, r.Name)
+			failPrograms(programs[i : i+1])
 		}
 	}
 }
@@ -211,11 +254,10 @@ func (e *Engine) putResolvConf() (restore func(), err error) {
 func softwareList(s answers.Software) string {
 	var l []string
 	for _, r := range chosenRecipes(s) {
-		n := r.Name
-		if r.Extension && s.WantsExtension(r.Name) {
-			n += " (+extension)"
-		}
-		l = append(l, n)
+		l = append(l, r.Name)
+	}
+	for _, r := range chosenExtensions(s) {
+		l = append(l, r.Name+" (Brave extension)")
 	}
 	return strings.Join(l, ", ")
 }

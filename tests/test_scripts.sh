@@ -429,6 +429,10 @@ NMCLI="${F}/nmcli" NOTIFY="${F}/notify" QUARKOS_WIFI_QUIET=0 QUARKOS_WIFI_RETRY=
 check "wifi: a restart of nmcli monitor does not tell the connected network again" [ "$(wcount)" = 1 ]
 check "wifi: ... and the monitor was started a second time" [ "$(cat "${F}/run")" -ge 2 ]
 rm -f "${F}"/seq?
+# Wi-Fi profiles come up by themselves, and the installer's live system can resolve names
+check "wifi: NetworkManager autoconnects the saved profiles, not iwd" grep -qx 'wifi.iwd.autoconnect=false' "${SF}/usr/lib/NetworkManager/conf.d/41-quarkos-iwd.conf"
+check "live: /etc/resolv.conf is NetworkManager's, not the masked resolver's" grep -qx 'L+ /etc/resolv.conf - - - - ../run/NetworkManager/resolv.conf' "${SF}/../installer/live/files/etc/tmpfiles.d/systemd-resolve.conf"
+
 # usbguard-notify: only the outcome event counts, and the device name is never an option
 U="${T}/usbn"
 mkdir -p "${U}/bin"
