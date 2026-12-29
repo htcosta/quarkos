@@ -181,6 +181,8 @@ for_window [app_id="quarkos-control"] floating enable, border pixel 1, resize se
 # It floats at the size the extension asks for; an installed web app is named the same way and
 # floats too (Super+Shift+Space tiles it).
 for_window [app_id="^brave-[a-p]{32}-"] floating enable, border pixel 1, move position center
+# Meet's small call window has the browser's app_id; its title lacks the "- Brave Origin" ending
+for_window [app_id="^brave-origin$" title="^Meet - [a-z]{3}-[a-z]{4}-[a-z]{3}$"] floating enable, border pixel 1
 
 ### Startup
 # The session environment goes to D-Bus and the systemd user manager first, then sway-session.target
