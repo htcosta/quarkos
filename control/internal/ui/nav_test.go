@@ -94,15 +94,15 @@ func TestPagesThatNeedTheArrowsKeepThem(t *testing.T) {
 func TestTopLineHasTheProgramAndLiveOnTheRight(t *testing.T) {
 	v := sized("", 120, 30).View()
 	first := strings.Split(v, "\n")[0]
-	if !strings.HasPrefix(first, "Dashboard") {
-		t.Errorf("the dashboard's top line starts with the page: %q", first)
+	if !strings.HasPrefix(first, "quarkos-control  Dashboard") {
+		t.Errorf("the top line starts with the program, then the page: %q", first)
 	}
-	if !strings.HasSuffix(strings.TrimRight(first, " "), "live  quarkos-control") {
-		t.Errorf("the top line ends with the live status and the program: %q", first)
+	if !strings.HasSuffix(strings.TrimRight(first, " "), "live") {
+		t.Errorf("the top line ends with the live status: %q", first)
 	}
 	p := sized("backup", 120, 30).View()
 	l := strings.Split(p, "\n")[0]
-	if !strings.HasPrefix(l, "Dashboard › Backup") {
+	if !strings.HasPrefix(l, "quarkos-control  Dashboard › Backup") {
 		t.Errorf("a page's top line is the way here: %q", l)
 	}
 }
@@ -205,8 +205,8 @@ func TestNoBigHeaderAndNoLogo(t *testing.T) {
 	for _, sz := range [][2]int{{108, 29}, {150, 42}, {220, 60}} {
 		v := sized("", sz[0], sz[1]).View()
 		first := strings.Split(v, "\n")[0]
-		if !strings.HasPrefix(first, "Dashboard") || !strings.Contains(first, "live") || !strings.Contains(first, "quarkos-control") {
-			t.Errorf("%dx%d: the first line is the page, the host, live and the program: %q", sz[0], sz[1], first)
+		if !strings.HasPrefix(first, "quarkos-control  Dashboard") || !strings.Contains(first, "live") {
+			t.Errorf("%dx%d: the first line is the program, the page, the host and live: %q", sz[0], sz[1], first)
 		}
 		if strings.Contains(v, "control\n") && strings.Contains(v, "●\n") {
 			t.Errorf("%dx%d: the logo is back", sz[0], sz[1])

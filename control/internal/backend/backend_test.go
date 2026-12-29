@@ -3,6 +3,7 @@ package backend
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -171,6 +172,53 @@ func TestLogicalSizeAndPlace(t *testing.T) {
 	_, y = Place(dell, laptop, Below)
 	if y != 1200 {
 		t.Errorf("below: %d", y)
+	}
+}
+
+// a fresh laptop: the monitor is right of the panel, and is moved to its left
+func TestArrangePinsEveryScreenWithoutNegatives(t *testing.T) {
+	outs := []Output{
+		{Name: "eDP-1", Active: true, Rect: Rect{X: 0, Y: 0, Width: 1920, Height: 1200}},
+		{Name: "DP-1", Active: true, Rect: Rect{X: 1920, Y: 0, Width: 2560, Height: 1440}},
+		{Name: "DP-2"},
+	}
+	x, y := Place(outs[1], outs[0], LeftOf)
+	want := map[string]Pos{"DP-1": {0, 0}, "eDP-1": {2560, 0}}
+	if got := Arrange(outs, "DP-1", x, y); !maps.Equal(got, want) {
+		t.Errorf("left of: %v", got)
+	}
+	x, y = Place(outs[1], outs[0], Above)
+	want = map[string]Pos{"DP-1": {0, 0}, "eDP-1": {0, 1440}}
+	if got := Arrange(outs, "DP-1", x, y); !maps.Equal(got, want) {
+		t.Errorf("above: %v", got)
+	}
+}
+
+func TestShiftKeepsNeighboursTouching(t *testing.T) {
+	before := []Output{
+		{Name: "DP-1", Active: true, Rect: Rect{X: 0, Y: 0, Width: 2560, Height: 1440}},
+		{Name: "eDP-1", Active: true, Rect: Rect{X: 2560, Y: 0, Width: 1920, Height: 1200}},
+	}
+	after := []Output{{Name: "DP-1", Active: true, Rect: Rect{Width: 1707, Height: 960}}}
+	want := map[string]Pos{"DP-1": {0, 0}, "eDP-1": {1707, 0}}
+	if got := Shift(before, after, "DP-1"); !maps.Equal(got, want) {
+		t.Errorf("shift: %v", got)
+	}
+}
+
+func TestSetPositionsEndsSwaymsgOptions(t *testing.T) {
+	var ran []string
+	old := Run
+	t.Cleanup(func() { Run = old })
+	Run = func(_ context.Context, _, name string, args ...string) (string, error) {
+		ran = append(ran, name+" "+strings.Join(args, " "))
+		return "[]", nil
+	}
+	if err := SetOutputPos("DP-1", -1920, 0); err != nil {
+		t.Fatal(err)
+	}
+	if len(ran) != 1 || ran[0] != "swaymsg -- output DP-1 pos -1920 0" {
+		t.Errorf("ran: %q", ran)
 	}
 }
 

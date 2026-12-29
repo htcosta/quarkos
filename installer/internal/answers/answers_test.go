@@ -35,7 +35,8 @@ func TestSoftwareValidation(t *testing.T) {
 		{"listed twice", Software{Recipes: []string{"netbird", "netbird"}}, "listed twice"},
 		{"unknown extension", Software{Recipes: []string{"netbird"}, BraveExtensions: []string{"nope"}}, "unknown recipe"},
 		{"not a password manager", Software{Recipes: []string{"tailscale"}, BraveExtensions: []string{"tailscale"}}, "tailscale has no Brave extension"},
-		{"extension without the recipe", Software{Recipes: []string{"netbird"}, BraveExtensions: []string{"1password-cli"}}, "not in recipes"},
+		{"extension without the recipe", Software{Recipes: []string{"netbird"}, BraveExtensions: []string{"1password-cli"}}, ""},
+		{"extension listed twice", Software{BraveExtensions: []string{"1password-cli", "1password-cli"}}, "listed twice"},
 	}
 	for _, c := range cases {
 		p := c.sw.Problems()
@@ -86,6 +87,14 @@ func TestSoftwareSummary(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("the summary lacks the software line: %v", a.Summary())
+	}
+}
+
+func TestSoftwareSummaryOfAnExtensionWithoutItsProgram(t *testing.T) {
+	s := Software{Recipes: []string{"netbird"}, BraveExtensions: []string{"proton-pass-cli", "bitwarden-cli"}}
+	want := "Bitwarden Brave extension, Proton Pass Brave extension, NetBird"
+	if got := s.Summary(); got != want {
+		t.Errorf("summary %q, want %q", got, want)
 	}
 }
 

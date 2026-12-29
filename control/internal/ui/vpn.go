@@ -254,9 +254,9 @@ func (t *vpnTab) Badge() (string, lipgloss.Style) {
 
 // vpnDot is the glyph of a state, in its colour.
 func vpnDot(state string) string {
-	g := map[string]string{"connected": "●", "attention": "▲", "stopped": "✕", "connecting": "◐"}[state]
+	g := map[string]string{"connected": glyphOK, "attention": glyphWarn, "stopped": glyphBad, "connecting": glyphWarn}[state]
 	if g == "" {
-		g = "○"
+		g = glyphNote
 	}
 	return vpnStyle(state).Render(g)
 }
@@ -265,12 +265,10 @@ func vpnStyle(state string) lipgloss.Style {
 	switch state {
 	case "connected":
 		return styGood
-	case "attention":
+	case "attention", "connecting":
 		return styWarn
 	case "stopped":
 		return styBad
-	case "connecting":
-		return styAccent
 	}
 	return styMuted
 }
@@ -295,7 +293,7 @@ func (t *vpnTab) View(w, h int) string {
 	case !t.have:
 		return panel("VPN", "", styMuted.Render("reading..."), w, 4, true)
 	case t.err != "":
-		return panel("VPN", "", styBad.Render(clip(t.err, w-4)), w, 4, true)
+		return panel("VPN", "", styBad.Render(glyphBad+" "+clip(t.err, w-6)), w, 4, true)
 	case len(t.clients) == 0:
 		return t.empty(w)
 	}
@@ -313,7 +311,7 @@ func (t *vpnTab) View(w, h int) string {
 func (t *vpnTab) empty(w int) string {
 	body := []string{"No VPN client is installed. Install one with:", ""}
 	for _, n := range []string{"NetBird", "Twingate", "Tailscale"} {
-		body = append(body, "  "+pad(n, 10)+styAccent.Render("quarkos recipes install "+strings.ToLower(n)))
+		body = append(body, "  "+pad(n, 10)+styBold.Render("quarkos recipes install "+strings.ToLower(n)))
 	}
 	return panel("VPN", "", strings.Join(body, "\n"), w, len(body)+2, true)
 }
@@ -345,7 +343,7 @@ func (t *vpnTab) listPanel(w, h int) string {
 		}
 		out = append(out, row)
 	}
-	out = append(out, "", styMuted.Render(clip("● connected  ○ off  ▲ needs a login  ✕ not running", inner)))
+	out = append(out, "", styMuted.Render(clip("✓ connected  · off  ! needs a login  ✗ not running", inner)))
 	return panel("Clients", fmt.Sprintf("%d installed", len(t.clients)), strings.Join(out, "\n"), w, h, t.focus == 0)
 }
 
@@ -368,7 +366,7 @@ func (t *vpnTab) detailPanel(w, h int, focused bool) string {
 	}
 	login := styMuted.Render("none")
 	if c.Login != "" {
-		login = styAccent.Render(c.Login) + styMuted.Render("   (press l)")
+		login = styBold.Render(c.Login) + styMuted.Render("   (press l)")
 	}
 	body := []string{
 		vpnDot(c.State) + " " + styBold.Render(c.Label()) + "  " + vpnStyle(c.State).Render(c.StateWords()),
@@ -382,7 +380,7 @@ func (t *vpnTab) detailPanel(w, h int, focused bool) string {
 		kv("checked ", checked),
 		kv("auto    ", auto),
 		kv("log in  ", login),
-		kv("turn off", styAccent.Render("quarkos recipes disconnect "+c.Name)),
+		kv("turn off", styBold.Render("quarkos recipes disconnect "+c.Name)),
 	)
 	for i := range body {
 		body[i] = trunc(body[i], w-4)

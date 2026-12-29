@@ -697,20 +697,20 @@ func (t *bkTab) jobsPanel(w, h int) string {
 	var rows []string
 	for i, j := range t.jobs {
 		s := t.sched[j.ID]
-		state := styGood.Render("● ")
+		state := styGood.Render(glyphOK + " ")
 		note := "next " + s.Next.Format("Jan 02 15:04")
 		switch {
 		case !s.Enabled:
-			state, note = styWarn.Render("‖ "), "paused"
+			state, note = styWarn.Render(glyphWarn+" "), "paused"
 		case s.Result != "" && s.Result != "success":
 			state, note = styBad.Render("✗ "), "last run failed"
 		case s.Next.IsZero():
 			note = "scheduled"
 		}
 		if !t.has[j.ID] {
-			state, note = styWarn.Render("▲ "), "keys not set"
+			state, note = styWarn.Render(glyphWarn+" "), "keys not set"
 		} else if t.legacy[j.ID] {
-			state, note = styWarn.Render("▲ "), "keys in a plain file (m)"
+			state, note = styWarn.Render(glyphWarn+" "), "keys in a plain file (m)"
 		}
 		sel := i == t.cur.pos && !t.isNew
 		name := pad(j.Name, max(10, w-4-30))
@@ -857,7 +857,7 @@ func (t *bkTab) snapsPanel(w, h int) string {
 		}
 	}
 	if t.confirm != "" {
-		rows = append(rows, "", styWarn.Render("▲ "+map[string]string{"delete": "Remove this job (the backups in the bucket stay)?", "forget": "Delete this snapshot and free its space?"}[t.confirm]+"  y yes"))
+		rows = append(rows, "", question(map[string]string{"delete": "Remove this job (the backups in the bucket stay)?", "forget": "Delete this snapshot and free its space?"}[t.confirm]+" [y/N]"))
 	}
 	note := fmt.Sprint(len(t.snaps))
 	if ok && !t.isNew {
@@ -882,7 +882,7 @@ func (t *bkTab) View(w, h int) string {
 				}
 			case strings.HasPrefix(l, "password"), strings.HasPrefix(l, "secret key"), strings.HasPrefix(l, "access key"), strings.HasPrefix(l, "repository"):
 				k, v, _ := strings.Cut(l, "  ")
-				rows = append(rows, styAccent.Bold(true).Render(pad(k, 12))+strings.TrimSpace(v))
+				rows = append(rows, styMuted.Render(pad(k, 12))+strings.TrimSpace(v))
 			default:
 				rows = append(rows, l)
 			}

@@ -202,7 +202,9 @@ func parseHints(help string) []hint {
 	return hs
 }
 
-func (h hint) render() string { return styAccent.Bold(true).Render(spaceArrows(h.key)) + " " + h.text }
+func (h hint) render() string {
+	return styBold.Render(spaceArrows(h.key)) + " " + styMuted.Render(h.text)
+}
 
 // spaceArrows puts a space between the arrows of a key made only of arrows ("←↑↓→" is read as
 // "← ↑ ↓ →"): drawn side by side they run together in the terminal font and are hard to tell apart.

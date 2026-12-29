@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -487,7 +488,7 @@ func (p *timePage) view(m *model, w int) string {
 
 const (
 	swPick = iota // which recipes
-	swExt         // which Brave extensions of the chosen password managers
+	swExt         // which Brave extensions of the password managers
 )
 
 type softwarePage struct {
@@ -513,20 +514,16 @@ func (p *softwarePage) hints() string {
 	return "up/down: move    space: tick    enter: next    esc: back"
 }
 
-// startExtensions builds the second question from the password managers that were ticked; it
-// returns false when there is none.
-func (p *softwarePage) startExtensions(m *model) bool {
+// startExtensions builds the second question. It offers every extension, whatever was ticked: an
+// extension works without its command line program.
+func (p *softwarePage) startExtensions(m *model) {
 	var items []Choice
-	for _, n := range p.pick.values() {
-		if r, ok := answers.FindRecipe(n); ok && r.Extension {
-			items = append(items, Choice{Value: n, Label: strings.TrimSuffix(r.Title, " CLI"), Desc: "install its official extension in Brave"})
+	for _, r := range answers.Recipes {
+		if r.Extension {
+			items = append(items, Choice{Value: r.Name, Label: strings.TrimSuffix(r.Title, " CLI"), Desc: "install its official extension in Brave"})
 		}
 	}
-	if len(items) == 0 {
-		return false
-	}
 	p.ext = newChecklist(items, len(items), m.a.Software.BraveExtensions)
-	return true
 }
 
 func (p *softwarePage) update(m *model, msg tea.Msg) (bool, bool, tea.Cmd) {
@@ -551,19 +548,8 @@ func (p *softwarePage) update(m *model, msg tea.Msg) (bool, bool, tea.Cmd) {
 		return false, true, nil
 	case "enter":
 		m.a.Software.Recipes = p.pick.values()
-		// an extension of something that is no longer chosen is not asked for any more
-		var keep []string
-		for _, n := range m.a.Software.BraveExtensions {
-			if m.a.Software.Has(n) {
-				keep = append(keep, n)
-			}
-		}
-		m.a.Software.BraveExtensions = keep
-		if p.startExtensions(m) {
-			p.stage = swExt
-			return false, false, nil
-		}
-		return true, false, nil
+		p.startExtensions(m)
+		p.stage = swExt
 	default:
 		p.pick.key(k)
 	}
@@ -572,12 +558,13 @@ func (p *softwarePage) update(m *model, msg tea.Msg) (bool, bool, tea.Cmd) {
 
 func (p *softwarePage) view(m *model, w int) string {
 	if p.stage == swExt {
-		lead := leadText(w, "A password manager can also put its official extension in Brave. It is installed by a Brave policy from the Chrome Web Store, and only if you tick it here.")
+		lead := leadText(w, "The official extensions of the password managers, for Brave. You do not need the command line program for one. A Brave policy installs what you tick here from the Chrome Web Store.")
 		return compose(lead, panel("Brave extensions", "", p.ext.view(w-6), w, kFocus))
 	}
 	lead := leadText(w,
 		"All of this is optional and is not part of the system image. It is downloaded from the vendors and checked at the end of the installation, so it needs a network connection.",
-		"Tick nothing to skip. Anything left out can be installed later with: quarkos recipes install NAME")
+		"Tick nothing to skip. Anything left out can be installed later:",
+		"quarkos recipes install NAME")
 	return compose(lead, panel("Software", "", p.pick.view(w-6), w, kFocus))
 }
 
@@ -820,7 +807,7 @@ func (*donePage) view(m *model, w int) string {
 	set := kvLine("disk", m.a.Disk.Device+", encrypted, "+unlockName(m.result.Unlock), 12) + "\n" +
 		kvLine("account", m.a.User.Name+" (administrator)", 12) + "\n" +
 		kvLine("computer", m.a.Host.Name, 12) + "\n"
-	if inst := installedSoftware(m.a.Software, m.result.SoftwareFailed); inst != "" {
+	if inst := installedSoftware(m.a.Software, m.result); inst != "" {
 		set += kvLine("software", inst, 12) + "\n"
 	}
 	set += kvLine("log", "/var/log/quarkos-install.log", 12)
@@ -832,8 +819,8 @@ func (*donePage) view(m *model, w int) string {
 // software gets the engine's own sentence; several share one, so the panel stays short.
 func softwareNote(r engine.Result) string {
 	msgs := r.SoftwareMessages()
-	if len(msgs) == 1 {
-		return msgs[0]
+	if len(r.SoftwareFailed) < 2 {
+		return strings.Join(msgs, " ")
 	}
 	var titles []string
 	for _, n := range r.SoftwareFailed {
@@ -842,25 +829,18 @@ func softwareNote(r engine.Result) string {
 		}
 		titles = append(titles, n)
 	}
-	return strings.Join(titles, ", ") + " could not be installed (no network?). Install each one later: quarkos recipes install NAME, where NAME is " + strings.Join(r.SoftwareFailed, ", ") + "."
+	note := strings.Join(titles, ", ") + " could not be installed (no network?). Install each one later: quarkos recipes install NAME, where NAME is " + strings.Join(r.SoftwareFailed, ", ") + "."
+	// the messages of the extensions follow those of the programs
+	return strings.Join(append([]string{note}, msgs[len(r.SoftwareFailed):]...), " ")
 }
 
-// installedSoftware is the titles of the chosen software that did get installed.
-func installedSoftware(s answers.Software, failed []string) string {
-	var l []string
-	for _, r := range answers.Recipes {
-		if !s.Has(r.Name) {
-			continue
-		}
-		bad := false
-		for _, f := range failed {
-			bad = bad || f == r.Name
-		}
-		if !bad {
-			l = append(l, r.Title)
-		}
+// installedSoftware is the titles of the chosen software and extensions that did get installed.
+func installedSoftware(s answers.Software, r engine.Result) string {
+	without := func(l, failed []string) []string {
+		return slices.DeleteFunc(slices.Clone(l), func(n string) bool { return slices.Contains(failed, n) })
 	}
-	return strings.Join(l, ", ")
+	return answers.Software{Recipes: without(s.Recipes, r.SoftwareFailed),
+		BraveExtensions: without(s.BraveExtensions, r.ExtensionsFailed)}.Summary()
 }
 
 // unlockAtStart is what the computer does at its first start, in words.

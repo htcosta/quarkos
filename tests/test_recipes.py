@@ -397,6 +397,18 @@ class ShippedRecipesTests(unittest.TestCase):
         self.assertEqual(ts["unit"]["from_package"], "lib/systemd/system/tailscaled.service")
 
 
+    def test_the_paths_twingate_looks_at_lead_to_programs_the_recipe_installs(self):
+        import re
+        import tomllib
+        with open(os.path.join(SHIPPED, "twingate.toml"), "rb") as fh:
+            files = tomllib.load(fh)["files"]
+        with open(os.path.join(os.path.dirname(HERE), "build_files", "build.sh")) as fh:
+            links = re.findall(r"ln -s /var/lib/quarkos/recipes/twingate/current/(\S+) /usr/bin/(\S+)", fh.read())
+        self.assertEqual([name for _, name in links], ["twingate-notifier", "twingated"])
+        for target, _ in links:
+            self.assertIn(target, files.values())
+
+
 class LibraryCheckTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -603,13 +615,44 @@ class ExtensionTests(unittest.TestCase):
         self.m.cmd_extension(Args(name="pw", mode="on"))
         self.assertEqual(len(self.lst()), 1)
 
-    def test_removing_the_recipe_removes_its_extension_from_the_list(self):
-        self.m.cmd_install(Args(name="pw", extension=True))
-        self.m.cmd_install(Args(name="pw2", extension=True))
-        self.m.cmd_remove(Args(name="pw"))
-        self.assertEqual(self.lst(), [f"{self.ids['pw2']};{self.m.WEBSTORE}"])
-        self.m.cmd_remove(Args(name="pw2"))
+    def test_it_works_without_the_program(self):
+        self.m.cmd_extension(Args(name="pw", mode="on"))
+        self.assertEqual(self.lst(), [f"{self.ids['pw']};{self.m.WEBSTORE}"])
+        self.assertEqual(self.m.installed_names(), [])
+        row = next(d for d in self.m.list_data() if d["name"] == "pw")
+        self.assertEqual(row["state"], "not installed")
+        self.assertIn("Brave extension on", row["desc"])
+        self.m.cmd_extension(Args(name="pw", mode="off"))
         self.assertFalse(os.path.exists(self.policy))
+
+    def test_removing_the_program_keeps_its_extension(self):
+        self.m.cmd_install(Args(name="pw", extension=True))
+        self.m.cmd_remove(Args(name="pw"))
+        self.assertEqual(self.lst(), [f"{self.ids['pw']};{self.m.WEBSTORE}"])
+        self.m.cmd_extension(Args(name="pw", mode="off"))
+        self.assertFalse(os.path.exists(self.policy))
+
+    def test_installing_the_program_keeps_an_extension_chosen_before(self):
+        self.m.cmd_extension(Args(name="pw", mode="on"))
+        self.m.cmd_install(Args(name="pw", extension=False))
+        self.m.cmd_install(Args(name="pw2", extension=True))
+        self.assertEqual(self.lst(), sorted(f"{i};{self.m.WEBSTORE}" for i in self.ids.values()))
+
+    def test_a_choice_kept_in_the_state_of_a_program_is_not_lost(self):
+        """how an earlier image recorded it"""
+        self.m.cmd_install(Args(name="pw"))
+        self.m.write_state("pw", dict(self.m.read_state("pw"), extension=True))
+        self.m.cmd_extension(Args(name="pw2", mode="on"))
+        self.assertEqual(len(self.lst()), 2)
+        self.assertNotIn("extension", self.m.read_state("pw"))
+        self.m.cmd_remove(Args(name="pw"))
+        self.assertEqual(len(self.lst()), 2)
+
+    def test_removing_a_program_of_an_earlier_image_keeps_its_extension(self):
+        self.m.cmd_install(Args(name="pw"))
+        self.m.write_state("pw", dict(self.m.read_state("pw"), extension=True))
+        self.m.cmd_remove(Args(name="pw"))
+        self.assertEqual(self.lst(), [f"{self.ids['pw']};{self.m.WEBSTORE}"])
 
     def test_a_recipe_without_an_extension_is_never_asked_and_cannot_have_one(self):
         self.m.cmd_install(Args(name="plain", extension=True))

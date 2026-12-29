@@ -35,20 +35,20 @@ func main() {
 	case "-v", "--version", "version":
 		fmt.Println("quarkos-control", version)
 	case "-h", "--help", "help":
-		fmt.Print(usage)
+		usage(os.Stdout, terminalWidth())
 	case "session":
 		p := tea.NewProgram(ui.NewSession(), tea.WithAltScreen())
 		if _, err := p.Run(); err != nil {
-			fmt.Fprintln(os.Stderr, "quarkos-control:", err)
+			fail(os.Stderr, err.Error(), "")
 			os.Exit(1)
 		}
 	case "apply":
-		done, err := backend.Apply()
-		for _, d := range done {
-			fmt.Println("restored", d)
+		restored, err := backend.Apply()
+		for _, d := range restored {
+			done(os.Stdout, "restored", d)
 		}
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "quarkos-control apply:", err)
+			fail(os.Stderr, "could not restore: "+err.Error(), "")
 			os.Exit(1)
 		}
 	case "backup":
@@ -58,7 +58,7 @@ func main() {
 		}
 		if len(args) == 3 && args[1] == "run" {
 			if err := backend.RunBackup(args[2], os.Stdout, time.Now()); err != nil {
-				fmt.Fprintln(os.Stderr, "quarkos-control backup:", err)
+				fail(os.Stderr, "the backup failed: "+err.Error(), "")
 				os.Exit(1)
 			}
 			return
@@ -69,7 +69,7 @@ func main() {
 				rest = rest[1:]
 			}
 			if err := backend.ResticExec(args[2], rest, os.Stdin, os.Stdout, os.Stderr); err != nil {
-				fmt.Fprintln(os.Stderr, "quarkos-control backup restic:", err)
+				fail(os.Stderr, "restic: "+err.Error(), "")
 				var ee *exec.ExitError
 				if errors.As(err, &ee) {
 					os.Exit(ee.ExitCode())
@@ -82,21 +82,19 @@ func main() {
 			for _, j := range backend.LoadJobs() {
 				if j.ID == args[2] {
 					if err := backend.RefreshSnapshots(j); err != nil {
-						fmt.Fprintln(os.Stderr, "quarkos-control backup snapshots:", err)
+						fail(os.Stderr, "could not list the snapshots: "+err.Error(), "")
 						os.Exit(1)
 					}
 					return
 				}
 			}
-			fmt.Fprintln(os.Stderr, "quarkos-control backup snapshots: no such job")
+			fail(os.Stderr, "there is no backup job '"+args[2]+"'", "quarkos-control backup")
 			os.Exit(1)
 		}
-		fmt.Fprint(os.Stderr, usage)
-		os.Exit(2)
+		wrongLine("quarkos-control backup takes 'run JOB' or 'restic JOB -- ARGS'")
 	case "dump":
 		if len(args) < 2 {
-			fmt.Fprint(os.Stderr, usage)
-			os.Exit(2)
+			wrongLine("quarkos-control dump needs an area: " + dumpAreas)
 		}
 		dump(args[1])
 	default:
@@ -105,23 +103,19 @@ func main() {
 }
 
 func openUI(section string) {
-	p := tea.NewProgram(ui.New(section), tea.WithAltScreen(), tea.WithMouseCellMotion())
+	app := ui.New(section)
+	switch {
+	case strings.HasPrefix(section, "-"):
+		wrongLine("quarkos-control has no option '" + section + "'")
+	case section != "" && !app.Has(section):
+		wrongLine("quarkos-control has no section '" + section + "'")
+	}
+	p := tea.NewProgram(app, tea.WithAltScreen(), tea.WithMouseCellMotion())
 	if _, err := p.Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "quarkos-control:", err)
+		fail(os.Stderr, err.Error(), "")
 		os.Exit(1)
 	}
 }
-
-const usage = `quarkos-control (qctl): the control center of the machine in one terminal interface
-
-  quarkos-control [section]            open it, on that section (dashboard wifi bluetooth network vpn firewall traffic sound displays
-                                       power security selinux logs hardware updates backup trash)
-  quarkos-control session              the session menu: lock, log out, suspend, restart, shut down
-  quarkos-control apply                restore the remembered power profile and sound devices
-  quarkos-control backup run JOB       run a backup job now (the timer runs the same command)
-  quarkos-control backup restic JOB -- ARGS   restic for the job (the keys come from the service that systemd hands them to: use it through the Backup section)
-  quarkos-control dump wifi|bluetooth|screens|vpn|power|sound|state|logs
-`
 
 func dump(area string) {
 	var v any
@@ -152,7 +146,7 @@ func dump(area string) {
 		// looking at and for trying
 		js := backend.LoadJobs()
 		if len(js) == 0 {
-			fmt.Fprintln(os.Stderr, "no backup job")
+			fail(os.Stderr, "there is no backup job", "quarkos-control backup")
 			os.Exit(1)
 		}
 		u := os.Getenv("USER")
@@ -187,11 +181,10 @@ func dump(area string) {
 		}
 		v = map[string]any{"messages": len(ps), "errors": errs, "warnings": warns, "floods": floods, "denials": len(ds), "peak_memory": peak, "problems_error": fmt.Sprint(perr), "denials_error": fmt.Sprint(derr)}
 	default:
-		fmt.Fprint(os.Stderr, usage)
-		os.Exit(2)
+		wrongLine("quarkos-control dump has no area '" + area + "'")
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "quarkos-control:", err)
+		fail(os.Stderr, err.Error(), "")
 		os.Exit(1)
 	}
 	b, _ := json.MarshalIndent(v, "", "  ")

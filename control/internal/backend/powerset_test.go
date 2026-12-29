@@ -7,7 +7,7 @@ import (
 
 func TestIdleRoundTrip(t *testing.T) {
 	c := ParseIdle("# comment\nlock_battery=120\ndisplay_ac=0\nbogus=5\nsuspend_battery=abc\nlock_ac=-4\n")
-	if c.LockBattery != 120 || c.DisplayAC != 0 || c.LockAC != DefaultIdle.LockAC || c.SuspendBattery != 0 {
+	if c.LockBattery != 120 || c.DisplayAC != 0 || c.LockAC != DefaultIdle.LockAC || c.SuspendBattery != DefaultIdle.SuspendBattery {
 		t.Fatalf("bad numbers and unknown keys must be ignored: %+v", c)
 	}
 	if again := ParseIdle(c.Render()); again != c {
@@ -62,6 +62,15 @@ func TestAdminSteps(t *testing.T) {
 	off := ChargeLimitStep("/sys/class/power_supply/BAT0", 100)
 	if !strings.Contains(off.Script, "rm -f '/etc/tmpfiles.d/50-quarkos-battery.conf'") || !strings.Contains(off.Script, "echo 100 >") {
 		t.Fatalf("%s", off.Script)
+	}
+}
+
+func TestSuspendDefaultsAndNever(t *testing.T) {
+	if DefaultIdle.SuspendBattery != 900 || DefaultIdle.SuspendAC != 0 {
+		t.Fatalf("defaults %+v", DefaultIdle)
+	}
+	if c := ParseIdle("suspend_battery=0\nsuspend_ac=1800\n"); c.SuspendBattery != 0 || c.SuspendAC != 1800 {
+		t.Fatalf("parsed %+v", c)
 	}
 }
 

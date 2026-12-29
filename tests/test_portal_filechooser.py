@@ -68,6 +68,7 @@ class Dlg(Container):
         super().__init__(**kw)
         self.buttons, self.filters, self.current_filter = [], [], None
         self.handlers, self.uris, self.uri, self.filename = {}, ["file:///a"], "file:///a", "/dest"
+        self.filenames, self.content = ["/a"], Box()
 
     def add_button(self, label, response):
         self.buttons.append((label, response))
@@ -93,6 +94,12 @@ class Dlg(Container):
 
     def get_filename(self):
         return self.filename
+
+    def get_filenames(self):
+        return self.filenames
+
+    def get_content_area(self):
+        return self.content
 
     def destroy(self):
         self.calls.append(("destroy", (), {}))
@@ -260,9 +267,10 @@ class Location(unittest.TestCase):
             self.assertEqual(d.dialog.called("set_current_folder"), [(tmp,)])
             self.assertEqual(d.dialog.called("set_current_name"), [("new.txt",)])
 
-    def test_a_folder_that_is_not_there_gives_the_home_folder(self):
-        d, _, _ = make("open", current_folder=b"/no/such/folder\0")
-        self.assertEqual(d.dialog.called("set_current_folder"), [(os.path.expanduser("~"),)])
+    def test_a_folder_that_is_not_there_gives_the_inbox(self):
+        with fake_home() as home:
+            d, _, _ = make("open", current_folder=b"/no/such/folder\0")
+            self.assertEqual(d.dialog.called("set_current_folder"), [(os.path.join(home, "inbox"),)])
 
     def test_a_name_is_suggested_for_save_only(self):
         self.assertEqual(make("save", current_name="a.txt")[0].dialog.called("set_current_name"), [("a.txt",)])
@@ -368,6 +376,77 @@ class Answers(unittest.TestCase):
         d, inv, _ = make("open")
         d.close()
         self.assertEqual(self.answer(inv), (2, {}))
+
+
+@contextlib.contextmanager
+def fake_home():
+    """A home folder with inbox/, data/secret and a link in the inbox that leads to data."""
+    saved = os.environ.get("HOME")
+    with tempfile.TemporaryDirectory() as tmp:
+        home = os.path.join(os.path.realpath(tmp), "me")
+        os.makedirs(os.path.join(home, "inbox", "sub"))
+        os.makedirs(os.path.join(home, "data"))
+        open(os.path.join(home, "data", "secret"), "w").close()
+        os.symlink(os.path.join(home, "data"), os.path.join(home, "inbox", "link"))
+        os.environ["HOME"] = home
+        try:
+            yield home
+        finally:
+            if saved is None:
+                del os.environ["HOME"]
+            else:
+                os.environ["HOME"] = saved
+
+
+class InboxOnly(unittest.TestCase):
+    def test_only_the_inbox_part_of_the_home_folder_is_allowed(self):
+        with fake_home() as home:
+            for inside in ("inbox", "inbox/a.txt", "inbox/sub/a.txt"):
+                self.assertFalse(pf.outside_inbox(os.path.join(home, inside)), inside)
+            for outside in ("", "data", "data/secret", "inbox-old/a", ".ssh/id", "inbox/../data/secret", "inbox/link/secret"):
+                self.assertTrue(pf.outside_inbox(os.path.join(home, outside)), outside)
+            for elsewhere in ("/usr/share/a.png", "/tmp/a", "/run/media/me/stick/a"):
+                self.assertFalse(pf.outside_inbox(elsewhere), elsewhere)
+
+    def test_a_pick_from_data_is_refused_and_the_dialog_stays_open(self):
+        with fake_home() as home:
+            secret = os.path.join(home, "data", "secret")
+            for kind, options in (("open", {}), ("save", {}), ("savefiles", {"files": [b"a\0"]})):
+                d, inv, _ = make(kind, **options)
+                d.dialog.filenames, d.dialog.filename = [os.path.join(home, "inbox", "ok"), secret], secret
+                d.on_response(d.dialog, -3)
+                d.on_response(d.dialog, -3)
+                self.assertEqual(inv.answers, [], kind)
+                self.assertEqual(d.dialog.called("destroy"), [], kind)
+                self.assertEqual(d.dialog.content.kids, [d.refusal], kind)
+                self.assertIn("~/inbox", d.refusal.kw["label"])
+
+    def test_a_pick_from_the_inbox_is_answered(self):
+        with fake_home() as home:
+            d, inv, _ = make("save")
+            d.dialog.filename = os.path.join(home, "inbox", "new.txt")
+            d.on_response(d.dialog, -3)
+            self.assertEqual(inv.answers[0].value[0], 0)
+
+    def test_the_dialog_starts_in_the_inbox_and_not_on_a_file_outside_it(self):
+        with fake_home() as home:
+            inbox = os.path.join(home, "inbox")
+            for options in ({}, {"current_folder": os.path.join(home, "data").encode() + b"\0"}):
+                self.assertEqual(make("open", **options)[0].dialog.called("set_current_folder"), [(inbox,)])
+            d = make("save", current_file=os.path.join(home, "data", "secret").encode() + b"\0")[0]
+            self.assertEqual(d.dialog.called("set_filename"), [])
+            self.assertEqual(d.dialog.called("set_current_folder"), [(inbox,)])
+            self.assertEqual(d.dialog.called("set_current_name"), [("secret",)])
+            sub = os.path.join(inbox, "sub")
+            d = make("open", current_folder=sub.encode() + b"\0")[0]
+            self.assertEqual(d.dialog.called("set_current_folder"), [(sub,)])
+
+    def test_without_an_inbox_the_dialog_still_opens(self):
+        with fake_home() as home:
+            os.unlink(os.path.join(home, "inbox", "link"))
+            os.rmdir(os.path.join(home, "inbox", "sub"))
+            os.rmdir(os.path.join(home, "inbox"))
+            self.assertEqual(make("open")[0].dialog.called("set_current_folder"), [(home,)])
 
 
 class Simplify(unittest.TestCase):

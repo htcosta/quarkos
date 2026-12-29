@@ -114,6 +114,7 @@ dnf5 install -y --setopt=install_weak_deps=False \
     alsa-ucm \
     alsa-sof-firmware \
     rsms-inter-fonts \
+    google-noto-color-emoji-fonts \
     glibc-langpack-en
 # sway is Fedora's package rebuilt with our crash fixes (build-sway.sh): it takes the place of the
 # one installed above, which brought in what sway needs. These two packages were compiled a moment
@@ -337,6 +338,10 @@ ln -sfn /usr/libexec/quarkos/brave-origin /usr/bin/brave-origin-stable
 # never needs an image build. Twingate's daemon is linked against these libraries, which the image
 # keeps for it (the recipe refuses to install if one is missing):
 dnf5 install -y --setopt=install_weak_deps=False libnl3 json-c cryptsetup-libs dbus-libs libstdc++
+# Twingate's client looks for its other programs where the vendor's package puts them, which a
+# recipe cannot write: these lead to the recipe's copies, and dangle until it is installed
+ln -s /var/lib/quarkos/recipes/twingate/current/bin/twingate-notifier /usr/bin/twingate-notifier
+ln -s /var/lib/quarkos/recipes/twingate/current/sbin/twingated /usr/bin/twingated
 # USBGuard (docs/src/content/docs/security/hardening.md I4): the daemon that blocks every USB
 # device that no rule allows. usbguard-selinux confines the daemon. Not installed: usbguard-notifier
 # and usbguard-dbus, they pull in cairo, gdk-pixbuf, glycin and fonts (about 40 MB) that the image
@@ -841,10 +846,10 @@ install -d -m 0755 /usr/local/sbin
 
 /usr/bin/quarkos check audit --static
 
-# Fonts: Inter, JetBrainsMono Nerd Font Mono and Liberation (Brave asks for it) are the text fonts;
-# fontconfig's defaults (Cantarell, Noto Sans) and the Adwaita fonts are not needed
-# (system_files/etc/fonts/local.conf names the ones above). rpm -e --nodeps, because fontconfig only
-# wants *some* font that provides lang=en, and Inter does.
+# Fonts: Inter, JetBrainsMono Nerd Font Mono and Liberation (Brave asks for it) are the text fonts,
+# Noto Color Emoji draws the emoji; fontconfig's defaults (Cantarell, Noto Sans) and the Adwaita
+# fonts are not needed (system_files/etc/fonts/local.conf names the ones above). rpm -e --nodeps,
+# because fontconfig only wants *some* font that provides lang=en, and Inter does.
 # (wget2 is pulled in by a dependency; curl is the downloader here.)
 for pkg in default-fonts-core-sans abattis-cantarell-vf-fonts abattis-cantarell-fonts google-noto-sans-vf-fonts adwaita-mono-fonts adwaita-sans-fonts wget2-wget wget2 wget2-libs gnutls-dane; do
     rpm -q "${pkg}" > /dev/null 2>&1 && rpm -e --nodeps "${pkg}"

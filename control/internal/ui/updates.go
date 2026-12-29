@@ -271,7 +271,7 @@ func (t *updTab) imagePanel(w, h int) string {
 	}
 	var lines []string
 	if !t.haveOS {
-		lines = []string{styMuted.Render("○ never checked. c asks now (it needs the administrator)."),
+		lines = []string{styMuted.Render(glyphNote + " never checked. c asks now (it needs the administrator)."),
 			styMuted.Render("A check also runs by itself a few minutes after boot, then daily.")}
 	} else {
 		s := t.os
@@ -289,15 +289,15 @@ func (t *updTab) imagePanel(w, h int) string {
 			case s.Stage == "off":
 				why = "   automatic download is off. u downloads it"
 			}
-			state = styWarn.Render("▲ A newer image is available") + styMuted.Render(why)
+			state = styWarn.Render(glyphWarn+" A newer image is available") + styMuted.Render(why)
 		case "staged":
 			ver := ""
 			if s.StagedVersion != "" {
 				ver = " (" + s.StagedVersion + ")"
 			}
-			state = styWarn.Render("◆ A newer image is downloaded"+ver) + styMuted.Render("   it is used after the next restart (R restarts now)")
+			state = styWarn.Render(glyphWarn+" A newer image is downloaded"+ver) + styMuted.Render("   it is used after the next restart (R restarts now)")
 		default:
-			state = styWarn.Render("? The last check did not get an answer") + styMuted.Render(" (no network, or no registry)")
+			state = styWarn.Render(glyphWarn+" The last check did not get an answer") + styMuted.Render(" (no network, or no registry)")
 		}
 		ago := "never"
 		if !s.Checked.IsZero() {
@@ -310,11 +310,11 @@ func (t *updTab) imagePanel(w, h int) string {
 		}
 		lines = append(lines, kv("follows ", img), kv("version ", dash(s.Version)+"   "+styMuted.Render("built "+dash(s.Built))))
 		if strings.HasPrefix(s.Image, "localhost/") || strings.Contains(s.Image, "containers-storage") {
-			lines = append(lines, styWarn.Render("▲")+" This system follows an image on this machine, not a registry, so no update can be found.")
+			lines = append(lines, styWarn.Render(glyphWarn)+" This system follows an image on this machine, not a registry, so no update can be found.")
 		}
 	}
 	if t.notes != "" {
-		lines = append(lines, styAccent.Render("n")+" shows what is new in it")
+		lines = append(lines, styBold.Render("n")+" shows what is new in it")
 	}
 	auto := "A newer image is downloaded by itself (daily, never on a metered connection) and only used after a restart. Nothing restarts the computer."
 	if t.haveOS && t.os.Stage == "off" {
@@ -333,7 +333,7 @@ func (t *updTab) toolsPanel(w, h int) string {
 	case t.checking && !t.haveMise:
 		rows = []string{styMuted.Render("asking the tool registries... (a few seconds)")}
 	case t.miseErr != "":
-		rows = []string{styBad.Render(clip(t.miseErr, w-4)), styMuted.Render("Is mise installed? Run: mise install")}
+		rows = []string{styBad.Render(glyphBad + " " + clip(t.miseErr, w-6)), styMuted.Render("Is mise installed? Run: mise install")}
 	case len(t.tools) == 0:
 		rows = []string{styGood.Render("✓ Every mise tool is at the newest version your list allows (a release younger than 7 days does not count).")}
 	default:
