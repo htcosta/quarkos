@@ -580,6 +580,9 @@ check "sway config: the browser window and the viewer do not match the extension
 meet_title=$(sed -n 's/^for_window \[app_id="^brave-origin\$" title="\([^"]*\)"\] floating enable.*/\1/p' "${SF}/usr/share/quarkos/sway/config")
 check "sway config: Meet's small call window floats" bash -c '[ -n "$1" ] && echo "Meet - abc-defg-hij" | grep -qE -- "$1"' _ "${meet_title}"
 check "sway config: a browser window that shows a Meet call stays tiled" bash -c '! echo "Meet - abc-defg-hij - Brave Origin" | grep -qE -- "$1"' _ "${meet_title}"
+teams_title=$(sed -n 's/^for_window \[app_id="^brave-origin\$" title="\([^"]*Teams\$\)"\] floating enable.*/\1/p' "${SF}/usr/share/quarkos/sway/config")
+check "sway config: Teams' small call window floats" bash -c '[ -n "$1" ] && echo "Chat | Echo | Microsoft Teams" | grep -qE -- "$1"' _ "${teams_title}"
+check "sway config: a browser window that shows Teams stays tiled" bash -c '! echo "Chat | Echo | Microsoft Teams - Brave Origin" | grep -qE -- "$1"' _ "${teams_title}"
 check "sway config: the rename window floats" grep -q 'app_id="quarkos-prompt"] floating enable' "${SF}/usr/share/quarkos/sway/config"
 
 # A scratch machine for the theme scripts: /etc/quarkos and /usr/share/quarkos in a folder, with two
