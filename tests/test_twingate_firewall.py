@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCRIPT = os.path.join(REPO, "system_files/usr/libexec/quarkos/twingate-firewall")
+SCRIPT = os.path.join(REPO, "system_files/usr/libexec/quarkos/twingate-sbin/firewall-cmd")
 DROPIN = os.path.join(
     REPO, "system_files/usr/lib/systemd/system/twingate.service.d/quarkos-firewall.conf"
 )
@@ -79,12 +79,12 @@ class TwingateFirewallTests(unittest.TestCase):
     def test_the_service_alone_sees_it_as_firewall_cmd(self):
         with open(DROPIN) as fh:
             lines = fh.read().splitlines()
-        self.assertIn("TemporaryFileSystem=/usr/local/sbin:ro", lines)
         self.assertIn(
-            "BindReadOnlyPaths=/usr/libexec/quarkos/twingate-firewall"
-            ":/usr/local/sbin/firewall-cmd",
-            lines,
+            "BindReadOnlyPaths=/usr/libexec/quarkos/twingate-sbin:/usr/local/sbin", lines
         )
+        # systemd may not create mount points here: nothing but a folder that exists is bound
+        self.assertFalse([x for x in lines if x.startswith("TemporaryFileSystem=")])
+        self.assertEqual(os.listdir(os.path.dirname(SCRIPT)), ["firewall-cmd"])
         self.assertTrue(os.access(SCRIPT, os.X_OK))
 
 
