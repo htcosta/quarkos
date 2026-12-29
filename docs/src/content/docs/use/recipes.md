@@ -112,6 +112,8 @@ The commands (`op`, `bw`, `pass-cli`, `netbird`, `tailscale`, `twingate`) are on
 
 **Twingate** signs you in through a small program of its own that runs in your session. After the login, run `twingate desktop-start` as yourself: a notification with the sign-in link appears when Twingate needs one. `twingate-notifier console` prints the link in the terminal instead. Turning the connection on from `quarkos-control` does not start it for you.
 
+**Twingate and the firewall.** A Twingate admin can require a firewall on the device. The client only knows firewalld, ufw and iptables, so it cannot see quarkos's nftables rules by itself. Inside `twingate.service`, and nowhere else, `firewall-cmd --state` is a quarkos script that answers from the loaded rules: `running` when the `inet quarkos` input chain drops by default and no rule in it accepts everything, `not running` otherwise. The client's own log calls this firewalld.
+
 ## Where each one comes from, and what is checked
 
 Every recipe is shown by `quarkos recipes list` with one of three levels, and every install records which one applied:

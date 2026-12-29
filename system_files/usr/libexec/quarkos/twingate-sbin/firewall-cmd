@@ -1,0 +1,18 @@
+#!/bin/sh
+# Answers "firewall-cmd --state" for the Twingate client, from the loaded nftables rules.
+# Twingate's device check only knows firewalld, ufw and iptables, so it cannot see quarkos's own
+# table. Only twingate.service sees this file under that name (twingate.service.d). It says
+# "running" only when the kernel's quarkos input chain drops by default and no rule in it accepts
+# everything. Twingate reads stdout and stderr together and ignores the exit status.
+no() {
+  echo "not running"
+  exit 252
+}
+[ "$*" = "--state" ] || no
+chain=$(/usr/sbin/nft list chain inet quarkos input 2>/dev/null) || no
+printf '%s\n' "$chain" |
+  grep -Eq '^[[:space:]]*type filter hook input priority [^;]+; policy drop;$' || no
+# a bare "accept", for example in a file in /etc/nftables/user.d/, lets everything in
+printf '%s\n' "$chain" |
+  grep -Eq '^[[:space:]]*(counter( packets [0-9]+ bytes [0-9]+)? )?accept( comment ".*")?$' && no
+echo running
