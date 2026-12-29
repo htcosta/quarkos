@@ -135,4 +135,4 @@ A table with one value for the battery and one for mains power: dim the screen a
 | Backup jobs | `~/.config/quarkos/backup/jobs.json`, the keys in `/var/lib/quarkos/backup/` |
 | The screen layout per monitor (by make, model and serial), and the power profile | `~/.local/state/quarkos/control/state.json`; sway applies the screens from `~/.config/sway/config.d/50-quarkos-outputs.conf` |
 
-`quarkos-control apply` puts back the power profile and sound devices it remembers; sway runs it eight seconds after login. Tests of the program are described on [Testing](/build/testing/).
+`quarkos-control apply` puts back the power profile and sound devices it remembers; sway runs it eight seconds after login. `quarkos-control --help` and its errors look like those of the other `quarkos` commands: a word it does not know is an error with exit status 2, not a silent jump to the dashboard. Tests of the program are described on [Testing](/build/testing/).

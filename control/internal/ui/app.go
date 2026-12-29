@@ -99,6 +99,9 @@ func (a *App) find(name string) int {
 	return -1
 }
 
+// Has tells whether name is a section or one of its aliases.
+func (a *App) Has(name string) bool { return a.find(name) >= 0 }
+
 func (a *App) Init() tea.Cmd {
 	cmds := []tea.Cmd{}
 	for _, s := range a.secs {
