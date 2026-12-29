@@ -836,6 +836,21 @@ class LoginTests(unittest.TestCase):
         self.assertIn("\u2713 login", out)
         self.assertIn("quarkos recipes status", out)
 
+    def test_login_starts_the_session_service_of_the_recipe_first(self):
+        path = os.path.join(self.tmp, "recipes", "vpn.toml")
+        with open(path) as fh:
+            text = fh.read()
+        with open(path, "w") as fh:
+            fh.write('session_unit = "vpn-notify.service"\n' + text)
+        self.m.cmd_install(Args(name="vpn"))
+        calls = []
+        self.m.sysctl = lambda *args, check=False: calls.append(args) or 1
+        with mock.patch.object(self.m.os, "geteuid", return_value=1000):
+            rc, out = capture(self.m.cmd_login, Args(name="vpn"))
+        self.assertEqual(rc, 0, "a service that does not start does not stop the login")
+        self.assertEqual(calls, [("--user", "start", "vpn-notify.service")])
+        self.assertIn("vpn-notify.service did not start", out)
+
     def test_a_failing_login_is_a_failure_and_keeps_the_exit_status(self):
         self.m.cmd_install(Args(name="vpn"))
         os.environ["FAIL"] = "3"

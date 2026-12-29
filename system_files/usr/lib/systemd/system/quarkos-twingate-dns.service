@@ -1,0 +1,16 @@
+# Started with twingate.service (its drop-in quarkos-dns.conf). To let Twingate resolve every name
+# again, for example for its DNS filtering: run0 systemctl mask --now quarkos-twingate-dns.service
+[Unit]
+Description=Twingate resolves only the names of its resources (quarkos)
+BindsTo=twingate.service
+After=twingate.service
+
+[Service]
+Environment=HOME=/root
+ExecStart=/usr/libexec/quarkos/twingate-dns
+Restart=on-failure
+RestartSec=10s
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=read-only
+PrivateTmp=yes
