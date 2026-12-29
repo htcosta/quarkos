@@ -391,6 +391,7 @@ for u in xdg-document-portal.service at-spi-dbus-bus.service; do
 done
 grep -q 'NO_AT_BRIDGE=1' "$ROOT/usr/libexec/quarkos/sway-session" 2>/dev/null && grep -q 'NO_AT_BRIDGE=1' "$ROOT/usr/libexec/quarkos/quarkos-greeter-session" 2>/dev/null && ok "the session and the greeter switch the accessibility bridge off" || fail "NO_AT_BRIDGE=1 is missing from the session scripts"
 grep -q 'GTK_A11Y=none' "$ROOT/usr/libexec/quarkos/sway-session" 2>/dev/null && grep -q 'GTK_A11Y=none' "$ROOT/usr/libexec/quarkos/quarkos-greeter-session" 2>/dev/null && ok "the session and the greeter set GTK_A11Y=none" || fail "GTK_A11Y=none is missing from the session scripts"
+grep -q 'import-environment .*NO_AT_BRIDGE GTK_A11Y' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "the user services get NO_AT_BRIDGE and GTK_A11Y from sway" || fail "the sway config does not hand NO_AT_BRIDGE and GTK_A11Y to the user services"
 grep -q '^MemoryHigh=400M' "$ROOT/usr/lib/systemd/user/quarkos-motd.service" 2>/dev/null && ok "quarkos status collects its data under MemoryHigh=400M" || fail "quarkos-motd.service lacks MemoryHigh=400M"
 grep -q 'QUARKOS_MOTD_SCAN_MAX_AGE:-82800' "$ROOT/usr/libexec/quarkos/quarkos-motd-gather" 2>/dev/null && ok "the slow scans of quarkos status run at most once in 23 hours" || fail "quarkos-motd-gather does not limit its scans to one in 23 hours (82800 seconds)"
 pkg_absent passim "it shares firmware metadata on the network"
@@ -717,6 +718,7 @@ fi
 
 section "Things a fresh install got wrong once (found by installing the image on an empty disk)"
 grep -q '^z /etc/nftables 0755' "$ROOT/usr/lib/tmpfiles.d/quarkos-perms.conf" 2>/dev/null && ok "/etc/nftables is made readable at every boot (the import left it 0700)" || fail "tmpfiles.d/quarkos-perms.conf does not fix the mode of /etc/nftables"
+grep -q '^z /etc/bluetooth 0755' "$ROOT/usr/lib/tmpfiles.d/quarkos-perms.conf" 2>/dev/null && ok "/etc/bluetooth has the mode bluetooth.service asks for" || fail "tmpfiles.d/quarkos-perms.conf does not set /etc/bluetooth to 0755"
 grep -q '^z /boot/efi' "$ROOT/usr/lib/tmpfiles.d/quarkos-perms.conf" 2>/dev/null && ok "/boot/efi gets its SELinux label from the policy" || fail "tmpfiles.d/quarkos-perms.conf does not label /boot/efi"
 [ -d "$ROOT/usr/local/sbin" ] && ok "/usr/local/sbin exists (tmpfiles.d would try to make it on a read-only /usr at every boot)" || fail "/usr/local/sbin is missing: an error in the journal at every boot"
 [ -f "$ROOT/etc/tmpfiles.d/root.conf" ] && ! grep -q '^z ' "$ROOT/etc/tmpfiles.d/root.conf" && ok "the 'z /' line of systemd's root.conf is replaced (it fails on a read-only root)" || fail "etc/tmpfiles.d/root.conf does not replace systemd's"
