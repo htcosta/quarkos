@@ -426,65 +426,65 @@ url_api = "https://api.github.com/repos/golangci/golangci-lint/releases/assets/8
 provenance = "github-attestations"
 
 [[tools."github:google/osv-scanner"]]
-version = "2.8.0"
+version = "2.8.1"
 backend = "github:google/osv-scanner"
-specifiers = ["2.8.0"]
+specifiers = ["2.8.1"]
 
 [tools."github:google/osv-scanner"."platforms.linux-arm64"]
-checksum = "sha256:ec0fa80a543d7d932b9dbc2e8dab5ccf683a10ca236dde51070509bb04a43f63"
-url = "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_linux_arm64"
-url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/893654677"
+checksum = "sha256:883a9bd165b837e92a745ec87d7a307d663420009f553d1a78415a399a7d63fc"
+url = "https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_arm64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/919886885"
 
 [tools."github:google/osv-scanner"."platforms.linux-arm64".provenance.slsa]
-url = "https://github.com/google/osv-scanner/releases/download/v2.8.0/multiple.intoto.jsonl"
+url = "https://github.com/google/osv-scanner/releases/download/v2.8.1/multiple.intoto.jsonl"
 
 [tools."github:google/osv-scanner"."platforms.linux-arm64-musl"]
-checksum = "sha256:ec0fa80a543d7d932b9dbc2e8dab5ccf683a10ca236dde51070509bb04a43f63"
-url = "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_linux_arm64"
-url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/893654677"
+checksum = "sha256:883a9bd165b837e92a745ec87d7a307d663420009f553d1a78415a399a7d63fc"
+url = "https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_arm64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/919886885"
 
 [tools."github:google/osv-scanner"."platforms.linux-arm64-musl".provenance.slsa]
-url = "https://github.com/google/osv-scanner/releases/download/v2.8.0/multiple.intoto.jsonl"
+url = "https://github.com/google/osv-scanner/releases/download/v2.8.1/multiple.intoto.jsonl"
 
 [tools."github:google/osv-scanner"."platforms.linux-x64"]
-checksum = "sha256:8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494"
-url = "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_linux_amd64"
-url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/893654807"
+checksum = "sha256:57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f"
+url = "https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/919886681"
 
 [tools."github:google/osv-scanner"."platforms.linux-x64".provenance.slsa]
-url = "https://github.com/google/osv-scanner/releases/download/v2.8.0/multiple.intoto.jsonl"
+url = "https://github.com/google/osv-scanner/releases/download/v2.8.1/multiple.intoto.jsonl"
 
 [tools."github:google/osv-scanner"."platforms.linux-x64-musl"]
-checksum = "sha256:8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494"
-url = "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_linux_amd64"
-url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/893654807"
+checksum = "sha256:57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f"
+url = "https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/919886681"
 
 [tools."github:google/osv-scanner"."platforms.linux-x64-musl".provenance.slsa]
-url = "https://github.com/google/osv-scanner/releases/download/v2.8.0/multiple.intoto.jsonl"
+url = "https://github.com/google/osv-scanner/releases/download/v2.8.1/multiple.intoto.jsonl"
 
 [tools."github:google/osv-scanner"."platforms.macos-arm64"]
-checksum = "sha256:43dae2cfd45e3ccddeef50218a098a89b35e6f72aad500b94095cea58fad3ee8"
-url = "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_darwin_arm64"
-url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/893654673"
+checksum = "sha256:93c32a5854767fe0d99a5065ee082d9d9f62a20499b3dae2d0d7d21e62d84fe5"
+url = "https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_darwin_arm64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/919886679"
 
 [tools."github:google/osv-scanner"."platforms.macos-arm64".provenance.slsa]
-url = "https://github.com/google/osv-scanner/releases/download/v2.8.0/multiple.intoto.jsonl"
+url = "https://github.com/google/osv-scanner/releases/download/v2.8.1/multiple.intoto.jsonl"
 
 [tools."github:google/osv-scanner"."platforms.macos-x64"]
-checksum = "sha256:50661472be93586c427e9bcb285663570e1498f1fa6524e3de539cf6fe23b784"
-url = "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_darwin_amd64"
-url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/893654676"
+checksum = "sha256:a4c9f489224ef5e0696fb7bb4d85bacdf24b668107af0c072f91298d68662c45"
+url = "https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_darwin_amd64"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/919886686"
 
 [tools."github:google/osv-scanner"."platforms.macos-x64".provenance.slsa]
-url = "https://github.com/google/osv-scanner/releases/download/v2.8.0/multiple.intoto.jsonl"
+url = "https://github.com/google/osv-scanner/releases/download/v2.8.1/multiple.intoto.jsonl"
 
 [tools."github:google/osv-scanner"."platforms.windows-x64"]
-checksum = "sha256:ab2fb619a98d3288f99d275e4076054abf70d0acdc79b27a88c083533d2aed47"
-url = "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_windows_amd64.exe"
-url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/893654841"
+checksum = "sha256:aa70d283726977941ff7a0f227601f763b359b68d81f24e8514e7fe7b90809af"
+url = "https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_windows_amd64.exe"
+url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/919886684"
 
 [tools."github:google/osv-scanner"."platforms.windows-x64".provenance.slsa]
-url = "https://github.com/google/osv-scanner/releases/download/v2.8.0/multiple.intoto.jsonl"
+url = "https://github.com/google/osv-scanner/releases/download/v2.8.1/multiple.intoto.jsonl"
 
 [[tools."github:hadolint/hadolint"]]
 version = "2.17.0"
@@ -624,44 +624,44 @@ url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellche
 url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569174"
 
 [[tools."github:mondoohq/cnspec"]]
-version = "14.22.0"
+version = "14.24.0"
 backend = "github:mondoohq/cnspec"
-specifiers = ["14.22.0"]
+specifiers = ["14.24.0"]
 
 [tools."github:mondoohq/cnspec"."platforms.linux-arm64"]
-checksum = "sha256:50e6e40b7a55a5b49775524a6e0d26ae7c869a012e09faccd01ae9810adeb830"
-url = "https://github.com/mondoohq/cnspec/releases/download/v14.22.0/cnspec_14.22.0_linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/mondoohq/cnspec/releases/assets/884164863"
+checksum = "sha256:d387b9e08676a301acecc23db36df18412744d0c209e6bc3ae3e49d474db92fa"
+url = "https://github.com/mondoohq/cnspec/releases/download/v14.24.0/cnspec_14.24.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/mondoohq/cnspec/releases/assets/920517305"
 
 [tools."github:mondoohq/cnspec"."platforms.linux-arm64-musl"]
-checksum = "sha256:50e6e40b7a55a5b49775524a6e0d26ae7c869a012e09faccd01ae9810adeb830"
-url = "https://github.com/mondoohq/cnspec/releases/download/v14.22.0/cnspec_14.22.0_linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/mondoohq/cnspec/releases/assets/884164863"
+checksum = "sha256:d387b9e08676a301acecc23db36df18412744d0c209e6bc3ae3e49d474db92fa"
+url = "https://github.com/mondoohq/cnspec/releases/download/v14.24.0/cnspec_14.24.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/mondoohq/cnspec/releases/assets/920517305"
 
 [tools."github:mondoohq/cnspec"."platforms.linux-x64"]
-checksum = "sha256:78be8d2a7311c4c47d7d03f0ef1c935f735c625977a563261a92235608a1e89b"
-url = "https://github.com/mondoohq/cnspec/releases/download/v14.22.0/cnspec_14.22.0_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/mondoohq/cnspec/releases/assets/884164852"
+checksum = "sha256:97193d346512eca67d95a893e56d07b58c6a60f49c34d1c21ceb285c5225d4fa"
+url = "https://github.com/mondoohq/cnspec/releases/download/v14.24.0/cnspec_14.24.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/mondoohq/cnspec/releases/assets/920517311"
 
 [tools."github:mondoohq/cnspec"."platforms.linux-x64-musl"]
-checksum = "sha256:78be8d2a7311c4c47d7d03f0ef1c935f735c625977a563261a92235608a1e89b"
-url = "https://github.com/mondoohq/cnspec/releases/download/v14.22.0/cnspec_14.22.0_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/mondoohq/cnspec/releases/assets/884164852"
+checksum = "sha256:97193d346512eca67d95a893e56d07b58c6a60f49c34d1c21ceb285c5225d4fa"
+url = "https://github.com/mondoohq/cnspec/releases/download/v14.24.0/cnspec_14.24.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/mondoohq/cnspec/releases/assets/920517311"
 
 [tools."github:mondoohq/cnspec"."platforms.macos-arm64"]
-checksum = "sha256:8549979e9ce053dfd35f77ff6843ca75b63fb4ff00f6df74f9e106c1c5769dc0"
-url = "https://github.com/mondoohq/cnspec/releases/download/v14.22.0/cnspec_14.22.0_darwin_arm64.tar.gz"
-url_api = "https://api.github.com/repos/mondoohq/cnspec/releases/assets/884164845"
+checksum = "sha256:1f8793e5285bde7089e13cd4f062d50a8d7caf6fd60e4e32ab7ec8472fd2a142"
+url = "https://github.com/mondoohq/cnspec/releases/download/v14.24.0/cnspec_14.24.0_darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/mondoohq/cnspec/releases/assets/920517299"
 
 [tools."github:mondoohq/cnspec"."platforms.macos-x64"]
-checksum = "sha256:efe32829184ea7007f041f74f679b29ce786889d0b28cca124ce3a5226625845"
-url = "https://github.com/mondoohq/cnspec/releases/download/v14.22.0/cnspec_14.22.0_darwin_amd64.tar.gz"
-url_api = "https://api.github.com/repos/mondoohq/cnspec/releases/assets/884164843"
+checksum = "sha256:d6bb67342843549e25a90aedd29d674b62b91fbefd813a59900618e2a269887c"
+url = "https://github.com/mondoohq/cnspec/releases/download/v14.24.0/cnspec_14.24.0_darwin_amd64.tar.gz"
+url_api = "https://api.github.com/repos/mondoohq/cnspec/releases/assets/920517321"
 
 [tools."github:mondoohq/cnspec"."platforms.windows-x64"]
-checksum = "sha256:29907ce455af0459e53e57d7248e73c916f54449f4529760dc3260b127eebcaa"
-url = "https://github.com/mondoohq/cnspec/releases/download/v14.22.0/cnspec_14.22.0_windows_amd64.zip"
-url_api = "https://api.github.com/repos/mondoohq/cnspec/releases/assets/884164856"
+checksum = "sha256:e6d03045b352ac8a32d056442b696d5858273c22d44c39baec172374daa43fc3"
+url = "https://github.com/mondoohq/cnspec/releases/download/v14.24.0/cnspec_14.24.0_windows_amd64.zip"
+url_api = "https://api.github.com/repos/mondoohq/cnspec/releases/assets/920517293"
 
 [[tools."github:mvdan/sh"]]
 version = "3.15.0"
