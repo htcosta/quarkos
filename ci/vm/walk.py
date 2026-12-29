@@ -23,6 +23,8 @@ def pages(user, password, passphrase, disk):
         (r"Summary", "summary", [("type", disk), "enter"]),
         # the optional software (recipes): nothing ticked skips it, as the page says
         (r"Tick nothing to skip", "software", ["enter"]),
+        # the second question of that page; nothing ticked, as before
+        (r"Brave extensions", "brave extensions", ["enter"]),
         (r"Time servers", "time servers", ["enter"]),
         (r"DNS protection", "dns protection", ["enter"]),
         (r"DNS servers", "dns servers", ["enter"]),
