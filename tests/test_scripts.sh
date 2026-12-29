@@ -814,11 +814,16 @@ th theme set iris > /dev/null
 check "search: the block of the theme is written" has "$(bsf)" "rule-iris"
 check "search: the rule you added is still there" has "$(bsf)" "my own rule"
 check "search: the other keys of Local State are kept" grep -q free_tier_accepted "${BSD}/Local State"
+bsflags() { python3 -c 'import json,sys; print(",".join(json.load(open(sys.argv[1]))["browser"]["enabled_labs_experiments"]))' "${BSD}/Local State"; }
+check "search: an older profile gets Brave's filter cache turned off" [ "$(bsflags)" = "brave-adblock-dat-cache@2" ]
 th theme set signal > /dev/null
 check "search: a theme change replaces the block" has "$(bsf)" "rule-signal"
 check "search: and leaves no second block" [ "$(bsf | grep -c 'brave search begin')" = 1 ]
 check "search: and not the old one" hasnt "$(bsf)" "rule-iris"
 check "search: a second run says nothing changed" has "$(th theme apply)" "already in the colours of signal"
+python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["browser"]["enabled_labs_experiments"]=["other-flag@1","brave-adblock-dat-cache@1"]; json.dump(d,open(p,"w"))' "${BSD}/Local State"
+th theme apply > /dev/null
+check "search: your own choice for that flag, and your other flags, stay" [ "$(bsflags)" = "other-flag@1,brave-adblock-dat-cache@1" ]
 mkdir -p "${TH}/runbin"
 printf '#!/bin/sh\nexit 0\n' > "${TH}/runbin/pgrep"
 chmod +x "${TH}/runbin/pgrep"

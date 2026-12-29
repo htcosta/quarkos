@@ -313,6 +313,8 @@ set_scheme() {
 # two comment lines is replaced, so rules you added yourself stay. Brave writes that file when it
 # closes, so a running Brave is left alone (the block is written at the next login or quarkos theme
 # sync). Prints one line when asked to (SAY=1), nothing at login.
+# It also turns off Brave's cache of compiled filters, which would keep showing the old colours
+# (design/gen-brave-search.py). A choice you made for that flag in brave://flags stays.
 apply_search() {
   local src ls r say=${1:-}
   src="$(theme_root)/brave-search.filters"
@@ -336,7 +338,11 @@ if begin in lines and end in lines[lines.index(begin):]:
     new = "\n".join(lines[:i] + block.splitlines() + lines[j:]) + "\n"
 else:
     new = (cur.rstrip("\n") + "\n" if cur.strip() else "") + block
-if new == cur:
+flags = d.setdefault("browser", {}).setdefault("enabled_labs_experiments", [])
+unset = not any(f.split("@")[0] == "brave-adblock-dat-cache" for f in flags)
+if unset:
+    flags.append("brave-adblock-dat-cache@2")
+if new == cur and not unset:
     print("same")
 else:
     d["brave"]["ad_block"]["custom_filters"] = new
