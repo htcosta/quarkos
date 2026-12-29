@@ -767,6 +767,7 @@ done
 if grep -rqs 'ExtensionInstallForcelist' "$ROOT/etc/brave/policies/managed" 2>/dev/null; then fail "a Brave policy of the image force-installs an extension"; else ok "the image force-installs no Brave extension (the theme is installed by its own policy)"; fi
 section "Lock screen, login screen and wallpaper"
 [ -x "$ROOT/usr/libexec/quarkos/quarkos-lock" ] && grep -q 'quarkos-lock --daemonize' "$ROOT/usr/libexec/quarkos/cmd/lock" 2>/dev/null && [ -e "$ROOT/usr/lib64/girepository-1.0/GtkSessionLock-0.1.typelib" ] && ok "the lock screen is quarkos-lock, with the session lock library it needs" || fail "quarkos-lock or the library it locks with (gtk-session-lock) is missing"
+[ -e "$ROOT/usr/lib64/libva.so.2" ] && [ -e "$ROOT/usr/lib64/dri/iHD_drv_video.so" ] && ok "video can be decoded by the graphics chip (libva and the drivers)" || fail "libva or the Intel video driver is missing: all video is decoded by the processor"
 # one wallpaper for the desktop, the lock screen and the login screen: they all read the two links
 # that quarkos theme wallpaper keeps
 if [ -x "$ROOT/usr/libexec/quarkos/cmd/wallpaper" ] && [ -e "$ROOT/etc/quarkos/background/dark.png" ] && [ -e "$ROOT/etc/quarkos/background/light.png" ]; then ok "the wallpaper is one setting: quarkos theme wallpaper and the two links in /etc/quarkos/background (they resolve)"; else fail "quarkos theme wallpaper or the links in /etc/quarkos/background are missing or broken"; fi
