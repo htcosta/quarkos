@@ -351,6 +351,59 @@ func TestReadAudioHeadsetMic(t *testing.T) {
 	}
 }
 
+func TestHeadsetCallMode(t *testing.T) {
+	dump := func(profile string) string {
+		return `[{"id":30,"type":"PipeWire:Interface:Node","info":{"props":{}}},
+{"id":52,"type":"PipeWire:Interface:Device","info":{"props":{"device.api":"bluez5",
+"device.description":"Pixel Buds"},"params":{"EnumProfile":[
+{"index":0,"name":"off","priority":0,"available":"yes"},
+{"index":1,"name":"a2dp-sink-sbc","priority":18,"available":"yes"},
+{"index":2,"name":"a2dp-sink","priority":20,"available":"yes"},
+{"index":3,"name":"headset-head-unit-cvsd","priority":2,"available":"yes"},
+{"index":4,"name":"headset-head-unit","priority":3,"available":"yes"}],
+"Profile":[{"index":1,"name":"` + profile + `"}]}}},
+{"id":60,"type":"PipeWire:Interface:Device","info":{"props":{"device.api":"alsa"}}}]`
+	}
+	h, err := ParseHeadsets(dump("a2dp-sink"))
+	if err != nil || len(h) != 1 || h[0].ID != 52 || h[0].Name != "Pixel Buds" || h[0].Call {
+		t.Fatalf("%v %+v", err, h)
+	}
+	if on, _ := ParseHeadsets(dump("headset-head-unit")); len(on) != 1 || !on[0].Call {
+		t.Fatalf("call mode not seen: %+v", on)
+	}
+
+	var calls []string
+	old, wait := Run, micWait
+	defer func() { Run, micWait = old, wait }()
+	micWait = 0
+	mic := `      40. bluez_input.AA:BB:CC     [Audio/Source]`
+	Run = func(_ context.Context, _ string, name string, args ...string) (string, error) {
+		calls = append(calls, name+" "+strings.Join(args, " "))
+		switch args[0] {
+		case "status":
+			return "Audio\n ├─ Filters:\n │" + mic + "\n", nil
+		case "inspect":
+			return "  * node.description = \"Pixel Buds\"\n", nil
+		}
+		return "", nil
+	}
+	if err := SetCallMode(h[0], true); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(calls, "; "); !strings.HasPrefix(got, "wpctl set-profile 52 4; ") ||
+		!strings.HasSuffix(got, "wpctl set-default 40") {
+		t.Errorf("call mode: %s", got)
+	}
+	calls = nil
+	if err := SetCallMode(h[0], false); err != nil || strings.Join(calls, "; ") != "wpctl set-profile 52 2" {
+		t.Errorf("music mode: %v %v", err, calls)
+	}
+	mic = ""
+	if err := SetCallMode(h[0], true); err == nil {
+		t.Error("a microphone that never appears is not reported")
+	}
+}
+
 func TestApply(t *testing.T) {
 	dir := t.TempDir()
 	StatePath = func() string { return filepath.Join(dir, "state.json") }

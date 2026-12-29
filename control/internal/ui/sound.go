@@ -12,8 +12,9 @@ import (
 
 type (
 	soundLoadMsg struct {
-		a   backend.Audio
-		err error
+		a        backend.Audio
+		headsets []backend.Headset
+		err      error
 	}
 	soundDoneMsg struct {
 		text string
@@ -30,12 +31,13 @@ type soundRow struct {
 }
 
 type soundTab struct {
-	a       backend.Audio
-	rows    []soundRow
-	cur     int
-	err     string
-	gen     int
-	focused bool
+	a        backend.Audio
+	headsets []backend.Headset
+	rows     []soundRow
+	cur      int
+	err      string
+	gen      int
+	focused  bool
 }
 
 func newSound() *soundTab { return &soundTab{} }
@@ -47,7 +49,9 @@ func (t *soundTab) Init() tea.Cmd   { return t.load() }
 func (t *soundTab) load() tea.Cmd {
 	return func() tea.Msg {
 		a, err := backend.ReadAudio()
-		return soundLoadMsg{a, err}
+		// without pw-dump the page still works, only the call mode switch is missing
+		h, _ := backend.ReadHeadsets()
+		return soundLoadMsg{a, h, err}
 	}
 }
 
@@ -114,7 +118,7 @@ func (t *soundTab) Update(msg tea.Msg) (tab, tea.Cmd) {
 			t.err = m.err.Error()
 			return t, nil
 		}
-		t.err, t.a = "", m.a
+		t.err, t.a, t.headsets = "", m.a, m.headsets
 		t.build()
 	case soundDoneMsg:
 		cmds := []tea.Cmd{t.load()}
@@ -126,6 +130,9 @@ func (t *soundTab) Update(msg tea.Msg) (tab, tea.Cmd) {
 		return t, tea.Batch(cmds...)
 	case tea.KeyMsg:
 		k := m.String()
+		if k == "c" && len(t.headsets) > 0 {
+			return t, switchCallMode(t.headset())
+		}
 		if t.cur >= len(t.rows) || t.rows[t.cur].heading != "" {
 			return t, nil
 		}
@@ -151,8 +158,34 @@ func (t *soundTab) Update(msg tea.Msg) (tab, tea.Cmd) {
 	return t, nil
 }
 
+// headset is the one the c key switches: the selected device's, else the first
+func (t *soundTab) headset() backend.Headset {
+	if t.cur < len(t.rows) {
+		for _, h := range t.headsets {
+			if h.Name == t.rows[t.cur].node.Name {
+				return h
+			}
+		}
+	}
+	return t.headsets[0]
+}
+
+func switchCallMode(h backend.Headset) tea.Cmd {
+	return func() tea.Msg {
+		text := h.Name + ": music mode, its microphone is off"
+		if !h.Call {
+			text = h.Name + ": call mode, its microphone is on"
+		}
+		return soundDoneMsg{text: text, err: backend.SetCallMode(h, !h.Call)}
+	}
+}
+
 func (t *soundTab) Help() string {
-	return "↑↓ select  ·  enter use as default  ·  ←→ or - + volume  ·  m mute"
+	help := "↑↓ select  ·  enter use as default  ·  ←→ or - + volume  ·  m mute"
+	if len(t.headsets) > 0 {
+		help += "  ·  c call mode"
+	}
+	return help
 }
 
 func volumeBar(v float64, muted bool) string {
@@ -202,6 +235,13 @@ func (t *soundTab) View(w, h int) string {
 	}
 	if len(in) == 0 {
 		in = []string{styMuted.Render("no inputs")}
+	}
+	for _, h := range t.headsets {
+		state := "music mode, microphone off  ·  c for call mode"
+		if h.Call {
+			state = "call mode, mono sound  ·  c for music mode"
+		}
+		in = append(in, "  "+styMuted.Render(clip(h.Name+": "+state, w-6)))
 	}
 	oh, ih := len(out)+2, len(in)+2
 	return panel("Output", "where sound plays", lines(out...), w, oh, t.onSink()) + "\n" + panel("Input", "microphones", lines(in...), w, ih, !t.onSink())
