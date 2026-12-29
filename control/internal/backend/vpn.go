@@ -55,7 +55,7 @@ func (c VPNClient) StateWords() string {
 }
 
 // ParseVPNClients keeps the VPN clients of the JSON list `quarkos recipes status --json` prints
-// (the other installed recipes are password managers), in name order.
+// (the other installed recipes are not VPN clients), in name order.
 func ParseVPNClients(out string) ([]VPNClient, error) {
 	var rows []VPNClient
 	if err := json.Unmarshal([]byte(out), &rows); err != nil {

@@ -28,6 +28,7 @@ var Recipes = []Recipe{
 	{"netbird", "NetBird", "VPN: a private network of your devices", false},
 	{"twingate", "Twingate", "VPN: access to a company's resources", false},
 	{"tailscale", "Tailscale", "VPN: a private network of your devices", false},
+	{"extra-fonts", "Extra fonts", "Chinese, Japanese, Arabic, Hindi, Thai and more", false},
 }
 
 // FindRecipe returns the recipe with that name.

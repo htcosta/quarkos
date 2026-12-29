@@ -374,19 +374,117 @@ class TailscaleProbeTests(unittest.TestCase):
         self.assertEqual(self.probe("not json")[0], "stopped")
 
 
+class PinnedPackagesTests(unittest.TestCase):
+    """extra-fonts: the packages are named in the recipe with their SHA-256, and each signature is checked"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.recipes = os.path.join(self.tmp, "recipes")
+        os.makedirs(self.recipes)
+        self.blobs = {"a.rpm": zip_of({"one": b"1"}), "b.rpm": zip_of({"two": b"2"})}
+        self.m = load(os.path.join(self.tmp, "state"), self.recipes)
+        sums = "".join(f'"{n}" = "{self.m.sha256(b)}"\n' for n, b in self.blobs.items())
+        with open(os.path.join(self.recipes, "type.toml"), "w") as fh:
+            fh.write('name = "type"\ntitle = "Type"\nfonts = true\n[source]\ntype = "rpm-pinned"\nbase = "https://example/p"\nversion = "1.1"\n'
+                     'gpg_key = "keys/k.asc"\ngpg_fingerprint = "' + "A" * 40 + '"\n[source.packages]\n' + sums +
+                     '[files]\n"usr/share/fonts/one.ttf" = "fonts/one.ttf"\n"usr/share/fonts/two.ttf" = "fonts/two.ttf"\n')
+        self.fetched, self.signed = [], []
+        self.m.fetch = lambda url, binary=True: self.fetched.append(url) or self.blobs[url.rsplit("/", 1)[1]]
+        self.m.VendorKey = lambda src, wd: type("Key", (), {"fpr": src["gpg_fingerprint"]})()
+        self.m.rpm_checksig = lambda key, data, wd, what: self.signed.append(what)
+        real = subprocess.run
+
+        def run(cmd, *a, **kw):
+            # no rpm needed here: each "package" turns into a tar with one font in it
+            if cmd[0] != "rpm2archive":
+                return real(cmd, *a, **kw)
+            name = zipfile.ZipFile(io.BytesIO(kw["input"])).namelist()[0]
+            b = io.BytesIO()
+            with tarfile.open(fileobj=b, mode="w") as tf:
+                ti = tarfile.TarInfo(f"./usr/share/fonts/{name}.ttf")
+                ti.size = 4
+                tf.addfile(ti, io.BytesIO(b"font"))
+            return subprocess.CompletedProcess(cmd, 0, b.getvalue(), b"")
+
+        patch = mock.patch.object(self.m.subprocess, "run", run)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def recipe(self):
+        return self.m.load_recipes()["type"]
+
+    def test_the_key_is_the_file_next_to_the_recipe(self):
+        self.assertEqual(self.recipe()["source"]["gpg_key"], os.path.join(self.recipes, "keys", "k.asc"))
+
+    def test_every_package_is_hashed_and_its_signature_checked(self):
+        data, kind, _, level = self.m.get_package(self.recipe(), "1.1")
+        self.assertEqual((len(data), kind, level), (2, "rpms", "signed"))
+        self.assertEqual(self.fetched, ["https://example/p/a.rpm", "https://example/p/b.rpm"])
+        self.assertEqual(self.signed, ["a.rpm", "b.rpm"])
+
+    def test_one_package_that_differs_is_refused(self):
+        self.blobs["b.rpm"] += b"tampered"
+        with self.assertRaises(RuntimeError) as c:
+            self.m.get_package(self.recipe(), "1.1")
+        self.assertIn("mismatch for b.rpm", str(c.exception))
+
+    def test_a_bad_signature_is_refused(self):
+        def bad(*a):
+            raise RuntimeError("signature not OK")
+
+        self.m.rpm_checksig = bad
+        with self.assertRaises(RuntimeError):
+            self.m.get_package(self.recipe(), "1.1")
+
+    def test_only_the_version_the_recipe_names_can_be_had(self):
+        with self.assertRaises(RuntimeError):
+            self.m.get_package(self.recipe(), "1.0")
+        self.assertEqual(self.fetched, [])
+
+    def test_fonts_are_installed_as_files_that_nobody_runs(self):
+        rc, out = capture(self.m.cmd_install, Args(name="type"))
+        self.assertIsNone(rc, out)
+        self.assertIn("restart the ones that are open", " ".join(out.split()))
+        for f in ("one.ttf", "two.ttf"):
+            self.assertEqual(os.stat(os.path.join(self.m.ROOT, "type", "current", "fonts", f)).st_mode & 0o777, 0o644)
+        self.assertEqual(self.m.cmd_verify(Args()), 0)
+        rc, out = capture(self.m.cmd_status, Args())
+        self.assertIn("installed, fonts", out)
+        rc, out = capture(self.m.cmd_info, Args(name="type"))
+        self.assertIn("Type, a set of fonts", out)
+        self.m.cmd_remove(Args(name="type"))
+        self.assertIsNone(self.m.read_state("type"))
+
+
 class ShippedRecipesTests(unittest.TestCase):
+    def test_the_extra_fonts_are_pinned_and_fontconfig_looks_where_they_go(self):
+        import tomllib
+        with open(os.path.join(SHIPPED, "extra-fonts.toml"), "rb") as fh:
+            r = tomllib.load(fh)
+        s = r["source"]
+        self.assertEqual(s["gpg_fingerprint"], "4F50A6114CD5C6976A7F1179655A4B02F577861E", "Fedora 45's package signing key")
+        self.assertTrue(os.path.isfile(os.path.join(SHIPPED, s["gpg_key"])))
+        for name, want in s["packages"].items():
+            self.assertRegex(want, r"\A[0-9a-f]{64}\Z", name)
+        for member, rel in r["files"].items():
+            self.assertTrue(member.startswith("usr/share/fonts/") and rel == "fonts/" + os.path.basename(member), member)
+        with open(os.path.join(REPO, "system_files", "etc", "fonts", "local.conf")) as fh:
+            self.assertIn("<dir>/var/lib/quarkos/recipes/extra-fonts/current/fonts</dir>", fh.read())
+
+
     def test_every_recipe_that_names_a_key_pins_its_fingerprint(self):
         import tomllib
         d = os.path.join(os.path.dirname(HERE), "system_files", "usr", "share", "quarkos", "recipes")
         names = sorted(f for f in os.listdir(d) if f.endswith(".toml"))
-        self.assertEqual(names, ["1password-cli.toml", "bitwarden-cli.toml", "netbird.toml", "proton-pass-cli.toml", "tailscale.toml", "twingate.toml"])
+        self.assertEqual(names, ["1password-cli.toml", "bitwarden-cli.toml", "extra-fonts.toml", "netbird.toml", "proton-pass-cli.toml", "tailscale.toml", "twingate.toml"])
         for f in names:
             with open(os.path.join(d, f), "rb") as fh:
                 r = tomllib.load(fh)
             s = r["source"]
             if s.get("gpg_key"):
                 self.assertEqual(len(s["gpg_fingerprint"].replace(" ", "")), 40, f)
-            self.assertIn(s["type"], ("github", "rpm-repo", "github-digest", "manifest"), f)
+            self.assertIn(s["type"], ("github", "rpm-repo", "github-digest", "manifest", "rpm-pinned"), f)
         with open(os.path.join(d, "1password-cli.toml"), "rb") as fh:
             op = tomllib.load(fh)["source"]
         self.assertEqual(op["gpg_fingerprint"], "3FEF9748469ADBE15DA7CA80AC2D62742012EA22", "the fingerprint 1Password publishes for its Linux packages")
@@ -699,7 +797,7 @@ class OutputTests(unittest.TestCase):
         rc, out = capture(self.m.cmd_list, Args(), columns="64")
         self.assertEqual(rc, 0)
         lines = out.splitlines()
-        self.assertTrue(lines[0].startswith("quarkos recipes") and lines[0].endswith("1 of 6 installed"), lines[0])
+        self.assertTrue(lines[0].startswith("quarkos recipes") and lines[0].endswith("1 of 7 installed"), lines[0])
         self.assertEqual(lines[1], "")
         self.assertTrue(all(len(x) <= 64 for x in lines), [x for x in lines if len(x) > 64])
         nb = next(i for i, x in enumerate(lines) if " netbird " in x)
@@ -715,7 +813,7 @@ class OutputTests(unittest.TestCase):
         row = next(x for x in lines if " netbird " in x)
         self.assertIn("NetBird, VPN client", row, "from 100 columns up the description is on the row")
         self.assertTrue(all(len(x) <= 100 for x in lines))
-        self.assertEqual(sum(1 for x in lines if x.startswith(" ") and not x.startswith("  ")), 6, "one row per recipe")
+        self.assertEqual(sum(1 for x in lines if x.startswith(" ") and not x.startswith("  ")), 7, "one row per recipe")
 
     def test_install_prints_ok_lines_and_a_next_block_with_the_login_verb(self):
         rc, out = self.install("netbird", columns="64")

@@ -1,14 +1,14 @@
 ---
 title: "Recipes: software outside the image"
-description: "VPN clients and password manager command lines are installed on the machine with quarkos recipes: where each one comes from, how it is checked, the Brave extension, updates, and how to add your own."
+description: "VPN clients, password manager command lines and extra fonts are installed on the machine with quarkos recipes: where each one comes from, how it is checked, the Brave extension, updates, and how to add your own."
 ---
 
 Some software must not wait for an image build and must not be baked into the image: a **VPN client** that a service refuses when it is a version behind, and a **password manager command line** that receives security updates often and holds your credentials.
-`quarkos recipes` installs them on the machine, from small **recipes** that say where the software comes from and how the download is checked. Six recipes ship with the image: **NetBird**, **Twingate** and **Tailscale** (VPN clients), and the **1Password CLI** (`op`), the **Bitwarden CLI** (`bw`) and the **Proton Pass CLI** (`pass-cli`). The installer offers them at the end of the installation ([Install](/start/install/#optional-software)); this page covers everything after that.
+`quarkos recipes` installs them on the machine, from small **recipes** that say where the software comes from and how the download is checked. Seven recipes ship with the image: **NetBird**, **Twingate** and **Tailscale** (VPN clients), the **1Password CLI** (`op`), the **Bitwarden CLI** (`bw`) and the **Proton Pass CLI** (`pass-cli`), and [**Extra fonts**](#extra-fonts). The installer offers them at the end of the installation ([Install](/start/install/#optional-software)); this page covers everything after that.
 
 ## What belongs here, and what does not
 
-A recipe is for **software that only some people need and that is highly sensitive**: a VPN client or a password manager command line. Nobody uses the same ones, so none of them is in the image, and **you choose** which to install (and can add your own recipe, see below).
+A recipe is for **software that only some people need and that is highly sensitive**: a VPN client or a password manager command line. Nobody uses the same ones, so none of them is in the image, and **you choose** which to install (and can add your own recipe, see below). The one exception is [**Extra fonts**](#extra-fonts): not sensitive, but only needed by those who read other scripts.
 Such a program comes **straight from the developer** and is checked the way the developer allows (a signature, a checksum). It does not come through mise: for several of these tools mise's registry points to a plugin written by a third party, and a plugin of that kind sits between you and the developer.
 Everything else is one of two kinds: the **command-line tools** that every machine gets are in the image, from Fedora's packages or from their developers at build time ([Command-line tools](/build/tools/)), and the **developer tools** you install yourself come from mise, pinned and with a waiting period ([mise tools and provenance](/security/developer-tools/)).
 
@@ -37,12 +37,14 @@ quarkos recipes remove NAME                # remove (--purge also removes a serv
 One record per recipe: a glyph, the name, the state, the version and how the download was checked (for the installed ones), and the description. When the records do not all fit on one line (a narrow window, 64 columns) the description is the muted second line of each record, so nothing wraps in the middle of a word; from about 100 columns up it is one row per recipe. A newer release shows as a `!` and `update 0.86.0` in the state.
 
 ```text
-quarkos recipes                               2 of 6 installed
+quarkos recipes                               2 of 7 installed
 
  ✓ 1password-cli    installed      2.44.0  signed
    1Password CLI · Brave extension on
  · bitwarden-cli    not installed
    Bitwarden CLI · Brave extension
+ · extra-fonts      not installed
+   Extra fonts
  ✓ netbird          installed      0.85.2  checksum
    NetBird, VPN client
  · proton-pass-cli  not installed
@@ -120,13 +122,32 @@ The commands (`op`, `bw`, `pass-cli`, `netbird`, `tailscale`, `twingate`) are on
 
 **Tailscale and its logs.** Tailscale's service sends its own logs to Tailscale. To stop that, add the line `TS_NO_LOGS_NO_SUPPORT=true` to `/etc/default/tailscaled` and restart `tailscaled.service`. Tailscale then gives no support for the machine.
 
+## Extra fonts
+
+The image has fonts for Latin, Greek and Cyrillic text and for emoji. A page or a document in another script shows empty boxes until you add them:
+
+```bash
+quarkos recipes install extra-fonts
+```
+
+It downloads about 17 MB and uses about 37 MB. Then **restart the programs that are open** (Brave too). It adds [Noto](https://fonts.google.com/noto), one sans family for each of:
+
+- Chinese (simplified and traditional), Japanese and Korean
+- Arabic (also Persian and Urdu), Hebrew
+- Thai, Lao, Khmer, Myanmar
+- Devanagari (Hindi, Marathi, Nepali), Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu, Kannada, Malayalam, Sinhala
+- Armenian, Georgian, Ethiopic, Tibetan (serif: there is no sans)
+- mathematics and other symbols
+
+No serif or monospace faces for these scripts, to keep it small. The fonts are in `/var/lib/quarkos/recipes/extra-fonts`, so they survive image updates and rollbacks, and `quarkos recipes remove extra-fonts` takes them away. They come from **Fedora's own packages** (the release the image is built on). Fedora signs each package but not its repository index, so the recipe names all 24 packages with their **SHA-256** and each package's **signature** is checked against Fedora's key too. The set changes only with a new image, after which `quarkos recipes update` installs it.
+
 ## Where each one comes from, and what is checked
 
 Every recipe is shown by `quarkos recipes list` with one of three levels, and every install records which one applied:
 
 | Level | Meaning |
 |---|---|
-| **signed** | the vendor's GPG signature on the repository index **and** on the package, against a key whose **fingerprint is written in the recipe**. The key is downloaded, refused unless it has that fingerprint, and only then used |
+| **signed** | the vendor's GPG signature on the repository index **and** on the package, against a key whose **fingerprint is written in the recipe**. The key is downloaded (or shipped with the recipe), refused unless it has that fingerprint, and only then used. For `extra-fonts`, which names its packages, the recipe's SHA-256 of each stands in for the signed index |
 | **checksum** | a SHA-256 that the vendor (or GitHub) publishes for the release, and no signature |
 | **index** | a hash chain from the repository's index, which is itself unsigned: the trust rests on HTTPS to the vendor |
 
@@ -134,10 +155,11 @@ Every recipe is shown by `quarkos recipes list` with one of three levels, and ev
 |---|---|---|---|
 | `1password-cli` | 1Password's own RPM repository (`downloads.1password.com/linux/rpm`) | **signed** | the signature of `repomd.xml`, the hash chain to the package, and the package signature, all against the fingerprint `3FEF9748469ADBE15DA7CA80AC2D62742012EA22`, which 1Password publishes for its Linux packages. Any step failing installs nothing. Only `op` is taken from the package |
 | `tailscale` | Tailscale's own RPM repository (`pkgs.tailscale.com/stable/fedora`), not Fedora's package, which is several releases behind | **signed** | the same three steps, against the fingerprint `2596A99EAAB33821893C0A79458CA832957F5868` ("Tailscale Inc. (Package repository signing key)"), the key in the vendor's `tailscale.repo` |
+| `extra-fonts` | Fedora's release repository (`dl.fedoraproject.org`) | **signed** | the SHA-256 of each package as the recipe writes it, and each package's signature against the fingerprint `4F50A6114CD5C6976A7F1179655A4B02F577861E` of Fedora 45's signing key, which is shipped next to the recipe |
 | `netbird` | the release of `github.com/netbirdio/netbird` | **checksum** | the SHA-256 of the tarball against the checksum list of the same release; NetBird publishes no signature |
 | `bitwarden-cli` | the release assets of `github.com/bitwarden/clients` (tags `cli-v...`) | **checksum** | the SHA-256 that GitHub records next to the release file (the value Bitwarden's own FAQ tells you to compare) must match the download, and Bitwarden's own download link must lead to the same release. **Bitwarden publishes no signature, no separate checksum file and no build attestation for the binary**, so this catches a corrupted or swapped download but does not prove who built the file |
 | `proton-pass-cli` | Proton's own download site: the manifest `proton.me/download/pass-cli/versions.json` names the newest version, the download and its SHA-256 | **checksum** | the download must match the hash in the manifest, which is taken over HTTPS from `proton.me`. **There is no signature, no separate checksum file and no build attestation, and the hash comes from the same site as the program**: this catches a corrupted or swapped download, not a compromised site. Only the newest release has a hash in the manifest, so only the newest release can be installed |
-| `twingate` | Twingate's RPM repository (`packages.twingate.com/rpm`) | **index** | the SHA-256 chain from the repository index to the package; the repository is unsigned. This is the weakest check of the six |
+| `twingate` | Twingate's RPM repository (`packages.twingate.com/rpm`) | **index** | the SHA-256 chain from the repository index to the package; the repository is unsigned. This is the weakest check of them |
 
 Choose the stricter source yourself if you want one: the recipe is a plain text file, see [Adding or changing a recipe](#adding-or-changing-a-recipe).
 
@@ -205,7 +227,7 @@ The button keeps the background of the other buttons in every state; the shield 
 | Settings of the software itself | its usual places: `~/.config/op`, `~/.config/Bitwarden CLI`, `/etc/twingate`, `/var/lib/netbird`, `/var/lib/tailscale` |
 
 `/etc` belongs to one image deployment: after `bootc rollback` you get the older deployment's `/etc`. So nothing about the units is kept in `/etc`: the generator builds them from `/var`, which survives image updates and rollbacks. A service also puts back its default settings in `/etc` before every start (`quarkos recipes sync`), if a rollback took them away; it never overwrites a file that is there.
-`/var/lib/quarkos/recipes` carries the SELinux label of programs (`bin_t`), so the root services can run from it. They never run from your home folder, which your own user could write.
+`/var/lib/quarkos/recipes` carries the SELinux label of programs (`bin_t`), so the root services can run from it (the folder of the extra fonts is labelled `fonts_t`, like `/usr/share/fonts`, and `/etc/fonts/local.conf` names it). They never run from your home folder, which your own user could write.
 
 `remove NAME` stops the service and removes the program and its record, and keeps the software's own settings and state; `--purge` removes those too (for example `/var/lib/netbird` and `/etc/netbird`). A Brave extension you turned on stays: `quarkos recipes extension NAME off` removes it.
 
@@ -224,14 +246,16 @@ At the top:
 | `short` | two letters that name the client where a short name is needed (`quarkos recipes status --waybar N`), for a recipe with a `[status]` |
 | `after_install` | the next step printed after the install: a command, and after three spaces its reason in parentheses. A VPN client names `quarkos recipes login NAME`; a password manager names the vendor's own command, which you run as yourself |
 | `purge` | absolute paths that `remove --purge` deletes |
+| `fonts` | `true` for a set of fonts: the files are not executable, and the font cache is rebuilt after a change. Fontconfig only looks in the folder of `extra-fonts` |
 
 The tables:
 
 - **`[source]`** says where the release comes from and how it is checked. `type` is one of:
   - `github`: a release tarball and the checksum list of the same release. `repo`, `asset` and `checksums` (both with `{version}`), and `tag_prefix` when the tags do not start with `v`.
   - `github-digest`: a release asset whose SHA-256 GitHub records, for projects that publish no checksum file. `repo`, `tag_prefix`, `asset`, and optionally `crosscheck`, a vendor download link that must lead to the same release tag.
-  - `rpm-repo`: an RPM repository. `base` and `package`. Add `gpg_key` (a URL) and `gpg_fingerprint` to have the index and the package signature checked: **a recipe that names a key must name its fingerprint**, and the key is refused unless it has it. Without a key the level is `index`.
+  - `rpm-repo`: an RPM repository. `base` and `package`. Add `gpg_key` (a URL, or a path relative to the recipe file) and `gpg_fingerprint` to have the index and the package signature checked: **a recipe that names a key must name its fingerprint**, and the key is refused unless it has it. Without a key the level is `index`.
   - `manifest`: a JSON file on the vendor's site that names the newest version, the download and its SHA-256. `url`, and three dotted paths into the JSON: `version`, `asset_url` (an `https://` address) and `asset_hash`. The download is a single program, called `download` in the `[files]` table. Only the newest release can be installed.
+  - `rpm-pinned`: the packages are named in the recipe. `base` (the folder they are in), `version` (your own number for the set: raise it when the list changes), `gpg_key`, `gpg_fingerprint`, and a `[source.packages]` table of file name and SHA-256. Every one is downloaded, checked against both, and unpacked into one tree.
 - **`[files]`** maps a path inside the download to where it goes under the version folder (`"netbird" = "bin/netbird"`). Every file listed must exist, or nothing is installed.
 - **`[links]`** maps a command name to a file of the version folder; it goes on your `PATH`.
 - **`[seed]`** maps files of the package to default settings copied into `/etc` when missing, never overwritten.
@@ -240,12 +264,12 @@ The tables:
 - **`[commands]`**, only for a VPN client: `up` and `down` (argument lists, run as root by `connect` and `disconnect`, which the VPN section of [`quarkos-control`](/use/control/) uses) and `login`, the vendor's login as one string (`"netbird up"`), run as root by `login`. The program is the one of this recipe.
 - **`[extension]`**, only for a password manager: `name` and `id`, the 32 letters (a to p) of its Chrome Web Store id. `quarkos recipes extension NAME on` turns it on and `quarkos recipes install` offers it, as above.
 
-`quarkos check audit` checks that the shipped recipes parse, that a recipe with a key has its fingerprint, and that extension ids have the shape Brave takes. The installer offers only the six recipes of the image, not yours.
+`quarkos check audit` checks that the shipped recipes parse, that a recipe with a key has its fingerprint, and that extension ids have the shape Brave takes. The installer offers only the recipes of the image, not yours.
 
 ## Caveats
 
 - A fresh install has none of these until you choose them in the installer or run `quarkos recipes install`, which needs a network. Wi-Fi works without it.
 - You own updating them; `list`, the status box and the notification tell you when one is behind.
 - The 1Password CLI is installed without the desktop-app integration (the package's setgid group is not set up, the image has no setgid file): sign in with `op account add` or a service account token.
-- The vendors can release when they like. quarkos tests every recipe each Friday, before the Monday release: it installs them all, with the checks above, on a clean machine, verifies the files and runs the program once (the `recipes-watch` workflow, [Pipeline](/build/pipeline/#workflows-that-watch)). That finds a vendor that renamed a file or changed a key. It also scans what it installed for known vulnerabilities and reports them, which the scan of the image cannot do because the software is not in the image. It does not test that a new release of the program works.
+- The vendors can release when they like. quarkos tests every recipe each Friday, before the Monday release: it installs them all, with the checks above, on a clean machine, verifies the files and runs each program once (the `recipes-watch` workflow, [Pipeline](/build/pipeline/#workflows-that-watch)). That finds a vendor that renamed a file or changed a key. It also scans what it installed for known vulnerabilities and reports them, which the scan of the image cannot do because the software is not in the image. It does not test that a new release of the program works.
 - Some recipes ask the GitHub API for the newest release. Without a token GitHub allows 60 of those an hour to one address, so behind a shared one (an office, a hotspot) an install can fail with `HTTP Error 403: rate limit exceeded`: wait, or try on another network. If `GITHUB_TOKEN` is set, the command sends it to `api.github.com` and to no other host.
