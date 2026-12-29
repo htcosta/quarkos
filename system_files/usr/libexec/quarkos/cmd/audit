@@ -444,7 +444,9 @@ for l in bin/twingate-notifier sbin/twingated; do
   [ "$(readlink "$ROOT/usr/bin/${l#*/}")" = "/var/lib/quarkos/recipes/twingate/current/$l" ] && ok "/usr/bin/${l#*/} leads to the Twingate recipe" || fail "/usr/bin/${l#*/} does not lead to the Twingate recipe"
 done
 [ -f "$ROOT/usr/lib/systemd/user/twingate-desktop-notifier.service" ] && ok "/usr/lib/systemd/user/twingate-desktop-notifier.service" || fail "missing /usr/lib/systemd/user/twingate-desktop-notifier.service"
+[ "$STATIC" = 0 ] || { [ -L "$ROOT/etc/systemd/user/sway-session.target.wants/twingate-desktop-notifier.service" ] && ok "the Twingate sign-in notification is enabled for users" || fail "twingate-desktop-notifier.service is not enabled for users"; }
 [ -x "$ROOT/usr/libexec/quarkos/twingate-sbin/firewall-cmd" ] && grep -q '^BindReadOnlyPaths=/usr/libexec/quarkos/twingate-sbin:/usr/local/sbin$' "$ROOT/usr/lib/systemd/system/twingate.service.d/quarkos-firewall.conf" 2>/dev/null && ok "Twingate's firewall check reads the nftables rules" || fail "twingate.service.d does not give Twingate the firewall check (twingate-sbin/firewall-cmd)"
+[ -x "$ROOT/usr/libexec/quarkos/twingate-dns" ] && grep -q '^Wants=quarkos-twingate-dns.service$' "$ROOT/usr/lib/systemd/system/twingate.service.d/quarkos-dns.conf" 2>/dev/null && ok "Twingate resolves only the names of its resources" || fail "twingate.service does not start quarkos-twingate-dns.service"
 if [ "$STATIC" = 1 ]; then
   [ -x "$ROOT/usr/lib/systemd/system-generators/quarkos-recipes-generator" ] && ok "the unit generator of the recipes is executable" || fail "quarkos-recipes-generator is not executable"
   [ -n "$(find "$ROOT/etc/systemd/system" -name quarkos-recipes-update.timer -path '*.wants/*' 2>/dev/null)" ] && ok "quarkos-recipes-update.timer enabled (it only looks; updates need 'quarkos recipes auto NAME on')" || fail "quarkos-recipes-update.timer is not enabled"

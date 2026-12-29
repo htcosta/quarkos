@@ -876,6 +876,10 @@ def cmd_login(a):
         cmd, _ = login_hint(r)
         die(f"{r.get('title', a.name)} has no login that runs as root: its login is yours", cmd)
     argv = shlex.split(line)
+    unit = r.get("session_unit")
+    # before need_root: only you can reach the services of your own session
+    if unit and os.geteuid() != 0 and sysctl("--user", "start", unit) != 0:
+        result("warn", "sign-in", f"{unit} did not start: systemctl --user status {unit}")
     need_root()
     head("login", a.name)
     ui.muted(f"{line}  (as root, with the program of this recipe)")

@@ -5,7 +5,9 @@
 name = "twingate"
 title = "Twingate"
 short = "TG"
-after_install = "quarkos recipes login twingate   (then twingate desktop-start, as yourself, shows the sign-in link)"
+after_install = "quarkos recipes login twingate   (a notification then has the sign-in link: click it)"
+# the sign-in notifications: a user service of the image, which `login` starts in your session
+session_unit = "twingate-desktop-notifier.service"
 purge = ["/var/lib/twingate", "/etc/twingate"]
 
 [source]

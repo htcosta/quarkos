@@ -1,10 +1,11 @@
 # Twingate's own unit for the sign-in notifications, shipped in the image because the recipe cannot
-# write into /usr. Nothing enables it: `twingate desktop-start` starts it, and `twingate setup` may
-# enable it.
+# write into /usr. It runs in every graphical session and does nothing until the recipe is
+# installed: the program behind /usr/bin/twingate-notifier is the recipe's.
 [Unit]
 Description=Desktop notifications for Twingate Client
 ConditionPathExists=/usr/bin/twingate-notifier
-After=graphical-session.target
+After=graphical-session-pre.target
+PartOf=sway-session.target
 
 [Service]
 Environment=LOG_LEVEL=info
@@ -13,4 +14,4 @@ RestartSec=3s
 ExecStart=/usr/bin/twingate-notifier
 
 [Install]
-WantedBy=default.target
+WantedBy=sway-session.target
