@@ -61,7 +61,7 @@ Some USB Bluetooth adapters report a failed transfer for every audio frame while
 
 By default WirePlumber switches a Bluetooth headset to its **headset mode** (HFP/HSP) as soon as an application records from its microphone. The sound then becomes mono and narrow, and some earbuds play that mode in one ear only.
 
-quarkos keeps headsets in the stereo mode (`/etc/wireplumber/wireplumber.conf.d/50-quarkos-bluetooth.conf`, `bluetooth.autoswitch-to-headset-profile = false`). In a call the **computer's microphone** is used (choose it in the call if the headset shows up as the microphone) and the headset only plays. To use the headset's microphone instead, run `wpctl settings bluetooth.autoswitch-to-headset-profile true` (it lasts until the sound service restarts), or put the setting in a file in `~/.config/wireplumber/wireplumber.conf.d/`.
+quarkos keeps headsets in the stereo mode (`/etc/wireplumber/wireplumber.conf.d/50-quarkos-bluetooth.conf`, `bluetooth.autoswitch-to-headset-profile = false`). In a call the **computer's microphone** is used (choose it in the call if the headset shows up as the microphone) and the headset only plays. To use the headset's microphone, open the Sound page of [quarkos-control](/use/control/) and press <kbd>c</kbd>: the headset goes into call mode (its microphone on, mono sound) until you press <kbd>c</kbd> again. To have it switch by itself whenever a program records, run `wpctl settings --save bluetooth.autoswitch-to-headset-profile true`.
 
 ## Everything on the screen is too small or too big
 

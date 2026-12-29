@@ -108,6 +108,7 @@ dnf5 install -y --setopt=install_weak_deps=False \
     alacritty \
     xdg-terminal-exec \
     pipewire \
+    pipewire-utils \
     wireplumber \
     pipewire-pulseaudio \
     alsa-ucm \
