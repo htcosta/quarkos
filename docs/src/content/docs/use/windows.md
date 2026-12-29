@@ -30,6 +30,10 @@ A new window opens next to the focused one and takes half of its space. **Super+
 <img class="shot on-dark" src="/shots/layout-tabbed-dark.png" width="1280" height="800" alt="Three windows as tabs in the dark theme: the tab btop is selected, filled with the accent colour, and btop fills the window" loading="lazy" />
 <img class="shot on-light" src="/shots/layout-tabbed-light.png" width="1280" height="800" alt="The same tabs in the light theme" loading="lazy" />
 
+## Windows that float
+
+Dialogs float in the middle of the screen: the file dialog, the password prompt, and a window an extension opens of its own, such as Bitwarden popped out, which keeps the size the extension asks for. A web app installed from Brave is named the same way as an extension's window, so it floats too. **Super+Shift+Space** tiles a floating window and floats a tiled one.
+
 **Super+e** goes back to tiles. The layouts nest: a stack can sit next to a tile, and **Super+a** selects the container that holds the focused window, so a move or a resize then acts on the whole stack. The keys are listed in [Key bindings](/use/keys/#windows).
 
 ## Workspaces

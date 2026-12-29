@@ -3,7 +3,8 @@
 # it with a clean environment, so the keyboard layout chosen at installation
 # (/etc/quarkos/keyboard.conf: XKB_DEFAULT_LAYOUT, _VARIANT, _OPTIONS, which libxkbcommon reads) is
 # put into the environment here; without the file the layout is the default, US. systemd-cat sends
-# cage's startup log to the journal (see /etc/greetd/config.toml).
+# cage's startup log to the journal (see /etc/greetd/config.toml). -m last uses one screen, the
+# last one connected: cage's default stretches the login box across all of them, off centre.
 if [ -r /etc/quarkos/keyboard.conf ]; then
     set -a
     . /etc/quarkos/keyboard.conf
@@ -22,4 +23,4 @@ if dir=$(theme_dir "$(theme_name)") || dir=$(theme_dir iris); then
 fi
 # no accessibility bus (see sway-session)
 export NO_AT_BRIDGE=1 GTK_A11Y=none
-exec systemd-cat --identifier=quarkos-greeter cage -s -- /usr/libexec/quarkos/quarkos-greeter
+exec systemd-cat --identifier=quarkos-greeter cage -s -m last -- /usr/libexec/quarkos/quarkos-greeter

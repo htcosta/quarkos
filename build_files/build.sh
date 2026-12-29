@@ -113,6 +113,7 @@ dnf5 install -y --setopt=install_weak_deps=False \
     alsa-ucm \
     alsa-sof-firmware \
     rsms-inter-fonts \
+    google-noto-color-emoji-fonts \
     glibc-langpack-en
 # sway is Fedora's package rebuilt with our crash fixes (build-sway.sh): it takes the place of the
 # one installed above, which brought in what sway needs. These two packages were compiled a moment
@@ -846,10 +847,10 @@ install -d -m 0755 /usr/local/sbin
 
 /usr/bin/quarkos check audit --static
 
-# Fonts: Inter, JetBrainsMono Nerd Font Mono and Liberation (Brave asks for it) are the text fonts;
-# fontconfig's defaults (Cantarell, Noto Sans) and the Adwaita fonts are not needed
-# (system_files/etc/fonts/local.conf names the ones above). rpm -e --nodeps, because fontconfig only
-# wants *some* font that provides lang=en, and Inter does.
+# Fonts: Inter, JetBrainsMono Nerd Font Mono and Liberation (Brave asks for it) are the text fonts,
+# Noto Color Emoji draws the emoji; fontconfig's defaults (Cantarell, Noto Sans) and the Adwaita
+# fonts are not needed (system_files/etc/fonts/local.conf names the ones above). rpm -e --nodeps,
+# because fontconfig only wants *some* font that provides lang=en, and Inter does.
 # (wget2 is pulled in by a dependency; curl is the downloader here.)
 for pkg in default-fonts-core-sans abattis-cantarell-vf-fonts abattis-cantarell-fonts google-noto-sans-vf-fonts adwaita-mono-fonts adwaita-sans-fonts wget2-wget wget2 wget2-libs gnutls-dane; do
     rpm -q "${pkg}" > /dev/null 2>&1 && rpm -e --nodeps "${pkg}"

@@ -56,7 +56,7 @@ bash flash.sh /dev/sdb
 
 ## The eleven questions
 
-The screen is a block of at most 104 by 36 characters in the middle of the console, drawn like [quarkos-control](/use/control/): a header with the image facts, the steps on the left (`[x]` done, `>` where you are, `[ ]` to come), the page in titled panels, and the keys on the last line. Under 100 columns the steps become a line at the top. The two password fields tell you at every key whether the two texts are the same. Every page checks its answers and says what is wrong in plain words. **Esc** goes back one page, **Ctrl+C** asks whether to quit. Nothing is written until the summary.
+The screen is a block in the middle of the console, two thirds of its width and height (at least 104 by 36 characters, at most 150 by 46, and the whole console when it is smaller), drawn like [quarkos-control](/use/control/): a header with the image facts, the steps on the left (`[x]` done, `>` where you are, `[ ]` to come), the page in titled panels, and the keys on the last line. Under 100 columns the steps become a line at the top. The two password fields tell you at every key whether the two texts are the same. Every page checks its answers and says what is wrong in plain words. **Esc** goes back one page, **Ctrl+C** asks whether to quit. Nothing is written until the summary.
 
 | # | Page | What it asks | What it checks |
 |---|---|---|---|
@@ -69,7 +69,7 @@ The screen is a block of at most 104 by 36 characters in the middle of the conso
 | 7 | Network | wired (automatic), Wi-Fi, or wired with a fixed address | Wi-Fi: scan, pick, password, and it connects to prove the password is right; open and enterprise networks are refused with the reason |
 | 8 | DNS servers | a preset: default (Cloudflare's family servers, then Quad9), Cloudflare, Quad9, or your own; then strict or opportunistic | server addresses, with `#name` for the certificate name |
 | 9 | Time servers | the default NTS servers (time.cloudflare.com, ptbtime1.ptb.de, nts.time.nl) or your own, with or without NTS | host names or addresses |
-| 10 | Software | optional software that is not in the image: the 1Password, Bitwarden and Proton Pass command lines, and the NetBird, Twingate and Tailscale VPN clients. Tick what you want with the space bar; tick nothing and Enter skips the page. For each password manager you ticked, a second list asks whether to install its official extension in Brave too | the names are fixed; an extension is only offered for a password manager that was ticked. Nothing is downloaded now, see [Optional software](#optional-software) |
+| 10 | Software | optional software that is not in the image: the 1Password, Bitwarden and Proton Pass command lines, and the NetBird, Twingate and Tailscale VPN clients. Tick what you want with the space bar; Enter with nothing ticked goes on. A second list then offers the official Brave extensions of the three password managers, each with or without its command line program | the names are fixed. Nothing is downloaded now, see [Optional software](#optional-software) |
 | 11 | Summary | everything you chose, no secrets (the software included) | you must **type the disk name** to go on |
 
 There is **one account**. It is the administrator (a member of `wheel`, it asks for its own password to change the system), and root has no password and is locked. The language is `en_US.UTF-8`.
@@ -79,8 +79,9 @@ There is **one account**. It is the administrator (a member of `wheel`, it asks 
 The image carries no password manager command line and no VPN client apart from what the system itself needs. The software of question 10 is installed on the new system by `quarkos recipes`, the tool that installs and checks software that is not part of the image: it downloads each program from its vendor and checks it the way its recipe says (a signature, or the checksum the vendor publishes). The installer runs it for what you ticked, in the installed system, at the end of the setup of the machine and before the labels are written. It needs a network connection **while the installer runs**: the live system uses the connection it has: a wired network with DHCP, or the Wi-Fi you connected to on the network page. A fixed address is only set up on the installed system, so with that choice the downloads work only if the wired network also hands out addresses.
 
 - **No network, or a download that fails: the installation still succeeds.** Nothing is lost except the software. The last page lists what is missing, for example `Tailscale could not be installed (no network?). Install it later: quarkos recipes install tailscale`, and the same words are in the log.
+- **The download uses the installer's own connection**: a cable, or the Wi-Fi set up in question 7. A password that did not connect can be kept with `s`, but then nothing is downloaded.
 - **Install later.** On the installed system, `quarkos recipes install NAME` installs one (`1password-cli`, `bitwarden-cli`, `proton-pass-cli`, `netbird`, `twingate` or `tailscale`); `quarkos recipes install NAME --extension` also puts the official Brave extension of a password manager in place. Without a terminal and without the flag, no extension is installed. `quarkos recipes` asks for the administrator password itself, so there is no `run0` in front.
-- **The extension is a choice of its own.** It is installed by a Brave policy from the Chrome Web Store, and only for the password managers you ticked in the second list.
+- **The extension is a choice of its own.** It is installed by a Brave policy from the Chrome Web Store, only for what you ticked in the second list, whether or not you ticked the command line program. The installer only writes the policy, so it works without a network; Brave downloads the extension when it has one. Later, `quarkos recipes extension NAME on` does the same.
 
 ## What it does to the disk
 
@@ -113,7 +114,7 @@ quarkos-install disks                            # the disks it would offer
 quarkos-install --demo                           # the screens with fake disks, touches nothing
 ```
 
-The answers file is TOML with the tables `[image]`, `[disk]`, `[encryption]` (`unlock = "passphrase"`, `"tpm-pin"` with `pin` or `pin_file`, or `"tpm"`), `[user]`, `[host]`, `[locale]`, `[network]`, `[dns]`, `[time]` and `[software]`. Unknown keys are an error. `[software]` has two lists, both empty by default: `recipes` (names from `1password-cli`, `bitwarden-cli`, `proton-pass-cli`, `netbird`, `twingate`, `tailscale`) and `brave_extensions` (the password managers among them whose Brave extension is also installed). An unknown name, an extension of something that is not in `recipes`, or an extension of a recipe that has none (a VPN client) is a problem that `quarkos-install check` reports.
+The answers file is TOML with the tables `[image]`, `[disk]`, `[encryption]` (`unlock = "passphrase"`, `"tpm-pin"` with `pin` or `pin_file`, or `"tpm"`), `[user]`, `[host]`, `[locale]`, `[network]`, `[dns]`, `[time]` and `[software]`. Unknown keys are an error. `[software]` has two lists, both empty by default: `recipes` (names from `1password-cli`, `bitwarden-cli`, `proton-pass-cli`, `netbird`, `twingate`, `tailscale`) and `brave_extensions` (the password managers whose Brave extension is turned on; they need not be in `recipes`). An unknown name, or an extension of a recipe that has none (a VPN client), is a problem that `quarkos-install check` reports.
 
 ```toml
 [software]
@@ -121,7 +122,7 @@ recipes = ["bitwarden-cli", "tailscale"]
 brave_extensions = ["bitwarden-cli"]
 ```
 
-An unattended install prints a `warning:` line for every recipe that could not be installed. Passwords can be given inline or as `password_file` and `passphrase_file`.
+An unattended install prints a `warning:` line for every recipe that could not be installed and every extension that could not be turned on. Passwords can be given inline or as `password_file` and `passphrase_file`.
 
 ## After the install
 

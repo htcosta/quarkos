@@ -332,7 +332,7 @@ func (t *btTab) View(w, h int) string {
 	case !t.st.Present:
 		return panel("Bluetooth", "", styWarn.Render("No Bluetooth adapter found."), w, 4, true)
 	case !t.st.Powered:
-		return panel("Bluetooth", note, "Bluetooth is switched off. Press "+styAccent.Render("p")+" to turn it on.", w, 4, true)
+		return panel("Bluetooth", note, "Bluetooth is switched off. Press "+styBold.Render("p")+" to turn it on.", w, 4, true)
 	}
 	switch t.mode {
 	case btPairing:
@@ -341,7 +341,7 @@ func (t *btTab) View(w, h int) string {
 		case t.pairAsk == "pin":
 			body = append(body, "", t.input.View())
 		case t.pairAsk == "confirm":
-			body = append(body, "", styAccent.Render("y")+" yes   "+styAccent.Render("n")+" no")
+			body = append(body, "", question(styBold.Render("y")+" yes   "+styBold.Render("n")+" no"))
 		case t.pairEnded && t.pairOK:
 			body[0] = styGood.Render(t.pairText)
 		case t.pairEnded:
@@ -362,10 +362,10 @@ func (t *btTab) View(w, h int) string {
 			connected++
 		}
 	}
-	adapter := panel("Adapter", note, styGood.Render("●")+" "+styBold.Render("Powered on")+"   "+kv("paired", fmt.Sprint(paired))+"   "+kv("connected", fmt.Sprint(connected))+"   "+
-		kv("scan", map[bool]string{true: styWarn.Render("◆ running"), false: styMuted.Render("press s")}[t.scanning]), w, 3, false)
+	adapter := panel("Adapter", note, styGood.Render(glyphOK)+" "+styBold.Render("Powered on")+"   "+kv("paired", fmt.Sprint(paired))+"   "+kv("connected", fmt.Sprint(connected))+"   "+
+		kv("scan", map[bool]string{true: styWarn.Render("running"), false: styMuted.Render("press s")}[t.scanning]), w, 3, false)
 	if t.err != "" {
-		return adapter + "\n" + panel("Bluetooth", "", styBad.Render(clip(t.err, w-4)), w, 4, true)
+		return adapter + "\n" + panel("Bluetooth", "", styBad.Render(glyphBad+" "+clip(t.err, w-6)), w, 4, true)
 	}
 	if len(t.devs) == 0 {
 		return adapter + "\n" + panel("Devices", "", styMuted.Render("No devices yet. Put the device in pairing mode and press s to scan."), w, 4, true)
@@ -381,7 +381,7 @@ func (t *btTab) View(w, h int) string {
 		state := styMuted.Render("new")
 		switch {
 		case d.Connected:
-			dot, state = styGood.Render("● "), styGood.Render("connected")
+			dot, state = styGood.Render(glyphOK+" "), styGood.Render("connected")
 		case d.Paired:
 			state = styMuted.Render("paired")
 		}

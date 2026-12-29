@@ -95,7 +95,7 @@ func (m *actionMenu) view(w int) (string, int, int) {
 	var rows []string
 	lw := 0
 	for i, it := range m.items {
-		k := styAccent.Render(pad(it.key, kw))
+		k := styBold.Render(pad(it.key, kw))
 		label := it.label
 		if it.danger {
 			label = styBad.Render(label)
@@ -244,7 +244,7 @@ func (t *screensTab) Actions() *actionMenu {
 	}
 	items := []actionItem{{"e", onoff, false}}
 	if o.Active {
-		items = append(items, actionItem{"m", "Resolution…", false}, actionItem{"s", "Scale…", false}, actionItem{"l", "Layout: extend, mirror, only this screen…", false},
+		items = append(items, actionItem{"m", "Resolution…", false}, actionItem{"s", "Scale…", false}, actionItem{"l", "Position: left, right, above, below, mirror…", false},
 			actionItem{"t", "Rotate", false}, actionItem{"+", "Brighter", false}, actionItem{"-", "Dimmer", false})
 	}
 	items = append(items, actionItem{"r", "Refresh", false})

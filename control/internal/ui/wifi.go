@@ -369,7 +369,7 @@ func (t *wifiTab) View(w, h int) string {
 	case !t.st.Present:
 		return panel(title, "", styWarn.Render("No Wi-Fi adapter found."), w, 4, true)
 	case !t.st.Radio:
-		return panel(title, note, "Wi-Fi is switched off. Press "+styAccent.Render("p")+" to turn it on.", w, 4, true)
+		return panel(title, note, "Wi-Fi is switched off. Press "+styBold.Render("p")+" to turn it on.", w, 4, true)
 	}
 	switch t.mode {
 	case wifiPassword:
@@ -410,14 +410,14 @@ func (t *wifiTab) dialog(title, body string, w, h int) string {
 func (t *wifiTab) activePanel(w, h int) string {
 	a := t.active
 	if !t.have {
-		return panel("Active connection", "", styMuted.Render("○ not connected"), w, h, false)
+		return panel("Active connection", "", styMuted.Render(glyphNote+" not connected"), w, h, false)
 	}
 	sec := a.Security
 	if sec == "" {
 		sec = "open"
 	}
 	left := []string{
-		styGood.Render("●") + " " + styBold.Render(a.SSID),
+		styGood.Render(glyphOK) + " " + styBold.Render(a.SSID),
 		kv("address ", a.IP+"  "+styMuted.Render("via")+" "+a.Gateway),
 		kv("security", sec),
 		kv("band    ", fmt.Sprintf("%s  channel %d", a.Band(), a.Channel)),
@@ -454,7 +454,7 @@ func (t *wifiTab) netsPanel(w, h int) string {
 		dot := "  "
 		switch {
 		case n.InUse:
-			dot = styGood.Render("● ")
+			dot = styGood.Render(glyphOK + " ")
 		case n.Saved:
 			dot = styGood.Render("✓ ")
 		}

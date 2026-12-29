@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -127,7 +129,8 @@ func ListOutputs() ([]Output, error) {
 }
 
 func swayOutput(name string, args ...string) error {
-	all := append([]string{"output", name}, args...)
+	// "--": swaymsg would read a negative position as one of its own options
+	all := append([]string{"--", "output", name}, args...)
 	out, err := run("swaymsg", all...)
 	if err != nil {
 		return err
@@ -212,6 +215,93 @@ func Place(o, ref Output, side Side) (int, int) {
 	default:
 		return ref.Rect.X, ref.Rect.Y + ref.Rect.Height
 	}
+}
+
+// Pos is where a screen is on the desktop.
+type Pos struct{ X, Y int }
+
+// Positions is where every screen that is on stands now.
+func Positions(outs []Output) map[string]Pos {
+	pos := map[string]Pos{}
+	for _, o := range outs {
+		if o.Active {
+			pos[o.Name] = Pos{o.Rect.X, o.Rect.Y}
+		}
+	}
+	return pos
+}
+
+// Arrange is the desktop with the screen name moved to (x, y). Every screen gets a position,
+// because sway moves a screen that has none by itself, and none is negative, because X11 programs
+// get no clicks there.
+func Arrange(outs []Output, name string, x, y int) map[string]Pos {
+	pos := Positions(outs)
+	pos[name] = Pos{x, y}
+	minX, minY := x, y
+	for _, p := range pos {
+		minX, minY = min(minX, p.X), min(minY, p.Y)
+	}
+	for n, p := range pos {
+		pos[n] = Pos{p.X - minX, p.Y - minY}
+	}
+	return pos
+}
+
+// Shift keeps the neighbours of the screen name against it when its size on the desktop changed:
+// what was right of it or below it moves by the difference.
+func Shift(before, after []Output, name string) map[string]Pos {
+	pos := Positions(before)
+	var was, is Rect
+	for _, o := range before {
+		if o.Name == name {
+			was = o.Rect
+		}
+	}
+	for _, o := range after {
+		if o.Name == name {
+			is = o.Rect
+		}
+	}
+	for n, p := range pos {
+		if n == name {
+			continue
+		}
+		if p.X >= was.X+was.Width {
+			p.X += is.Width - was.Width
+		}
+		if p.Y >= was.Y+was.Height {
+			p.Y += is.Height - was.Height
+		}
+		pos[n] = p
+	}
+	return pos
+}
+
+// SetPositions moves the screens, in name order.
+func SetPositions(pos map[string]Pos) error {
+	for _, n := range slices.Sorted(maps.Keys(pos)) {
+		if err := SetOutputPos(n, pos[n].X, pos[n].Y); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Resize runs a change of the size of the screen name (resolution, scale, rotation) and moves its
+// neighbours so they still touch it: the pointer cannot cross a gap.
+func Resize(name string, change func() error) error {
+	before, err := ListOutputs()
+	if err != nil {
+		return err
+	}
+	if err := change(); err != nil {
+		return err
+	}
+	after, err := ListOutputs()
+	if err != nil || len(Positions(before)) < 2 {
+		return err
+	}
+	return SetPositions(Shift(before, after, name))
 }
 
 // SettingOf is what is remembered about an output as it is now.

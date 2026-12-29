@@ -177,13 +177,17 @@ for_window [app_id="quarkos-session"] floating enable, border pixel 1, resize se
 # the viewer window (quarkos view): Brave names an app window after the page it shows
 for_window [app_id="^brave-__usr_share_quarkos_viewer_index\.html-Default$"] floating enable, border pixel 1, resize set width 80 ppt height 85 ppt, move position center
 for_window [app_id="quarkos-control"] floating enable, border pixel 1, resize set width 88 ppt height 88 ppt, move position center
+# a window an extension opens (Bitwarden popped out): Brave names it brave-<extension id>-<profile>.
+# It floats at the size the extension asks for; an installed web app is named the same way and
+# floats too (Super+Shift+Space tiles it).
+for_window [app_id="^brave-[a-p]{32}-"] floating enable, border pixel 1, move position center
 
 ### Startup
 # The session environment goes to D-Bus and the systemd user manager first, then sway-session.target
 # (usr/lib/systemd/user) starts. That target is what pulls in graphical-session.target, which
 # xdg-desktop-portal requires: without it the portals (file chooser, screen sharing) do not start at
-# all.
-exec sh -c 'dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; exec systemctl --user start sway-session.target'
+# all. NO_AT_BRIDGE and GTK_A11Y (sway-session) go along, or the portals log an AT-SPI warning.
+exec sh -c 'dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE NO_AT_BRIDGE GTK_A11Y; systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_SESSION_TYPE NO_AT_BRIDGE GTK_A11Y; exec systemctl --user start sway-session.target'
 exec /usr/libexec/quarkos/sway-scale
 exec waybar --config /usr/share/quarkos/sway/waybar-config.jsonc --style $HOME/.config/quarkos/theme/waybar.css
 exec mako --config $HOME/.config/quarkos/theme/mako.conf

@@ -123,12 +123,10 @@ func panelBox(title, note, body string, w, h, vpad int, k kind) string {
 	return strings.Join(out, "\n")
 }
 
-// leadText is the paragraph or two above the panels of a page: each paragraph wrapped to at most 62
-// cells (a comfortable line), a blank line between them.
+// leadText is the paragraph or two above the panels of a page: each paragraph wrapped to 62 cells
+// (a comfortable line), up to 96 in a wide block, a blank line between them.
 func leadText(w int, paras ...string) string {
-	if w > 62 {
-		w = 62
-	}
+	w = min(w, max(62, min(w*3/4, 96)))
 	var out []string
 	for _, p := range paras {
 		if p == "" {
@@ -258,8 +256,8 @@ func footer(hints string, w int) string {
 
 // the whole screen
 
-// blockSize is the size of the installer's block: at most 104 x 36 cells, or all of a smaller
-// console.
+// blockSize is the size of the installer's block: two thirds of the console each way, at least
+// 104 x 36 cells and at most 150 x 46, or all of a smaller console.
 func (m *model) blockSize() (int, int) {
 	w, h := m.w, m.h
 	if w <= 0 {
@@ -268,13 +266,7 @@ func (m *model) blockSize() (int, int) {
 	if h <= 0 {
 		h = 24
 	}
-	if w > 104 {
-		w = 104
-	}
-	if h > 36 {
-		h = 36
-	}
-	return w, h
+	return min(w, max(104, min(w*2/3, 150))), min(h, max(36, min(h*2/3, 46)))
 }
 
 const sideW = 26

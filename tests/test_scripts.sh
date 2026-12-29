@@ -51,6 +51,10 @@ check "idle: -w first on battery too" [ "$(first_arg "${batt}")" = "-w" ]
 check "idle: mains power is recognised (a bash \$(< file 2> /dev/null) is always empty)" hasnt "${mains}" "idle dim"
 check "idle: no dimming on mains power by default" hasnt "${mains}" "timeout 30 "
 check "idle: dim after 30 seconds on battery" has "${batt}" "timeout 30 ${SF}/usr/libexec/quarkos/idle dim resume ${SF}/usr/libexec/quarkos/idle undim"
+check "idle: suspend after 15 minutes on battery by default" has "${batt}" "timeout 900 systemctl suspend"
+check "idle: no suspend on mains power by default" hasnt "${mains}" "systemctl suspend"
+check "idle: suspend=0 switches it off on battery" hasnt "$(idle_args battery 'suspend_battery=0')" "systemctl suspend"
+check "idle: suspend can be switched on for mains power" has "$(idle_args mains 'suspend_ac=1800')" "timeout 1800 systemctl suspend"
 check "idle: lock after 300 seconds" has "${mains}" "timeout 300 quarkos lock"
 check "idle: lock before sleep" has "${batt}" "before-sleep quarkos lock"
 check "idle: logind's request to lock (loginctl lock-sessions, the unplugged security key) locks too" has "${batt}" "lock quarkos lock"
@@ -425,6 +429,10 @@ NMCLI="${F}/nmcli" NOTIFY="${F}/notify" QUARKOS_WIFI_QUIET=0 QUARKOS_WIFI_RETRY=
 check "wifi: a restart of nmcli monitor does not tell the connected network again" [ "$(wcount)" = 1 ]
 check "wifi: ... and the monitor was started a second time" [ "$(cat "${F}/run")" -ge 2 ]
 rm -f "${F}"/seq?
+# Wi-Fi profiles come up by themselves, and the installer's live system can resolve names
+check "wifi: NetworkManager autoconnects the saved profiles, not iwd" grep -qx 'wifi.iwd.autoconnect=false' "${SF}/usr/lib/NetworkManager/conf.d/41-quarkos-iwd.conf"
+check "live: /etc/resolv.conf is NetworkManager's, not the masked resolver's" grep -qx 'L+ /etc/resolv.conf - - - - ../run/NetworkManager/resolv.conf' "${SF}/../installer/live/files/etc/tmpfiles.d/systemd-resolve.conf"
+
 # usbguard-notify: only the outcome event counts, and the device name is never an option
 U="${T}/usbn"
 mkdir -p "${U}/bin"
@@ -476,9 +484,10 @@ mkdir -p "${F}/bin"
 printf 'iso-bytes-iso-bytes' > "${F}/q.iso"
 printf 'dev' > "${F}/stick"
 for n in dd sudo; do printf '#!/bin/sh\nprintf "%%s %%s\\n" "$(basename "$0")" "$*" >> "%s/calls"\n' "${F}" > "${F}/bin/${n}"; done
-printf '#!/bin/sh\ncase "$*" in *MOUNTPOINTS*) cat "%s/mounted" 2>/dev/null ;; *PKNAME*) echo sda ;; *) echo "sdz 1G Test usb" ;; esac\n' "${F}" > "${F}/bin/lsblk"
+printf '#!/bin/sh\ncase "$*" in *MOUNTPOINTS*) cat "%s/mounted" 2>/dev/null ;; *PKNAME*) echo sda ;; *"-bdno SIZE"*) cat "%s/size" ;; *) echo "sdz 1G Test usb" ;; esac\n' "${F}" "${F}" > "${F}/bin/lsblk"
 printf '#!/bin/sh\necho /dev/sda1\n' > "${F}/bin/findmnt"
-printf '#!/bin/sh\ncat "%s/size"\n' "${F}" > "${F}/bin/blockdev"
+# blockdev opens the device, so for a person who is not root it fails
+printf '#!/bin/sh\necho "blockdev: Permission denied" >&2\nexit 1\n' > "${F}/bin/blockdev"
 chmod +x "${F}"/bin/*
 flash() { # flash ANSWER ARGS... -> the output and the status of flash.sh
     local answer="$1"
@@ -565,6 +574,9 @@ printf '' > "${RW}/ws.json"
 check "workspace-rename: no sway session is an error" bash -c '! QUARKOS_TEST_WS='"${RW}"'/ws.json PATH="'"${RW}"'/bin:${PATH}" "'"${SF}"'/usr/libexec/quarkos/cmd/workspace" x'
 check "sway config: Super+Shift+r renames the workspace" grep -q 'bindsym $mod+Shift+r exec quarkos workspace' "${SF}/usr/share/quarkos/sway/config"
 check "sway config: Super+3 goes by number, so a named workspace is still found" grep -q 'bindsym $mod+3 workspace number 3' "${SF}/usr/share/quarkos/sway/config"
+popup_id=$(sed -n 's/^for_window \[app_id="\(\^brave-\[a-p\][^"]*\)"\] floating enable.*/\1/p' "${SF}/usr/share/quarkos/sway/config" | head -1)
+check "sway config: an extension's own window (Bitwarden popped out) floats" bash -c '[ -n "$1" ] && echo brave-nngceckbapebfimnlniiiahkandclblb-Default | grep -qE -- "$1"' _ "${popup_id}"
+check "sway config: the browser window and the viewer do not match the extension rule" bash -c '! printf "%s\n" brave-origin brave-__usr_share_quarkos_viewer_index.html-Default | grep -qE -- "$1"' _ "${popup_id}"
 check "sway config: the rename window floats" grep -q 'app_id="quarkos-prompt"] floating enable' "${SF}/usr/share/quarkos/sway/config"
 
 # A scratch machine for the theme scripts: /etc/quarkos and /usr/share/quarkos in a folder, with two
@@ -811,11 +823,16 @@ th theme set iris > /dev/null
 check "search: the block of the theme is written" has "$(bsf)" "rule-iris"
 check "search: the rule you added is still there" has "$(bsf)" "my own rule"
 check "search: the other keys of Local State are kept" grep -q free_tier_accepted "${BSD}/Local State"
+bsflags() { python3 -c 'import json,sys; print(",".join(json.load(open(sys.argv[1]))["browser"]["enabled_labs_experiments"]))' "${BSD}/Local State"; }
+check "search: an older profile gets Brave's filter cache turned off" [ "$(bsflags)" = "brave-adblock-dat-cache@2" ]
 th theme set signal > /dev/null
 check "search: a theme change replaces the block" has "$(bsf)" "rule-signal"
 check "search: and leaves no second block" [ "$(bsf | grep -c 'brave search begin')" = 1 ]
 check "search: and not the old one" hasnt "$(bsf)" "rule-iris"
 check "search: a second run says nothing changed" has "$(th theme apply)" "already in the colours of signal"
+python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["browser"]["enabled_labs_experiments"]=["other-flag@1","brave-adblock-dat-cache@1"]; json.dump(d,open(p,"w"))' "${BSD}/Local State"
+th theme apply > /dev/null
+check "search: your own choice for that flag, and your other flags, stay" [ "$(bsflags)" = "other-flag@1,brave-adblock-dat-cache@1" ]
 mkdir -p "${TH}/runbin"
 printf '#!/bin/sh\nexit 0\n' > "${TH}/runbin/pgrep"
 chmod +x "${TH}/runbin/pgrep"
@@ -1448,6 +1465,7 @@ for want in "OK    pcscd.socket enabled" "OK    quarkos-os-status.timer is enabl
     "OK    chrony: no log of the clients" "OK    resolved: no fallback servers" "OK    resolved: DNSSEC is checked" \
     "OK    nftables.service reloads and stops only the quarkos table" "OK    input chain policy is drop" \
     "OK    faillock: 10 failures in 15 minutes" "OK    pwquality: 14 characters" "OK    the session and the greeter set GTK_A11Y=none" \
+    "OK    the user services get NO_AT_BRIDGE and GTK_A11Y from sway" \
     "OK    quarkos status collects its data under MemoryHigh=400M" "OK    the slow scans of quarkos status run at most once in 23 hours" \
     "OK    greetd tries the key first" "OK    polkit-1 tries the key first" \
     "OK    quarkos-lock tries the key first (the PIN and the password are separate steps)" \
@@ -1469,6 +1487,7 @@ printf 'a1 = "1.0"\na2 = "1.0"\na3 = "1.0"\na4 = "1.0"\na5 = "1.0"\n' >> "${AN}/
 sed -i 's/^deny = 10/deny = 3/' "${AN}/etc/security/faillock.conf"
 sed -i 's/^minlen = 14/minlen = 8/' "${AN}/etc/security/pwquality.conf.d/10-quarkos.conf"
 sed -i 's/ GTK_A11Y=none//' "${AN}/usr/libexec/quarkos/sway-session"
+sed -i '/import-environment/s/ NO_AT_BRIDGE GTK_A11Y//g' "${AN}/usr/share/quarkos/sway/config"
 sed -i '/^MemoryHigh=/d' "${AN}/usr/lib/systemd/user/quarkos-motd.service"
 sed -i 's/:-82800/:-0/' "${AN}/usr/libexec/quarkos/quarkos-motd-gather"
 rm "${AN}/etc/systemd/system/sockets.target.wants/pcscd.socket" "${AN}/etc/systemd/system/timers.target.wants/quarkos-os-status.timer" \
@@ -1491,7 +1510,8 @@ for want in "FAIL  the input chain of ${AN}/etc/nftables/quarkos.nft does not ha
     "FAIL  pam_u2f is used outside quarkos-key" \
     "FAIL  the sway config does not bind Super+n" "FAIL  /etc/mise/config.toml lacks paranoid = true" \
     "FAIL  the global mise list has 9 tools" "FAIL  faillock.conf lacks deny = 10" "FAIL  pwquality 10-quarkos.conf lacks minlen = 14" \
-    "FAIL  GTK_A11Y=none is missing" "FAIL  quarkos-motd.service lacks MemoryHigh=400M" "FAIL  quarkos-motd-gather does not limit its scans" \
+    "FAIL  GTK_A11Y=none is missing" "FAIL  the sway config does not hand NO_AT_BRIDGE and GTK_A11Y" \
+    "FAIL  quarkos-motd.service lacks MemoryHigh=400M" "FAIL  quarkos-motd-gather does not limit its scans" \
     "FAIL  pcscd.socket is not enabled" "FAIL  quarkos-os-status.timer is not enabled" \
     "FAIL  quarkos-motd.timer is not enabled for users" "FAIL  uvcvideo must not be blocked"; do
     check "audit: taken out, it fails: ${want#FAIL  }" grep -qF -- "${want}" "${AN}/out-bad"
@@ -1616,6 +1636,13 @@ check "trash-it: rm -f of a missing file says nothing and succeeds" bash -c 'out
 # the Brave starting point of a new account (a profile made from /etc/skel)
 BS="${SF}/etc/skel/.config/BraveSoftware/Brave-Origin"
 check "brave: a new profile has a First Run file, so Brave shows no welcome tour" [ -e "${BS}/First Run" ]
+check "brave: a new profile draws web text in Inter and code in the terminal font" python3 -c '
+import json, sys
+f = json.load(open(sys.argv[1]))["webkit"]["webprefs"]["fonts"]
+assert f["standard"] == f["sansserif"] == {"Zyyy": "Inter"}, f
+assert f["fixed"] == {"Zyyy": "JetBrainsMono Nerd Font Mono"}, f
+' "${BS}/Default/Preferences"
+check "fonts: the image installs an emoji font, or emoji are empty boxes" grep -qE '^ +google-noto-color-emoji-fonts \\$' "${SF}/../build_files/build.sh"
 check "brave: the bookmarks file is valid and has the quarkos docs in the bar" python3 -c '
 import json, sys
 b = json.load(open(sys.argv[1]))
@@ -1762,6 +1789,10 @@ check "grammars: no name twice" bash -c "[ -z \"\$(printf '%s\n' \"\$1\" | sort 
 for g in python rust go bash toml yaml json markdown markdown_inline hcl sql comment regex; do
     check "grammars: ${g} is in the list" bash -c "printf '%s\n' \"\$1\" | grep -qx \"\$2\"" _ "${G}" "${g}"
 done
+
+# thinkpad_acpi is in the initramfs; without the sound core it logs "Unknown symbol snd_*"
+check "initramfs: snd and soundcore are not left out (thinkpad_acpi needs them)" \
+    bash -c '! grep "^omit_drivers" "$1" | grep -qE "[ \"](snd|soundcore)[ \"]"' _ system_files/etc/dracut.conf.d/92-quarkos-slim.conf
 
 echo "${passes} passed, ${fails} failed"
 [ "${fails}" = 0 ]

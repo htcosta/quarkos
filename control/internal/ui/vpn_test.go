@@ -30,7 +30,7 @@ func TestVPNViewShowsClientsStatesLegendAndDetails(t *testing.T) {
 	v := vpnWith(vpnClients())
 	out := v.View(154, 30)
 	for _, want := range []string{"Clients", "3 installed", "NetBird", "Tailscale", "Twingate", "connected", "not connected", "needs a login",
-		"0.85.2", "● connected  ○ off  ▲ needs a login  ✕ not running", "active (netbird.service)", "update available: 0.86.0",
+		"0.85.2", "✓ connected  · off  ! needs a login  ✗ not running", "active (netbird.service)", "update available: 0.86.0",
 		"signed index", "updates off", "netbird up", "quarkos recipes disconnect netbird"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the VPN section does not show %q:\n%s", want, out)

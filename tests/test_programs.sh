@@ -190,7 +190,7 @@ sed -e "s|/etc/quarkos/keyboard.conf|${GS}/etc/keyboard.conf|g" -e "s|/usr/share
 fake "${GS}/bin" systemd-cat 'env | grep -E "^(XKB_|QUARKOS_GREETER|NO_AT_BRIDGE|GTK_A11Y)" | sort > "${QUARKOS_TEST_LOG}"; echo "args $*" >> "${QUARKOS_TEST_LOG}"'
 greeter() { rm -f "${GS}/log"; env -u XKB_DEFAULT_LAYOUT -u QUARKOS_GREETER_CSS PATH="${GS}/bin:${PATH}" QUARKOS_ETC="${GS}/etc" QUARKOS_SHARE="${GS}/share" QUARKOS_TEST_LOG="${GS}/log" sh "${GS}/session"; cat "${GS}/log"; }
 out="$(greeter)"
-check "greeter-session: cage runs the greeter, logged under its own name" has "${out}" "args --identifier=quarkos-greeter cage -s -- /usr/libexec/quarkos/quarkos-greeter"
+check "greeter-session: cage runs the greeter on one screen, logged under its own name" has "${out}" "args --identifier=quarkos-greeter cage -s -m last -- /usr/libexec/quarkos/quarkos-greeter"
 check "greeter-session: the dark look of the theme in use is the default" has "${out}" "QUARKOS_GREETER_CSS=${GS}/share/themes/iris/dark/greeter.css"
 check "greeter-session: the wordmark of that look is passed" has "${out}" "QUARKOS_GREETER_WORDMARK=${GS}/share/themes/iris/dark/wordmark.png"
 check "greeter-session: the accessibility bus is switched off" has "${out}" "GTK_A11Y=none"

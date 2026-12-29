@@ -172,7 +172,7 @@ func (t *soundTab) SelfPaneled() bool { return true }
 
 func (t *soundTab) View(w, h int) string {
 	if t.err != "" {
-		return panel("Sound", "", lines(styBad.Render(clip(t.err, w-4)), styMuted.Render("WirePlumber has to be running.")), w, 5, true)
+		return panel("Sound", "", lines(styBad.Render(glyphBad+" "+clip(t.err, w-6)), styMuted.Render("WirePlumber has to be running.")), w, 5, true)
 	}
 	nameW := max(16, w-50)
 	var out, in []string
@@ -186,7 +186,7 @@ func (t *soundTab) View(w, h int) string {
 		}
 		dot := "  "
 		if r.node.Default {
-			dot = styGood.Render("● ")
+			dot = styGood.Render(glyphOK + " ")
 		}
 		name := pad(r.node.Name, nameW)
 		if i == t.cur {

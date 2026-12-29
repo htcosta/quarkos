@@ -121,7 +121,7 @@ func (m SessionModel) View() string {
 		sel := i == m.cur
 		hint := styMuted.Render(a.hint)
 		if sel && m.armed {
-			hint = styAccent.Bold(true).Render("Enter again to confirm")
+			hint = question("Enter again to confirm")
 		}
 		label := a.label
 		if sel {

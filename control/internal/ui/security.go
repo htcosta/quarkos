@@ -207,7 +207,7 @@ func stateGlyph(s string) string {
 	case "ok":
 		return styGood.Render("✓")
 	case "warn":
-		return styWarn.Render("▲")
+		return styWarn.Render(glyphWarn)
 	case "bad":
 		return styBad.Render("✗")
 	}
@@ -231,9 +231,9 @@ func (t *secTab) scansPanel(w, h int) string {
 	// the audit
 	switch {
 	case !t.auditSince.IsZero():
-		rows = append(rows, styWarn.Render("◆")+" "+pad("Audit", 18)+styWarn.Render("running... "+time.Since(t.auditSince).Round(time.Second).String()))
+		rows = append(rows, styMuted.Render(glyphNote)+" "+pad("Audit", 18)+styWarn.Render("running... "+time.Since(t.auditSince).Round(time.Second).String()))
 	case !t.haveA:
-		rows = append(rows, styMuted.Render("○ "+pad("Audit", 18)+"never run here, c runs it"))
+		rows = append(rows, styMuted.Render(glyphNote+" "+pad("Audit", 18)+"never run here, c runs it"))
 	case t.audit.Fail > 0:
 		rows = append(rows, styBad.Render("✗")+" "+pad("Audit", 18)+styBad.Render(fmt.Sprintf("%d failed", t.audit.Fail))+fmt.Sprintf(", %d ok, %d skipped  ", t.audit.OK, t.audit.Skip)+styMuted.Render(ago(t.audit.At)))
 	default:
@@ -242,37 +242,37 @@ func (t *secTab) scansPanel(w, h int) string {
 	// /etc against the baseline taken after the install (quarkos check etc)
 	switch {
 	case !t.etc.Known:
-		rows = append(rows, styMuted.Render("○ "+pad("/etc", 18)+"no scan yet (a timer runs it after the start)"))
+		rows = append(rows, styMuted.Render(glyphNote+" "+pad("/etc", 18)+"no scan yet (a timer runs it after the start)"))
 	case t.etc.Watched > 0:
 		rows = append(rows, styBad.Render("✗")+" "+pad("/etc", 18)+styBad.Render(fmt.Sprintf("%d changed, %d in places that matter", t.etc.Changed, t.etc.Watched))+"  "+styMuted.Render("a accepts"))
 	case t.etc.Changed > 0:
-		rows = append(rows, styWarn.Render("▲")+" "+pad("/etc", 18)+styWarn.Render(fmt.Sprintf("%d changed", t.etc.Changed))+"  "+styMuted.Render("a accepts"))
+		rows = append(rows, styWarn.Render(glyphWarn)+" "+pad("/etc", 18)+styWarn.Render(fmt.Sprintf("%d changed", t.etc.Changed))+"  "+styMuted.Render("a accepts"))
 	default:
 		rows = append(rows, styGood.Render("✓")+" "+pad("/etc", 18)+"no change since the install")
 	}
 	// grype
 	switch {
 	case !t.scanSince.IsZero():
-		rows = append(rows, styWarn.Render("◆")+" "+pad("Vulnerabilities", 18)+styWarn.Render("scanning... "+time.Since(t.scanSince).Round(time.Second).String()))
+		rows = append(rows, styMuted.Render(glyphNote)+" "+pad("Vulnerabilities", 18)+styWarn.Render("scanning... "+time.Since(t.scanSince).Round(time.Second).String()))
 	case !t.haveS || t.scan.GrypeAvailable == "false" || t.scan.GrypeAvailable == "":
-		rows = append(rows, styMuted.Render("○ "+pad("Vulnerabilities", 18)+"no result yet, s scans now"))
+		rows = append(rows, styMuted.Render(glyphNote+" "+pad("Vulnerabilities", 18)+"no result yet, s scans now"))
 	case t.scan.Critical > 0:
 		rows = append(rows, styBad.Render("✗")+" "+pad("Vulnerabilities", 18)+styBad.Render(fmt.Sprintf("%d critical", t.scan.Critical))+fmt.Sprintf(", %d high  ", t.scan.High)+styMuted.Render(ago(t.scan.At)))
 	case t.scan.High > 0:
-		rows = append(rows, styWarn.Render("▲")+" "+pad("Vulnerabilities", 18)+"0 critical, "+styWarn.Render(fmt.Sprintf("%d high", t.scan.High))+"  "+styMuted.Render(ago(t.scan.At)))
+		rows = append(rows, styWarn.Render(glyphWarn)+" "+pad("Vulnerabilities", 18)+"0 critical, "+styWarn.Render(fmt.Sprintf("%d high", t.scan.High))+"  "+styMuted.Render(ago(t.scan.At)))
 	default:
 		rows = append(rows, styGood.Render("✓")+" "+pad("Vulnerabilities", 18)+"0 critical, 0 high  "+styMuted.Render(ago(t.scan.At)))
 	}
 	// betterleaks
 	switch {
 	case !t.scanSince.IsZero():
-		rows = append(rows, styWarn.Render("◆")+" "+pad("Secrets", 18)+styWarn.Render("scanning..."))
+		rows = append(rows, styMuted.Render(glyphNote)+" "+pad("Secrets", 18)+styWarn.Render("scanning..."))
 	case !t.haveS || t.scan.SecretsAvail == "" || t.scan.SecretsAvail == "false":
-		rows = append(rows, styMuted.Render("○ "+pad("Secrets", 18)+"no result yet, s scans now"))
+		rows = append(rows, styMuted.Render(glyphNote+" "+pad("Secrets", 18)+"no result yet, s scans now"))
 	case t.scan.SecretsAvail == "failed":
-		rows = append(rows, styWarn.Render("▲")+" "+pad("Secrets", 18)+styWarn.Render("the last scan failed"))
+		rows = append(rows, styWarn.Render(glyphWarn)+" "+pad("Secrets", 18)+styWarn.Render("the last scan failed"))
 	case t.scan.Secrets > 0:
-		rows = append(rows, styWarn.Render("▲")+" "+pad("Secrets", 18)+styWarn.Render(fmt.Sprintf("%d in your home folder", t.scan.Secrets))+"  "+styMuted.Render(ago(t.scan.At)))
+		rows = append(rows, styWarn.Render(glyphWarn)+" "+pad("Secrets", 18)+styWarn.Render(fmt.Sprintf("%d in your home folder", t.scan.Secrets))+"  "+styMuted.Render(ago(t.scan.At)))
 	default:
 		rows = append(rows, styGood.Render("✓")+" "+pad("Secrets", 18)+"0 found  "+styMuted.Render(ago(t.scan.At)))
 	}

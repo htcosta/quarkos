@@ -764,7 +764,7 @@ def activate(r, version, how, level="", st=None):
     return st
 
 
-# the Brave extension of a password manager
+# the Brave extension of a password manager: a choice of its own, with or without the program
 def extension_of(r):
     """(name, id) of the extension a recipe can install, or None"""
     e = r.get("extension")
@@ -773,16 +773,45 @@ def extension_of(r):
     return e.get("name", r.get("title", r["name"])), e["id"]
 
 
+def extensions_path():
+    return os.path.join(ROOT, "extensions.json")
+
+
+def chosen_extensions():
+    """the names of the recipes whose extension is on. A choice made before extensions.json existed is in
+    the state of the installed program and counts too."""
+    try:
+        with open(extensions_path()) as fh:
+            listed = json.load(fh)
+    except (OSError, ValueError):
+        listed = []
+    names = {n for n in listed if isinstance(n, str)} if isinstance(listed, list) else set()
+    return names | {n for n in installed_names() if (read_state(n) or {}).get("extension")}
+
+
+def set_extension(name, on):
+    """record the choice and write the policy; the caller holds the Lock"""
+    names = chosen_extensions()
+    if on:
+        names.add(name)
+    else:
+        names.discard(name)
+    write_json(extensions_path(), sorted(names))
+    for n in installed_names():  # extensions.json is the one record from here on
+        st = read_state(n)
+        if st and st.pop("extension", None) is not None:
+            write_state(n, st)
+    write_extension_policy()
+
+
 def write_extension_policy():
     """the Brave policy that force-installs the extensions the user chose: one file for all of them (a later policy
     file replaces the list of an earlier one, so every recipe cannot have its own). No extension: no file."""
     recipes = load_recipes()
     ids = []
-    for n in installed_names():
-        st = read_state(n)
-        r = recipes.get(n)
-        ext = extension_of(r) if r else None
-        if st and st.get("extension") and ext:
+    for n in chosen_extensions():
+        ext = extension_of(recipes[n]) if n in recipes else None
+        if ext:
             ids.append(ext[1])
     path = os.path.join(ETC, BRAVE_POLICY)
     if not ids:
@@ -904,11 +933,10 @@ def cmd_install(a):
         else:
             result("ok", "installed", f"{', '.join(r.get('links', {})) or title} on your PATH")
         if extension_of(r):
-            want = a.extension if a.extension is not None else (ask_extension(r) if sys.stdin.isatty() else False)
+            have = a.name in chosen_extensions()
+            want = a.extension if a.extension is not None else (ask_extension(r) if not have and sys.stdin.isatty() else False)
             if want:
-                st["extension"] = True
-                write_state(a.name, st)
-                write_extension_policy()
+                set_extension(a.name, True)
                 result("ok", "extension", f"{extension_of(r)[0]} for Brave, installed by policy; it shows in Brave within seconds")
     print_next(r)
 
@@ -918,17 +946,10 @@ def cmd_extension(a):
     ext = extension_of(r)
     if not ext:
         die(f"{a.name} has no Brave extension")
-    if not read_state(a.name):
-        die(f"{a.name} is not installed", f"quarkos recipes install {a.name}")
     need_root()
     head("extension", a.name)
     with Lock():
-        st = read_state(a.name)
-        if not st:
-            die(f"{a.name} is not installed", f"quarkos recipes install {a.name}")
-        st["extension"] = a.mode == "on"
-        write_state(a.name, st)
-        write_extension_policy()
+        set_extension(a.name, a.mode == "on")
     if a.mode == "on":
         result("ok", "extension", f"{ext[0]} for Brave, installed by policy; it shows in Brave within seconds")
     else:
@@ -1078,8 +1099,10 @@ def cmd_remove(a):
             lp = os.path.join(bindir, cmd)
             if os.path.islink(lp):
                 os.unlink(lp)
+        kept_extension = a.name in chosen_extensions()
+        if kept_extension:
+            set_extension(a.name, True)  # moves a choice out of the state that is about to go
         shutil.rmtree(pdir(a.name))
-        write_extension_policy()
         if a.purge:
             for p in r.get("purge", []):
                 if p.startswith("/") and len(p) > 5 and ".." not in p:
@@ -1087,6 +1110,8 @@ def cmd_remove(a):
         if has_unit(r):
             sysctl("daemon-reload")  # the generator no longer finds the unit
     ui.ok("removed", a.name)
+    if kept_extension:
+        result("note", "kept", f"its Brave extension; quarkos recipes extension {a.name} off removes it")
     if a.purge:
         ui.ok("purged", "its settings and state")
     elif r.get("purge"):
@@ -1180,6 +1205,7 @@ def trust_of(r):
 def gather():
     recipes = load_recipes()
     updates = read_updates()
+    extensions = chosen_extensions()
     rows = []
     for n in installed_names():
         r = recipes.get(n, {"name": n, "short": n[:2].upper()})
@@ -1193,7 +1219,7 @@ def gather():
         rows.append({"name": n, "title": r.get("title", n), "short": r.get("short", n[:2].upper()), "state": cls, "detail": text,
                      "version": st["version"], "auto": bool(st.get("auto")), "update": newer, "update_error": up.get("error"),
                      "bar": "status" in r, "checked": st.get("verified", ""), "level": st.get("level", ""),
-                     "extension": bool(st.get("extension")), "up": bool(r.get("commands", {}).get("up")), "login": r.get("commands", {}).get("login", "")})
+                     "extension": n in extensions, "up": bool(r.get("commands", {}).get("up")), "login": r.get("commands", {}).get("login", "")})
     return rows
 
 
@@ -1288,11 +1314,14 @@ def cmd_info(a):
     if r.get("purge"):
         kvw("settings", ", ".join(r["purge"]) + " (kept by remove, taken by remove --purge)")
     ext = extension_of(r)
+    ext_on = bool(ext) and a.name in chosen_extensions()
     if ext:
-        kvw("Brave", f"{ext[0]} extension available, " + ("on" if st and st.get("extension") else "off") + f" (id {ext[1]})")
+        kvw("Brave", f"{ext[0]} extension available, " + ("on" if ext_on else "off") + f" (id {ext[1]})")
     kvw("recipe", r["_file"])
     if not st:
         next_step(f"quarkos recipes install {a.name}", "download, check and install it")
+        if ext and not ext_on:
+            next_step(f"quarkos recipes extension {a.name} on", "only the Brave extension, without the program")
     else:
         cmd, why = login_hint(r)
         if cmd:
@@ -1303,6 +1332,7 @@ def cmd_info(a):
 def list_data():
     recipes = load_recipes()
     updates = read_updates()
+    extensions = chosen_extensions()
     out = []
     for n in sorted(set(recipes) | set(installed_names())):
         st = read_state(n)
@@ -1311,7 +1341,7 @@ def list_data():
         newer = up if st and up and vkey(up) > vkey(st["version"]) else ""
         desc = r.get("title", n) + (", VPN client" if r.get("status", {}).get("driver") else "")
         if r and extension_of(r):
-            desc += f" {ui.GLYPHS['note']} Brave extension" + (" on" if st and st.get("extension") else "")
+            desc += f" {ui.GLYPHS['note']} Brave extension" + (" on" if n in extensions else "")
         if st:
             out.append({"name": n, "kind": "warn" if newer else "ok", "state": f"update {newer}" if newer else "installed",
                         "version": st["version"], "level": st.get("level") or (trust_of(r) if r else ""), "desc": desc})

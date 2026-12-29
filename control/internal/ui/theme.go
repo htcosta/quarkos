@@ -100,6 +100,18 @@ func applyMode(mode string) {
 	styCursor = styCursor.Foreground(accent)
 }
 
+// The state glyphs of every quarkos command (ui.py and ui.sh), and no others: ok, warning, bad and
+// a muted note. A question starts with an accent "?".
+const (
+	glyphOK   = "✓"
+	glyphWarn = "!"
+	glyphBad  = "✗"
+	glyphNote = "·"
+)
+
+// question marks a line that waits for an answer, as ui.ask does.
+func question(text string) string { return styAccent.Bold(true).Render("?") + " " + text }
+
 // clip shortens s to n display cells, with an ellipsis.
 func clip(s string, n int) string {
 	if n <= 0 {
