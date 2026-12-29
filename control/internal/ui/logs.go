@@ -266,7 +266,7 @@ func (t *logTab) summaryPanel(w int) string {
 	line := kv("range", styAccent.Render(logRanges[t.rng].label)) + "   " + styBad.Render(fmt.Sprintf("FATAL %d", f)) + "  " + styBad.Render(fmt.Sprintf("ERR %d", e)) + "  " + styWarn.Render(fmt.Sprintf("WARN %d", wn)) +
 		"   " + kv("showing", logLevels[t.lvl].label+", "+logOrigins[t.origin])
 	if fl > 0 {
-		line += "   " + styBad.Render(fmt.Sprintf("▲ FLOOD %d", fl))
+		line += "   " + styBad.Render(fmt.Sprintf(glyphBad+" FLOOD %d", fl))
 	}
 	if mu > 0 {
 		line += "   " + styMuted.Render(fmt.Sprintf("%d muted", mu))
@@ -330,10 +330,10 @@ func (t *logTab) detailPanel(w, h int) string {
 	for _, x := range p.Times {
 		ts = append(ts, x.Format("15:04:05"))
 	}
-	lines = append(lines, kv("from", p.Source+" ("+p.Origin+")")+"   "+kv("seen", fmt.Sprintf("%d times, first %s", p.Count, p.First.Format("Jan 02 15:04"))))
+	lines = append(lines, kv("from  ", p.Source+" ("+p.Origin+")")+"   "+kv("seen", fmt.Sprintf("%d times, first %s", p.Count, p.First.Format("Jan 02 15:04"))))
 	lines = append(lines, kv("latest", strings.Join(ts, "  ")))
 	if p.Flood() {
-		lines = append(lines, "", styBad.Render("▲ A flood: ")+fmt.Sprintf("about %.0f a minute, %s times in all. Something keeps failing in a loop; it hides the other problems in the list, so look at this one first.", p.PerMinute(), thousands(p.Count)))
+		lines = append(lines, "", styBad.Render(glyphBad+" A flood: ")+fmt.Sprintf("about %.0f a minute, %s times in all. Something keeps failing in a loop; it hides the other problems in the list, so look at this one first.", p.PerMinute(), thousands(p.Count)))
 	}
 	if p.Explains != "" {
 		lines = append(lines, "", styBold.Render("What it means"))

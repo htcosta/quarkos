@@ -7,6 +7,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"quarkos/control/internal/backend"
 )
@@ -446,11 +447,11 @@ func (t *dashboard) tile(name string, w int) (title, note string, lines []string
 		case !t.slow.wifi.Present:
 			lines = []string{styMuted.Render("no Wi-Fi adapter")}
 		case !t.slow.wifi.Radio:
-			lines = []string{styWarn.Render("▲ Wi-Fi radio is off")}
+			lines = []string{styWarn.Render(glyphWarn + " Wi-Fi radio is off")}
 		case t.slow.ssid == "":
-			lines = []string{styMuted.Render("○ not connected")}
+			lines = []string{styMuted.Render(glyphNote + " not connected")}
 		default:
-			lines = []string{styGood.Render("●") + " " + styBold.Render(t.slow.ssid), meter(float64(t.slow.signal), min(bar, 16)) + "  " + fmt.Sprintf("%d%%", t.slow.signal)}
+			lines = []string{styGood.Render(glyphOK) + " " + styBold.Render(t.slow.ssid), meter(float64(t.slow.signal), min(bar, 16)) + "  " + fmt.Sprintf("%d%%", t.slow.signal)}
 		}
 	case "VPN":
 		title = "VPN"
@@ -480,15 +481,15 @@ func (t *dashboard) tile(name string, w int) (title, note string, lines []string
 		case !t.haveSlow:
 			lines = []string{styMuted.Render("reading...")}
 		case t.slow.fwPolicy == "":
-			lines = []string{styWarn.Render("▲ no firewall file found")}
+			lines = []string{styWarn.Render(glyphWarn + " no firewall file found")}
 		default:
 			in := styGood.Render("blocked") + " unless allowed"
 			if t.slow.fwPolicy != "drop" {
 				in = styBad.Render("not blocking")
 			}
-			lines = []string{styGood.Render("●") + " active", kv("incoming", in), kv("rules   ", fmt.Sprintf("%d built in, %d yours", t.slow.fwBase, t.slow.fwYours))}
+			lines = []string{styGood.Render(glyphOK) + " active", kv("incoming", in), kv("rules   ", fmt.Sprintf("%d built in, %d yours", t.slow.fwBase, t.slow.fwYours))}
 			if t.slow.fwPaused > 0 {
-				lines = append(lines, styWarn.Render(fmt.Sprintf("▲ %d of yours paused", t.slow.fwPaused)))
+				lines = append(lines, styWarn.Render(fmt.Sprintf(glyphWarn+" %d of yours paused", t.slow.fwPaused)))
 			}
 		}
 	case "Updates":
@@ -497,11 +498,11 @@ func (t *dashboard) tile(name string, w int) (title, note string, lines []string
 		case !t.haveSlow:
 			lines = []string{styMuted.Render("reading...")}
 		case !t.slow.haveOS:
-			lines = []string{styMuted.Render("○ the image was never checked"), styMuted.Render("open Updates and press c")}
+			lines = []string{styMuted.Render(glyphNote + " the image was never checked"), styMuted.Render("open Updates and press c")}
 		default:
-			state := map[string]string{"none": styGood.Render("✓ up to date"), "available": styWarn.Render("▲ newer image available"), "staged": styWarn.Render("◆ restart to use the new image")}[t.slow.os.Update]
+			state := map[string]string{"none": styGood.Render("✓ up to date"), "available": styWarn.Render(glyphWarn + " newer image available"), "staged": styWarn.Render(glyphWarn + " restart to use the new image")}[t.slow.os.Update]
 			if state == "" {
-				state = styWarn.Render("? last check had no answer")
+				state = styWarn.Render(glyphWarn + " last check had no answer")
 			}
 			lines = []string{kv("quarkos", state), kv("version ", dash(t.slow.os.Version)), kv("checked ", backend.Ago(t.slow.os.Checked, time.Now()))}
 		}
@@ -530,7 +531,7 @@ func (t *dashboard) tile(name string, w int) (title, note string, lines []string
 		if t.slow.haveS {
 			g := styGood.Render("✓") + " grype 0 critical, 0 high"
 			if t.slow.scan.Critical+t.slow.scan.High > 0 {
-				g = styWarn.Render("▲") + fmt.Sprintf(" grype %d critical, %d high", t.slow.scan.Critical, t.slow.scan.High)
+				g = styWarn.Render(glyphWarn) + fmt.Sprintf(" grype %d critical, %d high", t.slow.scan.Critical, t.slow.scan.High)
 			}
 			lines = append(lines, g)
 		}
@@ -546,7 +547,7 @@ func (t *dashboard) tile(name string, w int) (title, note string, lines []string
 					mode = styBad.Render("✗ " + p.Detail)
 				}
 			}
-			lines = []string{mode, kv("24 hours", denialsText(t.slow.denials, t.slow.expected)), kv("not reviewed", fmt.Sprint(t.slow.unseen))}
+			lines = []string{mode, kv(pad("24 hours", 12), denialsText(t.slow.denials, t.slow.expected)), kv("not reviewed", fmt.Sprint(t.slow.unseen))}
 		}
 	case "Logs":
 		title, note = "Logs", ""
@@ -554,7 +555,7 @@ func (t *dashboard) tile(name string, w int) (title, note string, lines []string
 			lines = []string{styMuted.Render("reading the journal...")}
 			break
 		}
-		lines = []string{kv("24 hours", styBad.Render(fmt.Sprintf("✗ %d errors", t.slow.errs))+"  "+styWarn.Render(fmt.Sprintf("▲ %d warnings", t.slow.warns)))}
+		lines = []string{kv("24 hours", styBad.Render(fmt.Sprintf("✗ %d errors", t.slow.errs))+"  "+styWarn.Render(fmt.Sprintf(glyphWarn+" %d warnings", t.slow.warns)))}
 		if t.slow.floods > 0 {
 			lines = append(lines, floodText(t.slow.floods, t.slow.worst))
 		}
@@ -567,7 +568,7 @@ func (t *dashboard) tile(name string, w int) (title, note string, lines []string
 		case !t.haveSlow:
 			lines = []string{styMuted.Render("reading...")}
 		case t.slow.jobs == 0:
-			lines = []string{styMuted.Render("○ no backup job"), styMuted.Render("open Backup and press n")}
+			lines = []string{styMuted.Render(glyphNote + " no backup job"), styMuted.Render("open Backup and press n")}
 		default:
 			l := styGood.Render("✓") + fmt.Sprintf(" %d job(s)", t.slow.jobs)
 			if t.slow.jobsBad > 0 {
@@ -613,9 +614,9 @@ func (t *dashboard) devices() string {
 	if !t.haveSlow {
 		return styMuted.Render("reading...")
 	}
-	bt := styMuted.Render("○ off")
+	bt := styMuted.Render(glyphNote + " off")
 	if s.btOn {
-		bt = styGood.Render("●") + fmt.Sprintf(" %d connected", s.btCount)
+		bt = styGood.Render(glyphOK) + fmt.Sprintf(" %d connected", s.btCount)
 	}
 	sound := styMuted.Render("-")
 	if s.haveSink {
@@ -681,10 +682,15 @@ func (t *dashboard) compactLine(name string, w int) string {
 		if strings.Contains(l, "█") || strings.Contains(l, "░") || strings.TrimSpace(l) == "" {
 			continue
 		}
-		keep = append(keep, l)
+		// the label column of the full tile is no column on one line
+		keep = append(keep, strings.Replace(l, pad("24 hours", 12), "24 hours", 1))
 		if len(keep) == 2 {
 			break
 		}
+	}
+	// a note already starts with the dot
+	if len(keep) == 2 && strings.HasPrefix(ansi.Strip(keep[1]), glyphNote) {
+		return keep[0] + " " + keep[1]
 	}
 	return strings.Join(keep, dot)
 }
@@ -783,7 +789,7 @@ func expectedText(expected int) string {
 // floodText is the line of the Logs tile that names a flood: one message that repeated so often
 // that the plain counts would hide everything else.
 func floodText(n int, worst backend.Problem) string {
-	l := styBad.Render("▲ flood") + " " + clip(worst.Source, 16) + " " + styBold.Render(thousands(worst.Count)+"×")
+	l := styBad.Render(glyphBad+" flood") + " " + clip(worst.Source, 16) + " " + styBold.Render(thousands(worst.Count)+"×")
 	if n > 1 {
 		l += styMuted.Render(fmt.Sprintf(" +%d more", n-1))
 	}

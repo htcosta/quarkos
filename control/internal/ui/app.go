@@ -99,6 +99,9 @@ func (a *App) find(name string) int {
 	return -1
 }
 
+// Has tells whether name is a section or one of its aliases.
+func (a *App) Has(name string) bool { return a.find(name) >= 0 }
+
 func (a *App) Init() tea.Cmd {
 	cmds := []tea.Cmd{}
 	for _, s := range a.secs {
@@ -369,11 +372,13 @@ func (a *App) View() string {
 	return a.topLine() + "\n" + body + "\n" + a.footer()
 }
 
-// topLine is the one line above the page. Left: where you are (on the dashboard the machine, the
-// person and the uptime; on a page the way here, then what needs looking at in the other sections).
-// Right, fully aligned: that the numbers are live, and the program.
+// topLine is the one line above the page, laid out as the title of a quarkos command. Left: the
+// name of the program in the accent, then where you are (on the dashboard the machine, the person
+// and the uptime; on a page the way here). Right: on a page what needs looking at in the other
+// sections, and that the numbers are live.
 func (a *App) topLine() string {
-	right := styGood.Render("●") + styMuted.Render(" live") + "  " + styAccent.Bold(true).Render("quarkos-control")
+	name := styAccent.Bold(true).Render("quarkos-control") + "  "
+	right := styMuted.Render("live")
 	var left string
 	if a.active == 0 {
 		h := a.host
@@ -396,10 +401,12 @@ func (a *App) topLine() string {
 			}
 		}
 		if len(al) > 0 {
-			left += "   " + styWarn.Render("▲") + " " + strings.Join(al, "  ")
+			right = styWarn.Render(glyphWarn) + " " + strings.Join(al, "  ") + "   " + right
 		}
 	}
-	left = trunc(left, a.w-lipgloss.Width(right)-2)
+	// a narrow window keeps the place; the state gives way
+	right = trunc(right, max(a.w-lipgloss.Width(name+left)-2, 4))
+	left = trunc(name+left, a.w-lipgloss.Width(right)-2)
 	return left + strings.Repeat(" ", max(1, a.w-lipgloss.Width(left)-lipgloss.Width(right))) + right
 }
 
@@ -431,9 +438,9 @@ func (a *App) bodyPanel(w, h int) string {
 func (a *App) footer() string {
 	if a.statusTxt != "" {
 		if a.statusErr {
-			return styBad.Render(trunc(a.statusTxt, a.w))
+			return trunc(styBad.Render(glyphBad)+" "+a.statusTxt, a.w)
 		}
-		return styGood.Render(trunc(a.statusTxt, a.w))
+		return trunc(styGood.Render(glyphOK)+" "+a.statusTxt, a.w)
 	}
 	t := a.cur()
 	if a.menu != nil {
@@ -478,12 +485,12 @@ func (a *App) helpOverlay(body string, w, h int) string {
 	t := a.cur()
 	var page, every []string
 	for _, x := range parseHints(t.Help()) {
-		page = append(page, styAccent.Bold(true).Render(pad(x.key, 7))+x.text)
+		page = append(page, styBold.Render(pad(x.key, 7))+styMuted.Render(x.text))
 	}
 	for _, e := range [][2]string{{"← →", "panel left or right"}, {"tab", "next panel"}, {"esc", "up one level, then the dashboard"}, {"m", "actions of the selected row"}, {"[  ]", "previous or next section"}, {":", "go to a section by name"}, {"!", "next section to look at"}, {"?", "this list"}, {"q", "quit"}} {
-		every = append(every, styAccent.Bold(true).Render(pad(e[0], 7))+e[1])
+		every = append(every, styBold.Render(pad(e[0], 7))+styMuted.Render(e[1]))
 	}
-	cols := joinH(4, styBold.Render("This page")+"\n"+strings.Join(page, "\n"), styBold.Render("Everywhere")+"\n"+strings.Join(every, "\n"))
+	cols := joinH(4, styAccent.Bold(true).Render("This page")+"\n"+strings.Join(page, "\n"), styAccent.Bold(true).Render("Everywhere")+"\n"+strings.Join(every, "\n"))
 	rows := strings.Split(cols, "\n")
 	rows = append(rows, "", styMuted.Render("Any key closes this list."))
 	bw := min(w-4, 96)

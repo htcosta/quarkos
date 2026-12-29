@@ -95,7 +95,7 @@ func (m *actionMenu) view(w int) (string, int, int) {
 	var rows []string
 	lw := 0
 	for i, it := range m.items {
-		k := styAccent.Render(pad(it.key, kw))
+		k := styBold.Render(pad(it.key, kw))
 		label := it.label
 		if it.danger {
 			label = styBad.Render(label)

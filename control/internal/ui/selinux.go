@@ -162,11 +162,11 @@ func (t *seTab) modePanel(w int) string {
 	var m string
 	switch t.enforce {
 	case "1":
-		m = styGood.Render("●") + " " + styBold.Render("Enforcing")
+		m = styGood.Render(glyphOK) + " " + styBold.Render("Enforcing")
 	case "0":
-		m = styBad.Render("▲ PERMISSIVE") + styMuted.Render(": denials are logged, nothing is blocked")
+		m = styBad.Render(glyphBad+" PERMISSIVE") + styMuted.Render(": denials are logged, nothing is blocked")
 	default:
-		m = styWarn.Render("? SELinux is not active")
+		m = styWarn.Render(glyphWarn + " SELinux is not active")
 	}
 	total, expected := 0, 0
 	for _, d := range t.ds {
