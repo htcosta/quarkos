@@ -4,6 +4,7 @@
 //	quarkos-control [section]        open the interface on that section
 //	quarkos-control session          the session menu: lock, log out, suspend, restart, shut down
 //	quarkos-control apply            put back the power profile and sound devices it remembers
+//	quarkos-control headset toggle   switch a Bluetooth headset between music and call mode
 //	quarkos-control backup run JOB   run a backup job now (the systemd timer runs the same command)
 //	quarkos-control dump <area>      print what the backend sees as JSON (for debugging)
 package main
@@ -50,6 +51,19 @@ func main() {
 		if err != nil {
 			fail(os.Stderr, "could not restore: "+err.Error(), "")
 			os.Exit(1)
+		}
+	case "headset":
+		switch strings.Join(args[1:], " ") {
+		case "toggle":
+			if err := headsetToggle(); err != nil {
+				fail(os.Stderr, "could not switch the headset: "+err.Error(), "")
+				os.Exit(1)
+			}
+		case "bar":
+			headsets, _ := backend.ReadHeadsets()
+			fmt.Println(headsetBar(headsets))
+		default:
+			wrongLine("quarkos-control headset takes 'toggle' or 'bar'")
 		}
 	case "backup":
 		if len(args) == 1 {

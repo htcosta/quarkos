@@ -83,6 +83,7 @@ func usage(w io.Writer, width int) {
 	section("commands")
 	row(26, "session", "lock, log out, suspend, restart, shut down")
 	row(26, "apply", "restore the saved power profile and sound devices")
+	row(26, "headset toggle", "music or call mode of a Bluetooth headset (Super+m)")
 	row(26, "backup run JOB", "run a backup job now, as the timer does")
 	row(26, "backup restic JOB -- ARGS", "restic, in the service that has the job's keys")
 	row(26, "dump AREA", "what the program sees, as JSON (for debugging)")

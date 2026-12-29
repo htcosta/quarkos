@@ -62,6 +62,8 @@ bindsym $mod+Return exec brave-origin
 bindsym $mod+Ctrl+l exec $lock
 bindsym $mod+Shift+t exec quarkos theme --variant toggle
 bindsym $mod+n exec quarkos control toggle
+# the microphone of a Bluetooth headset, for a call (mono sound while it is on)
+bindsym $mod+m exec quarkos control headset toggle
 
 ### Windows
 bindsym $mod+Shift+q kill
@@ -181,6 +183,10 @@ for_window [app_id="quarkos-control"] floating enable, border pixel 1, resize se
 # It floats at the size the extension asks for; an installed web app is named the same way and
 # floats too (Super+Shift+Space tiles it).
 for_window [app_id="^brave-[a-p]{32}-"] floating enable, border pixel 1, move position center
+# The small call windows of Meet and Teams have the browser's app_id; their titles lack the
+# "- Brave Origin" ending
+for_window [app_id="^brave-origin$" title="^Meet - [a-z]{3}-[a-z]{4}-[a-z]{3}$"] floating enable, border pixel 1
+for_window [app_id="^brave-origin$" title="[|] Microsoft Teams$"] floating enable, border pixel 1
 
 ### Startup
 # The session environment goes to D-Bus and the systemd user manager first, then sway-session.target

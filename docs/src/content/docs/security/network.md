@@ -78,6 +78,18 @@ To see it on a machine with a VPN connected: `quarkos system dns`, and `resolvec
 Cloudflare's `1.1.1.3` blocks malware and adult content. The installer and `quarkos-control` also offer Cloudflare without filtering (`1.1.1.1`), Quad9 alone and servers of your own; they write the choice to `/etc/systemd/resolved.conf.d/91-quarkos-servers.conf`. To use Cloudflare's malware-only servers (`1.1.1.2`, `1.0.0.2`), write the same kind of drop-in yourself, with a file name that sorts after `20-quarkos-dot.conf`.
 :::
 
+## Incoming connections through a VPN
+
+The firewall drops what nobody asked for, on a VPN's interface too: a service on this machine is not reachable through NetBird, Twingate or Tailscale unless you open it.
+
+**Tailscale is different for a few things.** Its service answers some connections itself, before they reach the firewall:
+
+- **file sharing** (Taildrop): on while connected, for your own devices and those your tailnet's rules allow to send files. A file waits inside Tailscale until you fetch it with `tailscale file get`
+- **Tailscale SSH**, only after `tailscale set --ssh`
+- **`tailscale serve` and `funnel`**, and its web interface, only when you set them up
+
+Who may connect is decided by the access rules of your tailnet. `run0 /var/lib/quarkos/recipes/bin/tailscale set --shields-up` refuses incoming connections such as SSH and `serve`, whatever those rules say; it does **not** stop file sharing. Tailscale needs no open port: without one it still connects directly in most networks, and through its relays in the others.
+
 ## Authenticated time
 
 `chrony` takes its time from three sources, all over NTS (network time security, authenticated NTP): `time.cloudflare.com`, `ptbtime1.ptb.de` (Germany's national metrology institute) and `nts.time.nl` (the Netherlands). chrony treats them as equals and at least two must agree (`minsources 2`). The NTP servers that DHCP hands out and the Fedora pool are not used, because they are plain NTP. chrony's command port is closed (`cmdport 0`): `run0 chronyc tracking` talks to it through a socket that only root can use.
