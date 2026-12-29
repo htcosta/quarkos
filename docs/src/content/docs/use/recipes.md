@@ -116,6 +116,10 @@ The commands (`op`, `bw`, `pass-cli`, `netbird`, `tailscale`, `twingate`) are on
 
 **Twingate and the firewall.** A Twingate admin can require a firewall on the device. The client only knows firewalld, ufw and iptables, so it cannot see quarkos's nftables rules by itself. Inside `twingate.service`, and nowhere else, `firewall-cmd --state` is a quarkos script that answers from the loaded rules: `running` when the `inet quarkos` input chain drops by default and no rule in it accepts everything, `not running` otherwise. The client's own log calls this firewalld.
 
+**Tailscale and its own updates.** Tailscale can replace its own programs, and its admin console can switch that on for your machine. That would go around the recipe: the version quarkos records, the way back to the previous one and your choice about automatic updates. So the image forbids it in `/etc/tailscale/syspolicy.json`; `quarkos recipes update tailscale` is the way. Do not run `tailscale update` by hand: that command does not read the file.
+
+**Tailscale and its logs.** Tailscale's service sends its own logs to Tailscale. To stop that, add the line `TS_NO_LOGS_NO_SUPPORT=true` to `/etc/default/tailscaled` and restart `tailscaled.service`. Tailscale then gives no support for the machine.
+
 ## Where each one comes from, and what is checked
 
 Every recipe is shown by `quarkos recipes list` with one of three levels, and every install records which one applied:
