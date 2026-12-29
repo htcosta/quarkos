@@ -397,6 +397,18 @@ class ShippedRecipesTests(unittest.TestCase):
         self.assertEqual(ts["unit"]["from_package"], "lib/systemd/system/tailscaled.service")
 
 
+    def test_the_paths_twingate_looks_at_lead_to_programs_the_recipe_installs(self):
+        import re
+        import tomllib
+        with open(os.path.join(SHIPPED, "twingate.toml"), "rb") as fh:
+            files = tomllib.load(fh)["files"]
+        with open(os.path.join(os.path.dirname(HERE), "build_files", "build.sh")) as fh:
+            links = re.findall(r"ln -s /var/lib/quarkos/recipes/twingate/current/(\S+) /usr/bin/(\S+)", fh.read())
+        self.assertEqual([name for _, name in links], ["twingate-notifier", "twingated"])
+        for target, _ in links:
+            self.assertIn(target, files.values())
+
+
 class LibraryCheckTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()

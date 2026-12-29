@@ -336,6 +336,10 @@ ln -sfn /usr/libexec/quarkos/brave-origin /usr/bin/brave-origin-stable
 # never needs an image build. Twingate's daemon is linked against these libraries, which the image
 # keeps for it (the recipe refuses to install if one is missing):
 dnf5 install -y --setopt=install_weak_deps=False libnl3 json-c cryptsetup-libs dbus-libs libstdc++
+# Twingate's client looks for its other programs where the vendor's package puts them, which a
+# recipe cannot write: these lead to the recipe's copies, and dangle until it is installed
+ln -s /var/lib/quarkos/recipes/twingate/current/bin/twingate-notifier /usr/bin/twingate-notifier
+ln -s /var/lib/quarkos/recipes/twingate/current/sbin/twingated /usr/bin/twingated
 # USBGuard (docs/src/content/docs/security/hardening.md I4): the daemon that blocks every USB
 # device that no rule allows. usbguard-selinux confines the daemon. Not installed: usbguard-notifier
 # and usbguard-dbus, they pull in cairo, gdk-pixbuf, glycin and fonts (about 40 MB) that the image
