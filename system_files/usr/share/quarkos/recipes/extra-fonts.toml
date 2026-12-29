@@ -1,0 +1,71 @@
+# Fonts for the scripts the image has no font for, so pages and documents show text, not boxes:
+# Chinese, Japanese, Korean, Arabic, Hebrew, Thai, the Indic scripts and more, one sans family each
+# (Tibetan has a serif only), and symbols. Noto, from Fedora's own packages.
+# The files are named here with their SHA-256, because Fedora signs every package but not its
+# repository index. They never change, so there is no daily download: a newer set comes with a newer
+# image. After a change of the list, raise `version`, or installed machines keep the old set.
+# The release folder moves to archives.fedoraproject.org when Fedora 45 reaches its end of life.
+name = "extra-fonts"
+title = "Extra fonts"
+fonts = true
+
+[source]
+type = "rpm-pinned"
+base = "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/x86_64/os/Packages/g/"
+version = "45.1"
+# Fedora 45's key, the file /etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-45-primary of Fedora's package
+# fedora-gpg-keys, shipped here because the weekly install check does not run on Fedora
+gpg_key = "keys/fedora-45.asc"
+gpg_fingerprint = "4F50A6114CD5C6976A7F1179655A4B02F577861E"
+
+[source.packages]
+"google-noto-sans-arabic-vf-fonts-20260601-3.fc45.noarch.rpm" = "c9c1054f7536f53470ad97cc702d745587fed2c86151172b7a9bf7938e97610d"
+"google-noto-sans-armenian-vf-fonts-20260601-3.fc45.noarch.rpm" = "fc02d8c62066f04deff1e3d4a25dcfd75a68b23873ca65cdd672c3915183dbc4"
+"google-noto-sans-bengali-vf-fonts-20260601-3.fc45.noarch.rpm" = "a37b6906b1df2bc04a5750f0815ad193e5aa1ccffdef7b14a85ec6960db6a369"
+"google-noto-sans-cjk-vf-fonts-2.004-12.fc45.noarch.rpm" = "8c080fc8d56b1bfa6f722e68447781fa3d9773b290016e0b081026de7bfe38a4"
+"google-noto-sans-devanagari-vf-fonts-20260601-3.fc45.noarch.rpm" = "54e49628d36797ef8653df3826254e1ed4e0294ea1a4a3a220247d3a931671d4"
+"google-noto-sans-ethiopic-vf-fonts-20260601-3.fc45.noarch.rpm" = "63d00e95d3a22acc0122df2c4099169322bd9e4d554fcfb14149b9761c8f55c0"
+"google-noto-sans-georgian-vf-fonts-20260601-3.fc45.noarch.rpm" = "78caed798a9821d47b8c350491fa6746a258c112360eeef3509c6b3a01b5e911"
+"google-noto-sans-gujarati-vf-fonts-20260601-3.fc45.noarch.rpm" = "584f7eb6c397b9c0d3f8ca8583f7cc91d9bdcf17933ce672aaf580075ec8a14b"
+"google-noto-sans-gurmukhi-vf-fonts-20260601-3.fc45.noarch.rpm" = "3a3064866156c654bd940c37f52f31b04bcb9c61d32c0b39a789ed9346aca9db"
+"google-noto-sans-hebrew-vf-fonts-20260601-3.fc45.noarch.rpm" = "79257c2b0e4391a89819a6227a5c02adb0cd36aa1b7dfebdba517967242df3ef"
+"google-noto-sans-kannada-vf-fonts-20260601-3.fc45.noarch.rpm" = "788a49e1716d075db5f0ddbd547c3369673517301909a665bab37c7b1a62b145"
+"google-noto-sans-khmer-vf-fonts-20260601-3.fc45.noarch.rpm" = "c7a100bc4299feb74bc50e1e15c02bc00a95fdf3ec5a3cabb2f1e701052aae6e"
+"google-noto-sans-lao-vf-fonts-20260601-3.fc45.noarch.rpm" = "4591f835cf27a823ea982050a4cc04324684afec50e665ff8ec0689e275deb64"
+"google-noto-sans-malayalam-vf-fonts-20260601-3.fc45.noarch.rpm" = "f9941211fbe64487d292cd9b18ac5c473d6d3ea8b2aa9b77eecc89d5ebce981d"
+"google-noto-sans-math-fonts-20260601-3.fc45.noarch.rpm" = "3e6fef5d8d1f31c82d47d37d2871bd2c20e5ea1985a98340f832ea6c72fda371"
+"google-noto-sans-myanmar-vf-fonts-20260601-3.fc45.noarch.rpm" = "f6e4f426905996fc01397e9772b1a35208d9bd83ece56691380064811474cd3c"
+"google-noto-sans-oriya-vf-fonts-20260601-3.fc45.noarch.rpm" = "70cc03164141cd3b8a4f7f1ebef7abf7ec24c0bd1daaa9458b60748e4bd90d17"
+"google-noto-sans-sinhala-vf-fonts-20260601-3.fc45.noarch.rpm" = "e68691fe86cc31a7e28a3493261667158504fb85af9ad447258d0ea636240074"
+"google-noto-sans-symbols-2-fonts-20260601-3.fc45.noarch.rpm" = "78641cece03e2613bdcac7a5080caf0f35cbb57542d9000a6b8684150cce6577"
+"google-noto-sans-symbols-vf-fonts-20260601-3.fc45.noarch.rpm" = "46961634ffec83557e7392a48ba659f7f00e833343694fada91e32864188c2a4"
+"google-noto-sans-tamil-vf-fonts-20260601-3.fc45.noarch.rpm" = "079d520a78b94d3bfd8f976b3b5bebdde43198f268a527a74b290baa1a1e03ce"
+"google-noto-sans-telugu-vf-fonts-20260601-3.fc45.noarch.rpm" = "afb83c5b7d6e050746406c512c33c02b50a2863cec949011f442cc63242bca10"
+"google-noto-sans-thai-vf-fonts-20260601-3.fc45.noarch.rpm" = "f2c216f0464ae0e91c90742f9c6b4fd00f371465958b8fb7c6e1ce59255153af"
+"google-noto-serif-tibetan-vf-fonts-20260601-3.fc45.noarch.rpm" = "6cce58abe3cb53054f65dc4d9f54723020dc39ff18d0da5650daf5672b950c4b"
+
+[files]
+"usr/share/fonts/google-noto-vf/NotoSansArabic[wght].ttf" = "fonts/NotoSansArabic[wght].ttf"
+"usr/share/fonts/google-noto-vf/NotoSansArmenian[wght].ttf" = "fonts/NotoSansArmenian[wght].ttf"
+"usr/share/fonts/google-noto-vf/NotoSansBengali[wght].ttf" = "fonts/NotoSansBengali[wght].ttf"
+"usr/share/fonts/google-noto-sans-cjk-vf-fonts/NotoSansCJK-VF.ttc" = "fonts/NotoSansCJK-VF.ttc"
+"usr/share/fonts/google-noto-vf/NotoSansDevanagari[wght].ttf" = "fonts/NotoSansDevanagari[wght].ttf"
+"usr/share/fonts/google-noto-vf/NotoSansEthiopic[wght].ttf" = "fonts/NotoSansEthiopic[wght].ttf"
+"usr/share/fonts/google-noto-vf/NotoSansGeorgian[wght].ttf" = "fonts/NotoSansGeorgian[wght].ttf"
+"usr/share/fonts/google-noto-vf/NotoSansGujarati[wght].ttf" = "fonts/NotoSansGujarati[wght].ttf"
+"usr/share/fonts/google-noto-vf/NotoSansGurmukhi[wght].ttf" = "fonts/NotoSansGurmukhi[wght].ttf"
+"usr/share/fonts/google-noto-vf/NotoSansHebrew[wght].ttf" = "fonts/NotoSansHebrew[wght].ttf"
+"usr/share/fonts/google-noto-vf/NotoSansKannada[wght].ttf" = "fonts/NotoSansKannada[wght].ttf"
+"usr/share/fonts/google-noto-vf/NotoSansKhmer[wght].ttf" = "fonts/NotoSansKhmer[wght].ttf"
+"usr/share/fonts/google-noto-vf/NotoSansLao[wght].ttf" = "fonts/NotoSansLao[wght].ttf"
+"usr/share/fonts/google-noto-vf/NotoSansMalayalam[wght].ttf" = "fonts/NotoSansMalayalam[wght].ttf"
+"usr/share/fonts/google-noto/NotoSansMath-Regular.ttf" = "fonts/NotoSansMath-Regular.ttf"
+"usr/share/fonts/google-noto-vf/NotoSansMyanmar[wght].ttf" = "fonts/NotoSansMyanmar[wght].ttf"
+"usr/share/fonts/google-noto-vf/NotoSansOriya[wght].ttf" = "fonts/NotoSansOriya[wght].ttf"
+"usr/share/fonts/google-noto-vf/NotoSansSinhala[wght].ttf" = "fonts/NotoSansSinhala[wght].ttf"
+"usr/share/fonts/google-noto/NotoSansSymbols2-Regular.ttf" = "fonts/NotoSansSymbols2-Regular.ttf"
+"usr/share/fonts/google-noto-vf/NotoSansSymbols[wght].ttf" = "fonts/NotoSansSymbols[wght].ttf"
+"usr/share/fonts/google-noto-vf/NotoSansTamil[wght].ttf" = "fonts/NotoSansTamil[wght].ttf"
+"usr/share/fonts/google-noto-vf/NotoSansTelugu[wght].ttf" = "fonts/NotoSansTelugu[wght].ttf"
+"usr/share/fonts/google-noto-vf/NotoSansThai[wght].ttf" = "fonts/NotoSansThai[wght].ttf"
+"usr/share/fonts/google-noto-vf/NotoSerifTibetan[wght].ttf" = "fonts/NotoSerifTibetan[wght].ttf"

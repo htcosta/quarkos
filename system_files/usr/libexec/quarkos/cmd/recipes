@@ -12,6 +12,7 @@ start themselves again as root once (ui.need_root), after their arguments were c
 
 How a download is checked (shown by `list` and `info`, recorded at install, and re-checked by `verify`):
   signed    the vendor's GPG signature on the repository index and on the package, against a key whose fingerprint is written in the recipe
+            (packages named in the recipe itself, `rpm-pinned`: on every package, whose SHA-256 the recipe also writes)
   checksum  a SHA-256 the vendor publishes for the release (a checksum file, or the digest of the asset) and no signature
   index     a hash chain from the repository index, which is itself unsigned: the trust rests on HTTPS to the vendor
 
@@ -141,6 +142,10 @@ def load_recipes():
                 print(f"quarkos recipes: ignoring {d}/{fn}: bad name {name!r}", file=sys.stderr)
                 continue
             r["name"] = name
+            # a key that is a path is a file shipped next to the recipe
+            src = r.get("source")
+            if isinstance(src, dict) and isinstance(src.get("gpg_key"), str) and "://" not in src["gpg_key"]:
+                src["gpg_key"] = os.path.abspath(os.path.join(d, src["gpg_key"]))
             r["_file"] = os.path.join(d, fn)
             recipes[name] = r
     return recipes
@@ -320,13 +325,18 @@ def run_tool(cmd, **kw):
 
 
 class VendorKey:
-    """the key downloaded from the vendor, accepted only if one of its fingerprints is the one the recipe names"""
+    """the key downloaded from the vendor (or shipped next to the recipe), accepted only if one of its fingerprints is the one the recipe names"""
 
     def __init__(self, src, workdir):
         self.fpr = re.sub(r"\s", "", src["gpg_fingerprint"]).upper()
         self.asc = os.path.join(workdir, "vendor-key.asc")
+        if src["gpg_key"].startswith("/"):
+            with open(src["gpg_key"], "rb") as fh:
+                served = fh.read()
+        else:
+            served = fetch(src["gpg_key"])
         with open(self.asc, "wb") as fh:
-            fh.write(fetch(src["gpg_key"]))
+            fh.write(served)
         home = os.path.join(workdir, "gnupg")
         os.makedirs(home, mode=0o700)
         r = run_tool(["gpg", "--homedir", home, "--batch", "--no-tty", "--import", self.asc])
@@ -431,6 +441,30 @@ def rpm_get(src, version):
     return data, "rpm", "SHA-256 from the repository index, which is itself unsigned (trust rests on HTTPS to the vendor)", "index"
 
 
+# source: packages named in the recipe, each with its SHA-256 and signed by the distribution. For
+# files that hardly change (fonts): Fedora signs its packages but not its repository index
+def pinned_latest(src):
+    return str(src["version"])
+
+
+def pinned_get(src, version):
+    if version != str(src["version"]):
+        raise RuntimeError(f"the recipe names the packages of version {src['version']} only, not of {version}: refused")
+    base = src["base"].rstrip("/") + "/"
+    out = []
+    with tempfile.TemporaryDirectory() as wd:
+        key = VendorKey(src, wd)
+        for name, want in sorted(src["packages"].items()):
+            data = fetch(base + name)
+            got = sha256(data)
+            if got != want:
+                raise RuntimeError(f"SHA-256 mismatch for {name}: the recipe says {want}, the download is {got}")
+            rpm_checksig(key, data, tempfile.mkdtemp(dir=wd), name)
+            out.append(data)
+    how = f"SHA-256 of each of the {len(out)} packages as the recipe writes it, and the GPG signature of each, key {key.fpr[-16:]} (fingerprint pinned in the recipe)"
+    return out, "rpms", how, "signed"
+
+
 # source: a GitHub release asset whose digest GitHub records (for projects that publish no
 # checksum file and no signature)
 def gh_api(path):
@@ -525,7 +559,7 @@ def manifest_get(src, version):
 
 
 SOURCES = {"github": (github_latest, github_get), "rpm-repo": (rpm_latest, rpm_get), "github-digest": (ghdigest_latest, ghdigest_get),
-           "manifest": (manifest_latest, manifest_get)}
+           "manifest": (manifest_latest, manifest_get), "rpm-pinned": (pinned_latest, pinned_get)}
 
 
 def latest_version(r):
@@ -537,7 +571,7 @@ def get_package(r, version):
 
 
 def unpack(data, kind, dest):
-    """unpack the downloaded archive into dest (tar.gz, or rpm through rpm2archive); a raw download is one file"""
+    """unpack the download into dest (tar.gz, or rpm through rpm2archive; "rpms" is a list of them, into one folder); a raw download is one file"""
     if kind == "raw":
         out = os.path.join(dest, "x")
         os.makedirs(out)
@@ -555,21 +589,22 @@ def unpack(data, kind, dest):
             zf.extractall(out)
         return out
     arc = os.path.join(dest, "_archive.tar")
-    if kind == "rpm":
-        p = subprocess.run(["rpm2archive", "-"], input=data, capture_output=True)
-        if p.returncode != 0:
-            raise RuntimeError("rpm2archive failed: " + p.stderr.decode(errors="replace")[:200])
-        data = p.stdout
-    with open(arc, "wb") as fh:
-        fh.write(data)
     out = os.path.join(dest, "x")
     os.makedirs(out)
-    try:
-        with tarfile.open(arc, "r:*") as tf:
-            tf.extractall(out, filter=safe_member)
-    except tarfile.TarError as e:
-        raise RuntimeError(f"the archive is not safe to unpack: {e}") from e
-    os.unlink(arc)
+    for blob in data if kind == "rpms" else [data]:
+        if kind in ("rpm", "rpms"):
+            p = subprocess.run(["rpm2archive", "-"], input=blob, capture_output=True)
+            if p.returncode != 0:
+                raise RuntimeError("rpm2archive failed: " + p.stderr.decode(errors="replace")[:200])
+            blob = p.stdout
+        with open(arc, "wb") as fh:
+            fh.write(blob)
+        try:
+            with tarfile.open(arc, "r:*") as tf:
+                tf.extractall(out, filter=safe_member)
+        except tarfile.TarError as e:
+            raise RuntimeError(f"the archive is not safe to unpack: {e}") from e
+        os.unlink(arc)
     return out
 
 
@@ -597,6 +632,12 @@ def sysctl(*args, check=False):
 def restorecon(path):
     if shutil.which("restorecon") and not TESTING:
         subprocess.run(["restorecon", "-RF", path], capture_output=True)
+
+
+def refresh_fonts(r):
+    """rebuild the system's font cache: a confined program cannot be counted on to build its own"""
+    if r.get("fonts") and shutil.which("fc-cache") and not TESTING:
+        subprocess.run(["fc-cache", "-f"], capture_output=True, check=False)
 
 
 def has_unit(r):
@@ -700,7 +741,7 @@ def stage(r, version, report=None):
             to = os.path.join(dst, rel)
             os.makedirs(os.path.dirname(to), exist_ok=True)
             shutil.copy2(src, to)
-            os.chmod(to, 0o755)
+            os.chmod(to, 0o644 if r.get("fonts") else 0o755)
             lacking = missing_libraries(to)
             if lacking:
                 raise RuntimeError(f"{os.path.basename(to)} needs libraries that this system does not have: {', '.join(lacking)}")
@@ -761,6 +802,7 @@ def activate(r, version, how, level="", st=None):
     if has_unit(r):
         write_unit(r)
     restorecon(pdir(name))
+    refresh_fonts(r)
     return st
 
 
@@ -872,6 +914,8 @@ def cmd_login(a):
     if not read_state(a.name):
         die(f"{a.name} is not installed", f"quarkos recipes install {a.name}")
     line = r.get("commands", {}).get("login")
+    if r.get("fonts"):
+        die(f"{r.get('title', a.name)} has nothing to log in to", f"quarkos recipes info {a.name}")
     if not line:
         cmd, _ = login_hint(r)
         die(f"{r.get('title', a.name)} has no login that runs as root: its login is yours", cmd)
@@ -930,6 +974,8 @@ def cmd_install(a):
                 result("ok", "installed", f"service {unit_name(r)} started")
             else:
                 result("warn", "installed", f"{title} {version}, but {unit_name(r)} did not start: systemctl status {unit_name(r)}")
+        elif r.get("fonts"):
+            result("ok", "installed", f"{title} for every program; restart the ones that are open")
         else:
             result("ok", "installed", f"{', '.join(r.get('links', {})) or title} on your PATH")
         if extension_of(r):
@@ -1055,6 +1101,7 @@ def cmd_rollback(a):
         # a rollback means the newest release was not good: do not walk straight back into it
         st["auto"] = False
         write_state(a.name, st)
+        refresh_fonts(r)
         if has_unit(r):
             write_unit(r)
             sysctl("daemon-reload")
@@ -1103,6 +1150,7 @@ def cmd_remove(a):
         if kept_extension:
             set_extension(a.name, True)  # moves a choice out of the state that is about to go
         shutil.rmtree(pdir(a.name))
+        refresh_fonts(r)
         if a.purge:
             for p in r.get("purge", []):
                 if p.startswith("/") and len(p) > 5 and ".." not in p:
@@ -1199,6 +1247,8 @@ def trust_of(r):
     t = src.get("type")
     if t == "rpm-repo":
         return "signed" if src.get("gpg_key") else "index"
+    if t == "rpm-pinned":
+        return "signed"
     return "checksum"
 
 
@@ -1213,7 +1263,7 @@ def gather():
         if "status" in r or has_unit(r):
             cls, text = probe(r, st)
         else:
-            cls, text = "installed", "installed (a command, no service)"
+            cls, text = "installed", "installed, fonts" if r.get("fonts") else "installed (a command, no service)"
         up = updates.get(n, {})
         newer = up.get("latest") if up.get("latest") and vkey(up["latest"]) > vkey(st["version"]) else None
         rows.append({"name": n, "title": r.get("title", n), "short": r.get("short", n[:2].upper()), "state": cls, "detail": text,
@@ -1266,6 +1316,8 @@ def source_words(r):
         return f"the newest release of github.com/{src['repo']} (tags {src.get('tag_prefix', 'v')}...)"
     if t == "rpm-repo":
         return f"the RPM repository {re.sub(r'^https://|/$', '', src['base'])}"
+    if t == "rpm-pinned":
+        return f"{len(src['packages'])} packages named in the recipe, from {re.sub(r'^https://|/$', '', src['base'])}"
     if t == "manifest":
         return f"the manifest {re.sub(r'^https://', '', src['url'])}, which names the newest version and its download"
     return "unknown"
@@ -1277,6 +1329,8 @@ def check_words(r):
     level = trust_of(r)
     if level == "signed":
         fpr = re.sub(r"\s", "", src["gpg_fingerprint"]).upper()[-16:]
+        if src.get("type") == "rpm-pinned":
+            return f"signed: the SHA-256 of every package is written in the recipe, and the GPG signature of every package is checked against the key {fpr}, whose fingerprint the recipe pins"
         return f"signed: the vendor's GPG signature on the repository index and on the package, against the key {fpr}, whose fingerprint the recipe pins"
     if level == "index":
         return "index: a SHA-256 chain from the repository index to the package; the index itself is unsigned, so the trust rests on HTTPS to the vendor"
@@ -1286,6 +1340,8 @@ def check_words(r):
 
 
 def kind_words(r):
+    if r.get("fonts"):
+        return "set of fonts"
     if r.get("status", {}).get("driver"):
         return "VPN client"
     if extension_of(r):
@@ -1452,7 +1508,7 @@ def cmd_status(a):
     todo = []
     dot = ui.GLYPHS["note"]
     for x in rows:
-        words = STATE_WORDS.get(x["state"], "installed, a command" if x["state"] == "installed" else x["detail"])
+        words = STATE_WORDS.get(x["state"], "installed, a command" if x["detail"].startswith("installed (") else x["detail"])
         result(kinds.get(x["state"], "note"), x["name"], f"{words} {dot} {x['version']}" + (f" {dot} update {x['update']} is available" if x["update"] else ""))
         if x["state"] == "attention" and x["login"]:
             todo.append((f"quarkos recipes login {x['name']}", "log in again"))
