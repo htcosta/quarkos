@@ -117,6 +117,8 @@ fwupdmgr update                               # install it (the Hardware section
 
 The fix is the firmware's own key update, through `fwupd` or the vendor's firmware update, not a quarkos setting.
 
+**Have your disk passphrase at hand before you update.** A change of the Secure Boot keys makes a disk that unlocks with the TPM ask for the passphrase at the next start. Type it, then run `quarkos system disk enroll` (add `--pin` if you used a PIN). See [disk unlock](/security/disk-unlock/).
+
 ## A module will not load
 
 About 740 kernel modules are blocked on purpose (`/usr/lib/modprobe.d/quarkos-blacklist.conf`). A module you need can be allowed with a one-line file in `/etc/modprobe.d` (an `install` line in `/etc` overrides the one in `/usr/lib`). Blocks show in the journal as `/bin/false` lines from udev.
