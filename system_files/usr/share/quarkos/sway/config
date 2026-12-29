@@ -62,6 +62,8 @@ bindsym $mod+Return exec brave-origin
 bindsym $mod+Ctrl+l exec $lock
 bindsym $mod+Shift+t exec quarkos theme --variant toggle
 bindsym $mod+n exec quarkos control toggle
+# the microphone of a Bluetooth headset, for a call (mono sound while it is on)
+bindsym $mod+m exec quarkos control headset toggle
 
 ### Windows
 bindsym $mod+Shift+q kill

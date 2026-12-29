@@ -57,7 +57,7 @@ window#waybar {
     color: @text;
 }
 /* workspace numbers, the VPN slots, the battery and the control center button are the same kind of button: square, with the same space around each */
-#workspaces button, #custom-control, #battery, #custom-vpn {
+#workspaces button, #custom-control, #battery, #custom-vpn, #custom-headset {
     padding: 0 11px;
     margin: 3px 3px;
     color: @button_text;
@@ -71,7 +71,7 @@ window#waybar {
     padding: 0 12px;
     font-size: 16px;
 }
-#workspaces button:hover, #custom-control:hover, #battery:hover, #custom-vpn:hover {
+#workspaces button:hover, #custom-control:hover, #battery:hover, #custom-vpn:hover, #custom-headset:hover {
     background: @rule;
     color: @text;
     box-shadow: none;
@@ -135,6 +135,10 @@ window#waybar {
     color: @warning;
 }
 #custom-vpn.stopped {
+    color: @error;
+}
+/* the microphone of a Bluetooth headset is on (call mode, lower sound quality) */
+#custom-headset.call {
     color: @error;
 }
 #battery.warning {
