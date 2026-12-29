@@ -16,6 +16,8 @@ type AudioNode struct {
 	Default bool    `json:"default"`
 	Volume  float64 `json:"volume"` // 1.0 is 100 %
 	Muted   bool    `json:"muted"`
+	// listed under Filters, by node name and without a volume: ReadAudio asks for both
+	filter bool
 }
 
 // Audio is everything the Sound tab shows.
@@ -26,9 +28,16 @@ type Audio struct {
 
 var audioLine = regexp.MustCompile(`^[\s│├└─]*(\*)?\s*(\d+)\.\s+(.+?)\s+\[vol: ([0-9.]+)( MUTED)?\]\s*$`)
 
-// ParseAudio reads the Sinks and Sources of the Audio section of `wpctl status`. Everything else
-// (devices, filters, streams, video) is ignored, and so are the "Sink endpoints"-style subsections
-// of older versions.
+// a source under Filters: WirePlumber puts the microphone of a Bluetooth headset there
+var filterSource = regexp.MustCompile(`^[\s│├└─]*(\*)?\s*(\d+)\.\s+(.+?)\s+\[Audio/Source\]\s*$`)
+
+var nodeDescription = regexp.MustCompile(`(?m)^[\s*]*node\.description = "(.*)"\s*$`)
+
+var volumeLine = regexp.MustCompile(`^Volume: ([0-9.]+)( \[MUTED\])?`)
+
+// ParseAudio reads the Sinks and Sources of the Audio section of `wpctl status`, and the sources
+// listed under Filters. Everything else (devices, streams, video) is ignored, and so are the
+// "Sink endpoints"-style subsections of older versions.
 func ParseAudio(out string) Audio {
 	var a Audio
 	inAudio := false
@@ -54,11 +63,21 @@ func ParseAudio(out string) Audio {
 		case "Sources:":
 			section = "sources"
 			continue
-		case "Devices:", "Filters:", "Streams:", "Sink endpoints:", "Source endpoints:":
+		case "Filters:":
+			section = "filters"
+			continue
+		case "Devices:", "Streams:", "Sink endpoints:", "Source endpoints:":
 			section = ""
 			continue
 		}
 		if section == "" {
+			continue
+		}
+		if section == "filters" {
+			if g := filterSource.FindStringSubmatch(raw); g != nil {
+				id, _ := strconv.Atoi(g[2])
+				a.Sources = append(a.Sources, AudioNode{ID: id, Name: g[3], Default: g[1] == "*", filter: true})
+			}
 			continue
 		}
 		g := audioLine.FindStringSubmatch(raw)
@@ -82,7 +101,30 @@ func ReadAudio() (Audio, error) {
 	if err != nil {
 		return Audio{}, err
 	}
-	return ParseAudio(out), nil
+	a := ParseAudio(out)
+	for i := range a.Sources {
+		if a.Sources[i].filter {
+			completeFilter(&a.Sources[i])
+		}
+	}
+	return a, nil
+}
+
+// completeFilter gives a source from the Filters list its description and volume. A node that went
+// away meanwhile keeps what the list said.
+func completeFilter(n *AudioNode) {
+	id := strconv.Itoa(n.ID)
+	if out, err := run("wpctl", "inspect", id); err == nil {
+		if g := nodeDescription.FindStringSubmatch(out); g != nil {
+			n.Name = g[1]
+		}
+	}
+	if out, err := run("wpctl", "get-volume", id); err == nil {
+		if g := volumeLine.FindStringSubmatch(out); g != nil {
+			n.Volume, _ = strconv.ParseFloat(g[1], 64)
+			n.Muted = g[2] != ""
+		}
+	}
 }
 
 // SetDefaultAudio makes the node the default output/input and remembers its name; WirePlumber also

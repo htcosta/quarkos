@@ -316,6 +316,41 @@ func TestParseAudio(t *testing.T) {
 	}
 }
 
+// the headset microphone as WirePlumber 0.5 lists it: under Filters, by node name, no volume
+func TestReadAudioHeadsetMic(t *testing.T) {
+	old := Run
+	defer func() { Run = old }()
+	Run = func(_ context.Context, _ string, _ string, args ...string) (string, error) {
+		switch strings.Join(args, " ") {
+		case "status":
+			return `Audio
+ ├─ Sources:
+ │      56. Built-in Audio Analog Stereo        [vol: 1.00]
+ │  
+ ├─ Filters:
+ │    - loopback-2314-19
+ │  *   40. bluez_input.AA:BB:CC                                         [Audio/Source]
+ │      41. bluez_capture_internal.AA_BB_CC                              [Stream/Input/Audio/Internal]
+ │  
+ └─ Streams:
+`, nil
+		case "inspect 40":
+			return "id 40, type PipeWire:Interface:Node\n    api.bluez5.address = \"AA:BB:CC\"\n  * node.description = \"Pixel Buds\"\n", nil
+		case "get-volume 40":
+			return "Volume: 0.80 [MUTED]\n", nil
+		}
+		return "", errors.New("unexpected: " + strings.Join(args, " "))
+	}
+	a, err := ReadAudio()
+	if err != nil || len(a.Sources) != 2 {
+		t.Fatalf("%v %+v", err, a)
+	}
+	got := a.Sources[1]
+	if got.ID != 40 || got.Name != "Pixel Buds" || !got.Default || got.Volume != 0.80 || !got.Muted {
+		t.Errorf("headset mic: %+v", got)
+	}
+}
+
 func TestApply(t *testing.T) {
 	dir := t.TempDir()
 	StatePath = func() string { return filepath.Join(dir, "state.json") }
