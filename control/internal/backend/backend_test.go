@@ -449,9 +449,15 @@ func TestHeadsetCallMode(t *testing.T) {
 		calls = append(calls, name+" "+strings.Join(args, " "))
 		switch args[0] {
 		case "status":
-			return "Audio\n ├─ Filters:\n │" + mic + "\n", nil
+			// the internal node of the headset is listed first, under the same name
+			return "Audio\n ├─ Sources:\n │      151. Pixel Buds   [vol: 1.00]\n" +
+				" ├─ Filters:\n │" + mic + "\n", nil
 		case "inspect":
-			return "  * node.description = \"Pixel Buds\"\n", nil
+			class := "Audio/Source"
+			if args[1] == "151" {
+				class = "Audio/Source/Internal"
+			}
+			return "  * media.class = \"" + class + "\"\n  * node.description = \"Pixel Buds\"\n", nil
 		}
 		return "", nil
 	}
