@@ -518,9 +518,13 @@ func (p *softwarePage) hints() string {
 // extension works without its command line program.
 func (p *softwarePage) startExtensions(m *model) {
 	var items []Choice
+	// an app and its CLI share one extension: offered once
+	offered := map[string]bool{}
 	for _, r := range answers.Recipes {
-		if r.Extension {
-			items = append(items, Choice{Value: r.Name, Label: strings.TrimSuffix(r.Title, " CLI"), Desc: "install its official extension in Brave"})
+		label := strings.TrimSuffix(r.Title, " CLI")
+		if r.Extension && !offered[label] {
+			offered[label] = true
+			items = append(items, Choice{Value: r.Name, Label: label, Desc: "install its official extension in Brave"})
 		}
 	}
 	p.ext = newChecklist(items, len(items), m.a.Software.BraveExtensions)

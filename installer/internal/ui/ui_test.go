@@ -239,6 +239,7 @@ func TestWholeFlow(t *testing.T) {
 	m = key(t, m, "down")
 	m = key(t, m, "down")
 	m = key(t, m, "down")
+	m = key(t, m, "down")
 	m = key(t, m, " ") // NetBird
 	m = key(t, m, "enter")
 	want(t, m, "Brave extensions")
@@ -637,13 +638,16 @@ func TestSoftwareCanBeSkippedWithNothingTicked(t *testing.T) {
 
 func TestSoftwareOffersEveryExtensionWithoutItsProgram(t *testing.T) {
 	m, mm := toSoftware(t, &Fake{})
-	for i := 0; i < 3; i++ { // the three VPN clients only
+	for i := 0; i < 4; i++ { // past the password managers, to NetBird
 		m = key(t, m, "down")
 	}
 	m = key(t, m, " ")
 	m = key(t, m, "enter")
 	for _, w := range []string{"Brave extensions", "[ ] 1Password ", "[ ] Bitwarden ", "[ ] Proton Pass "} {
 		want(t, m, w)
+	}
+	if n := strings.Count(screen(m), "[ ] 1Password"); n != 1 {
+		t.Fatalf("the app and the CLI share one extension, offered %d times:\n%s", n, screen(m))
 	}
 	m = key(t, m, "down")
 	m = key(t, m, " ") // Bitwarden
@@ -661,6 +665,7 @@ func TestSoftwareOffersEveryExtensionWithoutItsProgram(t *testing.T) {
 
 func TestSoftwareBackKeepsTheChoice(t *testing.T) {
 	m, mm := toSoftware(t, &Fake{})
+	m = key(t, m, "down")
 	m = key(t, m, "down")
 	m = key(t, m, " ") // Bitwarden CLI
 	m = key(t, m, "enter")
