@@ -183,12 +183,15 @@ dnf5 install -y --setopt=install_weak_deps=False \
 # 45, Mesa 26.3): iris and crocus for Intel, radeonsi for AMD, nouveau for NVIDIA, with the VA-API
 # video decoders of each (radeonsi_drv_video.so, nouveau_drv_video.so; Fedora 45 has no separate
 # mesa-va-drivers or libva-mesa-driver).
+# libva loads those drivers. No package of this list pulls it in, and without it the browser
+# decodes all video on the processor.
 # Vulkan (RADV, NVK) is mesa-vulkan-drivers, 180 MiB for every vendor: not installed, sway and the
 # browser need OpenGL only. The firmware of the three vendors is in intel-gpu-firmware here and
 # amd-gpu-firmware and nvidia-gpu-firmware from the base. zram-generator-defaults: compressed swap
 # in RAM (the stock Fedora setup; without it there is no swap at all).
 dnf5 install -y --setopt=install_weak_deps=False \
     mesa-dri-drivers \
+    libva \
     libva-intel-media-driver \
     intel-gpu-firmware \
     power-profiles-daemon \
