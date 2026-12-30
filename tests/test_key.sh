@@ -308,6 +308,7 @@ check "key: report takes nothing more" [ "$(k report x > /dev/null; echo $?)" = 
 PAMF="${SF}/usr/lib/pam.d/quarkos-key"
 pam="$(grep -v '^#' "${PAMF}")"
 check "pam: one auth line, sufficient, with pam_u2f" bash -c '[ "$(grep -c "^auth" <<< "$1")" = 1 ] && grep -qE "^auth +sufficient +pam_u2f.so " <<< "$1"' _ "${pam}"
+check "pam: no touch-notice file (it is denied in polkit's helper and nothing reads it)" bash -c '[[ "$1 " == *" authpending_file= "* ]]' _ "${pam}"
 check "pam: the PIN is required (pinverification=1) and the touch too" bash -c '[[ "$1" == *pinverification=1* && "$1" == *userpresence=1* ]]' _ "${pam}"
 check "pam: no nouserok: it would make a user without a key succeed" hasnt "${pam}" "nouserok"
 check "pam: no alwaysok" hasnt "${pam}" "alwaysok"
