@@ -464,7 +464,7 @@ func (t *dashboard) tile(name string, w int) (title, note string, lines []string
 			if c.State == "connected" {
 				up++
 			}
-			lines = append(lines, vpnDot(c.State)+" "+pad(c.Label(), nw+2)+vpnStyle(c.State).Render(vpnShortWords(c)))
+			lines = append(lines, vpnDot(c.State)+" "+pad(c.Label(), nw+2)+vpnStyle(c.State).Render(vpnShortWords(c))+vpnLock(c))
 		}
 		note = fmt.Sprintf("%d of %d", up, len(t.vpn))
 	case "Traffic":

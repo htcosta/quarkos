@@ -88,10 +88,14 @@ def wrap(text, indent):
     return textwrap.wrap(text, max(20, ui.cols() - indent), break_long_words=False, break_on_hyphens=False) or [""]
 
 
-def result(kind, label, detail=""):
-    """an ok/warn/fail/note line whose detail continues on muted lines under itself when it is long"""
+def result(kind, label, detail="", warning=""):
+    """an ok/warn/fail/note line whose detail continues on muted lines under itself when it is long;
+    the words of `warning` in the detail are in the warning colour"""
     col = len(ui.GLYPHS["ok"]) + 1 + ui.LABEL_W + 1
     first, *rest = wrap(detail, col) if detail else [""]
+    if warning:
+        c = ui._c(sys.stdout)
+        first, *rest = [x.replace(warning, f"{c['warn']}{warning}{c['reset']}{c['mute']}") for x in [first, *rest]]
     getattr(ui, kind)(label, first)
     for line in rest:
         ui.muted(line, col)
@@ -1282,6 +1286,17 @@ def trust_of(r):
     return "checksum"
 
 
+def lookups(r):
+    """which names the connected client's link gets: "all" (not the encrypted DNS), "own", "" unknown"""
+    link = r.get("status", {}).get("link")
+    if not link:
+        return ""
+    rc, out = run_out(["resolvectl", "domain", link])
+    if rc != 0:
+        return ""
+    return "all" if "~." in out.partition(":")[2].split() else "own"
+
+
 def gather():
     recipes = load_recipes()
     updates = read_updates()
@@ -1304,13 +1319,26 @@ def gather():
                      "version": st["version"], "auto": bool(st.get("auto")), "update": newer, "update_error": up.get("error"),
                      "bar": "status" in r, "checked": st.get("verified", ""), "level": st.get("level", ""),
                      "extension": n in extensions, "up": bool(r.get("commands", {}).get("up")), "login": r.get("commands", {}).get("login", ""),
-                     "boot": boot})
+                     "boot": boot, "lookups": lookups(r) if cls == "connected" else ""})
     return rows
 
 
 BAR_GLYPH = {"all": "\U000F0565", "some": "\U000F0780", "attention": "\U000F0ECC", "none": "\U000F099C", "stopped": "\U000F099E"}
 STATE_WORDS = {"connected": "connected", "connecting": "connecting", "attention": "needs a login", "disconnected": "not connected",
                "stopped": "service not running"}
+LOCK_OPEN = "\U000F0340"
+TAKES_ALL = "takes every name lookup"
+NOT_ENCRYPTED = "Your encrypted DNS is not used while it is connected."
+
+
+def warning_span(text):
+    """text in the warning colour of the theme in use, as the bar's markup; plain without a theme"""
+    try:
+        with open(os.path.expanduser("~/.config/quarkos/theme/colors.env")) as fh:
+            m = re.search(r"^WARNING='(#[0-9A-Fa-f]{6})'$", fh.read(), re.M)
+    except OSError:
+        m = None
+    return f"<span color='{m.group(1)}'>{text}</span>" if m else text
 
 
 def bar_entry(rows):
@@ -1332,13 +1360,20 @@ def bar_entry(rows):
         cls = "none"
     width = max(len(x["title"]) for x in vpn)
     tip = []
+    bypassed = [x for x in vpn if x.get("lookups") == "all"]
     for x in vpn:
         line = f"{x['title']:<{width}}  {STATE_WORDS.get(x['state'], x['detail'])}"
+        if x in bypassed:
+            line += ", " + warning_span(TAKES_ALL)
         if x["update"]:
             line += f"  (update {x['update']})"
         tip.append(line)
     count = f"{up}" if up == len(vpn) else f"{up}/{len(vpn)}"
-    return {"text": f"{BAR_GLYPH[cls]} {count}", "class": [cls] + (["update"] if any(x["update"] for x in vpn) else []), "tooltip": "\n".join(tip)}
+    lock = ""
+    if bypassed:
+        lock = " " + warning_span(LOCK_OPEN)
+        tip += ["", warning_span(NOT_ENCRYPTED)]
+    return {"text": f"{BAR_GLYPH[cls]} {count}{lock}", "class": [cls] + (["update"] if any(x["update"] for x in vpn) else []), "tooltip": "\n".join(tip)}
 
 
 def source_words(r):
@@ -1544,7 +1579,10 @@ def cmd_status(a):
     dot = ui.GLYPHS["note"]
     for x in rows:
         words = STATE_WORDS.get(x["state"], "installed, a command" if x["detail"].startswith("installed (") else x["detail"])
-        result(kinds.get(x["state"], "note"), x["name"], f"{words} {dot} {x['version']}" + ("" if x["boot"] else f" {dot} not started at boot") + (f" {dot} update {x['update']} is available" if x["update"] else ""))
+        bypass = TAKES_ALL if x["lookups"] == "all" else ""
+        if bypass:
+            words += f", {bypass}"
+        result(kinds.get(x["state"], "note"), x["name"], f"{words} {dot} {x['version']}" + ("" if x["boot"] else f" {dot} not started at boot") + (f" {dot} update {x['update']} is available" if x["update"] else ""), warning=bypass)
         if x["state"] == "attention" and x["login"]:
             todo.append((f"quarkos recipes login {x['name']}", "log in again"))
         elif x["state"] == "disconnected" and x["up"]:

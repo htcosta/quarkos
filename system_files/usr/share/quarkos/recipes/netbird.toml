@@ -30,6 +30,7 @@ login = "netbird up"
 
 [status]
 driver = "netbird"                                # how the bar asks whether it is connected
+link = "wt0"  # its network interface, to see whether it takes every name lookup
 
 [unit]
 name = "netbird.service"

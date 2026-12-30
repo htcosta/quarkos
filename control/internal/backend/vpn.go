@@ -24,7 +24,16 @@ type VPNClient struct {
 	Level       string `json:"level"`
 	Up          bool   `json:"up"`    // the recipe has a command to turn it on
 	Login       string `json:"login"` // the command that logs in
+	// Lookups is which names a connected client is asked for: LookupsAll, LookupsOwn, or empty
+	Lookups string `json:"lookups"`
 }
+
+// The values of Lookups. With LookupsAll the client answers every name, so the encrypted DNS of the
+// system is not used.
+const (
+	LookupsAll = "all"
+	LookupsOwn = "own"
+)
 
 // Label is the name to show: the recipe's title, or its name.
 func (c VPNClient) Label() string {
