@@ -277,6 +277,18 @@ class BootTests(unittest.TestCase):
         self.m.cmd_connect(Args(name="vpn", direction="up"))
         self.assertEqual(self.calls, [("start", "vpn.service"), ("vpn", "up")])
 
+    def test_disconnect_can_stop_the_service_instead_of_running_a_command(self):
+        path = os.path.join(self.tmp, "recipes", "vpn.toml")
+        with open(path) as fh:
+            text = fh.read()
+        with open(path, "w") as fh:
+            fh.write(text.replace('up = ["vpn", "up"]', 'up = ["vpn", "up"]\ndown = "service"'))
+        self.m.recipe_command = lambda argv, path=None: self.fail(f"ran {argv}")
+        self.assertEqual(self.m.cmd_connect(Args(name="vpn", direction="down")), 0)
+        self.assertEqual(self.calls, [("stop", "vpn.service")])
+        with open(os.path.join(SHIPPED, "twingate.toml")) as fh:
+            self.assertIn('down = "service"', fh.read())
+
     def test_twingate_setup_answer_reaches_the_boot_setting(self):
         with open(os.path.join(SHIPPED, "twingate.toml")) as fh:
             self.assertIn('login_path = "/usr/libexec/quarkos/twingate-login"', fh.read())

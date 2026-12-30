@@ -1021,7 +1021,11 @@ def cmd_connect(a):
     head(word, a.name)
     if a.direction == "up":
         start_if_off(r)
-    rc = recipe_command(argv)
+    if argv == "service":  # no command of the vendor does it: stop the unit
+        argv = ["systemctl", "stop", unit_name(r)]
+        rc = sysctl(*argv[1:])
+    else:
+        rc = recipe_command(argv)
     if rc == 0:
         ui.ok("turned on" if a.direction == "up" else "turned off", r.get("title", a.name))
     else:

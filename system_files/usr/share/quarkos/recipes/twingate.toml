@@ -35,7 +35,8 @@ twingate = "bin/twingate-classic"
 # what the VPN tab of quarkos-control runs to turn the client on and off, and how to log in
 [commands]
 up = ["twingate", "start"]
-down = ["twingate", "stop"]
+# `twingate stop` ends with status 1 and leaves it connected: quarkos stops the service
+down = "service"
 login = "twingate setup"
 # on PATH during `login` only: it applies setup's answer to "start at boot?"
 login_path = "/usr/libexec/quarkos/twingate-login"
