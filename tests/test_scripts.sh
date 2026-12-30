@@ -1367,8 +1367,9 @@ check "audit: nothing that passed is spelled out" bash -c '! grep -q "^ok [a-z/]
 check "audit: the default says how to see every check" has "$(cat "${AU}/human")" "quarkos check audit --all"
 check "audit: --all lists every check, one line each, so it is much longer" [ "$(wc -l < "${AU}/all")" -gt "$(($(wc -l < "${AU}/human") + 20))" ]
 check "audit: --all names the sections" has "$(cat "${AU}/all")" "Kernel arguments (A)"
-check "audit: no line is longer than 64 columns" [ "$(longest < "${AU}/human")" -le 64 ]
-check "audit: no line of --all is longer than 64 columns" [ "$(longest < "${AU}/all")" -le 64 ]
+# below the title: it names the tree under test, whose path is as long as the temporary folder's
+check "audit: no line is longer than 64 columns" [ "$(tail -n +2 "${AU}/human" | longest)" -le 64 ]
+check "audit: no line of --all is longer than 64 columns" [ "$(tail -n +2 "${AU}/all" | longest)" -le 64 ]
 check "audit: --plain is the old list: indented FAIL lines under section names" bash -c 'grep -q "^  FAIL  missing /" "$1" && grep -q "^Kernel arguments (A)$" "$1"' _ "${AU}/plain"
 check "audit: --plain ends with the line that quarkos-control and the CI read" bash -c 'tail -n1 "$1" | grep -qE "^[0-9]+ OK, [0-9]+ FAIL, [0-9]+ SKIP$"' _ "${AU}/plain"
 check "audit: --plain has nothing but section names, check lines and the total" bash -c '! grep -vE "^$|^  (OK|FAIL|SKIP)  |^[0-9]+ OK, |^[A-Za-z]" "$1"' _ "${AU}/plain"
