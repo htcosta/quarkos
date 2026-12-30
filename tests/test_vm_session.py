@@ -93,6 +93,7 @@ class Config(unittest.TestCase):
         self.assertEqual(kind("bindsym --locked XF86AudioMute exec /usr/libexec/quarkos/osd volume mute"), "skip")
         self.assertEqual(kind("bindsym $mod+Shift+t exec quarkos theme --variant toggle"), "skip")
         self.assertEqual(kind("bindsym $mod+n exec quarkos control toggle"), "window")
+        self.assertEqual(kind("bindsym $mod+m exec quarkos control headset toggle"), "press")
         self.assertEqual(kind("bindsym $mod+p exec some-new-thing"), "press")
 
 

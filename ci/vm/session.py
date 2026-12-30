@@ -155,6 +155,8 @@ def classify(binding):
         if mode == "screen":
             return "screenshot", "a file must appear in the screenshots folder"
         return "skip", f"'{mode}' needs a selection by hand or a focused window"
+    if prog == "quarkos-control" and "headset" in binding["command"].split():
+        return "press", "it switches a headset's microphone and opens no window"
     if prog in WINDOW_PROGRAMS or "quarkos-control" in binding["command"]:
         return "window", "a window must open"
     return "press", "pressed, not judged"
