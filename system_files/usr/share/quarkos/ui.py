@@ -45,9 +45,9 @@ _next_open = False
 def _c(stream):
     if _color(stream):
         return {"reset": "\033[0m", "good": "\033[32m", "warn": "\033[33m", "bad": "\033[31m", "mute": "\033[90m",
-                "acc": "\033[1;38;5;16m", "bold": "\033[1m",
+                "acc": "\033[1;38;5;16m", "bold": "\033[1m", "about": "\033[36m",
                 "rule": "\033[90m" if os.environ.get("TERM") == "linux" else "\033[38;5;18m"}
-    return dict.fromkeys(("reset", "good", "warn", "bad", "mute", "acc", "bold", "rule"), "")
+    return dict.fromkeys(("reset", "good", "warn", "bad", "mute", "acc", "bold", "rule", "about"), "")
 
 
 def cols():
@@ -57,11 +57,11 @@ def cols():
     return int(c) if c.isdigit() and int(c) > 0 else 80
 
 
-def title(text, right=""):
+def title(text, about=""):
+    """the first line of a command: its name, " - " and what it is about"""
     c = _c(sys.stdout)
-    if right:
-        pad = max(2, cols() - len(text) - len(right) - 2)
-        print(f"{c['acc']}{text}{c['reset']}{' ' * pad}{c['mute']}{right}{c['reset']}\n")
+    if about:
+        print(f"{c['acc']}{text}{c['reset']}{c['mute']} - {c['reset']}{c['about']}{about}{c['reset']}\n")
     else:
         print(f"{c['acc']}{text}{c['reset']}\n")
 
