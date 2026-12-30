@@ -152,7 +152,7 @@ def switch(channel, yes, apply):
         return 1
     target = f"{repo}:{channel}"
     if channel == "testing":
-        ui.warn("testing is the candidate of the next release", "it is tried for two days at least and may break; you can come back")
+        ui.warn("testing is the candidate of the next stable release", "it might break: use it for testing only")
     else:
         theirs = version_of(target)
         step_back = version_key(version) and version_key(theirs) and version_key(version) > version_key(theirs)
@@ -190,8 +190,8 @@ def help():
     print()
     for text in (
         "The image is one repository with two tags: stable, which is what a machine follows by default, and "
-        "testing, which holds the candidate of the next release while it is tried (two days at least, then it "
-        "is promoted to stable: the same image, signed again with the stable key). A machine follows the tag "
+        "testing, which holds the candidate of the next release while it is tried, until it "
+        "is promoted to stable (the same image, signed again with the stable key). A machine follows the tag "
         "it was switched to: its updates come from there. Changing channel is `bootc switch` to the other tag "
         "of the SAME repository.",
         "Going from testing back to stable can be a step back to an older image, because testing is ahead of "

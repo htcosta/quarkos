@@ -68,7 +68,7 @@ Your home folder and `/etc` are carried over; the image's own files under `/usr`
 
 ## The channel
 
-A machine follows one **channel** of the system image: `stable`, the release, which is what a new machine follows, or `testing`, the candidate of the next release, which is tried for at least two days before it becomes the release (the same image, signed again with the stable key). `quarkos update channel` shows which one this machine follows, and what it runs.
+A machine follows one **channel** of the system image: `stable`, the release, which is what a new machine follows, or `testing`, the candidate of the next stable release, which becomes that release once it has been tried (the same image, signed again with the stable key). It might break: use it for testing only. `quarkos update channel` shows which one this machine follows, and what it runs.
 
 ```bash
 quarkos update channel            # which channel, which version, what is staged
