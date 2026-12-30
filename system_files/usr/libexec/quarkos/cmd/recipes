@@ -1215,7 +1215,8 @@ def cmd_sync(a):
 # status
 def run_out(cmd, timeout=3):
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        # an argument list and no shell; what comes from a recipe file is checked by the caller
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)  # nosemgrep: python-command-injection
         return p.returncode, p.stdout
     except (OSError, subprocess.TimeoutExpired):
         return 127, ""
@@ -1288,8 +1289,9 @@ def trust_of(r):
 
 def lookups(r):
     """which names the connected client's link gets: "all" (not the encrypted DNS), "own", "" unknown"""
-    link = r.get("status", {}).get("link")
-    if not link:
+    link = r.get("status", {}).get("link", "")
+    # an interface name only: the recipe file is data, and "-x" would be an option of resolvectl
+    if not re.fullmatch(r"[a-z][a-z0-9_.-]{0,14}", link):
         return ""
     rc, out = run_out(["resolvectl", "domain", link])
     if rc != 0:
