@@ -59,6 +59,9 @@ one that it is handed already open, because sway and PipeWire share pictures and
 The browser's own temporary files and its single-instance socket are in `/tmp`, with another label
 (`tmp_t`), and are not affected.
 
+PulseAudio's library keeps a small key file, its cookie, in `~/.config/pulse`, a folder the browser
+may not create. The launcher points it (`PULSE_COOKIE`) into Brave's own folder.
+
 ## Its own Wayland socket
 
 `quarkos-brave-wayland.service` runs `/usr/libexec/quarkos/brave-wayland` with the session. It asks sway

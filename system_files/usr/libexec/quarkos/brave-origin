@@ -6,6 +6,9 @@
 # programs in the user's settings folders, and dconf's database in /run/user is labelled as one of
 # them. Brave does not need dconf: it has its own settings.
 export GSETTINGS_BACKEND=memory
+# PULSE_COOKIE: PulseAudio's library keeps a small key file in ~/.config/pulse, which brave_t may
+# not create, and every try was logged as a denial. It goes in Brave's own folder instead.
+export PULSE_COOKIE="${XDG_CONFIG_HOME:-${HOME}/.config}/BraveSoftware/pulse-cookie"
 # In a desktop session the browser gets two sockets of its own instead of the session's: Wayland
 # without the virtual keyboard and the screenshots (quarkos-brave-wayland.service), and a D-Bus
 # proxy that passes the portals and the notifications (quarkos-brave-bus-proxy.service). SELinux

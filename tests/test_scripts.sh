@@ -1880,5 +1880,10 @@ done
 check "initramfs: snd and soundcore are not left out (thinkpad_acpi needs them)" \
     bash -c '! grep "^omit_drivers" "$1" | grep -qE "[ \"](snd|soundcore)[ \"]"' _ system_files/etc/dracut.conf.d/92-quarkos-slim.conf
 
+# brave_t may not create ~/.config/pulse: the sound library's key file is in Brave's own folder
+check "brave: the sound cookie is in Brave's own folder" \
+    grep -qF 'PULSE_COOKIE="${XDG_CONFIG_HOME:-${HOME}/.config}/BraveSoftware/' \
+    "${SF}/usr/libexec/quarkos/brave-origin"
+
 echo "${passes} passed, ${fails} failed"
 [ "${fails}" = 0 ]
