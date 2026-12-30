@@ -40,6 +40,7 @@ The switch keeps one link, `~/.config/quarkos/theme`, pointing at the folder of 
 | Helix, btop, Atuin | their theme is named `quarkos` and is a link in their own config folder; a running `hx` and btop are told to reload |
 | sofka (the Kubernetes interface) | `~/.config/sofka/conf.d/10-quarkos-skin.toml` is a link to the skin of the theme; a running sofka reads it with `:reload`. Your own `config.toml` wins over the skin |
 | starship prompt, fzf, eza, `quarkos-control` | read the files of the theme and the mode before each prompt or each start |
+| bat, so `cat` in a terminal | its theme is made of colour numbers that Alacritty sets from the theme, so text already on the screen changes too |
 | `quarkos` commands and the status box | print with the terminal's own 16 colours and colour 16 of the 256 table, the accent, which Alacritty sets from the theme: text already on the screen changes with the theme too |
 
 At login `quarkos theme init` runs from the session script: it makes the links match the current colour scheme and the theme of the machine, and points a btop or Atuin or Helix setting that names an old `quarkos-dark` or `quarkos-light` at `quarkos`. A theme file you put in those folders under another name is never touched.

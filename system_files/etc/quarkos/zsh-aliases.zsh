@@ -61,6 +61,8 @@ du() {
 alias ls="eza --group-directories-first -l"
 alias lsa="eza --group-directories-first -la"
 alias ll="ls"
+# cat is bat, in bash too.
+[ -r /etc/profile.d/quarkos-bat.sh ] && source /etc/profile.d/quarkos-bat.sh
 alias grep="grep --color=auto"
 alias p="pwd"
 alias ip="ip -c"

@@ -398,6 +398,7 @@ pkg_absent passim "it shares firmware metadata on the network"
 pkg_absent fuzzel "there is no program launcher"
 [ -x "$ROOT/usr/bin/eza" ] && ok "eza (the ls of the shell) is in the image" || fail "eza is missing"
 grep -q '^alias ls="eza ' "$ROOT/etc/quarkos/zsh-aliases.zsh" 2>/dev/null && [ -r "$ROOT/usr/share/quarkos/themes/iris/dark/eza.colors" ] && [ -r "$ROOT/usr/share/quarkos/themes/iris/light/eza.colors" ] && ok "ls is eza, with a colour file for dark and for light in each theme" || fail "ls is not eza, or the eza colour files are missing"
+grep -q "alias cat='bat " "$ROOT/etc/profile.d/quarkos-bat.sh" 2>/dev/null && grep -q 'quarkos-bat\.sh' "$ROOT/etc/quarkos/zsh-aliases.zsh" 2>/dev/null && [ -s "$ROOT/usr/share/quarkos/bat/themes.bin" ] && [ -s "$ROOT/usr/share/quarkos/bat/syntaxes.bin" ] && ok "cat is bat in bash and zsh, with the quarkos theme in the image's cache" || fail "cat is not bat in both shells, or the bat theme cache is missing"
 grep -q '^bindsym \$mod+Return exec brave-origin' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "Super+Return starts the browser" || fail "Super+Return does not start the browser"
 grep -q '"custom/control"' "$ROOT/usr/share/quarkos/sway/waybar-config.jsonc" 2>/dev/null && ok "the bar has the control center button" || fail "waybar has no control center button"
 for p in fprintd fprintd-pam libfprint; do pkg_absent "$p" "no fingerprint login"; done
@@ -703,12 +704,12 @@ else
   [ "$(systemctl is-enabled quarkos-traffic.service 2>/dev/null)" != enabled ] && ok "the Traffic collector is not enabled at boot" || skip "the Traffic collector is enabled at boot (your choice in quarkos-control)"
 fi
 [ -x "$ROOT/usr/bin/restic" ] && ok "restic is in the image (the Backup section)" || fail "restic is not in the image: the Backup section has nothing to run"
-# eight command-line tools are Fedora packages; five come from their developers' releases
+# nine command-line tools are Fedora packages; five come from their developers' releases
 # (build_files/tools); the VPN clients and the password manager CLIs are recipes, checked in the
 # section above
 tools_missing=""
-for t in grype betterleaks restic atuin age age-keygen fzf fd rg eza lazygit btop starship hx; do [ -x "$ROOT/usr/bin/$t" ] || tools_missing="$tools_missing $t"; done
-[ -z "$tools_missing" ] && ok "the command-line tools (grype, betterleaks, restic, atuin, age, fzf, fd, ripgrep, eza, lazygit, btop, Helix, starship) are in the image" || fail "command-line tools missing:$tools_missing"
+for t in grype betterleaks restic atuin age age-keygen fzf fd rg eza bat lazygit btop starship hx; do [ -x "$ROOT/usr/bin/$t" ] || tools_missing="$tools_missing $t"; done
+[ -z "$tools_missing" ] && ok "the command-line tools (grype, betterleaks, restic, atuin, age, fzf, fd, ripgrep, eza, bat, lazygit, btop, Helix, starship) are in the image" || fail "command-line tools missing:$tools_missing"
 [ -d "$ROOT/usr/lib64/helix/runtime/grammars" ] && [ -s "$ROOT/usr/share/quarkos/themes/iris/dark/btop.theme" ] && [ -s "$ROOT/usr/share/quarkos/themes/iris/dark/helix.toml" ] && ok "Helix has its runtime folder (grammars, queries) and every theme has its Helix and btop colours" || fail "Helix has no runtime folder (no syntax highlighting), or a theme has no Helix or btop colours"
 tools_lock="$ROOT/usr/share/quarkos/tools.lock.json"
 [ -s "$tools_lock" ] && [ "$(grep -c '"sha256"' "$tools_lock")" -eq 5 ] && ok "tools.lock.json lists the 5 tools from their developers with their versions and SHA-256" || fail "tools.lock.json is missing or does not list 5 tools"
@@ -717,8 +718,8 @@ if ! rpm_blind; then
   for t in grype betterleaks age starship restic yq; do rpmq "$t" > /dev/null 2>&1 && tools_rpm="$tools_rpm $t"; done
   [ -z "$tools_rpm" ] && ok "none of the tools that come from their developers is also a Fedora package (two copies would hide which one runs)" || fail "Fedora packages of tools that come from their developers:$tools_rpm"
   tools_not_rpm=""
-  for t in atuin fzf ripgrep lazygit btop fd-find eza helix helix-parsers; do rpmq "$t" > /dev/null 2>&1 || tools_not_rpm="$tools_not_rpm $t"; done
-  [ -z "$tools_not_rpm" ] && ok "atuin, fzf, ripgrep, lazygit, btop, fd, eza and Helix are Fedora packages (updated with the image)" || fail "not Fedora packages, but they should be:$tools_not_rpm"
+  for t in atuin bat fzf ripgrep lazygit btop fd-find eza helix helix-parsers; do rpmq "$t" > /dev/null 2>&1 || tools_not_rpm="$tools_not_rpm $t"; done
+  [ -z "$tools_not_rpm" ] && ok "atuin, fzf, ripgrep, lazygit, btop, fd, eza, bat and Helix are Fedora packages (updated with the image)" || fail "not Fedora packages, but they should be:$tools_not_rpm"
   pkg_present brave-origin "the browser"
   pkg_present mise "the tool manager"
 fi

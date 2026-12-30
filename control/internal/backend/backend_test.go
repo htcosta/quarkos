@@ -182,14 +182,12 @@ func TestArrangePinsEveryScreenWithoutNegatives(t *testing.T) {
 		{Name: "DP-1", Active: true, Rect: Rect{X: 1920, Y: 0, Width: 2560, Height: 1440}},
 		{Name: "DP-2"},
 	}
-	x, y := Place(outs[1], outs[0], LeftOf)
 	want := map[string]Pos{"DP-1": {0, 0}, "eDP-1": {2560, 0}}
-	if got := Arrange(outs, "DP-1", x, y); !maps.Equal(got, want) {
+	if got := Arrange(outs, "DP-1", "eDP-1", LeftOf); !maps.Equal(got, want) {
 		t.Errorf("left of: %v", got)
 	}
-	x, y = Place(outs[1], outs[0], Above)
 	want = map[string]Pos{"DP-1": {0, 0}, "eDP-1": {0, 1440}}
-	if got := Arrange(outs, "DP-1", x, y); !maps.Equal(got, want) {
+	if got := Arrange(outs, "DP-1", "eDP-1", Above); !maps.Equal(got, want) {
 		t.Errorf("above: %v", got)
 	}
 }
