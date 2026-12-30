@@ -46,8 +46,8 @@ name = "twingate.service"
 # the vendor's own unit, with the daemon path pointed at the installed copy
 from_package = "usr/lib/systemd/system/twingate.service"
 replace = [["/usr/sbin/twingated", "{current}/sbin/twingated"]]
-# Until `twingate setup` has been run, twingated exits at once and the vendor's RestartSec=2s
-# restarted it forever (214 failures in six minutes)
+# When twingated exits at once, the vendor's RestartSec=2s restarts it forever (214 failures in six
+# minutes on a machine that was not set up, which the image's quarkos-setup.conf now prevents)
 dropin = '''
 [Service]
 RestartSec=30s

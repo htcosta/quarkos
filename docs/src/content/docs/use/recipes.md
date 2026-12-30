@@ -107,7 +107,7 @@ The commands (`1password`, `op-ssh-sign`, `op`, `bw`, `pass-cli`, `netbird`, `ta
 |---|---|
 | `netbird` | `quarkos recipes login netbird` (it prints the login link) |
 | `tailscale` | `quarkos recipes login tailscale` (it prints the login link) |
-| `twingate` | `quarkos recipes login twingate` (the service exits until the account is set up) |
+| `twingate` | `quarkos recipes login twingate` (the service is not started until the account is set up) |
 | `1password` | `1password` opens the app; see [The 1Password app](#the-1password-app) |
 | `1password-cli` | `op account add`, or a service account token in `OP_SERVICE_ACCOUNT_TOKEN` |
 | `bitwarden-cli` | `bw login`, then `export BW_SESSION="$(bw unlock --raw)"` |

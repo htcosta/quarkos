@@ -4,11 +4,15 @@
 import importlib.machinery
 import importlib.util
 import os
+import shlex
+import subprocess
+import tempfile
 import unittest
 from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCRIPT = os.path.join(REPO, "system_files/usr/libexec/quarkos/twingate-dns")
+SYSTEM = os.path.join(REPO, "system_files")
+SCRIPT = os.path.join(SYSTEM, "usr/libexec/quarkos/twingate-dns")
 loader = importlib.machinery.SourceFileLoader("twingate_dns", SCRIPT)
 dns = importlib.util.module_from_spec(importlib.util.spec_from_loader("twingate_dns", loader))
 loader.exec_module(dns)
@@ -99,6 +103,27 @@ class TwingateDnsTests(unittest.TestCase):
 
     def test_a_list_that_stops_being_understood_gives_every_name_back(self):
         self.assertEqual(self.narrow("~a.example.test", listing(row("*"))), {"~."})
+
+
+class NotSetUpTests(unittest.TestCase):
+    """twingate.service is not started before there is something to sign in with"""
+
+    def starts(self, files):
+        dropin = os.path.join(SYSTEM, "usr/lib/systemd/system/twingate.service.d/quarkos-setup.conf")
+        with open(dropin, encoding="utf-8") as fh:
+            command = next(line for line in fh if line.startswith("ExecCondition="))
+        with tempfile.TemporaryDirectory() as etc:
+            for name, text in files.items():
+                with open(os.path.join(etc, name), "w", encoding="utf-8") as fh:
+                    fh.write(text)
+            script = shlex.split(command.partition("=")[2])[2].replace("/etc/twingate", etc)
+            return subprocess.run(["/bin/sh", "-c", script], check=False).returncode == 0
+
+    def test_only_once_set_up(self):
+        self.assertFalse(self.starts({}))
+        self.assertFalse(self.starts({"network.conf": "\n"}))
+        self.assertTrue(self.starts({"network.conf": "example\n"}))
+        self.assertTrue(self.starts({"network.conf": "\n", "service_key.json": "{}"}))
 
 
 if __name__ == "__main__":
