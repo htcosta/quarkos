@@ -1,10 +1,10 @@
 ---
 title: "Recipes: software outside the image"
-description: "VPN clients, password managers and extra fonts are installed on the machine with quarkos recipes: where each one comes from, how it is checked, the Brave extension, updates, and how to add your own."
+description: "VPN clients, password managers and extra fonts are installed on the machine with quarkos recipes: where each one comes from, how it is checked, the Brave extensions of the password managers, updates, and how to add your own."
 ---
 
-Some software must not wait for an image build and must not be baked into the image: a **VPN client** that a service refuses when it is a version behind, and a **password manager** (the app or its command line) that receives security updates often and holds your credentials.
-`quarkos recipes` installs them on the machine, from small **recipes** that say where the software comes from and how the download is checked. Eight recipes ship with the image: **NetBird**, **Twingate** and **Tailscale** (VPN clients), the [**1Password app**](#the-1password-app), the **1Password CLI** (`op`), the **Bitwarden CLI** (`bw`) and the **Proton Pass CLI** (`pass-cli`), and [**Extra fonts**](#extra-fonts). The installer offers them at the end of the installation ([Install](/start/install/#optional-software)); this page covers everything after that.
+Some software must not wait for an image build and must not be baked into the image: a **VPN client** that a service refuses when it is a version behind, and a **password manager** (the app or its command line) that receives security updates often and holds your credentials (and its extension in Brave).
+`quarkos recipes` installs them on the machine, from small **recipes** that say where the software comes from and how the download is checked. Eleven recipes ship with the image: **NetBird**, **Twingate** and **Tailscale** (VPN clients), the [**1Password app**](#the-1password-app), the **1Password CLI** (`op`), the **Bitwarden CLI** (`bw`) and the **Proton Pass CLI** (`pass-cli`), the [**browser extensions**](#the-brave-extension-of-a-password-manager) of 1Password, Bitwarden and Proton Pass, and [**Extra fonts**](#extra-fonts). The installer offers them at the end of the installation ([Install](/start/install/#optional-software)); this page covers everything after that.
 
 ## What belongs here, and what does not
 
@@ -37,23 +37,29 @@ quarkos recipes remove NAME                # remove (--purge also removes a serv
 One record per recipe: a glyph, the name, the state, the version and how the download was checked (for the installed ones), and the description. When the records do not all fit on one line (a narrow window, 64 columns) the description is the muted second line of each record, so nothing wraps in the middle of a word; from about 100 columns up it is one row per recipe. A newer release shows as a `!` and `update 0.86.0` in the state.
 
 ```text
-quarkos recipes                               2 of 8 installed
+quarkos recipes                               3 of 11 installed
 
- · 1password        not installed
-   1Password · Brave extension
- ✓ 1password-cli    installed      2.44.0  signed
-   1Password CLI · Brave extension on
- · bitwarden-cli    not installed
-   Bitwarden CLI · Brave extension
- · extra-fonts      not installed
+ · 1password              not installed
+   1Password app
+ ✓ 1password-cli          installed      2.44.0  signed
+   1Password CLI
+ ✓ 1password-extension    installed
+   1Password browser extension
+ · bitwarden-cli          not installed
+   Bitwarden CLI
+ · bitwarden-extension    not installed
+   Bitwarden browser extension
+ · extra-fonts            not installed
    Extra fonts
- ✓ netbird          installed      0.85.2  checksum
+ ✓ netbird                installed      0.85.2  checksum
    NetBird, VPN client
- · proton-pass-cli  not installed
-   Proton Pass CLI · Brave extension
- · tailscale        not installed
+ · proton-pass-cli        not installed
+   Proton Pass CLI
+ · proton-pass-extension  not installed
+   Proton Pass browser extension
+ · tailscale              not installed
    Tailscale, VPN client
- · twingate         not installed
+ · twingate               not installed
    Twingate, VPN client
 
 next
@@ -63,7 +69,7 @@ next
 
 ### `info NAME`
 
-What the recipe is, where the software comes from, how the download is checked, and, when it is installed, the version, how this install was checked, whether the daily timer updates it, the files and settings, the Brave extension and the recipe's file. It ends with the next step. It works for a recipe that is not installed, so you can read how it is checked before you install it.
+What the recipe is, where the software comes from, how the download is checked, and, when it is installed, the version, how this install was checked, whether the daily timer updates it, the files and settings and the recipe's file. It ends with the next step. It works for a recipe that is not installed, so you can read how it is checked before you install it.
 
 ### `status`
 
@@ -196,13 +202,22 @@ Not set up, because they need a setgid group and the image has no setgid file: t
 
 ## The Brave extension of a password manager
 
-The password manager recipes also know the **official extension in Brave**: 1Password (the app and the CLI name the same one, `aeblfdkhhhdcdjpifhhbdiojplfjncoa`), Bitwarden (`nngceckbapebfimnlniiiahkandclblb`) and Proton Pass (`ghmbeldphafepmbegfdlkpapadhbakde`), from the Chrome Web Store. The VPN clients have none. The image itself force-installs no password manager extension, so this is a choice of yours, and **it does not depend on the command line program**: you can have either one or both.
+The **official extension in Brave** of a password manager is a recipe of its own, installed and removed like the others. The image itself force-installs no password manager extension, and **an extension does not depend on the program**: you can have either one or both. There are three, from the Chrome Web Store:
 
-- `quarkos recipes extension bitwarden-cli on` turns the extension on by itself, without installing the program; `off` removes it. `list` shows `Brave extension` in the description of a recipe that has one, and `Brave extension on` for one that is switched on.
-- `quarkos recipes install bitwarden-cli` asks at a terminal: *Install the official Bitwarden extension in Brave?* The default is **no**.
-- `--extension` and `--no-extension` of `install` decide without asking. With no terminal (a script) and no flag, the answer is no. An extension that is already on is not asked about and stays on.
+| Recipe | Name | Chrome Web Store id |
+|---|---|---|
+| `1password-extension` | 1Password browser extension | `aeblfdkhhhdcdjpifhhbdiojplfjncoa` |
+| `bitwarden-extension` | Bitwarden browser extension | `nngceckbapebfimnlniiiahkandclblb` |
+| `proton-pass-extension` | Proton Pass browser extension | `ghmbeldphafepmbegfdlkpapadhbakde` |
 
-The extension is a Brave **managed policy**, the same mechanism as the [other policies of the browser](/security/browser/): one file for all the extensions you chose, `/etc/brave/policies/managed/50-quarkos-extensions.json`, with an `ExtensionInstallForcelist`. It is written by root from the list of your choices (`/var/lib/quarkos/recipes/extensions.json`) whenever you switch an extension on or off, install or remove a recipe; with no extension chosen, the policy file does not exist. Brave installs the extension within seconds, and **an extension installed by policy cannot be removed from inside Brave**: `quarkos recipes extension NAME off` removes it; `remove NAME` removes the program and leaves the extension. `brave://policy` shows whether Brave took the policy.
+```bash
+quarkos recipes install bitwarden-extension    # Brave installs it within seconds
+quarkos recipes remove bitwarden-extension     # and takes it out again
+```
+
+The extension is a Brave **managed policy**, the same mechanism as the [other policies of the browser](/security/browser/): one file for all the extensions you installed, `/etc/brave/policies/managed/50-quarkos-extensions.json`, with an `ExtensionInstallForcelist`. It is written by root from `/var/lib/quarkos/recipes/extensions.json` whenever you install or remove one; with no extension, the policy file does not exist. Nothing is downloaded by quarkos: Brave takes the extension from the store, checks its signature and keeps it up to date, so `update`, `rollback` and `auto` have nothing to do for it. **An extension installed by policy cannot be removed from inside Brave**: use `quarkos recipes remove`. `brave://policy` shows whether Brave took the policy.
+
+**Coming from an earlier image**, where the extension was a setting of the password manager's recipe (`quarkos recipes extension NAME on`): an extension you turned on stays, and shows as installed under its new name.
 
 ## Updates
 
@@ -210,7 +225,7 @@ These tools change often, so the update path is short:
 
 - `quarkos-recipes-update.timer` looks for new releases 5 minutes after boot and then daily, and records what it finds. It **only looks**, unless you switched automatic updating on for a recipe.
 - A newer release shows in three places: `quarkos recipes list` (a `!` and the version in the state), `quarkos recipes status`, the status box (`recipes  2 installed  ! 1 update(s)  quarkos recipes update`, see [Updates](/use/updates/)) and **one notification** per list of updates ("Software update available").
-- `quarkos recipes update` installs the newest release of everything installed, with the same checks as the first install. `quarkos recipes update netbird` does one. `quarkos recipes update --check` only looks, says which are behind and asks for no password.
+- `quarkos recipes update` installs the newest release of everything installed (the browser extensions are updated by Brave), with the same checks as the first install. `quarkos recipes update netbird` does one. `quarkos recipes update --check` only looks, says which are behind and asks for no password.
 - `quarkos recipes auto NAME on` lets the daily timer install new releases of that one by itself. The default is **off**.
 - The running version and the previous one stay on disk. `quarkos recipes rollback NAME` goes back, and switches automatic updating off for it, so a bad release is not installed again on the next run.
 - A failed download or check changes nothing; it is recorded and shown in the list and in the bar's tooltip.
@@ -240,13 +255,13 @@ The button keeps the background of the other buttons in every state; the shield 
 | Commands | links in `/var/lib/quarkos/recipes/bin`, which is on your `PATH` |
 | Unit files (services) | stored in `/var/lib/quarkos/recipes/<name>/unit`; a systemd generator (`/usr/lib/systemd/system-generators/quarkos-recipes-generator`) turns them into units at every boot and every `daemon-reload` |
 | Recipes | `/usr/share/quarkos/recipes` (the image's) and `/etc/quarkos/recipes.d` (yours; the same name replaces the image's) |
-| The Brave extension policy | `/etc/brave/policies/managed/50-quarkos-extensions.json`, written from your choices in `/var/lib/quarkos/recipes/extensions.json` |
+| The policy of the Brave extensions | `/etc/brave/policies/managed/50-quarkos-extensions.json`, written from the installed extensions in `/var/lib/quarkos/recipes/extensions.json` |
 | Settings of the software itself | its usual places: `~/.config/op`, `~/.config/Bitwarden CLI`, `/etc/twingate`, `/var/lib/netbird`, `/var/lib/tailscale` |
 
 `/etc` belongs to one image deployment: after `bootc rollback` you get the older deployment's `/etc`. So nothing about the units is kept in `/etc`: the generator builds them from `/var`, which survives image updates and rollbacks. A service also puts back its default settings in `/etc` before every start (`quarkos recipes sync`), if a rollback took them away; it never overwrites a file that is there.
 `/var/lib/quarkos/recipes` carries the SELinux label of programs (`bin_t`), so the root services can run from it (the folder of the extra fonts is labelled `fonts_t`, like `/usr/share/fonts`, and `/etc/fonts/local.conf` names it). They never run from your home folder, which your own user could write.
 
-`remove NAME` stops the service and removes the program and its record, and keeps the software's own settings and state; `--purge` removes those too (for example `/var/lib/netbird` and `/etc/netbird`). A Brave extension you turned on stays: `quarkos recipes extension NAME off` removes it.
+`remove NAME` stops the service and removes the program and its record, and keeps the software's own settings and state; `--purge` removes those too (for example `/var/lib/netbird` and `/etc/netbird`). Removing a password manager's program leaves its browser extension, which is a recipe of its own.
 
 The Twingate daemon needs a few libraries (libnl3, json-c, cryptsetup-libs, dbus-libs and libstdc++), which the image keeps for it. The recipe refuses to install if one of them is missing.
 
@@ -260,6 +275,7 @@ At the top:
 |---|---|
 | `name` | lower case letters, digits and `-`, at most 31 characters; the file name without `.toml` when left out |
 | `title` | the name shown in lists and the bar's tooltip |
+| `kind` | what `info` calls the software (`password manager`); without it, a command line |
 | `short` | two letters that name the client where a short name is needed (`quarkos recipes status --waybar N`), for a recipe with a `[status]` |
 | `after_install` | the next step printed after the install: a command, and after three spaces its reason in parentheses. A VPN client names `quarkos recipes login NAME`; a password manager names the vendor's own command, which you run as yourself |
 | `purge` | absolute paths that `remove --purge` deletes |
@@ -279,9 +295,9 @@ The tables:
 - **`[unit]`**, only for a service: `name`, and the unit either written out in `text` or taken from the vendor's package with `from_package` and rewritten with `replace` (pairs of old and new text). `{current}` stands for the folder of the running version. `dropin` adds a drop-in file.
 - **`[status]`**, only for a service that should have a bar entry: `driver = "netbird"`, `"tailscale"`, `"twingate"` or `"systemd"` (is the service active).
 - **`[commands]`**, only for a VPN client: `up` and `down` (argument lists, run as root by `connect` and `disconnect`, which the VPN section of [`quarkos-control`](/use/control/) uses) and `login`, the vendor's login as one string (`"netbird up"`), run as root by `login`. The program is the one of this recipe.
-- **`[extension]`**, only for a password manager: `name` and `id`, the 32 letters (a to p) of its Chrome Web Store id. `quarkos recipes extension NAME on` turns it on and `quarkos recipes install` offers it, as above.
+- **`[extension]`**, instead of `[source]`, makes the recipe a Brave extension: `id`, the 32 letters (a to p) of its Chrome Web Store id, and optionally `was`, the recipe names under which an earlier quarkos recorded the same extension. Such a recipe has only `name`, `title` and this table.
 
-`quarkos check audit` checks that the shipped recipes parse, that a recipe with a key has its fingerprint, and that extension ids have the shape Brave takes. The installer offers only the recipes of the image, not yours.
+`quarkos check audit` checks that the shipped recipes parse, that a recipe with a key has its fingerprint, and that extension ids have the shape Brave takes, in a recipe that downloads nothing. The installer offers only the recipes of the image, not yours.
 
 ## Caveats
 

@@ -74,7 +74,7 @@ def zip_of(files):
 
 class Args:
     def __init__(self, **kw):
-        self.__dict__.update(dict(name=None, version=None, check=False, auto=False, mode="on", purge=False, json=False, waybar=None, bar=False, direction="up", extension=None), **kw)
+        self.__dict__.update(dict(name=None, version=None, check=False, auto=False, mode="on", purge=False, json=False, waybar=None, bar=False, direction="up"), **kw)
 
 
 class RecipeTests(unittest.TestCase):
@@ -477,10 +477,12 @@ class ShippedRecipesTests(unittest.TestCase):
         import tomllib
         d = os.path.join(os.path.dirname(HERE), "system_files", "usr", "share", "quarkos", "recipes")
         names = sorted(f for f in os.listdir(d) if f.endswith(".toml"))
-        self.assertEqual(names, ["1password-cli.toml", "1password.toml", "bitwarden-cli.toml", "extra-fonts.toml", "netbird.toml", "proton-pass-cli.toml", "tailscale.toml", "twingate.toml"])
+        self.assertEqual(names, ["1password-cli.toml", "1password-extension.toml", "1password.toml", "bitwarden-cli.toml", "bitwarden-extension.toml", "extra-fonts.toml", "netbird.toml", "proton-pass-cli.toml", "proton-pass-extension.toml", "tailscale.toml", "twingate.toml"])
         for f in names:
             with open(os.path.join(d, f), "rb") as fh:
                 r = tomllib.load(fh)
+            if "extension" in r:
+                continue  # a Brave extension downloads nothing here
             s = r["source"]
             if s.get("gpg_key"):
                 self.assertEqual(len(s["gpg_fingerprint"].replace(" ", "")), 40, f)
@@ -670,121 +672,148 @@ class ManifestSourceTests(unittest.TestCase):
 
 
 class ExtensionTests(unittest.TestCase):
-    """the official Brave extension of a password manager: one policy file that lists the ones the user chose"""
+    """a Brave extension is a recipe without files: one policy file lists the installed ones"""
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.recipes = os.path.join(self.tmp, "recipes")
         os.makedirs(self.recipes)
-        ids = {"pw": "a" * 32, "pw2": "b" * 32}
-        for n, i in ids.items():
+        self.ids = {"pw-extension": "a" * 32, "pw2-extension": "b" * 32}
+        for n, was in (("pw-extension", '["pw", "pw-app"]'), ("pw2-extension", '["pw2"]')):
             with open(os.path.join(self.recipes, n + ".toml"), "w") as fh:
-                fh.write(f'name = "{n}"\ntitle = "{n}"\n[source]\ntype = "fake"\n[files]\n"demo" = "bin/{n}"\n[links]\n{n} = "bin/{n}"\n[extension]\nname = "{n}"\nid = "{i}"\n')
-        with open(os.path.join(self.recipes, "plain.toml"), "w") as fh:
-            fh.write('name = "plain"\ntitle = "Plain"\n[source]\ntype = "fake"\n[files]\n"demo" = "bin/plain"\n[links]\nplain = "bin/plain"\n')
+                fh.write(f'name = "{n}"\ntitle = "{n}"\n[extension]\nid = "{self.ids[n]}"\nwas = {was}\n')
+        for n in ("pw", "pw-app", "pw2"):
+            with open(os.path.join(self.recipes, n + ".toml"), "w") as fh:
+                fh.write(f'name = "{n}"\ntitle = "{n}"\n[source]\ntype = "fake"\n[files]\n"demo" = "bin/{n}"\n[links]\n{n} = "bin/{n}"\n')
         self.m = load(os.path.join(self.tmp, "state"), self.recipes)
         self.m.SOURCES["fake"] = (lambda src: "1.0.0", lambda src, v: (zip_of({"demo": b"#!/bin/sh\n"}), "zip", "a test source", "checksum"))
         self.policy = os.path.join(self.tmp, "state", "etc", self.m.BRAVE_POLICY)
-        self.ids = ids
-
-    def tearDown(self):
-        shutil.rmtree(self.tmp, ignore_errors=True)
 
     def lst(self):
         with open(self.policy) as fh:
             return json.load(fh)["ExtensionInstallForcelist"]
 
-    def test_the_default_without_a_terminal_installs_no_extension(self):
+    def entry(self, name):
+        return f"{self.ids[name]};{self.m.WEBSTORE}"
+
+    def row(self, name):
+        return next(d for d in self.m.list_data() if d["name"] == name)
+
+    def old_choice(self, *names):
+        os.makedirs(self.m.ROOT, exist_ok=True)
+        with open(self.m.extensions_path(), "w") as fh:
+            json.dump(list(names), fh)
+
+    def test_installing_a_program_installs_no_extension(self):
         self.m.cmd_install(Args(name="pw"))
         self.assertFalse(os.path.exists(self.policy))
+        self.assertEqual(self.row("pw-extension")["state"], "not installed")
 
-    def test_the_flag_installs_it_through_one_policy_file(self):
-        self.m.cmd_install(Args(name="pw", extension=True))
-        self.assertEqual(self.lst(), [f"{self.ids['pw']};{self.m.WEBSTORE}"])
+    def test_it_is_installed_listed_and_removed_like_any_recipe(self):
+        self.m.cmd_install(Args(name="pw-extension"))
+        self.assertEqual(self.lst(), [self.entry("pw-extension")])
         self.assertEqual(os.stat(self.policy).st_mode & 0o777, 0o644)
-
-    def test_two_password_managers_share_the_one_list(self):
-        self.m.cmd_install(Args(name="pw", extension=True))
-        self.m.cmd_install(Args(name="pw2", extension=True))
-        self.assertEqual(self.lst(), sorted(f"{i};{self.m.WEBSTORE}" for i in self.ids.values()))
-
-    def test_an_app_and_its_cli_share_one_entry(self):
-        same = self.ids["pw"]
-        r = self.m.load_recipes()
-        r["pw2"]["extension"]["id"] = same
-        self.m.load_recipes = lambda: r
-        self.m.cmd_extension(Args(name="pw", mode="on"))
-        self.m.cmd_extension(Args(name="pw2", mode="on"))
-        self.assertEqual(self.lst(), [f"{same};{self.m.WEBSTORE}"])
-
-    def test_it_can_be_switched_off_and_on_later(self):
-        self.m.cmd_install(Args(name="pw", extension=True))
-        self.m.cmd_extension(Args(name="pw", mode="off"))
+        self.assertEqual(self.m.installed_names(), ["pw-extension"])
+        self.assertEqual(self.row("pw-extension")["state"], "installed")
+        self.assertEqual(self.m.gather()[0]["detail"], "installed, a Brave extension")
+        rc, out = capture(self.m.cmd_list, Args())
+        self.assertIn("1 of 5 installed", out)
+        rc, out = capture(self.m.cmd_status, Args())
+        self.assertIn("installed, a Brave extension", out)
+        rc, out = capture(self.m.cmd_info, Args(name="pw-extension"))
+        self.assertIn("Chrome Web Store", out)
+        self.assertIn("by Brave, by itself", out)
+        self.m.cmd_remove(Args(name="pw-extension"))
         self.assertFalse(os.path.exists(self.policy))
-        self.m.cmd_extension(Args(name="pw", mode="on"))
-        self.assertEqual(len(self.lst()), 1)
-
-    def test_it_works_without_the_program(self):
-        self.m.cmd_extension(Args(name="pw", mode="on"))
-        self.assertEqual(self.lst(), [f"{self.ids['pw']};{self.m.WEBSTORE}"])
         self.assertEqual(self.m.installed_names(), [])
-        row = next(d for d in self.m.list_data() if d["name"] == "pw")
-        self.assertEqual(row["state"], "not installed")
-        self.assertIn("Brave extension on", row["desc"])
-        self.m.cmd_extension(Args(name="pw", mode="off"))
-        self.assertFalse(os.path.exists(self.policy))
 
-    def test_removing_the_program_keeps_its_extension(self):
-        self.m.cmd_install(Args(name="pw", extension=True))
+    def test_two_extensions_share_the_one_list(self):
+        self.m.cmd_install(Args(name="pw-extension"))
+        self.m.cmd_install(Args(name="pw2-extension"))
+        self.assertEqual(self.lst(), [self.entry("pw-extension"), self.entry("pw2-extension")])
+
+    def test_removing_the_program_keeps_the_extension(self):
+        self.m.cmd_install(Args(name="pw"))
+        self.m.cmd_install(Args(name="pw-extension"))
         self.m.cmd_remove(Args(name="pw"))
-        self.assertEqual(self.lst(), [f"{self.ids['pw']};{self.m.WEBSTORE}"])
-        self.m.cmd_extension(Args(name="pw", mode="off"))
-        self.assertFalse(os.path.exists(self.policy))
+        self.assertEqual(self.m.installed_names(), ["pw-extension"])
+        self.assertEqual(self.lst(), [self.entry("pw-extension")])
 
-    def test_installing_the_program_keeps_an_extension_chosen_before(self):
-        self.m.cmd_extension(Args(name="pw", mode="on"))
-        self.m.cmd_install(Args(name="pw", extension=False))
-        self.m.cmd_install(Args(name="pw2", extension=True))
-        self.assertEqual(self.lst(), sorted(f"{i};{self.m.WEBSTORE}" for i in self.ids.values()))
+    def test_what_cannot_be_done_with_an_extension_is_refused(self):
+        rc, out = capture(self.m.cmd_remove, Args(name="pw-extension"))
+        self.assertEqual(rc, 1)
+        self.assertIn("is not installed", out)
+        self.m.cmd_install(Args(name="pw-extension"))
+        for fn, a in ((self.m.cmd_install, Args(name="pw-extension")), (self.m.cmd_rollback, Args(name="pw-extension")),
+                      (self.m.cmd_auto, Args(name="pw-extension")), (self.m.cmd_login, Args(name="pw-extension"))):
+            rc, out = capture(fn, a)
+            self.assertEqual(rc, 1, (fn.__name__, out))
+
+    def test_update_leaves_it_to_brave(self):
+        self.m.cmd_install(Args(name="pw-extension"))
+        for a in (Args(), Args(name="pw-extension"), Args(check=True)):
+            rc, out = capture(self.m.cmd_update, a)
+            self.assertEqual(rc, 0, out)
+            self.assertIn("Brave updates it by itself", out)
+
+    def test_verify_looks_at_the_policy(self):
+        self.m.cmd_install(Args(name="pw-extension"))
+        rc, out = capture(self.m.cmd_verify, Args())
+        self.assertEqual(rc, 0, out)
+        os.remove(self.policy)
+        rc, out = capture(self.m.cmd_verify, Args())
+        self.assertEqual(rc, 1, out)
+
+    def test_a_choice_of_an_earlier_image_is_the_installed_extension(self):
+        self.old_choice("pw")
+        self.assertEqual(self.m.installed_names(), ["pw-extension"])
+        self.assertEqual(self.row("pw-extension")["state"], "installed")
+        self.assertEqual(self.row("pw")["state"], "not installed")
+        self.m.cmd_remove(Args(name="pw-extension"))
+        self.assertEqual(self.m.installed_names(), [])
+
+    def test_the_app_and_the_cli_of_an_earlier_image_are_one_extension(self):
+        self.old_choice("pw", "pw-app")
+        self.m.cmd_install(Args(name="pw2-extension"))
+        with open(self.m.extensions_path()) as fh:
+            self.assertEqual(json.load(fh), ["pw-extension", "pw2-extension"])
+        self.assertEqual(self.lst(), [self.entry("pw-extension"), self.entry("pw2-extension")])
 
     def test_a_choice_kept_in_the_state_of_a_program_is_not_lost(self):
-        """how an earlier image recorded it"""
+        """how the first image with extensions recorded it"""
         self.m.cmd_install(Args(name="pw"))
         self.m.write_state("pw", dict(self.m.read_state("pw"), extension=True))
-        self.m.cmd_extension(Args(name="pw2", mode="on"))
-        self.assertEqual(len(self.lst()), 2)
+        self.assertEqual(self.m.installed_names(), ["pw", "pw-extension"])
+        self.m.cmd_install(Args(name="pw2-extension"))
         self.assertNotIn("extension", self.m.read_state("pw"))
         self.m.cmd_remove(Args(name="pw"))
-        self.assertEqual(len(self.lst()), 2)
+        self.assertEqual(self.m.installed_names(), ["pw-extension", "pw2-extension"])
 
     def test_removing_a_program_of_an_earlier_image_keeps_its_extension(self):
         self.m.cmd_install(Args(name="pw"))
         self.m.write_state("pw", dict(self.m.read_state("pw"), extension=True))
         self.m.cmd_remove(Args(name="pw"))
-        self.assertEqual(self.lst(), [f"{self.ids['pw']};{self.m.WEBSTORE}"])
-
-    def test_a_recipe_without_an_extension_is_never_asked_and_cannot_have_one(self):
-        self.m.cmd_install(Args(name="plain", extension=True))
-        self.assertFalse(os.path.exists(self.policy))
-        with self.assertRaises(SystemExit):
-            self.m.cmd_extension(Args(name="plain", mode="on"))
+        self.assertEqual(self.m.installed_names(), ["pw-extension"])
+        with open(self.m.extensions_path()) as fh:
+            self.assertEqual(json.load(fh), ["pw-extension"])
 
     def test_a_bad_extension_id_is_ignored(self):
-        with open(os.path.join(self.recipes, "pw.toml"), "a") as fh:
-            fh.write("")
-        r = self.m.load_recipes()["pw"]
+        r = self.m.load_recipes()["pw-extension"]
         r["extension"]["id"] = "../../etc"
-        self.assertIsNone(self.m.extension_of(r))
+        self.assertIsNone(self.m.extension_id(r))
 
-    def test_the_shipped_password_managers_have_the_ids_of_the_chrome_web_store(self):
+    def test_the_shipped_extensions_have_the_ids_of_the_chrome_web_store(self):
         import tomllib
-        d = os.path.join(os.path.dirname(HERE), "system_files", "usr", "share", "quarkos", "recipes")
-        want = {"1password": "aeblfdkhhhdcdjpifhhbdiojplfjncoa", "1password-cli": "aeblfdkhhhdcdjpifhhbdiojplfjncoa", "bitwarden-cli": "nngceckbapebfimnlniiiahkandclblb", "proton-pass-cli": "ghmbeldphafepmbegfdlkpapadhbakde"}
-        for n, i in want.items():
-            with open(os.path.join(d, n + ".toml"), "rb") as fh:
-                self.assertEqual(tomllib.load(fh)["extension"]["id"], i, n)
-        for n in ("netbird", "twingate", "tailscale"):
-            with open(os.path.join(d, n + ".toml"), "rb") as fh:
-                self.assertNotIn("extension", tomllib.load(fh), n)
+        want = {"1password-extension": ("aeblfdkhhhdcdjpifhhbdiojplfjncoa", ["1password", "1password-cli"]),
+                "bitwarden-extension": ("nngceckbapebfimnlniiiahkandclblb", ["bitwarden-cli"]),
+                "proton-pass-extension": ("ghmbeldphafepmbegfdlkpapadhbakde", ["proton-pass-cli"])}
+        for n in sorted(x[:-5] for x in os.listdir(SHIPPED) if x.endswith(".toml")):
+            with open(os.path.join(SHIPPED, n + ".toml"), "rb") as fh:
+                r = tomllib.load(fh)
+            self.assertEqual("extension" in r, n in want, n)
+            if n in want:
+                self.assertEqual((r["extension"]["id"], r["extension"]["was"]), want[n], n)
+                self.assertNotIn("source", r, n)
 
 
 class OnePasswordAppTests(unittest.TestCase):
@@ -821,7 +850,7 @@ class OutputTests(unittest.TestCase):
         rc, out = capture(self.m.cmd_list, Args(), columns="64")
         self.assertEqual(rc, 0)
         lines = out.splitlines()
-        self.assertTrue(lines[0].startswith("quarkos recipes") and lines[0].endswith("1 of 8 installed"), lines[0])
+        self.assertTrue(lines[0].startswith("quarkos recipes") and lines[0].endswith("1 of 11 installed"), lines[0])
         self.assertEqual(lines[1], "")
         self.assertTrue(all(len(x) <= 64 for x in lines), [x for x in lines if len(x) > 64])
         nb = next(i for i, x in enumerate(lines) if " netbird " in x)
@@ -837,7 +866,7 @@ class OutputTests(unittest.TestCase):
         row = next(x for x in lines if " netbird " in x)
         self.assertIn("NetBird, VPN client", row, "from 100 columns up the description is on the row")
         self.assertTrue(all(len(x) <= 100 for x in lines))
-        self.assertEqual(sum(1 for x in lines if x.startswith(" ") and not x.startswith("  ")), 8, "one row per recipe")
+        self.assertEqual(sum(1 for x in lines if x.startswith(" ") and not x.startswith("  ")), 11, "one row per recipe")
 
     def test_install_prints_ok_lines_and_a_next_block_with_the_login_verb(self):
         rc, out = self.install("netbird", columns="64")
@@ -857,8 +886,7 @@ class OutputTests(unittest.TestCase):
         self.assertTrue(all(len(x) <= 64 for x in lines), [x for x in lines if len(x) > 64])
 
     def test_install_of_a_password_manager_keeps_the_vendor_login_in_the_next_block(self):
-        rc, out = self.install("bitwarden-cli", extension=True)
-        self.assertIn("Brave", out)
+        rc, out = self.install("bitwarden-cli")
         self.assertEqual(out.splitlines()[out.splitlines().index("next") + 1].split()[:2], ["bw", "login"])
         self.assertNotIn("run0", out)
 
@@ -923,7 +951,7 @@ class OutputTests(unittest.TestCase):
         self.m.cmd_install(Args(name="bitwarden-cli"))
         rc, out = capture(self.m.cmd_info, Args(name="bitwarden-cli"))
         self.assertIn("installed, version 2.8.2", out)
-        self.assertIn("Bitwarden extension available, off", out)
+        self.assertIn("password manager command line", out)
         self.assertIn("bw login", out)
         rc, out = capture(self.m.cmd_info, Args(name="nope"))
         self.assertEqual(rc, 1)
@@ -938,7 +966,7 @@ class OutputTests(unittest.TestCase):
                 lines = out.splitlines()
                 self.assertTrue(lines[0].startswith("quarkos recipes"))
                 self.assertIn("usage  quarkos recipes VERB", out)
-                for verb in ("list", "info", "install", "login", "status", "verify", "update", "rollback", "auto", "extension", "remove", "connect", "disconnect", "sync"):
+                for verb in ("list", "info", "install", "login", "status", "verify", "update", "rollback", "auto", "remove", "connect", "disconnect", "sync"):
                     self.assertTrue(any(x.startswith("  " + verb) for x in lines), verb)
                 self.assertIn("examples", out)
                 self.assertLess(len(lines), 40)
@@ -1087,7 +1115,7 @@ class ElevationTests(unittest.TestCase):
         self.m.installed_names = lambda: ["netbird"]
         self.m.read_state = lambda name: {"version": "1", "previous": "0", "versions": []}
         for fn, a in ((self.m.cmd_sync, Args()), (self.m.cmd_update, Args()), (self.m.cmd_auto, Args(name="netbird")), (self.m.cmd_remove, Args(name="netbird")),
-                      (self.m.cmd_rollback, Args(name="netbird")), (self.m.cmd_extension, Args(name="1password-cli")),
+                      (self.m.cmd_rollback, Args(name="netbird")), (self.m.cmd_install, Args(name="1password-extension")),
                       (self.m.cmd_connect, Args(name="netbird", direction="up")), (self.m.cmd_connect, Args(name="netbird", direction="down")),
                       (self.m.cmd_login, Args(name="netbird"))):
             self.calls.clear()

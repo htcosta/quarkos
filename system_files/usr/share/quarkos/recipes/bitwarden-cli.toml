@@ -13,6 +13,7 @@
 # not prove who built the file. The list shows this recipe as `checksum`.
 name = "bitwarden-cli"
 title = "Bitwarden CLI"
+kind = "password manager command line"
 after_install = "bw login   (then: export BW_SESSION=\"$(bw unlock --raw)\")"
 purge = []
 
@@ -28,9 +29,3 @@ crosscheck = "https://vault.bitwarden.com/download/?app=cli&platform=linux"
 
 [links]
 bw = "bin/bw"
-
-# the official extension, installed in Brave only if you say so (a Brave policy, see
-# quarkos recipes)
-[extension]
-name = "Bitwarden"
-id = "nngceckbapebfimnlniiiahkandclblb"

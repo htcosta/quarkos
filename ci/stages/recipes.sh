@@ -22,7 +22,7 @@ rm -f "$CI_OUT/recipes-failed.md"
 failed() { printf -- '- **%s**: %s\n' "$1" "$2" >> "$CI_OUT/recipes-failed.md"; }
 one() {
   local name=$1 cmd bin
-  if ! rq install "$name" --no-extension; then failed "$name" "the install failed"; return 1; fi
+  if ! rq install "$name"; then failed "$name" "the install failed"; return 1; fi
   if ! rq verify "$name"; then failed "$name" "the files are not as they were installed"; return 1; fi
   for cmd in $(links_of "$share/recipes/$name.toml"); do
     bin="$QUARKOS_RECIPES_ROOT/bin/$cmd"
@@ -43,7 +43,10 @@ done
 export GRYPE_DB_CACHE_DIR="${GRYPE_DB_CACHE_DIR:-$HOME/.cache/grype}"
 scan() {
   local names=() file
-  for file in "$share"/recipes/*.toml; do names+=("$(basename "$file" .toml)"); done
+  # a Brave extension puts no file on disk, so it has no row
+  for file in "$share"/recipes/*.toml; do
+    if grep -q '^\[source\]' "$file"; then names+=("$(basename "$file" .toml)"); fi
+  done
   grype "dir:$QUARKOS_RECIPES_ROOT" -o "json=$CI_OUT/recipes-grype.json" -q
   python3 ci/policy/recipes-summary.py "$CI_OUT/recipes-grype.json" "$QUARKOS_RECIPES_ROOT" "${names[@]}" > "$CI_OUT/recipes-scan.md"
   cat "$CI_OUT/recipes-scan.md"

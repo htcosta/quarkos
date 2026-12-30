@@ -109,7 +109,8 @@ func (f *Fake) Install(ctx context.Context, a answers.Answers, progress func(Pro
 	}
 	if f.NoNetwork {
 		for _, r := range answers.Recipes {
-			if a.Software.Has(r.Name) {
+			// a Brave extension is a policy file, so it needs no network
+			if a.Software.Has(r.Name) && !r.Extension {
 				res.SoftwareFailed = append(res.SoftwareFailed, r.Name)
 			}
 		}

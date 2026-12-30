@@ -95,8 +95,7 @@ type state struct {
 	// -c <policy file>, for the labelling of the install log in finish
 	setfilesCheck []string
 	// the optional software that could not be installed (recipe names)
-	recipesFailed    []string
-	extensionsFailed []string
+	recipesFailed []string
 }
 
 // Result is what the interface shows at the end.
@@ -108,8 +107,6 @@ type Result struct {
 	// SoftwareFailed are the chosen recipes that were not installed (no network, or the tool
 	// failed); the installation itself is complete. See SoftwareMessages.
 	SoftwareFailed []string
-	// ExtensionsFailed are the recipes whose chosen Brave extension could not be turned on.
-	ExtensionsFailed []string
 }
 
 // New returns an engine. A nil runner means the real machine (or a dry run when Options.DryRun is
@@ -328,7 +325,6 @@ func (e *Engine) Install(ctx context.Context) (res Result, err error) {
 	res.RecoveryKey = e.st.recovery
 	res.Image = e.st.imageName
 	res.SoftwareFailed = e.st.recipesFailed
-	res.ExtensionsFailed = e.st.extensionsFailed
 	res.Unlock = answers.UnlockPassphrase
 	if e.st.tpm {
 		res.Unlock = e.A.Encryption.Unlock

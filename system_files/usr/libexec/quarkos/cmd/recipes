@@ -5,6 +5,7 @@ The image carries no VPN client and no password manager CLI, so choosing one nev
 recipe (TOML) says where the software comes from, how the download is checked, which files go where and, for a service, which unit runs it. Everything
 lives under /var/lib/quarkos/recipes, which survives image updates and rollbacks. The units of services are generated at boot (and at every daemon-reload) by
 the systemd generator /usr/lib/systemd/system-generators/quarkos-recipes-generator from what is stored here, so nothing lives in /etc that a rollback could lose.
+A recipe with an [extension] table and no source is a Brave extension: installing it writes a Brave policy, and nothing is downloaded or updated here.
 
 `quarkos recipes --help` lists the verbs. Reading verbs (list, info, status, verify, update --check) never ask for a password; the verbs that change the system
 start themselves again as root once (ui.need_root), after their arguments were checked. Machine output that other programs read, and so stays as it is:
@@ -198,13 +199,25 @@ def write_state(name, st):
     write_json(state_path(name), st)
 
 
-def installed_names():
+def installed_programs():
+    """the recipes that put files on this machine"""
     out = []
     if os.path.isdir(ROOT):
         for n in sorted(os.listdir(ROOT)):
             if NAME_RE.fullmatch(n) and os.path.isfile(state_path(n)):
                 out.append(n)
     return out
+
+
+def installed_names():
+    """all installed recipes: the programs, and the Brave extensions"""
+    recipes = load_recipes()
+    extensions = {n for n in chosen_extensions() if extension_id(recipes.get(n, {}))}
+    return sorted(set(installed_programs()) | extensions)
+
+
+def is_installed(name):
+    return name in installed_names()
 
 
 def read_updates():
@@ -806,13 +819,11 @@ def activate(r, version, how, level="", st=None):
     return st
 
 
-# the Brave extension of a password manager: a choice of its own, with or without the program
-def extension_of(r):
-    """(name, id) of the extension a recipe can install, or None"""
-    e = r.get("extension")
-    if not e or not re.fullmatch(r"[a-p]{32}", e.get("id", "")):
-        return None
-    return e.get("name", r.get("title", r["name"])), e["id"]
+# Brave extensions: recipes without files. extensions.json lists the installed ones.
+def extension_id(r):
+    """the Chrome Web Store id of a recipe that is a Brave extension, or None"""
+    i = r.get("extension", {}).get("id", "")
+    return i if "source" not in r and re.fullmatch(r"[a-p]{32}", i) else None
 
 
 def extensions_path():
@@ -820,15 +831,26 @@ def extensions_path():
 
 
 def chosen_extensions():
-    """the names of the recipes whose extension is on. A choice made before extensions.json existed is in
-    the state of the installed program and counts too."""
+    """the names of the installed extension recipes. An earlier quarkos recorded the name of a program's
+    recipe, in extensions.json or in the program's state: the `was` of an extension recipe maps it."""
     try:
         with open(extensions_path()) as fh:
             listed = json.load(fh)
     except (OSError, ValueError):
         listed = []
     names = {n for n in listed if isinstance(n, str)} if isinstance(listed, list) else set()
-    return names | {n for n in installed_names() if (read_state(n) or {}).get("extension")}
+    names |= {n for n in installed_programs() if (read_state(n) or {}).get("extension")}
+    renamed = {old: r["name"] for r in load_recipes().values() if extension_id(r) for old in r["extension"].get("was", [])}
+    return {renamed.get(n, n) for n in names}
+
+
+def save_extensions(names):
+    """extensions.json is the one record from here on; the caller holds the Lock"""
+    write_json(extensions_path(), sorted(names))
+    for n in installed_programs():
+        st = read_state(n)
+        if st and st.pop("extension", None) is not None:
+            write_state(n, st)
 
 
 def set_extension(name, on):
@@ -838,23 +860,15 @@ def set_extension(name, on):
         names.add(name)
     else:
         names.discard(name)
-    write_json(extensions_path(), sorted(names))
-    for n in installed_names():  # extensions.json is the one record from here on
-        st = read_state(n)
-        if st and st.pop("extension", None) is not None:
-            write_state(n, st)
+    save_extensions(names)
     write_extension_policy()
 
 
 def write_extension_policy():
-    """the Brave policy that force-installs the extensions the user chose: one file for all of them (a later policy
+    """the Brave policy that force-installs the installed extensions: one file for all of them (a later policy
     file replaces the list of an earlier one, so every recipe cannot have its own). No extension: no file."""
     recipes = load_recipes()
-    ids = []
-    for n in chosen_extensions():
-        ext = extension_of(recipes[n]) if n in recipes else None
-        if ext:
-            ids.append(ext[1])
+    ids = [i for i in (extension_id(recipes.get(n, {})) for n in chosen_extensions()) if i]
     path = os.path.join(ETC, BRAVE_POLICY)
     if not ids:
         if os.path.exists(path):
@@ -870,11 +884,26 @@ def write_extension_policy():
     restorecon(path)
 
 
-def ask_extension(r):
-    ext = extension_of(r)
-    result("note", "extension", f"the official {ext[0]} extension for Brave is installed by a Brave policy from the Chrome Web Store "
-           f"(id {ext[1]}), within seconds. Brave itself cannot remove it: quarkos recipes extension {r['name']} off does.")
-    return ui.ask(f"Install the official {ext[0]} extension in Brave?")
+def policy_lists(ext_id):
+    try:
+        with open(os.path.join(ETC, BRAVE_POLICY)) as fh:
+            return f"{ext_id};{WEBSTORE}" in json.load(fh)["ExtensionInstallForcelist"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def install_extension(r, version):
+    name, title = r["name"], r.get("title", r["name"])
+    if version:
+        die(f"{title} has no version to choose: Brave takes the newest of the store")
+    if name in chosen_extensions():
+        die(f"{name} is already installed", f"quarkos recipes info {name}")
+    need_root()
+    head("install", name)
+    with Lock():
+        set_extension(name, True)
+    result("ok", "installed", f"{title}, by a Brave policy from the Chrome Web Store; it shows in Brave within seconds")
+    result("note", "to remove", f"quarkos recipes remove {name} (Brave itself cannot)")
 
 
 def print_next(r):
@@ -911,6 +940,8 @@ def recipe_command(argv):
 def cmd_login(a):
     """the vendor's login of a VPN client, run as root (it needs the socket of the service) with the terminal, so the login link prints"""
     r = recipe_for(a.name)
+    if extension_id(r):
+        die(f"{r.get('title', a.name)} is signed in inside Brave", f"quarkos recipes info {a.name}")
     if not read_state(a.name):
         die(f"{a.name} is not installed", f"quarkos recipes install {a.name}")
     line = r.get("commands", {}).get("login")
@@ -940,6 +971,8 @@ def cmd_login(a):
 
 def cmd_install(a):
     r = recipe_for(a.name)
+    if extension_id(r):
+        return install_extension(r, a.version)
     old = read_state(a.name)
     if old:
         die(f"{a.name} is already installed (version {old['version']})", f"quarkos recipes update {a.name}")
@@ -978,28 +1011,7 @@ def cmd_install(a):
             result("ok", "installed", f"{title} for every program; restart the ones that are open")
         else:
             result("ok", "installed", f"{', '.join(r.get('links', {})) or title} on your PATH")
-        if extension_of(r):
-            have = a.name in chosen_extensions()
-            want = a.extension if a.extension is not None else (ask_extension(r) if not have and sys.stdin.isatty() else False)
-            if want:
-                set_extension(a.name, True)
-                result("ok", "extension", f"{extension_of(r)[0]} for Brave, installed by policy; it shows in Brave within seconds")
     print_next(r)
-
-
-def cmd_extension(a):
-    r = recipe_for(a.name)
-    ext = extension_of(r)
-    if not ext:
-        die(f"{a.name} has no Brave extension")
-    need_root()
-    head("extension", a.name)
-    with Lock():
-        set_extension(a.name, a.mode == "on")
-    if a.mode == "on":
-        result("ok", "extension", f"{ext[0]} for Brave, installed by policy; it shows in Brave within seconds")
-    else:
-        result("ok", "extension", f"{ext[0]} for Brave, removed")
 
 
 def cmd_connect(a):
@@ -1021,14 +1033,14 @@ def cmd_connect(a):
 
 def cmd_update(a):
     recipes = load_recipes()
-    if a.name and not read_state(a.name):
+    if a.name and not is_installed(a.name):
         die(f"{a.name} is not installed", f"quarkos recipes install {a.name}")
     names = [a.name] if a.name else installed_names()
     if not names:
         head("update", a.name or "")
         ui.note("nothing yet", "no recipe is installed; quarkos recipes list shows them")
         return 0
-    if not a.check:
+    if not a.check and any(not extension_id(recipes.get(n, {})) for n in names):
         need_root()
     head("update --check" if a.check else "update", a.name or "")
     updates = read_updates() if os.path.isdir(ROOT) else {}
@@ -1037,6 +1049,9 @@ def cmd_update(a):
     for n in names:
         st = read_state(n)
         r = recipes.get(n)
+        if r and extension_id(r):
+            ui.note(n, "Brave updates it by itself")
+            continue
         if not st or not r:
             result("fail", n, "not installed, or its recipe is gone")
             code = 1
@@ -1081,6 +1096,8 @@ def cmd_update(a):
 
 def cmd_rollback(a):
     r = recipe_for(a.name)
+    if extension_id(r):
+        die(f"{a.name} has no previous version to go back to: Brave keeps it up to date")
     st = read_state(a.name)
     if not st or not st.get("previous"):
         die(f"{a.name} has no previous version to go back to" if st else f"{a.name} is not installed")
@@ -1111,6 +1128,8 @@ def cmd_rollback(a):
 
 
 def cmd_auto(a):
+    if extension_id(load_recipes().get(a.name, {})):
+        die(f"{a.name} is updated by Brave itself: there is nothing to switch")
     if not read_state(a.name):
         die(f"{a.name} is not installed", f"quarkos recipes install {a.name}")
     need_root()
@@ -1128,6 +1147,15 @@ def cmd_auto(a):
 
 
 def cmd_remove(a):
+    if extension_id(load_recipes().get(a.name, {})):
+        if a.name not in chosen_extensions():
+            die(f"{a.name} is not installed", "quarkos recipes list")
+        need_root()
+        head("remove", a.name)
+        with Lock():
+            set_extension(a.name, False)
+        ui.ok("removed", a.name)
+        return
     if not read_state(a.name):
         die(f"{a.name} is not installed", "quarkos recipes list")
     need_root()
@@ -1146,9 +1174,8 @@ def cmd_remove(a):
             lp = os.path.join(bindir, cmd)
             if os.path.islink(lp):
                 os.unlink(lp)
-        kept_extension = a.name in chosen_extensions()
-        if kept_extension:
-            set_extension(a.name, True)  # moves a choice out of the state that is about to go
+        if read_state(a.name).get("extension"):
+            save_extensions(chosen_extensions())  # out of the state that is about to go
         shutil.rmtree(pdir(a.name))
         refresh_fonts(r)
         if a.purge:
@@ -1158,8 +1185,6 @@ def cmd_remove(a):
         if has_unit(r):
             sysctl("daemon-reload")  # the generator no longer finds the unit
     ui.ok("removed", a.name)
-    if kept_extension:
-        result("note", "kept", f"its Brave extension; quarkos recipes extension {a.name} off removes it")
     if a.purge:
         ui.ok("purged", "its settings and state")
     elif r.get("purge"):
@@ -1170,7 +1195,7 @@ def cmd_sync(a):
     """default settings in /etc (per image deployment, so a rollback can take them away) and the commands on PATH; touches no service. Silent: a service runs it before it starts."""
     need_root()
     recipes = load_recipes()
-    for n in installed_names():
+    for n in installed_programs():
         r = recipes.get(n)
         if r and read_state(n):
             link_commands(r)
@@ -1255,12 +1280,13 @@ def trust_of(r):
 def gather():
     recipes = load_recipes()
     updates = read_updates()
-    extensions = chosen_extensions()
     rows = []
     for n in installed_names():
         r = recipes.get(n, {"name": n, "short": n[:2].upper()})
-        st = read_state(n)
-        if "status" in r or has_unit(r):
+        st = read_state(n) or {"version": ""}  # an extension has no state of its own
+        if extension_id(r):
+            cls, text = "installed", "installed, a Brave extension"
+        elif "status" in r or has_unit(r):
             cls, text = probe(r, st)
         else:
             cls, text = "installed", "installed, fonts" if r.get("fonts") else "installed (a command, no service)"
@@ -1269,7 +1295,7 @@ def gather():
         rows.append({"name": n, "title": r.get("title", n), "short": r.get("short", n[:2].upper()), "state": cls, "detail": text,
                      "version": st["version"], "auto": bool(st.get("auto")), "update": newer, "update_error": up.get("error"),
                      "bar": "status" in r, "checked": st.get("verified", ""), "level": st.get("level", ""),
-                     "extension": n in extensions, "up": bool(r.get("commands", {}).get("up")), "login": r.get("commands", {}).get("login", "")})
+                     "extension": bool(extension_id(r)), "up": bool(r.get("commands", {}).get("up")), "login": r.get("commands", {}).get("login", "")})
     return rows
 
 
@@ -1308,6 +1334,8 @@ def bar_entry(rows):
 
 def source_words(r):
     """where a recipe's software comes from, for `info`"""
+    if extension_id(r):
+        return f"the Chrome Web Store (id {extension_id(r)}), installed by a Brave policy"
     src = r.get("source", {})
     t = src.get("type")
     if t == "github":
@@ -1325,6 +1353,8 @@ def source_words(r):
 
 def check_words(r):
     """how a recipe's downloads are checked, for `info` (the three levels of the top of this file)"""
+    if extension_id(r):
+        return "by Brave, not by quarkos: Brave takes it from the store and checks its signature"
     src = r.get("source", {})
     level = trust_of(r)
     if level == "signed":
@@ -1344,19 +1374,29 @@ def kind_words(r):
         return "set of fonts"
     if r.get("status", {}).get("driver"):
         return "VPN client"
-    if extension_of(r):
-        return "password manager command line" if r.get("title", "").endswith(" CLI") else "password manager"
-    return "command line"
+    if extension_id(r):
+        return "Brave extension"
+    return r.get("kind", "command line")
 
 
 def cmd_info(a):
     r = recipe_for(a.name)
     st = read_state(a.name)
+    ext = extension_id(r)
     title = r.get("title", a.name)
     head("info", a.name)
     kvw("what", f"{title}, a {kind_words(r)}" + (f", run by the service {unit_name(r)}" if has_unit(r) else ""))
     kvw("source", source_words(r))
     kvw("checked", check_words(r))
+    if ext:
+        on = a.name in chosen_extensions()
+        kvw("state", "installed" if on else "not installed")
+        kvw("updates", "by Brave, by itself")
+        kvw("files", os.path.join(ETC, BRAVE_POLICY))
+        kvw("recipe", r["_file"])
+        if not on:
+            next_step(f"quarkos recipes install {a.name}", "Brave installs it within seconds")
+        return 0
     if st:
         up = read_updates().get(a.name, {}).get("latest")
         kvw("state", f"installed, version {st['version']}" + (f", newest {up}" if up and vkey(up) > vkey(st["version"]) else ""))
@@ -1369,15 +1409,9 @@ def cmd_info(a):
     kvw("files", os.path.join(ROOT, a.name))
     if r.get("purge"):
         kvw("settings", ", ".join(r["purge"]) + " (kept by remove, taken by remove --purge)")
-    ext = extension_of(r)
-    ext_on = bool(ext) and a.name in chosen_extensions()
-    if ext:
-        kvw("Brave", f"{ext[0]} extension available, " + ("on" if ext_on else "off") + f" (id {ext[1]})")
     kvw("recipe", r["_file"])
     if not st:
         next_step(f"quarkos recipes install {a.name}", "download, check and install it")
-        if ext and not ext_on:
-            next_step(f"quarkos recipes extension {a.name} on", "only the Brave extension, without the program")
     else:
         cmd, why = login_hint(r)
         if cmd:
@@ -1388,17 +1422,17 @@ def cmd_info(a):
 def list_data():
     recipes = load_recipes()
     updates = read_updates()
-    extensions = chosen_extensions()
+    installed = installed_names()
     out = []
-    for n in sorted(set(recipes) | set(installed_names())):
+    for n in sorted(set(recipes) | set(installed)):
         st = read_state(n)
         r = recipes.get(n, {})
         up = updates.get(n, {}).get("latest") or ""
         newer = up if st and up and vkey(up) > vkey(st["version"]) else ""
         desc = r.get("title", n) + (", VPN client" if r.get("status", {}).get("driver") else "")
-        if r and extension_of(r):
-            desc += f" {ui.GLYPHS['note']} Brave extension" + (" on" if n in extensions else "")
-        if st:
+        if extension_id(r) and n in installed:
+            out.append({"name": n, "kind": "ok", "state": "installed", "version": "", "level": "", "desc": desc})
+        elif st:
             out.append({"name": n, "kind": "warn" if newer else "ok", "state": f"update {newer}" if newer else "installed",
                         "version": st["version"], "level": st.get("level") or (trust_of(r) if r else ""), "desc": desc})
         else:
@@ -1408,7 +1442,7 @@ def list_data():
 
 def cmd_list(a):
     data = list_data()
-    have = sum(1 for d in data if d["version"])
+    have = sum(1 for d in data if d["state"] != "not installed")
     head("", f"{have} of {len(data)} installed")
     widths = [max(len(d[k]) for d in data) for k in ("name", "state", "version", "level")] if data else [0] * 4
     recs = [(d["name"].ljust(widths[0]), [d["state"].ljust(widths[1]), d["version"].ljust(widths[2]), d["level"].ljust(widths[3])], d["desc"]) for d in data]
@@ -1457,7 +1491,16 @@ def cmd_verify(a):
     bad = 0
     if not names:
         ui.note("nothing yet", "no recipe is installed; quarkos recipes list shows them")
+    recipes = load_recipes()
     for n in names:
+        ext = extension_id(recipes.get(n, {}))
+        if ext and n in chosen_extensions():
+            if policy_lists(ext):
+                result("ok", n, "the Brave policy installs it")
+            else:
+                bad += 1
+                result("fail", n, f"the Brave policy does not list it: quarkos recipes remove {n}, then install it again")
+            continue
         if not read_state(n):
             ui.fail(n, "not installed")
             bad += 1
@@ -1509,7 +1552,7 @@ def cmd_status(a):
     dot = ui.GLYPHS["note"]
     for x in rows:
         words = STATE_WORDS.get(x["state"], "installed, a command" if x["detail"].startswith("installed (") else x["detail"])
-        result(kinds.get(x["state"], "note"), x["name"], f"{words} {dot} {x['version']}" + (f" {dot} update {x['update']} is available" if x["update"] else ""))
+        result(kinds.get(x["state"], "note"), x["name"], words + (f" {dot} {x['version']}" if x["version"] else "") + (f" {dot} update {x['update']} is available" if x["update"] else ""))
         if x["state"] == "attention" and x["login"]:
             todo.append((f"quarkos recipes login {x['name']}", "log in again"))
         elif x["state"] == "disconnected" and x["up"]:
@@ -1531,7 +1574,6 @@ HELP_VERBS = [
     ("update [NAME]", "install the newest (--check: look)"),
     ("rollback NAME", "back to the previous version"),
     ("auto NAME on|off", "let the daily timer update it"),
-    ("extension NAME on|off", "the Brave extension (password managers)"),
     ("remove NAME", "remove it (--purge: its settings too)"),
     ("connect NAME", "turn a VPN client on"),
     ("disconnect NAME", "turn a VPN client off"),
@@ -1576,12 +1618,8 @@ def main():
     sub.add_parser("list").set_defaults(fn=cmd_list)
     p = sub.add_parser("info"); p.add_argument("name"); p.set_defaults(fn=cmd_info)
     p = sub.add_parser("install"); p.add_argument("name"); p.add_argument("--version")
-    g = p.add_mutually_exclusive_group()
-    g.add_argument("--extension", dest="extension", action="store_const", const=True, default=None)
-    g.add_argument("--no-extension", dest="extension", action="store_const", const=False)
     p.set_defaults(fn=cmd_install)
     p = sub.add_parser("login"); p.add_argument("name"); p.set_defaults(fn=cmd_login)
-    p = sub.add_parser("extension"); p.add_argument("name"); p.add_argument("mode", choices=["on", "off"]); p.set_defaults(fn=cmd_extension)
     p = sub.add_parser("verify"); p.add_argument("name", nargs="?"); p.set_defaults(fn=cmd_verify)
     p = sub.add_parser("update"); p.add_argument("name", nargs="?"); p.add_argument("--check", action="store_true"); p.add_argument("--auto", action="store_true"); p.set_defaults(fn=cmd_update)
     p = sub.add_parser("rollback"); p.add_argument("name"); p.set_defaults(fn=cmd_rollback)

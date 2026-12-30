@@ -114,9 +114,6 @@ type Time struct {
 type Software struct {
 	// Recipes are names from the Recipes table.
 	Recipes []string `toml:"recipes"`
-	// BraveExtensions are the recipes whose official Brave extension is turned on. It does not
-	// matter whether the recipe is in Recipes: the extension works without the program.
-	BraveExtensions []string `toml:"brave_extensions"`
 }
 
 // Defaults returns the answers every question starts from.

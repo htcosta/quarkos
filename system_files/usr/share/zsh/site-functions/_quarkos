@@ -33,7 +33,7 @@ fi
 local -a verbs
 case $words[2] in
   theme) verbs=(list current set wallpaper add remove path check init apply sync help) ;;
-  recipes) verbs=(list info install login connect disconnect update rollback auto extension remove verify status sync help) ;;
+  recipes) verbs=(list info install login connect disconnect update rollback auto remove verify status sync help) ;;
   tools) verbs=(lock audit policy) ;;
   check) verbs=(audit etc) ;;
   system) verbs=(dns disk home) ;;

@@ -1,0 +1,9 @@
+# The official Proton Pass extension for Brave, from the Chrome Web Store. A recipe with no source:
+# quarkos downloads nothing, a Brave policy installs the extension and Brave keeps it up to date.
+name = "proton-pass-extension"
+title = "Proton Pass browser extension"
+
+[extension]
+id = "ghmbeldphafepmbegfdlkpapadhbakde"
+# the names an earlier quarkos recorded this choice under
+was = ["proton-pass-cli"]

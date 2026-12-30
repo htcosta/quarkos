@@ -11,7 +11,7 @@ import (
 
 func TestSoftwareDefaultIsNothing(t *testing.T) {
 	a := Defaults()
-	if len(a.Software.Recipes) != 0 || len(a.Software.BraveExtensions) != 0 {
+	if len(a.Software.Recipes) != 0 {
 		t.Errorf("default software: %+v", a.Software)
 	}
 	if p := a.Software.Problems(); len(p) != 0 {
@@ -30,13 +30,10 @@ func TestSoftwareValidation(t *testing.T) {
 		sw   Software
 		want string // part of the one problem; "" when the choice is fine
 	}{
-		{"fine", Software{Recipes: []string{"netbird", "bitwarden-cli"}, BraveExtensions: []string{"bitwarden-cli"}}, ""},
+		{"fine", Software{Recipes: []string{"netbird", "bitwarden-cli", "bitwarden-extension"}}, ""},
 		{"unknown recipe", Software{Recipes: []string{"netbird", "nope"}}, `unknown recipe "nope"`},
 		{"listed twice", Software{Recipes: []string{"netbird", "netbird"}}, "listed twice"},
-		{"unknown extension", Software{Recipes: []string{"netbird"}, BraveExtensions: []string{"nope"}}, "unknown recipe"},
-		{"not a password manager", Software{Recipes: []string{"tailscale"}, BraveExtensions: []string{"tailscale"}}, "tailscale has no Brave extension"},
-		{"extension without the recipe", Software{Recipes: []string{"netbird"}, BraveExtensions: []string{"1password-cli"}}, ""},
-		{"extension listed twice", Software{BraveExtensions: []string{"1password-cli", "1password-cli"}}, "listed twice"},
+		{"extension without its program", Software{Recipes: []string{"netbird", "1password-extension"}}, ""},
 	}
 	for _, c := range cases {
 		p := c.sw.Problems()
@@ -51,7 +48,7 @@ func TestSoftwareValidation(t *testing.T) {
 
 func TestSoftwareFromAnswersFile(t *testing.T) {
 	f := filepath.Join(t.TempDir(), "a.toml")
-	body := "[software]\nrecipes = [\"proton-pass-cli\", \"twingate\"]\nbrave_extensions = [\"proton-pass-cli\"]\n"
+	body := "[software]\nrecipes = [\"proton-pass-extension\", \"twingate\"]\n"
 	if err := os.WriteFile(f, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +56,7 @@ func TestSoftwareFromAnswersFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !a.Software.Has("twingate") || !a.Software.WantsExtension("proton-pass-cli") || a.Software.WantsExtension("twingate") {
+	if !a.Software.Has("twingate") || !a.Software.Has("proton-pass-extension") || a.Software.Has("proton-pass-cli") {
 		t.Errorf("software: %+v", a.Software)
 	}
 	if p := a.Software.Problems(); len(p) != 0 {
@@ -74,8 +71,8 @@ func TestSoftwareFromAnswersFile(t *testing.T) {
 }
 
 func TestSoftwareSummary(t *testing.T) {
-	s := Software{Recipes: []string{"tailscale", "1password-cli", "bitwarden-cli"}, BraveExtensions: []string{"1password-cli"}}
-	want := "1Password CLI + Brave extension, Bitwarden CLI, Tailscale"
+	s := Software{Recipes: []string{"tailscale", "bitwarden-cli", "1password-extension", "1password-cli"}}
+	want := "1Password CLI, 1Password browser extension, Bitwarden CLI, Tailscale"
 	if got := s.Summary(); got != want {
 		t.Errorf("summary %q, want %q", got, want)
 	}
@@ -87,14 +84,6 @@ func TestSoftwareSummary(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("the summary lacks the software line: %v", a.Summary())
-	}
-}
-
-func TestSoftwareSummaryOfAnExtensionWithoutItsProgram(t *testing.T) {
-	s := Software{Recipes: []string{"netbird"}, BraveExtensions: []string{"proton-pass-cli", "bitwarden-cli"}}
-	want := "Bitwarden Brave extension, Proton Pass Brave extension, NetBird"
-	if got := s.Summary(); got != want {
-		t.Errorf("summary %q, want %q", got, want)
 	}
 }
 

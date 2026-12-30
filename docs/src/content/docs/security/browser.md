@@ -3,14 +3,14 @@ title: "Browser policy"
 description: "The managed policies of Brave, what each does, what is deliberately left alone so that Teams, Zoom and Jitsi work, and where to add your own."
 ---
 
-Brave reads managed policies from `/etc/brave/policies/managed/*.json`. The folder is owned by root on purpose: a policy overrides the user, so nothing that runs as you can change it (the dark and light theme switch asks for your password for the same reason). quarkos ships three files, and a fourth appears only if you choose a password manager extension.
+Brave reads managed policies from `/etc/brave/policies/managed/*.json`. The folder is owned by root on purpose: a policy overrides the user, so nothing that runs as you can change it (the dark and light theme switch asks for your password for the same reason). quarkos ships three files, and a fourth appears only if you install a password manager extension.
 
 | File | What it holds |
 |---|---|
 | `10-quarkos-theme.json` | the force-installed theme extension of the theme in use, dark or light (swapped by `quarkos theme --variant` and `quarkos theme set`) |
 | `20-quarkos-defaults.json` | no "make Brave the default browser" prompt (it would run `xdg-settings`, which the confined browser may not do); every download goes to `~/inbox`, without a "where to save" question (`DownloadDirectory`, `PromptForDownloadLocation`); **Brave Search** is the search engine, the page of a new tab and the page Brave starts on (`NewTabPageLocation`, `RestoreOnStartup` with `RestoreOnStartupURLs`, `DefaultSearchProvider*`), so there are no widgets, news or background photos |
 | `30-quarkos-privacy.json` | the privacy and safety policies below |
-| `50-quarkos-extensions.json` | **not in the image**: written by `quarkos recipes` when you choose the official Brave extension of 1Password, Bitwarden or Proton Pass (with or without the command line program), with one `ExtensionInstallForcelist` for all the extensions you chose (the Chrome Web Store, within seconds of the next start). The file does not exist until you choose one, and it is removed with the last one: `quarkos recipes extension NAME off`. A force-installed extension cannot be removed from inside Brave. See [Recipes](/use/recipes/#the-brave-extension-of-a-password-manager) |
+| `50-quarkos-extensions.json` | **not in the image**: written by `quarkos recipes` when you install the official Brave extension of 1Password, Bitwarden or Proton Pass (a recipe of its own, with or without the command line program), with one `ExtensionInstallForcelist` for all the installed extensions (the Chrome Web Store, within seconds of the next start). The file does not exist until you install one, and it is removed with the last one: `quarkos recipes remove NAME`. A force-installed extension cannot be removed from inside Brave. See [Recipes](/use/recipes/#the-brave-extension-of-a-password-manager) |
 
 ## What the privacy file sets
 
@@ -20,7 +20,7 @@ Brave reads managed policies from `/etc/brave/policies/managed/*.json`. The fold
 | `BackgroundModeEnabled` | off | no browser process after the last window closes |
 | `SyncDisabled` | on | no browser sync account |
 | `SpellCheckServiceEnabled` | off | the cloud spell checker sends what you type to a server; the local one stays |
-| `PasswordManagerEnabled`, `AutofillCreditCardEnabled` | off | the image has no keyring service, so Brave encrypts what it stores (saved passwords and the values of cookies) with a fixed key that is the same on every machine: a copy of the profile folder can be read by anyone who has it. A password you do not save cannot leak that way; use a password manager extension or program (the [recipes](/use/recipes/) install the 1Password app, the command lines and, if you say so, the official extensions of 1Password, Bitwarden and Proton Pass). Cookies still use the fixed key: the disk is encrypted and Brave is confined, and a keyring would not stop malware that runs as you, so none is shipped |
+| `PasswordManagerEnabled`, `AutofillCreditCardEnabled` | off | the image has no keyring service, so Brave encrypts what it stores (saved passwords and the values of cookies) with a fixed key that is the same on every machine: a copy of the profile folder can be read by anyone who has it. A password you do not save cannot leak that way; use a password manager extension or program (the [recipes](/use/recipes/) install the 1Password app, the command lines and the official extensions of 1Password, Bitwarden and Proton Pass). Cookies still use the fixed key: the disk is encrypted and Brave is confined, and a keyring would not stop malware that runs as you, so none is shipped |
 | `SafeBrowsingProtectionLevel` | 1 (standard) | locked at standard; enhanced mode sends more to Google |
 | `DnsOverHttpsMode` | off | names are resolved by `systemd-resolved` over TLS; a managed browser turns the browser's own DoH off anyway |
 | `NetworkPredictionOptions` | 2 (never) | no prefetch or preconnect to pages you did not open |

@@ -79,7 +79,7 @@ if command -v mise > /dev/null; then
     mise_missing="$(num "$(jq '[to_entries[] | select(.value.current == null)] | length' <<< "${mise_json}" 2> /dev/null)")"
 fi
 
-# Software that quarkos recipes installed (VPN clients, password manager CLIs): how many, and which
+# Software that quarkos recipes installed (VPN clients, password managers): how many, and which
 # have a newer release (found by the daily check, recorded in updates.json)
 recipes_installed=0 recipes_updates=0 recipes_update_list=""
 RR="${QUARKOS_RECIPES_ROOT:-/var/lib/quarkos/recipes}"
@@ -95,6 +95,12 @@ if [ -d "${RR}" ] && command -v jq > /dev/null; then
             recipes_update_list="${recipes_update_list}${recipes_update_list:+, }${rn} ${lat}"
         fi
     done
+    # Brave extensions have no state.json. The names an earlier quarkos wrote end in -cli or in
+    # nothing, so without the suffix each extension counts once.
+    if [ -f "${RR}/extensions.json" ]; then
+        ext="$(jq -r '[.[] | strings | sub("-(cli|extension)$"; "")] | unique | length' "${RR}/extensions.json" 2> /dev/null)"
+        recipes_installed=$((recipes_installed + ${ext:-0}))
+    fi
 fi
 
 # What an older home is missing compared with this image: tools the mise lock file does not have

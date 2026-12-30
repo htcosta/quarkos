@@ -486,20 +486,12 @@ func (p *timePage) view(m *model, w int) string {
 
 // optional software
 
-const (
-	swPick = iota // which recipes
-	swExt         // which Brave extensions of the password managers
-)
-
 type softwarePage struct {
-	stage int
-	pick  *checklist
-	ext   *checklist
+	pick *checklist
 }
 
 func (*softwarePage) name() string { return "software" }
 func (p *softwarePage) enter(m *model) tea.Cmd {
-	p.stage = swPick
 	var items []Choice
 	for _, r := range answers.Recipes {
 		items = append(items, Choice{Value: r.Name, Label: r.Title, Desc: r.Desc})
@@ -508,26 +500,7 @@ func (p *softwarePage) enter(m *model) tea.Cmd {
 	return nil
 }
 func (p *softwarePage) hints() string {
-	if p.stage == swPick {
-		return "up/down: move    space: tick    enter: next (nothing ticked: skip)    esc: back"
-	}
-	return "up/down: move    space: tick    enter: next    esc: back"
-}
-
-// startExtensions builds the second question. It offers every extension, whatever was ticked: an
-// extension works without its command line program.
-func (p *softwarePage) startExtensions(m *model) {
-	var items []Choice
-	// an app and its CLI share one extension: offered once
-	offered := map[string]bool{}
-	for _, r := range answers.Recipes {
-		label := strings.TrimSuffix(r.Title, " CLI")
-		if r.Extension && !offered[label] {
-			offered[label] = true
-			items = append(items, Choice{Value: r.Name, Label: label, Desc: "install its official extension in Brave"})
-		}
-	}
-	p.ext = newChecklist(items, len(items), m.a.Software.BraveExtensions)
+	return "up/down: move    space: tick    enter: next (nothing ticked: skip)    esc: back"
 }
 
 func (p *softwarePage) update(m *model, msg tea.Msg) (bool, bool, tea.Cmd) {
@@ -535,25 +508,12 @@ func (p *softwarePage) update(m *model, msg tea.Msg) (bool, bool, tea.Cmd) {
 	if !ok {
 		return false, false, nil
 	}
-	if p.stage == swExt {
-		switch k.String() {
-		case "esc":
-			p.stage = swPick
-		case "enter":
-			m.a.Software.BraveExtensions = p.ext.values()
-			return true, false, nil
-		default:
-			p.ext.key(k)
-		}
-		return false, false, nil
-	}
 	switch k.String() {
 	case "esc":
 		return false, true, nil
 	case "enter":
 		m.a.Software.Recipes = p.pick.values()
-		p.startExtensions(m)
-		p.stage = swExt
+		return true, false, nil
 	default:
 		p.pick.key(k)
 	}
@@ -561,14 +521,10 @@ func (p *softwarePage) update(m *model, msg tea.Msg) (bool, bool, tea.Cmd) {
 }
 
 func (p *softwarePage) view(m *model, w int) string {
-	if p.stage == swExt {
-		lead := leadText(w, "The official extensions of the password managers, for Brave. You do not need the command line program for one. A Brave policy installs what you tick here from the Chrome Web Store.")
-		return compose(lead, panel("Brave extensions", "", p.ext.view(w-6), w, kFocus))
-	}
 	lead := leadText(w,
-		"All of this is optional and is not part of the system image. It is downloaded from the vendors and checked at the end of the installation, so it needs a network connection.",
-		"Tick nothing to skip. Anything left out can be installed later:",
-		"quarkos recipes install NAME")
+		"All of this is optional and is not part of the system image. Programs and fonts need a network connection.",
+		"Tick nothing to skip. Later: quarkos recipes install NAME")
+	p.pick.Rows = m.fit(strings.Count(lead, "\n")+1+1+5, 3)
 	return compose(lead, panel("Software", "", p.pick.view(w-6), w, kFocus))
 }
 
@@ -833,18 +789,13 @@ func softwareNote(r engine.Result) string {
 		}
 		titles = append(titles, n)
 	}
-	note := strings.Join(titles, ", ") + " could not be installed (no network?). Install each one later: quarkos recipes install NAME, where NAME is " + strings.Join(r.SoftwareFailed, ", ") + "."
-	// the messages of the extensions follow those of the programs
-	return strings.Join(append([]string{note}, msgs[len(r.SoftwareFailed):]...), " ")
+	return strings.Join(titles, ", ") + " could not be installed (no network?). Install each one later: quarkos recipes install NAME, where NAME is " + strings.Join(r.SoftwareFailed, ", ") + "."
 }
 
-// installedSoftware is the titles of the chosen software and extensions that did get installed.
+// installedSoftware is the titles of the chosen software that did get installed.
 func installedSoftware(s answers.Software, r engine.Result) string {
-	without := func(l, failed []string) []string {
-		return slices.DeleteFunc(slices.Clone(l), func(n string) bool { return slices.Contains(failed, n) })
-	}
-	return answers.Software{Recipes: without(s.Recipes, r.SoftwareFailed),
-		BraveExtensions: without(s.BraveExtensions, r.ExtensionsFailed)}.Summary()
+	ok := slices.DeleteFunc(slices.Clone(s.Recipes), func(n string) bool { return slices.Contains(r.SoftwareFailed, n) })
+	return answers.Software{Recipes: ok}.Summary()
 }
 
 // unlockAtStart is what the computer does at its first start, in words.

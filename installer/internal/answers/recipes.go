@@ -15,17 +15,20 @@ type Recipe struct {
 	Title string
 	// Desc is the one line the question shows.
 	Desc string
-	// Extension says that the recipe has an official Brave extension (an [extension] table), which
-	// the installer asks about, with or without the program.
+	// Extension says that the recipe is a Brave extension (an [extension] table and no source): a
+	// Brave policy installs it, so it needs no network during the installation.
 	Extension bool
 }
 
 // Recipes are the recipes the installer offers, in the order the question shows them.
 var Recipes = []Recipe{
-	{"1password-cli", "1Password CLI", "op: your 1Password vault in the terminal", true},
-	{"1password", "1Password", "the desktop app, with its SSH agent", true},
-	{"bitwarden-cli", "Bitwarden CLI", "bw: your Bitwarden vault in the terminal", true},
-	{"proton-pass-cli", "Proton Pass CLI", "pass-cli: your Proton Pass vault in the terminal", true},
+	{"1password-cli", "1Password CLI", "op: your 1Password vault in the terminal", false},
+	{"1password", "1Password app", "the desktop app, with its SSH agent", false},
+	{"1password-extension", "1Password browser extension", "1Password's own extension for Brave", true},
+	{"bitwarden-cli", "Bitwarden CLI", "bw: your Bitwarden vault in the terminal", false},
+	{"bitwarden-extension", "Bitwarden browser extension", "Bitwarden's own extension for Brave", true},
+	{"proton-pass-cli", "Proton Pass CLI", "pass-cli: your Proton Pass vault in the terminal", false},
+	{"proton-pass-extension", "Proton Pass browser extension", "Proton's own extension for Brave", true},
 	{"netbird", "NetBird", "VPN: a private network of your devices", false},
 	{"twingate", "Twingate", "VPN: access to a company's resources", false},
 	{"tailscale", "Tailscale", "VPN: a private network of your devices", false},
@@ -44,14 +47,6 @@ func FindRecipe(name string) (Recipe, bool) {
 
 // Has says whether the recipe is chosen.
 func (s Software) Has(name string) bool { return contains(s.Recipes, name) }
-
-// ExtensionTitle names the recipe's Brave extension where its program is not meant.
-func (r Recipe) ExtensionTitle() string {
-	return strings.TrimSuffix(r.Title, " CLI") + " Brave extension"
-}
-
-// WantsExtension says whether the recipe's Brave extension is chosen.
-func (s Software) WantsExtension(name string) bool { return contains(s.BraveExtensions, name) }
 
 func contains(l []string, v string) bool {
 	for _, x := range l {
@@ -74,19 +69,6 @@ func (s Software) Problems() []string {
 		}
 		seen[n] = true
 	}
-	seen = map[string]bool{}
-	for _, n := range s.BraveExtensions {
-		r, ok := FindRecipe(n)
-		switch {
-		case !ok:
-			p = append(p, fmt.Sprintf("software: brave_extensions names an unknown recipe %q", n))
-		case !r.Extension:
-			p = append(p, fmt.Sprintf("software: %s has no Brave extension", n))
-		case seen[n]:
-			p = append(p, fmt.Sprintf("software: extension %q is listed twice", n))
-		}
-		seen[n] = true
-	}
 	return p
 }
 
@@ -94,14 +76,8 @@ func (s Software) Problems() []string {
 func (s Software) Summary() string {
 	var l []string
 	for _, r := range Recipes {
-		ext := r.Extension && s.WantsExtension(r.Name)
-		switch {
-		case s.Has(r.Name) && ext:
-			l = append(l, r.Title+" + Brave extension")
-		case s.Has(r.Name):
+		if s.Has(r.Name) {
 			l = append(l, r.Title)
-		case ext:
-			l = append(l, r.ExtensionTitle())
 		}
 	}
 	return strings.Join(l, ", ")

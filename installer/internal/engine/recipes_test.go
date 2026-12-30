@@ -64,7 +64,7 @@ func count(r *sys.Recorder, prefix string) int {
 }
 
 func TestRecipesAreInstalledInTheChroot(t *testing.T) {
-	sw := answers.Software{Recipes: []string{"netbird", "1password-cli", "bitwarden-cli"}, BraveExtensions: []string{"1password-cli"}}
+	sw := answers.Software{Recipes: []string{"netbird", "1password-cli", "bitwarden-cli", "1password-extension"}}
 	var seenResolv string
 	r, res, err, deploy, _ := softwareInstall(t, sw, func(r *sys.Recorder, deploy string) {
 		base := r.Hook
@@ -96,10 +96,9 @@ func TestRecipesAreInstalledInTheChroot(t *testing.T) {
 	if user < 0 || curl < 0 || op < 0 || bw < 0 || nb < 0 {
 		t.Fatalf("the commands are missing or out of order (%d %d %d %d %d):\n%s", user, curl, op, bw, nb, strings.Join(r.Lines(), "\n"))
 	}
-	ext := indexOf(r, curl, "chroot "+deploy+" /usr/bin/quarkos recipes extension 1password-cli on")
-	if ext < 0 || ext > op || count(r, "chroot "+deploy+" /usr/bin/quarkos recipes extension") != 1 ||
-		strings.Contains(strings.Join(r.Lines(), "\n"), "--extension") {
-		t.Errorf("only the chosen extension is turned on, by itself:\n%s", strings.Join(r.Lines(), "\n"))
+	ext := indexOf(r, curl, "chroot "+deploy+" /usr/bin/quarkos recipes install 1password-extension")
+	if ext < 0 || ext > op {
+		t.Errorf("the extension comes before the programs:\n%s", strings.Join(r.Lines(), "\n"))
 	}
 	for _, i := range []int{op, bw, nb} {
 		if env := r.Cmds[i].Env; len(env) != 1 || env[0] != "QUARKOS_RECIPES_NO_SYSTEMCTL=1" {
@@ -162,19 +161,16 @@ func TestNoSoftwareChosenTouchesNothing(t *testing.T) {
 }
 
 func TestNoNetworkDoesNotFailTheInstall(t *testing.T) {
-	sw := answers.Software{Recipes: []string{"tailscale", "proton-pass-cli"}, BraveExtensions: []string{"proton-pass-cli"}}
+	sw := answers.Software{Recipes: []string{"tailscale", "proton-pass-cli", "proton-pass-extension"}}
 	r, res, err, deploy, _ := softwareInstall(t, sw, func(r *sys.Recorder, _ string) {
 		r.Fail = map[string]error{"curl": errors.New("curl: (6) Could not resolve host")}
 	})
 	if err != nil {
 		t.Fatalf("a missing network must not fail the installation: %v", err)
 	}
-	// an extension is a policy file: it is turned on without a network, the programs are not tried
-	if count(r, "chroot ") != 1 || count(r, "chroot "+deploy+" /usr/bin/quarkos recipes extension proton-pass-cli on") != 1 {
-		t.Errorf("without a network only the extension is set: %v", r.Cmds)
-	}
-	if len(res.ExtensionsFailed) != 0 {
-		t.Errorf("failed extensions: %v", res.ExtensionsFailed)
+	// an extension is a policy file: it is installed without a network, the programs are not tried
+	if count(r, "chroot ") != 1 || count(r, "chroot "+deploy+" /usr/bin/quarkos recipes install proton-pass-extension") != 1 {
+		t.Errorf("without a network only the extension is installed: %v", r.Cmds)
 	}
 	if got := strings.Join(res.SoftwareFailed, ","); got != "proton-pass-cli,tailscale" {
 		t.Errorf("failed: %s", got)
@@ -187,10 +183,10 @@ func TestNoNetworkDoesNotFailTheInstall(t *testing.T) {
 }
 
 func TestAnExtensionNeedsNeitherItsProgramNorTheNetwork(t *testing.T) {
-	sw := answers.Software{BraveExtensions: []string{"bitwarden-cli", "1password-cli"}}
+	sw := answers.Software{Recipes: []string{"bitwarden-extension", "1password-extension"}}
 	r, res, err, deploy, _ := softwareInstall(t, sw, func(r *sys.Recorder, _ string) {
 		r.FailFn = func(c sys.Cmd) error {
-			if c.Name == "chroot" && c.Args[len(c.Args)-2] == "bitwarden-cli" {
+			if c.Name == "chroot" && c.Args[len(c.Args)-1] == "bitwarden-extension" {
 				return errors.New("quarkos recipes: no such policy folder")
 			}
 			return nil
@@ -199,16 +195,16 @@ func TestAnExtensionNeedsNeitherItsProgramNorTheNetwork(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a failed extension must not fail the installation: %v", err)
 	}
-	if count(r, "curl ") != 0 || count(r, "recipes install") != 0 {
-		t.Error("no program was chosen: no network check and nothing to install")
+	if count(r, "curl ") != 0 {
+		t.Error("no program was chosen: no network check")
 	}
-	if count(r, "chroot "+deploy+" /usr/bin/quarkos recipes extension") != 2 {
+	if count(r, "chroot "+deploy+" /usr/bin/quarkos recipes install ") != 2 {
 		t.Errorf("both extensions must be tried: %v", r.Cmds)
 	}
 	msgs := res.SoftwareMessages()
-	if len(res.SoftwareFailed) != 0 || len(msgs) != 1 ||
-		msgs[0] != "The Bitwarden Brave extension could not be turned on. Turn it on later: quarkos recipes extension bitwarden-cli on" {
-		t.Errorf("failed: %v %v %q", res.SoftwareFailed, res.ExtensionsFailed, msgs)
+	if len(msgs) != 1 ||
+		msgs[0] != "Bitwarden browser extension could not be installed. Install it later: quarkos recipes install bitwarden-extension" {
+		t.Errorf("failed: %v %q", res.SoftwareFailed, msgs)
 	}
 	if count(r, "umount -R "+deploy+"/proc") != 1 {
 		t.Error("the mounts must be undone")
@@ -268,14 +264,14 @@ func TestMountsAreUndoneWhenPreparingFails(t *testing.T) {
 func TestSoftwareStepInADryRun(t *testing.T) {
 	var out []string
 	a := good(t)
-	a.Software = answers.Software{Recipes: []string{"1password-cli", "twingate"}, BraveExtensions: []string{"1password-cli"}}
+	a.Software = answers.Software{Recipes: []string{"1password-cli", "twingate", "1password-extension"}}
 	e := New(a, sys.Dry{Out: func(l string) { out = append(out, l) }}, Options{DryRun: true, Log: func(l string) { out = append(out, l) }})
 	e.st.deploy = filepath.Join(t.TempDir(), "never-made")
 	e.st.varDir = e.st.deploy + "-var"
 	e.recipes(context.Background())
 	all := strings.Join(out, "\n")
 	for _, w := range []string{"would run: curl -fsS --max-time 10", "would run: mount --rbind /proc", "would run: chroot " + e.st.deploy + " /usr/bin/quarkos recipes install 1password-cli",
-		"would run: chroot " + e.st.deploy + " /usr/bin/quarkos recipes extension 1password-cli on",
+		"would run: chroot " + e.st.deploy + " /usr/bin/quarkos recipes install 1password-extension",
 		"would run: chroot " + e.st.deploy + " /usr/bin/quarkos recipes install twingate", "would run: umount -R " + e.st.deploy + "/proc"} {
 		if !strings.Contains(all, w) {
 			t.Errorf("a dry run should say %q:\n%s", w, all)
@@ -291,7 +287,7 @@ func TestSoftwareStepInADryRun(t *testing.T) {
 
 func TestProblemsNameBadSoftware(t *testing.T) {
 	a := good(t)
-	a.Software = answers.Software{Recipes: []string{"nope"}, BraveExtensions: []string{"netbird"}}
+	a.Software = answers.Software{Recipes: []string{"nope", "netbird", "netbird"}}
 	p := New(a, &sys.Recorder{}, Options{DryRun: true, Zoneinfo: zoneinfo(t), KbdMap: "/nonexistent"}).Problems(context.Background())
 	if len(p) != 2 || !strings.Contains(strings.Join(p, "\n"), `unknown recipe "nope"`) {
 		t.Errorf("problems: %v", p)

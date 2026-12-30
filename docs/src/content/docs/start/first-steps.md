@@ -19,7 +19,7 @@ Nothing installs by surprise: auto-install is off. Language runtimes, linters an
 
 ## Install your VPN and password manager
 
-The VPN clients (NetBird, Twingate, Tailscale) the 1Password app and the password manager command lines (1Password, Bitwarden, Proton Pass) are not in the image. If you did not choose them in the installer, install the ones you use:
+The VPN clients (NetBird, Twingate, Tailscale) the 1Password app and the password manager command lines and browser extensions (1Password, Bitwarden, Proton Pass) are not in the image. If you did not choose them in the installer, install the ones you use:
 
 ```bash
 quarkos recipes list
@@ -27,7 +27,7 @@ quarkos recipes install netbird
 quarkos recipes login netbird
 ```
 
-`list` shows which of the recipes are installed (`1 of 7 installed`), `info NAME` says what one is and how its download is checked, and `install` asks for the administrator password itself: no `run0`. It ends with a `next` block, the next step for each: `quarkos recipes login NAME` for a VPN client (it runs the vendor's login as root and prints the login link), and the vendor's own command for a password manager, which you run as yourself (`op account add`, `bw login`, `pass-cli login`). The bar shows one VPN button while a VPN client is installed (a shield and how many of them are connected), and the VPN section of `quarkos-control` says in words what each shows. A password manager can also install its official Brave extension: the tool asks. See [Recipes](/use/recipes/). If pages show empty boxes instead of Chinese, Arabic, Hindi or another script, `quarkos recipes install extra-fonts` adds those fonts.
+`list` shows which of the recipes are installed (`1 of 11 installed`), `info NAME` says what one is and how its download is checked, and `install` asks for the administrator password itself: no `run0`. It ends with a `next` block, the next step for each: `quarkos recipes login NAME` for a VPN client (it runs the vendor's login as root and prints the login link), and the vendor's own command for a password manager, which you run as yourself (`op account add`, `bw login`, `pass-cli login`). The bar shows one VPN button while a VPN client is installed (a shield and how many of them are connected), and the VPN section of `quarkos-control` says in words what each shows. The official Brave extension of a password manager is a recipe of its own (`quarkos recipes install 1password-extension`). See [Recipes](/use/recipes/). If pages show empty boxes instead of Chinese, Arabic, Hindi or another script, `quarkos recipes install extra-fonts` adds those fonts.
 
 ## Check the hardening
 

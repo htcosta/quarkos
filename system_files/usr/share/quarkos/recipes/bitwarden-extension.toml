@@ -1,0 +1,9 @@
+# The official Bitwarden extension for Brave, from the Chrome Web Store. A recipe with no source:
+# quarkos downloads nothing, a Brave policy installs the extension and Brave keeps it up to date.
+name = "bitwarden-extension"
+title = "Bitwarden browser extension"
+
+[extension]
+id = "nngceckbapebfimnlniiiahkandclblb"
+# the names an earlier quarkos recorded this choice under
+was = ["bitwarden-cli"]

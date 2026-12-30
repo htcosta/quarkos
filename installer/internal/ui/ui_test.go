@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -231,31 +232,22 @@ func TestWholeFlow(t *testing.T) {
 	want(t, m, "Use NTS")
 	m = key(t, m, "n")
 
-	// software: optional; two recipes and the extension of one of them
+	// software: optional; a CLI, its browser extension and NetBird, all from one list
 	want(t, m, "Software")
 	want(t, m, "optional")
 	want(t, m, "quarkos recipes install NAME")
+	want(t, m, "1Password browser extension")
 	m = key(t, m, " ") // 1Password CLI
-	m = key(t, m, "down")
-	m = key(t, m, "down")
-	m = key(t, m, "down")
-	m = key(t, m, "down")
-	m = key(t, m, " ") // NetBird
-	m = key(t, m, "enter")
-	want(t, m, "Brave extensions")
-	want(t, m, "[ ] 1Password ")
-	if strings.Contains(screen(m), "1Password CLI") {
-		t.Fatalf("the extension question names the extension, not the CLI:\n%s", screen(m))
-	}
-	if strings.Contains(screen(m), "NetBird") {
-		t.Fatal("only the password managers are asked about an extension")
-	}
+	m = down(t, m, "1password-cli", "1password-extension")
+	m = key(t, m, " ")
+	m = down(t, m, "1password-extension", "netbird")
 	m = key(t, m, " ")
 	m = key(t, m, "enter")
 
 	// summary needs the disk name
 	want(t, m, "Summary")
-	want(t, m, "1Password CLI + Brave extension, NetBird")
+	want(t, m, "1Password CLI, 1Password browser extension,") // the line wraps
+	want(t, m, "NetBird")
 	want(t, m, "x1carbon")
 	want(t, m, "Everything on /dev/nvme0n1 is erased")
 	m = typ(t, m, "sda")
@@ -283,8 +275,7 @@ func TestWholeFlow(t *testing.T) {
 		t.Errorf("dns: %+v", a.DNS)
 	case len(a.Time.Servers) != 2 || a.Time.NTS:
 		t.Errorf("time: %+v", a.Time)
-	case len(a.Software.Recipes) != 2 || a.Software.Recipes[0] != "1password-cli" || a.Software.Recipes[1] != "netbird" ||
-		len(a.Software.BraveExtensions) != 1 || a.Software.BraveExtensions[0] != "1password-cli":
+	case strings.Join(a.Software.Recipes, ",") != "1password-cli,1password-extension,netbird":
 		t.Errorf("software: %+v", a.Software)
 	case !a.Encryption.RecoveryKey || a.Encryption.Passphrase != "another long passphrase 99":
 		t.Errorf("encryption")
@@ -617,16 +608,25 @@ func toSoftware(t *testing.T, fb *Fake) (tea.Model, *model) {
 	return m, mm
 }
 
+// down moves the cursor of the software list from one recipe to a later one.
+func down(t *testing.T, m tea.Model, from, to string) tea.Model {
+	at := func(name string) int {
+		return slices.IndexFunc(answers.Recipes, func(r answers.Recipe) bool { return r.Name == name })
+	}
+	for i := at(from); i < at(to); i++ {
+		m = key(t, m, "down")
+	}
+	return m
+}
+
 func TestSoftwareCanBeSkippedWithNothingTicked(t *testing.T) {
 	m, mm := toSoftware(t, &Fake{})
 	want(t, m, "Software")
-	m = key(t, m, "enter") // no programs
-	want(t, m, "Brave extensions")
-	m = key(t, m, "enter") // no extensions
+	m = key(t, m, "enter")
 	if mm.pages[mm.cur].name() != "summary" {
 		t.Fatalf("nothing ticked must go straight on, on %s", mm.pages[mm.cur].name())
 	}
-	if len(mm.a.Software.Recipes) != 0 || len(mm.a.Software.BraveExtensions) != 0 {
+	if len(mm.a.Software.Recipes) != 0 {
 		t.Errorf("software: %+v", mm.a.Software)
 	}
 	for _, l := range mm.a.Summary() {
@@ -636,56 +636,39 @@ func TestSoftwareCanBeSkippedWithNothingTicked(t *testing.T) {
 	}
 }
 
-func TestSoftwareOffersEveryExtensionWithoutItsProgram(t *testing.T) {
+func TestSoftwareListsEveryRecipeOnOnePage(t *testing.T) {
 	m, mm := toSoftware(t, &Fake{})
-	for i := 0; i < 4; i++ { // past the password managers, to NetBird
-		m = key(t, m, "down")
+	for i, r := range answers.Recipes { // a small console scrolls the list
+		if i > 0 {
+			m = key(t, m, "down")
+		}
+		want(t, m, "[ ] "+r.Title)
 	}
-	m = key(t, m, " ")
-	m = key(t, m, "enter")
-	for _, w := range []string{"Brave extensions", "[ ] 1Password ", "[ ] Bitwarden ", "[ ] Proton Pass "} {
-		want(t, m, w)
+	for range answers.Recipes {
+		m = key(t, m, "up")
 	}
-	if n := strings.Count(screen(m), "[ ] 1Password"); n != 1 {
-		t.Fatalf("the app and the CLI share one extension, offered %d times:\n%s", n, screen(m))
-	}
-	m = key(t, m, "down")
-	m = key(t, m, " ") // Bitwarden
+	m = down(t, m, answers.Recipes[0].Name, "bitwarden-extension")
+	m = key(t, m, " ") // an extension without its program
 	m = key(t, m, "enter")
 	if mm.pages[mm.cur].name() != "summary" {
 		t.Fatalf("on %s", mm.pages[mm.cur].name())
 	}
-	if got := mm.a.Software.Summary(); got != "Bitwarden Brave extension, NetBird" {
+	if got := mm.a.Software.Summary(); got != "Bitwarden browser extension" {
 		t.Errorf("software: %q", got)
-	}
-	if p := mm.a.Software.Problems(); len(p) != 0 {
-		t.Errorf("problems: %v", p)
 	}
 }
 
 func TestSoftwareBackKeepsTheChoice(t *testing.T) {
 	m, mm := toSoftware(t, &Fake{})
-	m = key(t, m, "down")
-	m = key(t, m, "down")
-	m = key(t, m, " ") // Bitwarden CLI
-	m = key(t, m, "enter")
-	want(t, m, "Brave extensions")
+	m = down(t, m, answers.Recipes[0].Name, "bitwarden-cli")
 	m = key(t, m, " ")
-	m = key(t, m, "esc") // back to the first question, nothing lost
-	want(t, m, "Software")
-	if !strings.Contains(screen(m), "[x] Bitwarden CLI") {
-		t.Fatalf("the tick must stay:\n%s", screen(m))
-	}
 	m = key(t, m, "enter")
-	m = key(t, m, "enter")
-	if got := strings.Join(mm.a.Software.BraveExtensions, ","); got != "" {
-		t.Errorf("the extension was not ticked the second time: %q", got)
-	}
-	m = key(t, m, "esc") // from the summary back to the software page
-	want(t, m, "Software")
+	m = key(t, m, "esc") // from the summary back to the software page, nothing lost
+	m = down(t, m, answers.Recipes[0].Name, "bitwarden-cli")
+	want(t, m, "[x] Bitwarden CLI")
 	m = key(t, m, "esc") // and one more back to the time servers
 	if mm.pages[mm.cur].name() != "time servers" {
-		t.Errorf("esc on the first question goes to the page before: %s", mm.pages[mm.cur].name())
+		t.Errorf("esc goes to the page before: %s", mm.pages[mm.cur].name())
 	}
 }
 
@@ -721,7 +704,7 @@ func TestSoftwareWithoutNetworkIsReportedOnTheLastPage(t *testing.T) {
 func TestAnExtensionIsListedOnTheLastPageWhenItsProgramIsNot(t *testing.T) {
 	m, mm := newModel(t, &Fake{NoNetwork: true})
 	mm.a.Disk.Device = "/dev/nvme0n1"
-	mm.a.Software = answers.Software{Recipes: []string{"proton-pass-cli"}, BraveExtensions: []string{"proton-pass-cli"}}
+	mm.a.Software = answers.Software{Recipes: []string{"proton-pass-cli", "proton-pass-extension"}}
 	ip := pageIndex(mm, "install")
 	mm.cur = ip
 	m = runCmd(t, m, mm.pages[ip].enter(mm), 0)
@@ -729,7 +712,7 @@ func TestAnExtensionIsListedOnTheLastPageWhenItsProgramIsNot(t *testing.T) {
 		m = runCmd(t, m, mm.pages[ip].(*installPage).wait(), 0)
 	}
 	// the panel with the list is below the edge of the test console: ask for its text
-	if got := installedSoftware(mm.a.Software, mm.result); got != "Proton Pass Brave extension" {
+	if got := installedSoftware(mm.a.Software, mm.result); got != "Proton Pass browser extension" {
 		t.Errorf("set up: %q", got)
 	}
 	if got := softwareNote(mm.result); !strings.HasPrefix(got, "Proton Pass CLI could not be installed") {

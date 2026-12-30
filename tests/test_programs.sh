@@ -343,6 +343,8 @@ printf '{"version": "1.0"}\n' > "${MG}/rr/foo/state.json"
 printf '{"version": "2.0"}\n' > "${MG}/rr/bar/state.json"
 printf '{"version": "1.10"}\n' > "${MG}/rr/baz/state.json"
 printf '{"foo":{"latest":"1.2"},"bar":{"latest":"1.9"},"baz":{"latest":"1.9"}}\n' > "${MG}/rr/updates.json"
+# two extensions: one chosen on an earlier image, for the app and the CLI, and one installed now
+printf '["1password","1password-cli","bitwarden-extension"]\n' > "${MG}/rr/extensions.json"
 printf '**/.cache2/**\n' > "${MG}/home/.config/quarkos/motd-secrets-exclude"
 S="${MG}/state"
 gather() { # gather [VAR=value ...]: one run
@@ -365,7 +367,7 @@ check "motd-gather: the image update and its check time come from os-status" bas
 check "motd-gather: the changes of /etc come from the summary of the root timer" bash -c 'grep -qx "etc_known=yes" "$1" && grep -qx "etc_changed=2" "$1" && grep -qx "etc_watched=40" "$1"' _ "${S}"
 check "motd-gather: no summary of /etc is said to be unknown" bash -c 'env HOME="$1/home" PATH="$1/bin:$PATH" QUARKOS_MOTD_STATE="$1/s2" QUARKOS_OS_STATUS=/nonexistent QUARKOS_ETC_DRIFT=/nonexistent QUARKOS_RECIPES_ROOT=/nonexistent QUARKOS_TEST_LOG="$1/log3" QUARKOS_TEST_HOLD="$1/hold-marker" bash "$1/gather" && grep -qx "etc_known=no" "$1/s2" && grep -qx "os_update=unknown" "$1/s2"' _ "${MG}"
 check "motd-gather: mise tools are counted, and an npm tool with a hash after its version is not outdated" bash -c 'grep -qx "mise_installed=3" "$1" && grep -qx "mise_outdated=1" "$1" && grep -qx "mise_missing=1" "$1" && grep -qx "mise_unlocked=2" "$1"' _ "${S}"
-check "motd-gather: a recipe with a newer release is listed, an older one is not (1.10 is newer than 1.9)" bash -c 'grep -qx "recipes_installed=3" "$1" && grep -qx "recipes_updates=1" "$1" && grep -qx "recipes_update_list=foo 1.2" "$1"' _ "${S}"
+check "motd-gather: a recipe with a newer release is listed, an older one is not (1.10 is newer than 1.9)" bash -c 'grep -qx "recipes_installed=5" "$1" && grep -qx "recipes_updates=1" "$1" && grep -qx "recipes_update_list=foo 1.2" "$1"' _ "${S}"
 check "motd-gather: vulnerabilities are counted by severity" bash -c 'grep -qx "grype_high=1" "$1" && grep -qx "grype_critical=1" "$1" && grep -qx "grype_available=true" "$1"' _ "${S}"
 check "motd-gather: an incident has its id, severity, package, path and fix state" bash -c 'grep -qP "^CVE-2026-1\tHigh\topenssl\t/usr/lib/libssl.so\tfixed$" "$1" && grep -qP "^CVE-2026-2\tCritical\tcurl\tunknown\tnot-fixed$" "$1" && ! grep -q "CVE-2026-3" "$1"' _ "${S}"
 check "motd-gather: the secrets found are counted, with the file, the rule and the line" bash -c 'grep -qx "secrets_findings=1" "$1" && grep -qP "^/home/x/.aws/credentials\taws-access-key\t3\tunknown$" "$1"' _ "${S}"

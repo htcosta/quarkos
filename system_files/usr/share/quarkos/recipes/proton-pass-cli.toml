@@ -12,6 +12,7 @@
 # newest release has a hash in the manifest, so only the newest release can be installed.
 name = "proton-pass-cli"
 title = "Proton Pass CLI"
+kind = "password manager command line"
 after_install = "pass-cli login"
 purge = []
 
@@ -28,9 +29,3 @@ asset_hash = "passCliVersions.urls.linux.x86_64.hash"
 
 [links]
 pass-cli = "bin/pass-cli"
-
-# the official extension, installed in Brave only if you say so (a Brave policy, see
-# quarkos recipes)
-[extension]
-name = "Proton Pass"
-id = "ghmbeldphafepmbegfdlkpapadhbakde"
