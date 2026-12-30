@@ -150,6 +150,12 @@ workspace 7 output eDP-1 LVDS-1 DP-1 DP-2 DP-3 HDMI-A-1 HDMI-A-2 HDMI-A-3 VGA-1
 workspace 8 output eDP-1 LVDS-1 DP-1 DP-2 DP-3 HDMI-A-1 HDMI-A-2 HDMI-A-3 VGA-1
 workspace 9 output eDP-1 LVDS-1 DP-1 DP-2 DP-3 HDMI-A-1 HDMI-A-2 HDMI-A-3 VGA-1
 
+### Lid
+# With an external screen, closing the lid turns the laptop panel off and its windows move to the
+# external screen; opening it brings them back. --reload: a reload turns every screen on again.
+bindswitch --reload --locked lid:on exec /usr/libexec/quarkos/sway-lid close
+bindswitch --locked lid:off exec /usr/libexec/quarkos/sway-lid open
+
 ### Session
 bindsym $mod+Shift+c reload
 bindsym $mod+Shift+l exec alacritty --class quarkos-session -o window.opacity=1 -e quarkos-control session

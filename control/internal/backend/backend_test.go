@@ -229,6 +229,28 @@ func TestCycles(t *testing.T) {
 	}
 }
 
+func TestRememberSkipsThePanelTheLidTurnedOff(t *testing.T) {
+	dir := t.TempDir()
+	StatePath = func() string { return filepath.Join(dir, "state.json") }
+	ConfigPath = func() string { return filepath.Join(dir, "sway", "config.d", "50-quarkos-outputs.conf") }
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	panel := Output{Name: "eDP-1", Make: "Maker", Model: "Panel", Serial: "1", Active: true, Scale: 2}
+	external := Output{Name: "DP-1", Make: "Maker", Model: "Monitor", Serial: "2", Active: true, Scale: 1}
+	if err := RememberDisplays([]Output{panel, external}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "quarkos-lid-off"), []byte("eDP-1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	panel.Active = false
+	if err := RememberDisplays([]Output{panel, external}); err != nil {
+		t.Fatal(err)
+	}
+	if !LoadState().Displays[panel.ID()].Enabled {
+		t.Error("the panel was remembered as off while the lid was closed")
+	}
+}
+
 func TestOutputsConfigAndRemember(t *testing.T) {
 	dir := t.TempDir()
 	StatePath = func() string { return filepath.Join(dir, "state.json") }

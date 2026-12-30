@@ -764,6 +764,7 @@ grep -q '"brave-adblock-dat-cache@2"' "$ROOT/etc/skel/.config/BraveSoftware/Brav
 for t in iris signal; do
   [ -s "$ROOT/usr/share/quarkos/themes/$t/brave-search.filters" ] && ok "the Brave Search colours of $t are in the image" || fail "themes/$t/brave-search.filters is missing"
 done
+[ -x "$ROOT/usr/libexec/quarkos/sway-lid" ] && grep -q '^bindswitch --reload --locked lid:on exec /usr/libexec/quarkos/sway-lid close$' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "a closed lid turns the panel off when there is an external screen (sway-lid)" || fail "sway-lid is missing or not bound to the lid in the sway config"
 [ -x "$ROOT/usr/libexec/quarkos/sway-focus-fade" ] && grep -q '^exec /usr/libexec/quarkos/sway-focus-fade' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "the focus of a window is its opacity (sway-focus-fade is started by the sway config)" || fail "sway-focus-fade is missing or not started by the sway config"
 # no extension is installed by the image: a password manager's extension is a choice of the user
 # (a recipe offers it), so no policy force-installs one
