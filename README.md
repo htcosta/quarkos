@@ -40,8 +40,8 @@ the audit and a test before it is released.
 - **Command-line tools included.** From Fedora: atuin, btop, eza, fd, fzf, helix, lazygit, ripgrep.
   From their developers, verified at build time: grype, betterleaks, age, starship, restic.
 - **VPN and passwords, if you want them.** Not in the image: NetBird, Twingate and Tailscale, and
-  the 1Password app, the 1Password, Bitwarden and Proton Pass command lines and browser extensions are
-  installed on the machine by `quarkos recipes`, from the developer and checked.
+  the 1Password app, the 1Password, Bitwarden and Proton Pass command lines and browser extensions, and the
+  Proton Drive command line, are installed on the machine by `quarkos recipes`, from the developer and checked.
 - **Developer tools per user.** Languages and project tools come from mise, installed from a lock
   file that records where each tool came from. The starting set is kubectl, sofka, fnox and yq.
 - **Its own installer.** `quarkos-install` runs from a live ISO: UEFI, encrypted btrfs, one account.

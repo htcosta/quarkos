@@ -4,11 +4,11 @@ description: "VPN clients, password managers and extra fonts are installed on th
 ---
 
 Some software must not wait for an image build and must not be baked into the image: a **VPN client** that a service refuses when it is a version behind, and a **password manager** (the app or its command line) that receives security updates often and holds your credentials (and its extension in Brave).
-`quarkos recipes` installs them on the machine, from small **recipes** that say where the software comes from and how the download is checked. Eleven recipes ship with the image: **NetBird**, **Twingate** and **Tailscale** (VPN clients), the [**1Password app**](#the-1password-app), the **1Password CLI** (`op`), the **Bitwarden CLI** (`bw`) and the **Proton Pass CLI** (`pass-cli`), the [**browser extensions**](#the-brave-extension-of-a-password-manager) of 1Password, Bitwarden and Proton Pass, and [**Extra fonts**](#extra-fonts). The installer offers them at the end of the installation ([Install](/start/install/#optional-software)); this page covers everything after that.
+`quarkos recipes` installs them on the machine, from small **recipes** that say where the software comes from and how the download is checked. Twelve recipes ship with the image: **NetBird**, **Twingate** and **Tailscale** (VPN clients), the [**1Password app**](#the-1password-app), the **1Password CLI** (`op`), the **Bitwarden CLI** (`bw`) and the **Proton Pass CLI** (`pass-cli`), the **Proton Drive CLI** (`proton-drive`), the [**browser extensions**](#the-brave-extension-of-a-password-manager) of 1Password, Bitwarden and Proton Pass, and [**Extra fonts**](#extra-fonts). The installer offers them at the end of the installation ([Install](/start/install/#optional-software)); this page covers everything after that.
 
 ## What belongs here, and what does not
 
-A recipe is for **software that only some people need and that is highly sensitive**: a VPN client or a password manager. Nobody uses the same ones, so none of them is in the image, and **you choose** which to install (and can add your own recipe, see below). The one exception is [**Extra fonts**](#extra-fonts): not sensitive, but only needed by those who read other scripts.
+A recipe is for **software that only some people need and that is highly sensitive**: a VPN client, a password manager or a client for your cloud files. Nobody uses the same ones, so none of them is in the image, and **you choose** which to install (and can add your own recipe, see below). The one exception is [**Extra fonts**](#extra-fonts): not sensitive, but only needed by those who read other scripts.
 Such a program comes **straight from the developer** and is checked the way the developer allows (a signature, a checksum). It does not come through mise: for several of these tools mise's registry points to a plugin written by a third party, and a plugin of that kind sits between you and the developer.
 Everything else is one of two kinds: the **command-line tools** that every machine gets are in the image, from Fedora's packages or from their developers at build time ([Command-line tools](/build/tools/)), and the **developer tools** you install yourself come from mise, pinned and with a waiting period ([mise tools and provenance](/security/developer-tools/)).
 
@@ -37,7 +37,7 @@ quarkos recipes remove NAME                # remove (--purge also removes a serv
 One record per recipe: a glyph, the name, the state, the version and how the download was checked (for the installed ones), and the description. When the records do not all fit on one line (a narrow window, 64 columns) the description is the muted second line of each record, so nothing wraps in the middle of a word; from about 100 columns up it is one row per recipe. A newer release shows as a `!` and `update 0.86.0` in the state.
 
 ```text
-quarkos recipes                               3 of 11 installed
+quarkos recipes                               3 of 12 installed
 
  · 1password              not installed
    1Password app
@@ -53,6 +53,8 @@ quarkos recipes                               3 of 11 installed
    Extra fonts
  ✓ netbird                installed      0.85.2  checksum
    NetBird, VPN client
+ · proton-drive-cli       not installed
+   Proton Drive CLI
  · proton-pass-cli        not installed
    Proton Pass CLI
  · proton-pass-extension  not installed
@@ -107,7 +109,7 @@ A download that is only protected by the repository's unsigned index (the level 
 
 ### Logging in
 
-The commands (`1password`, `op-ssh-sign`, `op`, `bw`, `pass-cli`, `netbird`, `tailscale`, `twingate`) are on your `PATH` (`/var/lib/quarkos/recipes/bin`, added by `/etc/profile.d/quarkos-recipes.sh`). The `next` block after installing is the login:
+The commands (`1password`, `op-ssh-sign`, `op`, `bw`, `pass-cli`, `proton-drive`, `netbird`, `tailscale`, `twingate`) are on your `PATH` (`/var/lib/quarkos/recipes/bin`, added by `/etc/profile.d/quarkos-recipes.sh`). The `next` block after installing is the login:
 
 | Recipe | Next step |
 |---|---|
@@ -118,8 +120,25 @@ The commands (`1password`, `op-ssh-sign`, `op`, `bw`, `pass-cli`, `netbird`, `ta
 | `1password-cli` | `op account add`, or a service account token in `OP_SERVICE_ACCOUNT_TOKEN` |
 | `bitwarden-cli` | `bw login`, then `export BW_SESSION="$(bw unlock --raw)"` |
 | `proton-pass-cli` | `pass-cli login` |
+| `proton-drive-cli` | `proton-drive auth login`, with [a setting first](#signing-in-to-the-proton-drive-cli) |
 
 **`login NAME`** is for the VPN clients. The vendor's login (`netbird up`, `tailscale up`, `twingate setup`, the `login` entry of the recipe's `[commands]`) has to talk to the client's service, which only root can reach, so `quarkos recipes login` runs it as root, with the program of the recipe, and keeps your terminal: the login link and its questions appear as they do for the vendor's own command. It ends with `quarkos recipes status` as the next step. A password manager logs in as **you**, because it keeps your session in your own folder: `login` refuses it and names the vendor command to run.
+
+#### Signing in to the Proton Drive CLI
+
+`proton-drive` keeps its login in the desktop keyring, and **quarkos has no keyring**, so `proton-drive auth login` alone stops with an error about secrets. Its setting `PROTON_DRIVE_CREDENTIALS_STORE` has two other places for the login:
+
+- `unsafe_file`: a plain file in your home folder. Simple, and what it says: the login is **not encrypted** beyond the disk encryption, and every program that runs as you can read it.
+- `pass`: the `pass` password store with a GPG key, which [Proton suggests](https://proton.me/blog/offsite-backup) for machines without a keyring. `pass` is not in the image, so you would have to install it yourself.
+
+quarkos sets neither for you. To use the plain file:
+
+```bash
+export PROTON_DRIVE_CREDENTIALS_STORE=unsafe_file    # in ~/.zshrc: every proton-drive command needs it
+proton-drive auth login                              # prints a link; sign in in the browser
+```
+
+`proton-drive auth logout` ends the session.
 
 **Twingate** signs you in through a small program of its own that runs in your session. It starts with every graphical session (`quarkos recipes login twingate` starts it too, so nothing else is needed after an install), and a notification with the sign-in link appears when Twingate needs one: click it. `twingate-notifier console` prints the link in the terminal instead.
 
@@ -169,6 +188,7 @@ Every recipe is shown by `quarkos recipes list` with one of three levels, and ev
 | `netbird` | the release of `github.com/netbirdio/netbird` | **checksum** | the SHA-256 of the tarball against the checksum list of the same release; NetBird publishes no signature |
 | `bitwarden-cli` | the release assets of `github.com/bitwarden/clients` (tags `cli-v...`) | **checksum** | the SHA-256 that GitHub records next to the release file (the value Bitwarden's own FAQ tells you to compare) must match the download, and Bitwarden's own download link must lead to the same release. **Bitwarden publishes no signature, no separate checksum file and no build attestation for the binary**, so this catches a corrupted or swapped download but does not prove who built the file |
 | `proton-pass-cli` | Proton's own download site: the manifest `proton.me/download/pass-cli/versions.json` names the newest version, the download and its SHA-256 | **checksum** | the download must match the hash in the manifest, which is taken over HTTPS from `proton.me`. **There is no signature, no separate checksum file and no build attestation, and the hash comes from the same site as the program**: this catches a corrupted or swapped download, not a compromised site. Only the newest release has a hash in the manifest, so only the newest release can be installed |
+| `proton-drive-cli` | Proton's own download site: the manifest `proton.me/download/drive/cli/version.json` names the newest version, the download and its SHA-512 | **checksum** | as for `proton-pass-cli`: the download must match the hash in the manifest, and **there is no signature, and the hash comes from the same site as the program**. Only the newest release can be installed |
 | `twingate` | Twingate's RPM repository (`packages.twingate.com/rpm`) | **index** | the SHA-256 chain from the repository index to the package; the repository is unsigned. This is the weakest check of them |
 
 Choose the stricter source yourself if you want one: the recipe is a plain text file, see [Adding or changing a recipe](#adding-or-changing-a-recipe).
@@ -256,7 +276,7 @@ The button keeps the background of the other buttons in every state; the shield 
 | Unit files (services) | stored in `/var/lib/quarkos/recipes/<name>/unit`; a systemd generator (`/usr/lib/systemd/system-generators/quarkos-recipes-generator`) turns them into units at every boot and every `daemon-reload` |
 | Recipes | `/usr/share/quarkos/recipes` (the image's) and `/etc/quarkos/recipes.d` (yours; the same name replaces the image's) |
 | The policy of the Brave extensions | `/etc/brave/policies/managed/50-quarkos-extensions.json`, written from the installed extensions in `/var/lib/quarkos/recipes/extensions.json` |
-| Settings of the software itself | its usual places: `~/.config/op`, `~/.config/Bitwarden CLI`, `/etc/twingate`, `/var/lib/netbird`, `/var/lib/tailscale` |
+| Settings of the software itself | its usual places: `~/.config/op`, `~/.config/Bitwarden CLI`, `~/.local/share/proton-drive-cli`, `/etc/twingate`, `/var/lib/netbird`, `/var/lib/tailscale` |
 
 `/etc` belongs to one image deployment: after `bootc rollback` you get the older deployment's `/etc`. So nothing about the units is kept in `/etc`: the generator builds them from `/var`, which survives image updates and rollbacks. A service also puts back its default settings in `/etc` before every start (`quarkos recipes sync`), if a rollback took them away; it never overwrites a file that is there.
 `/var/lib/quarkos/recipes` carries the SELinux label of programs (`bin_t`), so the root services can run from it (the folder of the extra fonts is labelled `fonts_t`, like `/usr/share/fonts`, and `/etc/fonts/local.conf` names it). They never run from your home folder, which your own user could write.
@@ -287,7 +307,7 @@ The tables:
   - `github`: a release tarball and the checksum list of the same release. `repo`, `asset` and `checksums` (both with `{version}`), and `tag_prefix` when the tags do not start with `v`.
   - `github-digest`: a release asset whose SHA-256 GitHub records, for projects that publish no checksum file. `repo`, `tag_prefix`, `asset`, and optionally `crosscheck`, a vendor download link that must lead to the same release tag.
   - `rpm-repo`: an RPM repository. `base` and `package`. Add `gpg_key` (a URL, or a path relative to the recipe file) and `gpg_fingerprint` to have the index and the package signature checked: **a recipe that names a key must name its fingerprint**, and the key is refused unless it has it. Without a key the level is `index`.
-  - `manifest`: a JSON file on the vendor's site that names the newest version, the download and its SHA-256. `url`, and three dotted paths into the JSON: `version`, `asset_url` (an `https://` address) and `asset_hash`. The download is a single program, called `download` in the `[files]` table. Only the newest release can be installed.
+  - `manifest`: a JSON file on the vendor's site that names the newest version, the download and its SHA-256 or SHA-512. `url`, and three dotted paths into the JSON: `version`, `asset_url` (an `https://` address) and `asset_hash`; where the JSON has a list, the step `Key=value` picks the entry with that value. The download is a single program, called `download` in the `[files]` table. Only the newest release can be installed.
   - `rpm-pinned`: the packages are named in the recipe. `base` (the folder they are in), `version` (your own number for the set: raise it when the list changes), `gpg_key`, `gpg_fingerprint`, and a `[source.packages]` table of file name and SHA-256. Every one is downloaded, checked against both, and unpacked into one tree.
 - **`[files]`** maps a path inside the download to where it goes under the version folder (`"netbird" = "bin/netbird"`). Every file listed must exist, or nothing is installed.
 - **`[links]`** maps a command name to a file of the version folder; it goes on your `PATH`.

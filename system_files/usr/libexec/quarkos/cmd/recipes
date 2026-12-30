@@ -540,11 +540,18 @@ def ghdigest_get(src, version):
 
 
 # source: a JSON manifest on the vendor's own site that names the newest version, the download
-# and its SHA-256 (Proton Pass CLI). Only the newest release has a hash there, so only it can be
-# installed.
+# and its SHA-256 or SHA-512 (Proton's command lines). Only the newest release has a hash there,
+# so only it can be installed.
 def dig(obj, path):
+    """the value at a dotted path; in a list, a step "Key=value" picks the entry with that value"""
     for key in path.split("."):
-        obj = obj[key]
+        if isinstance(obj, list):
+            field, _, value = key.partition("=")
+            obj = next((e for e in obj if e.get(field) == value), None)
+            if obj is None:
+                raise RuntimeError(f"the manifest has no entry {key}: refused")
+        else:
+            obj = obj[key]
     return obj
 
 
@@ -560,15 +567,16 @@ def manifest_get(src, version):
     m = manifest_read(src)
     newest = str(dig(m, src["version"]))
     if version != newest:
-        raise RuntimeError(f"the vendor publishes the SHA-256 of the newest release only ({newest}), not of {version}: refused")
+        raise RuntimeError(f"the vendor publishes the hash of the newest release only ({newest}), not of {version}: refused")
     url, want = dig(m, src["asset_url"]), str(dig(m, src["asset_hash"])).lower()
-    if not url.startswith("https://") or not re.fullmatch(r"[0-9a-f]{64}", want):
-        raise RuntimeError("the manifest has no https download or no SHA-256 for it: refused")
+    name = {64: "SHA-256", 128: "SHA-512"}.get(len(want))
+    if not url.startswith("https://") or not name or not re.fullmatch(r"[0-9a-f]+", want):
+        raise RuntimeError("the manifest has no https download or no SHA-256 or SHA-512 for it: refused")
     data = fetch(url)
-    got = sha256(data)
+    got = hashlib.new(name.replace("-", "").lower(), data).hexdigest()
     if got != want:
-        raise RuntimeError(f"SHA-256 mismatch: the vendor's manifest says {want}, the download is {got}")
-    return data, "raw", "SHA-256 from the vendor's own manifest, over HTTPS (the vendor publishes no signature)", "checksum"
+        raise RuntimeError(f"{name} mismatch: the vendor's manifest says {want}, the download is {got}")
+    return data, "raw", f"{name} from the vendor's own manifest, over HTTPS (the vendor publishes no signature)", "checksum"
 
 
 SOURCES = {"github": (github_latest, github_get), "rpm-repo": (rpm_latest, rpm_get), "github-digest": (ghdigest_latest, ghdigest_get),
@@ -1366,7 +1374,7 @@ def check_words(r):
         return "index: a SHA-256 chain from the repository index to the package; the index itself is unsigned, so the trust rests on HTTPS to the vendor"
     return {"github": "checksum: the SHA-256 of the release's checksum file; the vendor publishes no signature",
             "github-digest": "checksum: the SHA-256 GitHub records for the release file, and the vendor's own download link must lead to the same release; no signature",
-            "manifest": "checksum: the SHA-256 in the vendor's own manifest, over HTTPS; no signature"}.get(src.get("type"), "checksum")
+            "manifest": "checksum: the hash in the vendor's own manifest, over HTTPS; no signature"}.get(src.get("type"), "checksum")
 
 
 def kind_words(r):

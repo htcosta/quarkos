@@ -6,6 +6,7 @@ import contextlib
 import importlib.machinery
 import importlib.util
 import io
+import hashlib
 import json
 import os
 import shutil
@@ -477,7 +478,7 @@ class ShippedRecipesTests(unittest.TestCase):
         import tomllib
         d = os.path.join(os.path.dirname(HERE), "system_files", "usr", "share", "quarkos", "recipes")
         names = sorted(f for f in os.listdir(d) if f.endswith(".toml"))
-        self.assertEqual(names, ["1password-cli.toml", "1password-extension.toml", "1password.toml", "bitwarden-cli.toml", "bitwarden-extension.toml", "extra-fonts.toml", "netbird.toml", "proton-pass-cli.toml", "proton-pass-extension.toml", "tailscale.toml", "twingate.toml"])
+        self.assertEqual(names, ["1password-cli.toml", "1password-extension.toml", "1password.toml", "bitwarden-cli.toml", "bitwarden-extension.toml", "extra-fonts.toml", "netbird.toml", "proton-drive-cli.toml", "proton-pass-cli.toml", "proton-pass-extension.toml", "tailscale.toml", "twingate.toml"])
         for f in names:
             with open(os.path.join(d, f), "rb") as fh:
                 r = tomllib.load(fh)
@@ -662,6 +663,37 @@ class ManifestSourceTests(unittest.TestCase):
         m = self.module(b"prog", hash_of="nothex")
         with self.assertRaises(RuntimeError):
             m.manifest_get(self.SRC, "2.8.2")
+
+    def lists(self, binary, hash_of):
+        """a manifest with lists, as Proton Drive's: releases, and one file per platform"""
+        m = self.module(binary)
+        files = [{"Platform": "macos/x64", "Url": "https://example/mac", "Sum": "0" * 128},
+                 {"Platform": "linux/x64", "Url": "https://example/proton-drive", "Sum": hash_of}]
+        manifest = {"Releases": [{"CategoryName": "Beta", "Version": "1.0.0", "Files": []},
+                                 {"CategoryName": "Stable", "Version": "0.9.0", "Files": files}]}
+        m.fetch = lambda url, binary_=True, **kw: json.dumps(manifest).encode() if url.endswith("version.json") else binary
+        stable = "Releases.CategoryName=Stable."
+        return m, {"url": "https://example/version.json", "version": stable + "Version",
+                   "asset_url": stable + "Files.Platform=linux/x64.Url", "asset_hash": stable + "Files.Platform=linux/x64.Sum"}
+
+    def test_an_entry_of_a_list_is_picked_by_its_value_and_checked_with_sha512(self):
+        m, src = self.lists(b"prog", hashlib.sha512(b"prog").hexdigest())
+        self.assertEqual(m.manifest_latest(src), "0.9.0")
+        data, kind, how, level = m.manifest_get(src, "0.9.0")
+        self.assertEqual((data, kind, level), (b"prog", "raw", "checksum"))
+        self.assertIn("SHA-512", how)
+
+    def test_a_download_that_does_not_match_its_sha512_is_refused(self):
+        m, src = self.lists(b"prog", "0" * 128)
+        with self.assertRaises(RuntimeError) as c:
+            m.manifest_get(src, "0.9.0")
+        self.assertIn("SHA-512 mismatch", str(c.exception))
+
+    def test_a_list_without_the_entry_is_refused(self):
+        m, src = self.lists(b"prog", "0" * 128)
+        src["version"] = "Releases.CategoryName=Nightly.Version"
+        with self.assertRaises(RuntimeError):
+            m.manifest_latest(src)
 
     def test_a_raw_download_is_unpacked_as_one_file(self):
         tmp = tempfile.mkdtemp()
@@ -850,7 +882,7 @@ class OutputTests(unittest.TestCase):
         rc, out = capture(self.m.cmd_list, Args(), columns="64")
         self.assertEqual(rc, 0)
         lines = out.splitlines()
-        self.assertTrue(lines[0].startswith("quarkos recipes") and lines[0].endswith("1 of 11 installed"), lines[0])
+        self.assertTrue(lines[0].startswith("quarkos recipes") and lines[0].endswith("1 of 12 installed"), lines[0])
         self.assertEqual(lines[1], "")
         self.assertTrue(all(len(x) <= 64 for x in lines), [x for x in lines if len(x) > 64])
         nb = next(i for i, x in enumerate(lines) if " netbird " in x)
@@ -866,7 +898,7 @@ class OutputTests(unittest.TestCase):
         row = next(x for x in lines if " netbird " in x)
         self.assertIn("NetBird, VPN client", row, "from 100 columns up the description is on the row")
         self.assertTrue(all(len(x) <= 100 for x in lines))
-        self.assertEqual(sum(1 for x in lines if x.startswith(" ") and not x.startswith("  ")), 11, "one row per recipe")
+        self.assertEqual(sum(1 for x in lines if x.startswith(" ") and not x.startswith("  ")), 12, "one row per recipe")
 
     def test_install_prints_ok_lines_and_a_next_block_with_the_login_verb(self):
         rc, out = self.install("netbird", columns="64")
@@ -987,7 +1019,8 @@ class OutputTests(unittest.TestCase):
     def test_the_shipped_recipes_point_at_the_login_verb_or_the_vendor_command_of_the_user(self):
         import tomllib
         want = {"netbird": "quarkos recipes login netbird", "tailscale": "quarkos recipes login tailscale", "twingate": "quarkos recipes login twingate",
-                "1password": "1password ", "1password-cli": "op account add", "bitwarden-cli": "bw login", "proton-pass-cli": "pass-cli login"}
+                "1password": "1password ", "1password-cli": "op account add", "bitwarden-cli": "bw login", "proton-pass-cli": "pass-cli login",
+                "proton-drive-cli": "PROTON_DRIVE_CREDENTIALS_STORE=unsafe_file proton-drive auth login"}
         for n, cmd in want.items():
             with open(os.path.join(SHIPPED, n + ".toml"), "rb") as fh:
                 r = tomllib.load(fh)

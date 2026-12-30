@@ -1,0 +1,37 @@
+# Proton Drive CLI (`proton-drive`, https://proton.me/drive), installed by quarkos recipes, not
+# part of the image.
+#
+# Where it comes from: Proton's own download site. Proton publishes a manifest
+# (https://proton.me/download/drive/cli/version.json, the data of
+# https://proton.me/download/drive/cli/index.html) that names the newest version, the download of
+# each platform and its SHA-512. The recipe takes the manifest over HTTPS from proton.me, downloads
+# the program named in it, and refuses it unless the SHA-512 is the one in the manifest.
+# What can be checked, and what cannot: there is no signature, no separate checksum file and no
+# build attestation, and the hash comes from the same site as the program. That catches a corrupted
+# or swapped download, not a compromised site. The list shows this recipe as `checksum`. Only the
+# newest release is in the manifest, so only the newest release can be installed.
+#
+# Signing in: the program keeps its login in the desktop keyring by default, and quarkos has none,
+# so `proton-drive auth login` alone fails. Its own setting PROTON_DRIVE_CREDENTIALS_STORE has two
+# other places: `pass` (not in the image) and `unsafe_file`, a plain file in your home folder. The
+# recipe sets neither: it only says so after the install.
+name = "proton-drive-cli"
+title = "Proton Drive CLI"
+kind = "cloud storage command line"
+after_install = "PROTON_DRIVE_CREDENTIALS_STORE=unsafe_file proton-drive auth login   (no keyring: the login is a plain file)"
+purge = []
+
+[source]
+type = "manifest"
+url = "https://proton.me/download/drive/cli/version.json"
+# the manifest has lists: a step "Key=value" picks the entry with that value
+version = "Releases.CategoryName=Stable.Version"
+asset_url = "Releases.CategoryName=Stable.Files.Platform=linux/x64.Url"
+asset_hash = "Releases.CategoryName=Stable.Files.Platform=linux/x64.Sha512CheckSum"
+
+# the download is one program: it is called "download" inside the unpacked folder
+[files]
+"download" = "bin/proton-drive"
+
+[links]
+proton-drive = "bin/proton-drive"

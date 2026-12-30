@@ -29,6 +29,7 @@ var Recipes = []Recipe{
 	{"bitwarden-extension", "Bitwarden browser extension", "Bitwarden's own extension for Brave", true},
 	{"proton-pass-cli", "Proton Pass CLI", "pass-cli: your Proton Pass vault in the terminal", false},
 	{"proton-pass-extension", "Proton Pass browser extension", "Proton's own extension for Brave", true},
+	{"proton-drive-cli", "Proton Drive CLI", "proton-drive: your Proton Drive files in the terminal", false},
 	{"netbird", "NetBird", "VPN: a private network of your devices", false},
 	{"twingate", "Twingate", "VPN: access to a company's resources", false},
 	{"tailscale", "Tailscale", "VPN: a private network of your devices", false},

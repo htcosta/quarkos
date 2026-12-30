@@ -422,7 +422,7 @@ else
 fi
 section "Software outside the image (quarkos recipes)"
 # the recipes the image ships, named once: a recipe file, and no package of the same name
-RECIPES="1password 1password-cli 1password-extension bitwarden-cli bitwarden-extension extra-fonts netbird proton-pass-cli proton-pass-extension tailscale twingate"
+RECIPES="1password 1password-cli 1password-extension bitwarden-cli bitwarden-extension extra-fonts netbird proton-drive-cli proton-pass-cli proton-pass-extension tailscale twingate"
 RECIPE_FILES=""
 for r in $RECIPES; do RECIPE_FILES="$RECIPE_FILES usr/share/quarkos/recipes/$r.toml"; done
 # shellcheck disable=SC2086
