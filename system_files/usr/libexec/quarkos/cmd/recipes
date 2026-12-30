@@ -154,7 +154,7 @@ def load_recipes():
 def recipe_for(name):
     r = load_recipes().get(name)
     if not r:
-        die(f"no recipe named {name!r}; known: {', '.join(sorted(load_recipes())) or 'none'}", "quarkos recipes list")
+        die(f"no recipe named {name!r}", "quarkos recipes list")
     return r
 
 

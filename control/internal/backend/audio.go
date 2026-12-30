@@ -33,6 +33,9 @@ var filterSource = regexp.MustCompile(`^[\s│├└─]*(\*)?\s*(\d+)\.\s+(.+?)
 
 var nodeDescription = regexp.MustCompile(`(?m)^[\s*]*node\.description = "(.*)"\s*$`)
 
+// a node that is only the inside of another one: wpctl lists it, but cannot make it the default
+var internalClass = regexp.MustCompile(`(?m)^[\s*]*media\.class = "[^"]*/Internal"\s*$`)
+
 var volumeLine = regexp.MustCompile(`^Volume: ([0-9.]+)( \[MUTED\])?`)
 
 // ParseAudio reads the Sinks and Sources of the Audio section of `wpctl status`, and the sources
@@ -102,24 +105,28 @@ func ReadAudio() (Audio, error) {
 		return Audio{}, err
 	}
 	a := ParseAudio(out)
-	for i := range a.Sources {
-		if a.Sources[i].filter {
-			completeFilter(&a.Sources[i])
+	var sources []AudioNode
+	for _, n := range a.Sources {
+		info, err := run("wpctl", "inspect", strconv.Itoa(n.ID))
+		if err == nil && internalClass.MatchString(info) {
+			continue
 		}
+		if n.filter {
+			completeFilter(&n, info)
+		}
+		sources = append(sources, n)
 	}
+	a.Sources = sources
 	return a, nil
 }
 
-// completeFilter gives a source from the Filters list its description and volume. A node that went
-// away meanwhile keeps what the list said.
-func completeFilter(n *AudioNode) {
-	id := strconv.Itoa(n.ID)
-	if out, err := run("wpctl", "inspect", id); err == nil {
-		if g := nodeDescription.FindStringSubmatch(out); g != nil {
-			n.Name = g[1]
-		}
+// completeFilter gives a source from the Filters list its description, from what inspect said, and
+// its volume. A node that went away meanwhile keeps what the list said.
+func completeFilter(n *AudioNode, info string) {
+	if g := nodeDescription.FindStringSubmatch(info); g != nil {
+		n.Name = g[1]
 	}
-	if out, err := run("wpctl", "get-volume", id); err == nil {
+	if out, err := run("wpctl", "get-volume", strconv.Itoa(n.ID)); err == nil {
 		if g := volumeLine.FindStringSubmatch(out); g != nil {
 			n.Volume, _ = strconv.ParseFloat(g[1], 64)
 			n.Muted = g[2] != ""
