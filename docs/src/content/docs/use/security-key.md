@@ -45,6 +45,8 @@ The lock screen is quarkos's own (`quarkos-lock`) for this: a locker with one fi
 
 In a terminal (`run0`) the PIN is asked first as well. To use the password instead of the key, unplug the key. A wrong PIN costs one of its tries and the password prompt follows.
 
+The password is remembered for a few minutes, so a second `run0` in that time asks for nothing, key or password.
+
 ## The lock screen
 
 The lock screen (`quarkos-lock`) works like the login screen: type your password and press Enter; with a key set up and plugged in, the field turns into "Security key PIN" first, so you type the PIN and touch the key. **Esc** (or Enter with nothing typed) goes on with the password, and never sends an empty PIN. This is why quarkos has a lock screen of its own: a locker with one field, like `gtklock` or `swaylock`, would answer the key's PIN prompt with the password, and eight such wrong PINs would block the key. See [the lock screen design](/build/lock-screen/) for how it locks with `ext-session-lock-v1` and runs PAM as you.

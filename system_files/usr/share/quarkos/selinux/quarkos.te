@@ -215,3 +215,11 @@ gen_require(`
 allow bootupd_t default_t:file read_file_perms;
 allow bootupd_t tmp_t:dir { create rmdir mounton add_name remove_name search getattr write };
 allow bootupd_t dosfs_t:filesystem { mount unmount };
+
+# run0 with a security key: pam_u2f runs in polkit's helper, and Fedora's policy lets that domain
+# only read USB devices, so the key could not be asked and the password was (seen on a laptop).
+# The cgroup of the helper narrows this to hidraw (polkit-agent-helper@.service.d).
+gen_require(`
+	type policykit_auth_t;
+')
+dev_rw_generic_usb_dev(policykit_auth_t)
