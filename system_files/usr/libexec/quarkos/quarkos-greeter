@@ -28,8 +28,9 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 # audited file next to this one. NEED_PIN is what login() returns when the key asks for its PIN,
 # SKIP_PIN is what it is given to go on without the key.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from quarkos_auth import (KEY_FAILED, KEY_REMOVED, NEED_PIN, PIN, PIN_HINT, PIN_MIN,  # noqa: E402
-                          PIN_SHORT, SKIP_PIN, KeyField, answer_prompt, key_enrolled, key_plugged)
+from quarkos_auth import (KEY_CODE, KEY_FAILED, KEY_REMOVED, NEED_PIN, PIN, PIN_HINT,  # noqa: E402
+                          PIN_MIN, PIN_SHORT, SKIP_PIN, KeyField, answer_prompt, is_key_code,
+                          key_enrolled, key_plugged)
 
 SESSION_CMD = ["/usr/libexec/quarkos/sway-session"]
 # seconds one step of the conversation with greetd may take: a greetd that stops answering must not
@@ -316,6 +317,11 @@ class Greeter(Gtk.Window):
         username, text = self.user.get_text().strip(), self.pw.get_text()
         if not username:
             self.user.grab_focus()
+            return
+        asks_pin = self.password_for_pin is not None or self.field.mode == PIN
+        if asks_pin and is_key_code(text):
+            self.pw.set_text("")
+            self.set_message(KEY_CODE, "error")
             return
         if self.password_for_pin is not None:
             # the second step: the field holds the PIN, and an empty one means "use the password"

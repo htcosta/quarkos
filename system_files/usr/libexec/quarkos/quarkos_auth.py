@@ -33,6 +33,7 @@ PIN_HINT = "Type the PIN and press Enter."
 PIN_SHORT = "A PIN has at least 4 characters."
 KEY_FAILED = "The key did not unlock: wrong PIN, or not touched in time."
 KEY_REMOVED = "Security key removed."
+KEY_CODE = "The key typed a code, not the PIN. Touch it only when asked."
 
 
 def is_pin_prompt(text):
@@ -73,6 +74,13 @@ def answer_prompt(is_secret, text, password, pin, notify=None):
     if password is None:
         return ("no_password", None)
     return ("send", password)
+
+
+def is_key_code(text):
+    """True when text ends in a one-time code a YubiKey types, with Enter, when it is touched while
+    nothing asks for a touch (Yubico OTP: 32 to 64 of these 16 letters). It must never go to the key
+    as a PIN. Only the end counts: part of a PIN may be in the field already."""
+    return re.search(r"[cbdefghijklnrtuv]{32}$", text, re.IGNORECASE) is not None
 
 
 def key_plugged(hidraw="/sys/class/hidraw", udev="/run/udev/data"):

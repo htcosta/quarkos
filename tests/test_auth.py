@@ -85,6 +85,20 @@ class KeyDetectionTests(unittest.TestCase):
         self.assertFalse(qa.key_enrolled("ana", os.path.join(self.tmp.name, "nothing")))
 
 
+class KeyCodeTests(unittest.TestCase):
+    CODE = "cccccbhinklnjhvtluevrbfdbnrgkcgfdcrrbtnedrtt"
+
+    def test_a_code_typed_by_a_touch_is_told_apart(self):
+        self.assertEqual(len(self.CODE), 44)
+        for text in (self.CODE, "12" + self.CODE, self.CODE.upper(), self.CODE[:32]):
+            self.assertTrue(qa.is_key_code(text), text)
+
+    def test_a_pin_is_not_taken_for_a_code(self):
+        # the control: a PIN of those letters, of any length a person would type, is still a PIN
+        for text in ("123456", "correct horse battery", "cccc", self.CODE[:31], self.CODE + "1", ""):
+            self.assertFalse(qa.is_key_code(text), text)
+
+
 class KeyFieldTests(unittest.TestCase):
     def test_a_ready_key_asks_for_the_pin_and_its_removal_for_the_password(self):
         field = qa.KeyField()

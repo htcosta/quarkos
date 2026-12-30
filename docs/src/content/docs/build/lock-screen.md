@@ -63,6 +63,9 @@ It changes only when the answer to "is there a key for this user" changes, or on
 | the button or Esc | the other one, with the field emptied |
 | the key is unplugged | the password |
 
+A YubiKey touched while a PIN field waits types a Yubico OTP code and Enter. `is_key_code` (32 or
+more modhex letters at the end of the field) keeps it from being sent as a PIN, on both screens.
+
 A login **by PIN alone** carries no password (`password=None`). A login **with the password** while a
 key is there passes `SKIP_PIN`, so the key is skipped. When `pam_u2f` asks for a PIN and the screen
 had not seen a key, the older two-step way still works: the field changes to "Security key PIN" after

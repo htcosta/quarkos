@@ -33,6 +33,7 @@ With your key plugged in, both screens ask for its **PIN** straight away: the fi
 
 **Use password** (or **Esc**) changes to the password, and **Use security key** (or Esc again) changes back. Changing empties the field. A password typed there is never sent to the key, and a PIN is never tried as a password.
 
+- A YubiKey touched when nothing asks for a touch types a long code and presses Enter. In a PIN field that code is not sent to the key, so it costs no PIN try: the screen says so and you type the PIN. This knows the factory code (Yubico OTP), not a static password or another code you set up on the key.
 - When the key does not unlock, the screen says so and asks for the PIN again. Each wrong PIN counts against the eight tries the key allows.
 - Unplug the key and the field asks for the password. Plug a key in while you type the password and the field stays as it is; only the button appears.
 - On the login screen the PIN is asked once your user name is there, because the key is set up per user. So a typed name shows whether that user has a key.
