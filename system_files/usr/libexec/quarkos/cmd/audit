@@ -962,6 +962,7 @@ section "Security key (quarkos system key)"
 for f in usr/lib/pam.d/quarkos-key usr/lib/udev/rules.d/80-quarkos-key.rules usr/libexec/quarkos/key-removed usr/libexec/quarkos/cmd/key; do
   [ -f "$ROOT/$f" ] && ok "$f" || fail "missing /$f"
 done
+[ -x "$ROOT/usr/bin/pamu2fcfg" ] && ok "pamu2fcfg can register a key" || fail "pamu2fcfg is missing: no security key can be enrolled"
 KP="$ROOT/usr/lib/pam.d/quarkos-key"
 grep -qE '^auth[[:space:]]+sufficient[[:space:]]+pam_u2f.so ' "$KP" 2>/dev/null && ok "the key is a sufficient way in: without it the password stack follows" || fail "quarkos-key is not one 'auth sufficient pam_u2f.so' line"
 KPL=$(grep -vE '^[[:space:]]*#' "$KP" 2>/dev/null)

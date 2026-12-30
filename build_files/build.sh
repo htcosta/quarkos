@@ -308,15 +308,17 @@ dnf5 install -y --setopt=install_weak_deps=False \
     lazygit \
     ripgrep
 
-# YubiKey: smart-card daemon, USB CCID driver, ykman, pam_u2f. Kept in the image on purpose (decided
-# 2026-12-17, after the alternative was weighed: ykman has no source outside Fedora's package).
+# YubiKey: smart-card daemon, USB CCID driver, ykman, pam_u2f and pamu2fcfg (registers a key, a
+# package of its own in Fedora). Kept in the image on purpose (decided 2026-12-17, after the
+# alternative was weighed: ykman has no source outside Fedora's package).
 # Nothing uses a key until the user enrolls one with `quarkos system key` (the PAM file and the
 # udev rule are in system_files, the PAM lines are added further down).
 dnf5 install -y --setopt=install_weak_deps=False \
     pcsc-lite \
     pcsc-lite-ccid \
     yubikey-manager \
-    pam-u2f
+    pam-u2f \
+    pamu2fcfg
 
 # Brave Origin from its own repo (see system_files/etc/yum.repos.d).
 # Brave installs under /opt, which is a normal read-only directory in this image.

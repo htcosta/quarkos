@@ -3,7 +3,7 @@ title: "Security key"
 description: "Use a YubiKey or any FIDO2 key for the login screen, the lock screen and run0, let USBGuard accept it, and lock the screen when it is unplugged."
 ---
 
-A hardware security key can stand in for typing your password. Nothing uses one until you ask: the image carries the tools (`pcscd`, `ykman`, `pam_u2f`) and a way to set a key up, and every account keeps its password as before.
+A hardware security key can stand in for typing your password. Nothing uses one until you ask: the image carries the tools (`pcscd`, `ykman`, `pam_u2f`, `pamu2fcfg`) and a way to set a key up, and every account keeps its password as before.
 
 ```bash
 quarkos system key               # the key that is plugged in, and what it is used for
