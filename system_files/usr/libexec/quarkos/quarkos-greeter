@@ -1,6 +1,7 @@
 #!/usr/bin/python3 -I
 """quarkos greeter: the login screen. Runs under greetd inside cage (a kiosk Wayland compositor): the wordmark, a username field
 and a password field, nothing else. Talks to greetd over $GREETD_SOCK (length-prefixed JSON, see greetd-ipc(7)).
+With a security key plugged in and set up for the name, the second field asks for its PIN, with a button over to the password.
 
 On success it starts /usr/libexec/quarkos/sway-session. The last user name is remembered in /var/lib/greetd/last-user so only the
 password has to be typed. A failed login says "Incorrect username or password." and never which of the two was wrong.
@@ -27,7 +28,9 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 # audited file next to this one. NEED_PIN is what login() returns when the key asks for its PIN,
 # SKIP_PIN is what it is given to go on without the key.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from quarkos_auth import NEED_PIN, SKIP_PIN, answer_prompt  # noqa: E402
+from quarkos_auth import (KEY_CODE, KEY_FAILED, KEY_REMOVED, NEED_PIN, PIN, PIN_HINT,  # noqa: E402
+                          PIN_MIN, PIN_SHORT, SKIP_PIN, KeyField, answer_prompt, is_key_code,
+                          key_enrolled, key_plugged)
 
 SESSION_CMD = ["/usr/libexec/quarkos/sway-session"]
 # seconds one step of the conversation with greetd may take: a greetd that stops answering must not
@@ -75,7 +78,8 @@ def login(sock_path, username, password, pin=None, notify=None):
     with an empty text: every wrong PIN counts against the eight the key allows. pin is None the first time:
     the login stops at the question and returns NEED_PIN, so the screen can ask. Then it is the PIN typed, or
     SKIP_PIN for "use the password": greetd is answered with no response, PAM then does without the key and
-    asks for the password. notify gets the text PAM shows (touch the key)."""
+    asks for the password. notify gets the text PAM shows (touch the key). password None is a login by
+    PIN alone: when the key does not unlock, the login is cancelled and KEY_FAILED returned."""
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     sock.settimeout(SOCK_TIMEOUT)
     try:
@@ -89,6 +93,9 @@ def login(sock_path, username, password, pin=None, notify=None):
                 if action == "need_pin":
                     request(sock, {"type": "cancel_session"})
                     return NEED_PIN
+                if action == "no_password":
+                    request(sock, {"type": "cancel_session"})
+                    return KEY_FAILED
                 if action == "send":
                     reply = request(sock, {"type": "post_auth_message_response", "response": value})
                 else:  # skip the key, or acknowledge info or error text: no response to send
@@ -98,7 +105,7 @@ def login(sock_path, username, password, pin=None, notify=None):
             else:  # error
                 request(sock, {"type": "cancel_session"})
                 if reply.get("error_type") == "auth_error":
-                    return "Incorrect username or password."
+                    return KEY_FAILED if password is None else "Incorrect username or password."
                 return reply.get("description") or "Could not log in."
         reply = request(sock, {"type": "start_session", "cmd": SESSION_CMD, "env": []})
         if reply.get("type") != "success":
@@ -118,6 +125,8 @@ class Greeter(Gtk.Window):
         # set while the security key asks for its PIN: the password already typed, kept for the
         # second step
         self.password_for_pin = None
+        # the PIN of a key that is plugged in, or the password
+        self.field = KeyField()
         self.set_decorated(False)
         self.set_name("greeter")
 
@@ -151,8 +160,22 @@ class Greeter(Gtk.Window):
         self.user.set_input_hints(Gtk.InputHints.NO_SPELLCHECK)
         self.user.connect("activate", lambda *_: self.pw.grab_focus())
         # another name is another login: the password kept for the PIN step is not theirs
-        self.user.connect("changed", lambda *_: self.forget_pin_step())
+        self.user.connect("changed", lambda *_: self.user_changed())
         card.pack_start(self.user, False, False, 0)
+
+        # "Security key" over the field while it asks for the PIN
+        self.key_label = Gtk.Box(spacing=int(8 * self.scale))
+        self.key_label.set_name("key-label")
+        if Gtk.IconTheme.get_default().has_icon("dialog-password-symbolic"):
+            icon = Gtk.Image.new_from_icon_name("dialog-password-symbolic", Gtk.IconSize.MENU)
+            icon.set_pixel_size(int(16 * self.scale))
+            self.key_label.pack_start(icon, False, False, 0)
+        self.key_label.pack_start(Gtk.Label(label="Security key"), False, False, 0)
+        self.key_label.show_all()
+        # hidden until there is a key: showing the whole window must not show it
+        self.key_label.set_no_show_all(True)
+        self.key_label.hide()
+        card.pack_start(self.key_label, False, False, 0)
 
         self.pw = Gtk.Entry()
         self.pw.set_placeholder_text("Password")
@@ -168,6 +191,14 @@ class Greeter(Gtk.Window):
         # the line is always there: a message does not move the card
         self.msg.set_size_request(-1, int(18 * self.scale))
         card.pack_start(self.msg, False, False, 0)
+
+        # over to the password and back, only with a key that is ready
+        self.switch_button = Gtk.Button(label="Use password")
+        self.switch_button.set_name("switch")
+        self.switch_button.set_halign(Gtk.Align.CENTER)
+        self.switch_button.set_no_show_all(True)
+        self.switch_button.connect("clicked", lambda *_: self.switch())
+        card.pack_start(self.switch_button, False, False, 0)
 
         # the time and the date under the fields (the lock screen shows the same), centred
         clockbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=int(6 * self.scale))
@@ -200,12 +231,58 @@ class Greeter(Gtk.Window):
         (self.pw if last else self.user).grab_focus()
         # focus moving to the password field must not leave the user name selected
         self.user.select_region(0, 0)
+        self.poll_key()
+        GLib.timeout_add_seconds(1, self.poll_key)
 
     def tick(self):
         now = time.localtime()
         self.clock.set_text(time.strftime("%H:%M", now))
         self.date.set_text(time.strftime("%A %-d %B", now))
         return True
+
+    def user_changed(self):
+        self.forget_pin_step()
+        self.poll_key()
+
+    def poll_key(self):
+        """A key plugged in or removed, or another user name: ask for what fits now."""
+        if self.busy or self.password_for_pin is not None:
+            return True
+        plugged = key_plugged()
+        was = self.field.ready
+        if self.field.update(plugged and key_enrolled(self.user.get_text().strip()), bool(self.pw.get_text())):
+            self.pw.set_text("")
+            self.show_field()
+            if self.field.mode == PIN:
+                self.set_message(PIN_HINT, "hint")
+            else:
+                self.set_message("" if plugged else KEY_REMOVED, "hint")
+        elif self.field.ready != was:
+            self.show_field()
+        return True
+
+    def show_field(self):
+        pin = self.field.mode == PIN
+        self.pw.set_placeholder_text("PIN" if pin else "Password")
+        self.key_label.set_visible(pin)
+        self.switch_button.set_label("Use password" if pin else "Use security key")
+        self.switch_button.set_visible(self.field.ready and not self.busy)
+
+    def switch(self):
+        if self.busy or not self.field.switch():
+            return
+        self.pw.set_text("")  # what was typed for one is never sent as the other
+        self.show_field()
+        self.set_message(PIN_HINT if self.field.mode == PIN else "", "hint")
+        self.pw.grab_focus()
+
+    def set_message(self, text, kind):
+        """kind: "error" (red, the default of #message), "hint" (muted) or "touch" (text colour)."""
+        style = self.msg.get_style_context()
+        for name in ("hint", "touch"):
+            (style.add_class if name == kind else style.remove_class)(name)
+        self.msg.set_text(text)
+        return False
 
     def apply_css(self):
         try:
@@ -220,11 +297,16 @@ class Greeter(Gtk.Window):
 
     def on_key(self, _widget, event):
         if event.keyval == Gdk.KEY_Escape:
+            if self.busy:
+                return True
             if self.password_for_pin is not None:
                 self.start(self.user.get_text().strip(), self.password_for_pin, SKIP_PIN)
                 return True
+            if self.field.ready:
+                self.switch()
+                return True
             self.pw.set_text("")
-            self.msg.set_text("")
+            self.set_message("", "hint")
             self.pw.grab_focus()
             return True
         return False
@@ -236,16 +318,30 @@ class Greeter(Gtk.Window):
         if not username:
             self.user.grab_focus()
             return
+        asks_pin = self.password_for_pin is not None or self.field.mode == PIN
+        if asks_pin and is_key_code(text):
+            self.pw.set_text("")
+            self.set_message(KEY_CODE, "error")
+            return
         if self.password_for_pin is not None:
             # the second step: the field holds the PIN, and an empty one means "use the password"
             # (an empty PIN would be a wrong PIN for the key)
             self.start(username, self.password_for_pin, text or SKIP_PIN)
-        else:
+        elif self.field.mode == PIN:
+            if len(text) >= PIN_MIN:
+                self.start(username, None, text)
+            elif text:
+                self.set_message(PIN_SHORT, "error")
+        elif not self.field.ready:
             self.start(username, text, None)
+        elif text:
+            # the password was chosen: the key is not asked
+            self.start(username, text, SKIP_PIN)
 
     def start(self, username, password, pin):
         self.busy = True
-        self.msg.set_text("")
+        self.set_message("", "hint")
+        self.switch_button.hide()
         self.user.set_sensitive(False)
         self.pw.set_sensitive(False)
         threading.Thread(target=self.worker, args=(username, password, pin), daemon=True).start()
@@ -253,10 +349,10 @@ class Greeter(Gtk.Window):
     def forget_pin_step(self):
         if self.password_for_pin is not None:
             self.password_for_pin = None
-            self.pw.set_placeholder_text("Password")
+            self.show_field()
 
     def say(self, text):
-        GLib.idle_add(self.msg.set_text, text)
+        GLib.idle_add(self.set_message, text, "touch")
 
     def worker(self, username, password, pin):
         try:
@@ -284,11 +380,12 @@ class Greeter(Gtk.Window):
             # (or Esc) goes on with the password already typed
             self.password_for_pin = password
             self.pw.set_placeholder_text("Security key PIN")
-            self.msg.set_text("Type the PIN, then touch the key. Esc: use the password.")
+            self.set_message("Type the PIN, then touch the key. Esc: use the password.", "hint")
         else:
             self.password_for_pin = None
-            self.pw.set_placeholder_text("Password")
-            self.msg.set_text(error)
+            self.show_field()
+            self.set_message(error, "error")
+            self.poll_key()  # the key may be gone by now
         self.pw.grab_focus()
         return False
 

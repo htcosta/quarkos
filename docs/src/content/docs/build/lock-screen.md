@@ -5,7 +5,8 @@ description: "A session lock of our own, so the security key works on the lock s
 
 `quarkos-lock` is the lock screen: a Wayland session lock of our own, so the security key can unlock
 the screen the way it already logs you in. It locks with a real `ext-session-lock-v1` surface and
-runs PAM in-process as the user, asking for the key's PIN and the password as separate steps.
+runs PAM in-process as the user. With a key plugged in it asks for the PIN from the start, with the
+password one button away.
 
 It is the only locker in the image. sway, the only desktop, always supports
 `ext-session-lock-v1`. If the screen could not be locked all the same, `quarkos lock` fails and shows
@@ -18,7 +19,7 @@ that PIN prompt apart from a password prompt, and never sends the password to th
 the lock screen a stock locker (`gtklock`, `swaylock`) cannot do that: it has one password field and
 cannot tell the key's PIN prompt from a password prompt, so with the key plugged in it would answer
 the PIN prompt with the password. That is a wrong PIN, and eight wrong PINs block the key.
-`quarkos-lock` asks for the PIN and the password as separate steps, like the greeter, so the key works
+`quarkos-lock` knows which of the two it is asking for, like the greeter, so the key works
 on the lock screen too.
 
 See also the [security key](/use/security-key/) page for what the key does across the three screens.
@@ -33,33 +34,51 @@ Two screens authenticate a user, and they share one audited decision:
   session. So it runs the PAM conversation itself, as the logged-in user, the way every
   Wayland locker does. No new privileged daemon is added, and nothing runs as root for the unlock.
 
-The one thing both must get right is the key: try the key's PIN, wait for the touch, otherwise fall
-through to the password, and never send an empty PIN. That rule lives in exactly one file:
+The things both must get right are the key's: when to ask for its PIN, never to mix up the PIN and
+the password, and never to send an empty PIN. Those rules live in exactly one file:
 
 | File | Role |
 |---|---|
-| `system_files/usr/libexec/quarkos/quarkos_auth.py` | the shared decision: `answer_prompt`, `is_pin_prompt`, `NEED_PIN`, `SKIP_PIN`. No GTK, no socket, no PAM. |
+| `system_files/usr/libexec/quarkos/quarkos_auth.py` | the shared decisions: `answer_prompt`, `is_pin_prompt`, `key_plugged`, `key_enrolled`, `KeyField`. No GTK, no socket, no PAM. |
 | `system_files/usr/libexec/quarkos/quarkos-greeter` | the login UI. Imports `quarkos_auth`; its `login()` maps each `answer_prompt` result onto a `greetd` message. |
 | `system_files/usr/libexec/quarkos/quarkos-lock` | the lock UI. Imports `quarkos_auth`; its `Conversation` maps each `answer_prompt` result onto a PAM response. |
 
 `answer_prompt(is_secret, text, password, pin, notify)` returns one of `("send", response)`,
 `("skip", None)` (answer with nothing, so a `sufficient` `pam_u2f` fails and the password stack
-follows), `("need_pin", None)` (ask the screen for the PIN first) or `("ack", None)` (info or error
-text, nothing to type). An empty or skipped PIN returns `("skip", None)`, never `("send", "")`, so a
-PIN is never sent empty. This is the single place that enforces the rule.
+follows), `("need_pin", None)` (ask the screen for the PIN first), `("no_password", None)` (a
+password prompt in a login by PIN alone) or `("ack", None)` (info or error text, nothing to type). An
+empty or skipped PIN returns `("skip", None)`, never `("send", "")`, so a PIN is never sent empty.
 
-The only difference between the two screens is the transport and how they reach the PIN:
+### Asking for the PIN from the start
 
-- The greeter can stop at the PIN prompt and come back, because `greetd` lets it cancel the session
-  and create it again. So `login()` returns `NEED_PIN`, the UI relabels the field to "Security key
-  PIN", and the next Enter re-runs the login with the PIN (or `SKIP_PIN` for an empty field or Esc).
-- A PAM conversation runs in one `pam_authenticate` call and cannot stop and resume. So the lock
-  screen's `Conversation` fetches the PIN inside the conversation: when `answer_prompt` says
-  `need_pin`, it calls `get_pin()`, which blocks the worker thread until the field is filled
-  (relabelled to "Security key PIN"), then asks `answer_prompt` again with the PIN.
+Both screens look once a second for a key: a `hidraw` device that udev marked `ID_SECURITY_TOKEN`
+(`key_plugged`), and a line for the user in `/etc/u2f_mappings` (`key_enrolled`). A key that
+[USBGuard](/security/usbguard/) blocks has no such device. `KeyField` holds what the field asks for.
+It changes only when the answer to "is there a key for this user" changes, or on the button or Esc:
 
-Both reach the same decision through the same function, so there is one auth path to audit and two
-UIs over it.
+| What happens | The field asks for |
+|---|---|
+| a key is there and the field is empty | the PIN |
+| a key is plugged in while something is typed | what it asked before; the button appears |
+| the button or Esc | the other one, with the field emptied |
+| the key is unplugged | the password |
+
+A YubiKey touched while a PIN field waits types a Yubico OTP code and Enter. `is_key_code` (32 or
+more modhex letters at the end of the field) keeps it from being sent as a PIN, on both screens.
+
+A login **by PIN alone** carries no password (`password=None`). A login **with the password** while a
+key is there passes `SKIP_PIN`, so the key is skipped. When `pam_u2f` asks for a PIN and the screen
+had not seen a key, the older two-step way still works: the field changes to "Security key PIN" after
+the password was typed.
+
+The difference between the two screens is the transport:
+
+- The greeter talks to `greetd`, which has one PAM service for every login, so a login by PIN alone
+  runs the same stack. When the key does not unlock, the password prompt that follows gets no answer:
+  `login()` cancels the session. `greetd` lets the stack run on into `pam_unix` then, so
+  `pam_faillock` counts one failure, which a successful login clears.
+- The lock screen runs PAM itself and picks the service: `quarkos-lock-key`, without a password
+  stack, for a login by PIN alone, and `quarkos-lock` for the rest.
 
 ## The lock surface: ext-session-lock-v1 through gtk-session-lock
 
@@ -146,17 +165,16 @@ This works as the user because the image is already set up for it:
 
 ### Skipping the key without a wrong PIN
 
-When the field is empty or Esc was pressed, the key is skipped, not answered with an empty PIN. In a
+When the password was chosen, the key is skipped, not answered with an empty PIN. In a
 PAM conversation that is a conversation that returns an error for the PIN message (`PAM_CONV_ERR`): the
 `sufficient` `pam_u2f` then fails that attempt, and because it is `sufficient` the stack continues to
 `pam_unix`, which prompts for the password. The shared `answer_prompt` returns `("skip", None)` for
 this, and `Conversation.respond` turns it into a conversation error, never into an empty response.
 
-### The PAM service
+### The PAM services
 
-`quarkos-lock` authenticates against the PAM service `quarkos-lock`, shipped at
-`/usr/lib/pam.d/quarkos-lock` with the key line first, the same shape `build_files/build.sh` gives
-`greetd` and `polkit-1`:
+`quarkos-lock` has two, both shipped in `/usr/lib/pam.d`. The one for the password has the key line
+first, the same shape `build_files/build.sh` gives `greetd` and `polkit-1`:
 
 ```
 #%PAM-1.0
@@ -166,26 +184,38 @@ account    required    pam_nologin.so
 account    include     system-auth
 ```
 
+`quarkos-lock-key`, for a login by PIN alone, has the key and then `pam_deny`, so nothing typed for
+the key can reach the password and a wrong PIN is not a failed password:
+
+```
+#%PAM-1.0
+auth       include     quarkos-key
+auth       required    pam_deny.so
+account    required    pam_nologin.so
+account    include     system-auth
+```
+
 Only the auth phase runs (a locker checks who is at the keyboard; it does not open a session or
-change a password). The file ships ready-made rather than being patched in, so `build_files/build.sh`
-asserts its first `auth` line is `quarkos-key`, and `quarkos check audit` checks the same on the
-installed system.
+change a password). The files ship ready-made rather than being patched in, so `build_files/build.sh`
+asserts their `auth` lines, and `quarkos check audit` checks the same on the installed system.
 
 ## Tests
 
 The decision and the conversation are tested without a compositor and without real authentication:
 
-- `tests/test_auth.py` tests `answer_prompt` directly: a password prompt is answered with the
+- `tests/test_auth.py` tests `quarkos_auth` directly: a password prompt is answered with the
   password, a PIN prompt is told apart and answered only with the PIN, an empty or skipped PIN
-  becomes a skip and is never sent, and info text is acknowledged and shown.
+  becomes a skip and is never sent, info text is acknowledged and shown, a plugged and set up key is
+  found, and the field changes only as the table above says.
 - `tests/test_lock.py` drives the lock screen's `Conversation` and `authenticate` against a fake PAM
   (modes: good, wrong, key, keyskip, keyfail), checking the PIN is never answered with the password,
   the touch message is shown, an empty PIN is never sent, and a key that fails falls through to the
-  password. It also drives `supervise()` with lockers that crash, cannot lock or unlock. Only these
+  password. A login by PIN alone uses its own service and never answers a password prompt. It also drives `supervise()` with lockers that crash, cannot lock or unlock. Only these
   parts are taken out of the file, so no GTK or compositor is needed.
-- `tests/test_greeter.py` imports the shared `quarkos_auth` the same way the greeter does, so both
-  screens are tested over the one decision.
-- `tests/test_scripts.sh` checks the drift guards: `quarkos-lock` tries the key first, and
+- `tests/test_greeter.py` drives the greeter's `login()` against a fake `greetd`, with the shared
+  `quarkos_auth`: also that a login by PIN alone cancels at the password prompt.
+- `tests/test_scripts.sh` checks the drift guards: `quarkos-lock` tries the key first,
+  `quarkos-lock-key` asks the key and nothing else, and
   `quarkos lock` fails and says so when the screen did not lock.
 
 All are run by the `test-scripts` stage (`ci/stages/test-scripts.sh`).
@@ -213,5 +243,5 @@ monitors and the crash on every image, in a virtual machine and with its keyboar
 was tried there by hand: the screen is locked before the machine sleeps, and the password unlocks it
 afterwards.
 
-Left for real hardware: a real key (the PIN step, the touch, and the count of wrong PINs), real
+Left for real hardware: a real key (the PIN field, the button, the touch, and the count of wrong PINs), real
 monitors and docks, and the suspend of a real laptop.

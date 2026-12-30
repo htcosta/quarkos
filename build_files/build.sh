@@ -762,7 +762,8 @@ rm -rf /var/lib/authselect
 #   build stops when a package changed the file so that the line is not there, or is not first.
 #   The lock screen (quarkos-lock) asks for the key PIN and the password as separate steps,
 #   so it includes quarkos-key too: it ships /usr/lib/pam.d/quarkos-lock with the key line already
-#   first (checked below).
+#   first, and quarkos-lock-key (a login by PIN alone) with the key and then pam_deny (both checked
+#   below).
 for f in /usr/lib/pam.d/greetd /usr/lib/pam.d/polkit-1; do
   sed -i '0,/^auth/s//auth       include     quarkos-key\n&/' "${f}"
   [[ "$(grep -c '^auth.*quarkos-key' "${f}")" == 1 ]]
@@ -770,6 +771,7 @@ for f in /usr/lib/pam.d/greetd /usr/lib/pam.d/polkit-1; do
 done
 # quarkos-lock ships its pam file ready-made (not patched in): the first auth line must be the key
 [[ "$(grep '^auth' /usr/lib/pam.d/quarkos-lock | head -n1)" == *quarkos-key ]]
+[[ "$(grep '^auth' /usr/lib/pam.d/quarkos-lock-key | tr -s ' \t' ' ')" == $'auth include quarkos-key\nauth required pam_deny.so' ]]
 # - F1: nothing may ptrace another process, not even root (container processes included); the
 #   SELinux boolean is stored in the policy store
 setsebool -P deny_ptrace=on

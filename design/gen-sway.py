@@ -362,7 +362,7 @@ entry selection {{
     background-color: {A('accent-solid')};
     color: {A('on-accent')};
 }}
-#error-label, #warning-label {{
+#message-box #error-label, #warning-label {{
     color: {A('error')};
     font-size: 13px;
     min-height: 18px;
@@ -370,6 +370,30 @@ entry selection {{
 #message-box label {{
     color: {A('text-muted')};
     font-size: 13px;
+}}
+#message-box #touch-label {{
+    color: {A('text')};
+}}
+#key-label, #key-label label {{
+    color: {A('accent-solid')};
+    font-size: 13px;
+    font-weight: 600;
+}}
+#switch {{
+    background-color: transparent;
+    background-image: none;
+    color: {A('text')};
+    border: 1px solid {A('line-strong')};
+    border-radius: 0;
+    padding: 7px 14px;
+    box-shadow: none;
+    text-shadow: none;
+}}
+#switch label {{
+    font-size: 13px;
+}}
+#switch:hover, #switch:focus {{
+    border-color: {A('accent-solid')};
 }}
 #clock-label {{
     color: {A('text')};
@@ -431,6 +455,33 @@ entry selection {{
     color: {A('error')};
     font-size: 13spx;
     min-height: 18spx;
+}}
+#message.hint {{
+    color: {A('text-muted')};
+}}
+#message.touch {{
+    color: {A('text')};
+}}
+#key-label, #key-label label {{
+    color: {A('accent-solid')};
+    font-size: 13spx;
+    font-weight: 600;
+}}
+#switch {{
+    background-color: transparent;
+    background-image: none;
+    color: {A('text')};
+    border: 1px solid {A('line-strong')};
+    border-radius: 0;
+    padding: 7spx 14spx;
+    box-shadow: none;
+    text-shadow: none;
+}}
+#switch label {{
+    font-size: 13spx;
+}}
+#switch:hover, #switch:focus {{
+    border-color: {A('accent-solid')};
 }}
 #clock {{
     color: {A('text')};

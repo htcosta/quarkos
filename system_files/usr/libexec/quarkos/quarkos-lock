@@ -7,7 +7,9 @@ Unlike the greeter, there is no greetd here to run PAM and relay its prompts: a 
 the user's own session, so it does PAM itself, as the user, through libpam. The security key asks for
 its PIN before the password, and that PIN prompt is told apart from a password prompt and answered
 only with what was typed for it, never with the password and never with an empty PIN (every wrong PIN
-counts against the eight the key allows). An empty field or Esc skips the key and uses the password.
+counts against the eight the key allows). With a key plugged in and set up for the user, the field
+asks for the PIN from the start, and a button or Esc changes over to the password. A login by PIN
+alone has its own PAM service without the password stack, so a wrong PIN is not a failed password.
 
 The lock surface is a real ext-session-lock-v1 surface, created through gtk-session-lock (a GTK 3
 library, shipped with GtkSessionLock-0.1.typelib). That protocol is what makes the
@@ -36,7 +38,9 @@ import time
 # audited file next to this one. SKIP_PIN is what the field gives to skip the key and use the
 # password; it is never turned into an empty PIN, which would be a wrong PIN for the key.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from quarkos_auth import SKIP_PIN, answer_prompt  # noqa: E402
+from quarkos_auth import (KEY_CODE, KEY_FAILED, KEY_REMOVED, PIN, PIN_HINT, PIN_MIN,  # noqa: E402
+                          PIN_SHORT, SKIP_PIN, KeyField, answer_prompt, is_key_code, key_enrolled,
+                          key_plugged)
 
 # PAM message styles (from security/_pam_types.h) and the return codes we look at.
 PAM_PROMPT_ECHO_OFF = 1
@@ -51,6 +55,8 @@ PAM_CONV_ERR = 19
 # quarkos-key first (the security key, sufficient) and then the password stack, the same shape the
 # login screen (greetd) gets. See docs/src/content/docs/build/lock-screen.md.
 PAM_SERVICE = os.environ.get("QUARKOS_LOCK_PAM_SERVICE", "quarkos-lock")
+# the service of a login by PIN alone, the key and nothing else (/usr/lib/pam.d/quarkos-lock-key)
+PAM_KEY_SERVICE = PAM_SERVICE + "-key"
 
 # How the process that locks the screen ends. Anything else (a signal, 1 from an exception) means
 # that it crashed, and supervise() starts it again.
@@ -110,16 +116,18 @@ class Conversation:
             action, value = answer_prompt(is_secret, text, self.password, self.pin, self.notify)
         if action == "send":
             return (value, True)
-        if action == "skip":
+        if action in ("skip", "no_password"):
             return (None, False)
         return (None, True)  # ack: info or error text, nothing to type
 
 
-def authenticate(username, password, get_pin, notify=None, service=PAM_SERVICE, runner=None):
+def authenticate(username, password, get_pin, notify=None, service=None, runner=None):
     """Runs one unlock as username. Returns None on success, else the message to show. runner runs
     the PAM conversation: the default drives libpam, a test passes a fake. The username is the user
     who locked the screen, so a wrong answer can only be a wrong password or a key that did not
-    authenticate; the message does not say which."""
+    authenticate; the message does not say which. password None is a login by PIN alone."""
+    if service is None:
+        service = PAM_KEY_SERVICE if password is None else PAM_SERVICE
     conv = Conversation(password, get_pin, notify)
     if runner is None:
         runner = _libpam_runner
@@ -130,6 +138,8 @@ def authenticate(username, password, get_pin, notify=None, service=PAM_SERVICE, 
         return f"Lock service not available ({exc})."
     if status == PAM_SUCCESS:
         return None
+    if password is None:
+        return KEY_FAILED
     if status == PAM_AUTH_ERR:
         return "Incorrect password."
     return "Could not unlock the screen."
@@ -234,6 +244,10 @@ class LockApp:
         self.pin_event = threading.Event()
         self.pin_value = None
         self.in_pin_step = False
+        # the PIN of a key that is plugged in, or the password
+        self.field = KeyField()
+        self.key_label = None
+        self.switch_button = None
         self.windows = {}  # the lock window of each monitor
         self.card = None
         self.entry = None
@@ -256,6 +270,8 @@ class LockApp:
             self._add_monitor(display.get_monitor(i))
         self.tick()
         GLib.timeout_add_seconds(1, self.tick)
+        self.poll_key()
+        GLib.timeout_add_seconds(1, self.poll_key)
 
     def _add_monitor(self, monitor):
         """One surface per output, stretched by the compositor to cover it."""
@@ -333,6 +349,19 @@ class LockApp:
         user.set_name("user-label")
         card.pack_start(user, False, False, 0)
 
+        # "Security key" over the field while it asks for the PIN
+        self.key_label = Gtk.Box(spacing=8)
+        self.key_label.set_name("key-label")
+        if Gtk.IconTheme.get_default().has_icon("dialog-password-symbolic"):
+            icon = Gtk.Image.new_from_icon_name("dialog-password-symbolic", Gtk.IconSize.MENU)
+            self.key_label.pack_start(icon, False, False, 0)
+        self.key_label.pack_start(Gtk.Label(label="Security key"), False, False, 0)
+        self.key_label.show_all()
+        # hidden until there is a key: showing the whole card must not show it
+        self.key_label.set_no_show_all(True)
+        self.key_label.hide()
+        card.pack_start(self.key_label, False, False, 0)
+
         self.entry = Gtk.Entry()
         self.entry.set_placeholder_text("Password")
         self.entry.set_visibility(False)
@@ -348,6 +377,46 @@ class LockApp:
         self.msg.set_size_request(-1, 18)
         box.pack_start(self.msg, False, False, 0)
         card.pack_start(box, False, False, 0)
+
+        # over to the password and back, only with a key that is ready
+        self.switch_button = Gtk.Button(label="Use password")
+        self.switch_button.set_name("switch")
+        self.switch_button.set_halign(Gtk.Align.CENTER)
+        self.switch_button.set_no_show_all(True)
+        self.switch_button.connect("clicked", lambda *_: self.switch())
+        card.pack_start(self.switch_button, False, False, 0)
+
+    def poll_key(self):
+        """A key plugged in or removed: ask for what fits now."""
+        if self.busy:
+            return True
+        plugged = key_plugged()
+        was = self.field.ready
+        if self.field.update(plugged and key_enrolled(self.username), bool(self.entry.get_text())):
+            self.entry.set_text("")
+            self._show_field()
+            if self.field.mode == PIN:
+                self._set_message(PIN_HINT, "hint")
+            else:
+                self._set_message("" if plugged else KEY_REMOVED, "hint")
+        elif self.field.ready != was:
+            self._show_field()
+        return True
+
+    def _show_field(self):
+        pin = self.field.mode == PIN
+        self.entry.set_placeholder_text("PIN" if pin else "Password")
+        self.key_label.set_visible(pin)
+        self.switch_button.set_label("Use password" if pin else "Use security key")
+        self.switch_button.set_visible(self.field.ready and not self.busy)
+
+    def switch(self):
+        if self.busy or not self.field.switch():
+            return
+        self.entry.set_text("")  # what was typed for one is never sent as the other
+        self._show_field()
+        self._set_message(PIN_HINT if self.field.mode == PIN else "", "hint")
+        self.entry.grab_focus()
 
     def _apply_css(self):
         try:
@@ -398,25 +467,42 @@ class LockApp:
 
     def submit(self):
         text = self.entry.get_text()
+        if (self.in_pin_step or (not self.busy and self.field.mode == PIN)) and is_key_code(text):
+            self.entry.set_text("")
+            self._set_message(KEY_CODE, "error")
+            return
         if self.in_pin_step:
             # the field holds the key's PIN; empty (or Esc) skips the key and uses the password
             self.in_pin_step = False
             self.entry.set_sensitive(False)
             self.entry.set_text("")
-            self._set_message("", False)
+            self._set_message("", "hint")
             self.pin_value = text if text else SKIP_PIN
             self.pin_event.set()
             return
         if self.busy:
             return
+        if self.field.mode == PIN:
+            if len(text) >= PIN_MIN:
+                self._start(None, lambda: text)
+            elif text:
+                self._set_message(PIN_SHORT, "error")
+        elif not self.field.ready:
+            self._start(text, self._get_pin)
+        elif text:
+            # the password was chosen: the key is not asked
+            self._start(text, lambda: SKIP_PIN)
+
+    def _start(self, password, get_pin):
         self.busy = True
         self.entry.set_sensitive(False)
         self.entry.set_text("")  # do not keep the password in the field
-        self._set_message("", False)
-        threading.Thread(target=self._worker, args=(text,), daemon=True).start()
+        self.switch_button.hide()
+        self._set_message("", "hint")
+        threading.Thread(target=self._worker, args=(password, get_pin), daemon=True).start()
 
-    def _worker(self, password):
-        message = authenticate(self.username, password, self._get_pin, self._notify)
+    def _worker(self, password, get_pin):
+        message = authenticate(self.username, password, get_pin, self._notify)
         GLib.idle_add(self._finished, message)
 
     def _get_pin(self):
@@ -433,15 +519,15 @@ class LockApp:
         self.entry.set_placeholder_text("Security key PIN")
         self.entry.set_sensitive(True)
         self.entry.grab_focus()
-        self._set_message("Type the PIN, then touch the key. Esc: use the password.", False)
+        self._set_message("Type the PIN, then touch the key. Esc: use the password.", "hint")
         return False
 
     def _notify(self, text):
-        GLib.idle_add(self._set_message, text, False)
+        GLib.idle_add(self._set_message, text, "touch")
 
-    def _set_message(self, text, is_error):
-        # #error-label in gtklock.css is the error colour; the default sits under #message-box label
-        self.msg.set_name("error-label" if is_error else "")
+    def _set_message(self, text, kind):
+        # gtklock.css: #error-label red, #touch-label text colour, anything else muted
+        self.msg.set_name({"error": "error-label", "touch": "touch-label"}.get(kind, ""))
         self.msg.set_text(text)
         return False
 
@@ -451,11 +537,12 @@ class LockApp:
             return False
         self.busy = False
         self.in_pin_step = False
-        self.entry.set_placeholder_text("Password")
+        self._show_field()
         self.entry.set_sensitive(True)
         self.entry.set_text("")
         self.entry.grab_focus()
-        self._set_message(message, True)
+        self._set_message(message, "error")
+        self.poll_key()  # the key may be gone by now
         return False
 
     def _on_key(self, _widget, event):
@@ -467,8 +554,13 @@ class LockApp:
                 self.pin_value = SKIP_PIN
                 self.pin_event.set()
                 return True
+            if self.busy:
+                return True
+            if self.field.ready:
+                self.switch()
+                return True
             self.entry.set_text("")
-            self._set_message("", False)
+            self._set_message("", "hint")
             return True
         return False
 

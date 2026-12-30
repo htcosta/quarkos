@@ -34,7 +34,7 @@ def load():
     tree = ast.parse(open(LOCK).read())
     consts = ("PAM_SUCCESS", "PAM_AUTH_ERR", "PAM_CONV_ERR", "PAM_PROMPT_ECHO_OFF",
               "PAM_PROMPT_ECHO_ON", "PAM_TEXT_INFO", "PAM_ERROR_MSG", "PAM_SERVICE",
-              "EXIT_DONE", "EXIT_CANNOT_LOCK", "CRASH_LIMIT", "CRASH_FRESH")
+              "PAM_KEY_SERVICE", "EXIT_DONE", "EXIT_CANNOT_LOCK", "CRASH_LIMIT", "CRASH_FRESH")
     keep = []
     for node in tree.body:
         if isinstance(node, ast.FunctionDef) and node.name in ("authenticate", "supervise"):
@@ -44,7 +44,8 @@ def load():
         elif isinstance(node, ast.Assign) and any(getattr(t, "id", "") in consts for t in node.targets):
             keep.append(node)
     ns = {"re": re, "os": os, "sys": sys, "time": time, "answer_prompt": quarkos_auth.answer_prompt,
-          "is_pin_prompt": quarkos_auth.is_pin_prompt, "SKIP_PIN": quarkos_auth.SKIP_PIN}
+          "is_pin_prompt": quarkos_auth.is_pin_prompt, "SKIP_PIN": quarkos_auth.SKIP_PIN,
+          "KEY_FAILED": quarkos_auth.KEY_FAILED}
     exec(compile(ast.Module(keep, []), LOCK, "exec"), ns)
     return ns
 
@@ -134,6 +135,21 @@ class UnlockTests(unittest.TestCase):
         self.assertIsNone(result)
         self.assertEqual(fake.answers[0], ("Please enter the PIN: ", "0000", True))
         self.assertEqual(fake.answers[1], ("Password: ", "secret", True))
+
+    def test_a_login_by_pin_alone_uses_the_service_without_the_password(self):
+        fake = FakePam(self.ns, "key")
+        self.assertIsNone(self.ns["authenticate"]("ana", None, lambda: "1234", runner=fake.run))
+        self.assertEqual(fake.service, "quarkos-lock-key")
+
+    def test_a_login_by_pin_alone_that_fails_does_not_blame_the_password(self):
+        fake = FakePam(self.ns, "keyfail")
+        result = self.ns["authenticate"]("ana", None, lambda: "0000", runner=fake.run)
+        self.assertEqual(result, self.ns["KEY_FAILED"])
+        self.assertEqual(fake.answers[1], ("Password: ", None, False))
+
+    def test_a_login_with_a_password_uses_the_usual_service(self):
+        fake, _ = self.play("good")
+        self.assertEqual(fake.service, "quarkos-lock")
 
     def test_a_plain_password_prompt_does_not_ask_for_a_pin(self):
         # the control for is_pin_prompt: a password login must never trigger the PIN path, or the
