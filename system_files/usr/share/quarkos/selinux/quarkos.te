@@ -75,6 +75,28 @@ filetrans_pattern(unconfined_t, user_tmp_t, quarkos_browser_ipc_t, dir, "pulse")
 filetrans_pattern(unconfined_t, user_tmp_t, quarkos_browser_ipc_t, sock_file, "quarkos-brave-wayland")
 filetrans_pattern(unconfined_t, user_tmp_t, quarkos_browser_ipc_t, sock_file, "quarkos-brave-bus")
 
+# The 1Password desktop app (quarkos recipes, "1password"): an Electron program, so like Brave it
+# needs a user namespace for its sandbox, which the user's other programs may not create. The domain
+# is as unconfined as those programs; only the app's own binary enters it. As with Brave, a program
+# of yours that runs that binary with its own arguments can get a user namespace through it.
+type quarkos_onepassword_t;
+type quarkos_onepassword_exec_t;
+application_domain(quarkos_onepassword_t, quarkos_onepassword_exec_t)
+unconfined_domain(quarkos_onepassword_t)
+role unconfined_r types quarkos_onepassword_t;
+typeattribute quarkos_onepassword_t nsswitch_domain, syslog_client_type, userdom_home_reader_type, netlabel_peer_type;
+domain_auto_trans(unconfined_t, quarkos_onepassword_exec_t, quarkos_onepassword_t)
+# the program loads libffmpeg.so from its own folder ($ORIGIN), which the loader ignores after a
+# domain change unless this is allowed
+allow unconfined_t quarkos_onepassword_t:process noatsecure;
+# ssh and git talk to the app's SSH agent
+allow unconfined_t quarkos_onepassword_t:unix_stream_socket connectto;
+# a link opened from the app starts Brave in Brave's own domain, not in the app's
+domain_auto_trans(quarkos_onepassword_t, brave_exec_t, brave_t)
+# what the app makes in the home folder (~/.1password, the agent's socket) is an ordinary file of
+# yours, which Brave cannot touch (quarkos-brave.cil)
+userdom_user_home_dir_filetrans_user_home_content(quarkos_onepassword_t, { dir file sock_file })
+
 # iwd: the Wi-Fi daemon NetworkManager drives (docs/src/content/docs/security/network.md).
 # Fedora's policy has no domain for it, so without
 # this it would run as unconfined_service_t. iwd does its Wi-Fi cryptography through the kernel's

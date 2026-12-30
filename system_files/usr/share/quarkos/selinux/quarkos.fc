@@ -8,6 +8,8 @@ HOME_DIR/\.local/share/pki(/.*)?	gen_context(system_u:object_r:brave_home_t,s0)
 /var/lib/quarkos/recipes(/.*)?	gen_context(system_u:object_r:bin_t,s0)
 # except the fonts of the extra-fonts recipe, which every program reads, like /usr/share/fonts
 /var/lib/quarkos/recipes/extra-fonts/versions/[^/]+/fonts(/.*)?	gen_context(system_u:object_r:fonts_t,s0)
+# and the 1Password app's binary, which has a domain of its own (quarkos.te)
+/var/lib/quarkos/recipes/1password/versions/[^/]+/app/1password	--	gen_context(system_u:object_r:quarkos_onepassword_exec_t,s0)
 # iwd (Wi-Fi), see quarkos.te
 /usr/libexec/iwd	--	gen_context(system_u:object_r:iwd_exec_t,s0)
 /var/lib/iwd(/.*)?	gen_context(system_u:object_r:iwd_var_lib_t,s0)

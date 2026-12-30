@@ -23,6 +23,7 @@ type Recipe struct {
 // Recipes are the recipes the installer offers, in the order the question shows them.
 var Recipes = []Recipe{
 	{"1password-cli", "1Password CLI", "op: your 1Password vault in the terminal", true},
+	{"1password", "1Password", "the desktop app, with its SSH agent", true},
 	{"bitwarden-cli", "Bitwarden CLI", "bw: your Bitwarden vault in the terminal", true},
 	{"proton-pass-cli", "Proton Pass CLI", "pass-cli: your Proton Pass vault in the terminal", true},
 	{"netbird", "NetBird", "VPN: a private network of your devices", false},

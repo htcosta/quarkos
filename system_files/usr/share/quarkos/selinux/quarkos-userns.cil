@@ -2,7 +2,8 @@
 ; programs and the services that run without their own policy can no longer create user namespaces.
 ; An unprivileged user namespace gives a process capabilities inside it, which makes a large part of
 ; the kernel (netfilter, filesystems, ...) reachable for exploits.
-; Still allowed: Brave (brave_t, its sandbox needs one), the container runtime and the containers
+; Still allowed: Brave (brave_t, its sandbox needs one), the 1Password app (quarkos_onepassword_t,
+; the same reason), the container runtime and the containers
 ; (rootless podman: container_runtime_t, container_t), and the system's own domains.
 ; If a program you need fails with "Operation not permitted" or "Permission denied" from
 ; unshare/clone: `avc: denied { create } ... tclass=user_namespace` in the journal.

@@ -19,7 +19,7 @@ Nothing installs by surprise: auto-install is off. Language runtimes, linters an
 
 ## Install your VPN and password manager
 
-The VPN clients (NetBird, Twingate, Tailscale) and the password manager command lines (1Password, Bitwarden, Proton Pass) are not in the image. If you did not choose them in the installer, install the ones you use:
+The VPN clients (NetBird, Twingate, Tailscale) the 1Password app and the password manager command lines (1Password, Bitwarden, Proton Pass) are not in the image. If you did not choose them in the installer, install the ones you use:
 
 ```bash
 quarkos recipes list

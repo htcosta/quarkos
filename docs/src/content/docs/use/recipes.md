@@ -1,14 +1,14 @@
 ---
 title: "Recipes: software outside the image"
-description: "VPN clients, password manager command lines and extra fonts are installed on the machine with quarkos recipes: where each one comes from, how it is checked, the Brave extension, updates, and how to add your own."
+description: "VPN clients, password managers and extra fonts are installed on the machine with quarkos recipes: where each one comes from, how it is checked, the Brave extension, updates, and how to add your own."
 ---
 
-Some software must not wait for an image build and must not be baked into the image: a **VPN client** that a service refuses when it is a version behind, and a **password manager command line** that receives security updates often and holds your credentials.
-`quarkos recipes` installs them on the machine, from small **recipes** that say where the software comes from and how the download is checked. Seven recipes ship with the image: **NetBird**, **Twingate** and **Tailscale** (VPN clients), the **1Password CLI** (`op`), the **Bitwarden CLI** (`bw`) and the **Proton Pass CLI** (`pass-cli`), and [**Extra fonts**](#extra-fonts). The installer offers them at the end of the installation ([Install](/start/install/#optional-software)); this page covers everything after that.
+Some software must not wait for an image build and must not be baked into the image: a **VPN client** that a service refuses when it is a version behind, and a **password manager** (the app or its command line) that receives security updates often and holds your credentials.
+`quarkos recipes` installs them on the machine, from small **recipes** that say where the software comes from and how the download is checked. Eight recipes ship with the image: **NetBird**, **Twingate** and **Tailscale** (VPN clients), the [**1Password app**](#the-1password-app), the **1Password CLI** (`op`), the **Bitwarden CLI** (`bw`) and the **Proton Pass CLI** (`pass-cli`), and [**Extra fonts**](#extra-fonts). The installer offers them at the end of the installation ([Install](/start/install/#optional-software)); this page covers everything after that.
 
 ## What belongs here, and what does not
 
-A recipe is for **software that only some people need and that is highly sensitive**: a VPN client or a password manager command line. Nobody uses the same ones, so none of them is in the image, and **you choose** which to install (and can add your own recipe, see below). The one exception is [**Extra fonts**](#extra-fonts): not sensitive, but only needed by those who read other scripts.
+A recipe is for **software that only some people need and that is highly sensitive**: a VPN client or a password manager. Nobody uses the same ones, so none of them is in the image, and **you choose** which to install (and can add your own recipe, see below). The one exception is [**Extra fonts**](#extra-fonts): not sensitive, but only needed by those who read other scripts.
 Such a program comes **straight from the developer** and is checked the way the developer allows (a signature, a checksum). It does not come through mise: for several of these tools mise's registry points to a plugin written by a third party, and a plugin of that kind sits between you and the developer.
 Everything else is one of two kinds: the **command-line tools** that every machine gets are in the image, from Fedora's packages or from their developers at build time ([Command-line tools](/build/tools/)), and the **developer tools** you install yourself come from mise, pinned and with a waiting period ([mise tools and provenance](/security/developer-tools/)).
 
@@ -37,8 +37,10 @@ quarkos recipes remove NAME                # remove (--purge also removes a serv
 One record per recipe: a glyph, the name, the state, the version and how the download was checked (for the installed ones), and the description. When the records do not all fit on one line (a narrow window, 64 columns) the description is the muted second line of each record, so nothing wraps in the middle of a word; from about 100 columns up it is one row per recipe. A newer release shows as a `!` and `update 0.86.0` in the state.
 
 ```text
-quarkos recipes                               2 of 7 installed
+quarkos recipes                               2 of 8 installed
 
+ · 1password        not installed
+   1Password · Brave extension
  ✓ 1password-cli    installed      2.44.0  signed
    1Password CLI · Brave extension on
  · bitwarden-cli    not installed
@@ -99,13 +101,14 @@ A download that is only protected by the repository's unsigned index (the level 
 
 ### Logging in
 
-The commands (`op`, `bw`, `pass-cli`, `netbird`, `tailscale`, `twingate`) are on your `PATH` (`/var/lib/quarkos/recipes/bin`, added by `/etc/profile.d/quarkos-recipes.sh`). The `next` block after installing is the login:
+The commands (`1password`, `op-ssh-sign`, `op`, `bw`, `pass-cli`, `netbird`, `tailscale`, `twingate`) are on your `PATH` (`/var/lib/quarkos/recipes/bin`, added by `/etc/profile.d/quarkos-recipes.sh`). The `next` block after installing is the login:
 
 | Recipe | Next step |
 |---|---|
 | `netbird` | `quarkos recipes login netbird` (it prints the login link) |
 | `tailscale` | `quarkos recipes login tailscale` (it prints the login link) |
 | `twingate` | `quarkos recipes login twingate` (the service exits until the account is set up) |
+| `1password` | `1password` opens the app; see [The 1Password app](#the-1password-app) |
 | `1password-cli` | `op account add`, or a service account token in `OP_SERVICE_ACCOUNT_TOKEN` |
 | `bitwarden-cli` | `bw login`, then `export BW_SESSION="$(bw unlock --raw)"` |
 | `proton-pass-cli` | `pass-cli login` |
@@ -154,6 +157,7 @@ Every recipe is shown by `quarkos recipes list` with one of three levels, and ev
 | Recipe | Source | Level | What stops a tampered download |
 |---|---|---|---|
 | `1password-cli` | 1Password's own RPM repository (`downloads.1password.com/linux/rpm`) | **signed** | the signature of `repomd.xml`, the hash chain to the package, and the package signature, all against the fingerprint `3FEF9748469ADBE15DA7CA80AC2D62742012EA22`, which 1Password publishes for its Linux packages. Any step failing installs nothing. Only `op` is taken from the package |
+| `1password` | the same repository as `1password-cli` | **signed** | the same checks against the same fingerprint |
 | `tailscale` | Tailscale's own RPM repository (`pkgs.tailscale.com/stable/fedora`), not Fedora's package, which is several releases behind | **signed** | the same three steps, against the fingerprint `2596A99EAAB33821893C0A79458CA832957F5868` ("Tailscale Inc. (Package repository signing key)"), the key in the vendor's `tailscale.repo` |
 | `extra-fonts` | Fedora's release repository (`dl.fedoraproject.org`) | **signed** | the SHA-256 of each package as the recipe writes it, and each package's signature against the fingerprint `4F50A6114CD5C6976A7F1179655A4B02F577861E` of Fedora 45's signing key, which is shipped next to the recipe |
 | `netbird` | the release of `github.com/netbirdio/netbird` | **checksum** | the SHA-256 of the tarball against the checksum list of the same release; NetBird publishes no signature |
@@ -177,9 +181,22 @@ A hash says the download is what the vendor published; it does not say the versi
 Every install stores a SHA-256 of each installed file next to it. `verify` compares the files on disk with them and says `all N file(s) are as installed` or names what is `CHANGED` or missing, with a non-zero exit status. It also prints how the install was checked. It catches corruption and any change made without root; whoever has root can change the record as well, which no file on the same machine can prevent.
 The programs live in `/var/lib/quarkos/recipes/<name>/versions/<version>`, owned by root: your own user cannot write there. `quarkos check audit` runs `verify` too.
 
+## The 1Password app
+
+`quarkos recipes install 1password` installs the desktop app, for its SSH agent: your private keys stay in 1Password, and `ssh` and `git` ask the app to sign. It takes about 550 MB per version, and two versions are kept.
+
+- **Start it** with `1password` in a terminal. There is no launcher and no tray. To start it at login, put `exec /var/lib/quarkos/recipes/bin/1password` in a file of `~/.config/sway/config.d/`. It runs on Wayland by itself.
+- **Sign in** by entering your account details. A link from the website cannot open the app. Unlocking is with your account password.
+- **SSH agent:** turn it on under Settings, Developer. The app then serves it at `~/.1password/agent.sock`, while it runs. In `~/.ssh/config`, under `Host *`, add `IdentityAgent ~/.1password/agent.sock`; for programs that only read the environment, set `SSH_AUTH_SOCK` to that path.
+- **Signing git commits:** with `gpg.format` set to `ssh`, set `gpg.ssh.program` to `op-ssh-sign`.
+
+Not set up, because they need a setgid group and the image has no setgid file: the connection between the app and the Brave extension (sign in to the extension by itself), and the app's connection to the `op` command line.
+
+**Sandbox.** The app is built like a browser and needs a user namespace for its sandbox, which your other programs [may not create](/security/selinux/). The image's SELinux policy gives the app's binary a domain of its own that may. Brave cannot connect to the app or its agent socket. A program of yours that runs that binary with arguments of its own can get a user namespace through it, as with Brave.
+
 ## The Brave extension of a password manager
 
-The three password manager recipes also know the **official extension in Brave**: 1Password (`aeblfdkhhhdcdjpifhhbdiojplfjncoa`), Bitwarden (`nngceckbapebfimnlniiiahkandclblb`) and Proton Pass (`ghmbeldphafepmbegfdlkpapadhbakde`), from the Chrome Web Store. The VPN clients have none. The image itself force-installs no password manager extension, so this is a choice of yours, and **it does not depend on the command line program**: you can have either one or both.
+The password manager recipes also know the **official extension in Brave**: 1Password (the app and the CLI name the same one, `aeblfdkhhhdcdjpifhhbdiojplfjncoa`), Bitwarden (`nngceckbapebfimnlniiiahkandclblb`) and Proton Pass (`ghmbeldphafepmbegfdlkpapadhbakde`), from the Chrome Web Store. The VPN clients have none. The image itself force-installs no password manager extension, so this is a choice of yours, and **it does not depend on the command line program**: you can have either one or both.
 
 - `quarkos recipes extension bitwarden-cli on` turns the extension on by itself, without installing the program; `off` removes it. `list` shows `Brave extension` in the description of a recipe that has one, and `Brave extension on` for one that is switched on.
 - `quarkos recipes install bitwarden-cli` asks at a terminal: *Install the official Bitwarden extension in Brave?* The default is **no**.
@@ -270,6 +287,6 @@ The tables:
 
 - A fresh install has none of these until you choose them in the installer or run `quarkos recipes install`, which needs a network. Wi-Fi works without it.
 - You own updating them; `list`, the status box and the notification tell you when one is behind.
-- The 1Password CLI is installed without the desktop-app integration (the package's setgid group is not set up, the image has no setgid file): sign in with `op account add` or a service account token.
+- The 1Password CLI is installed without the desktop-app integration (the package's setgid group is not set up, the image has no setgid file), also next to the app: sign in with `op account add` or a service account token.
 - The vendors can release when they like. quarkos tests every recipe each Friday, before the Monday release: it installs them all, with the checks above, on a clean machine, verifies the files and runs each program once (the `recipes-watch` workflow, [Pipeline](/build/pipeline/#workflows-that-watch)). That finds a vendor that renamed a file or changed a key. It also scans what it installed for known vulnerabilities and reports them, which the scan of the image cannot do because the software is not in the image. It does not test that a new release of the program works.
 - Some recipes ask the GitHub API for the newest release. Without a token GitHub allows 60 of those an hour to one address, so behind a shared one (an office, a hotspot) an install can fail with `HTTP Error 403: rate limit exceeded`: wait, or try on another network. If `GITHUB_TOKEN` is set, the command sends it to `api.github.com` and to no other host.
