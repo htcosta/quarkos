@@ -8,4 +8,6 @@
 # pinverification=1: the key needs its PIN as well as the touch, so a lost key alone opens nothing.
 # origin and appid are fixed: the default is pam://HOSTNAME, and a renamed computer would no longer
 # know its keys.
-auth       sufficient   pam_u2f.so authfile=/etc/u2f_mappings origin=pam://quarkos appid=pam://quarkos cue [cue_prompt=Touch your security key.] pinverification=1 userpresence=1
+# authpending_file= (empty): pam_u2f else writes a "waiting for a touch" file under /run/user, which
+# nothing here reads and polkit's helper may not write, so every run0 logged two SELinux denials.
+auth       sufficient   pam_u2f.so authfile=/etc/u2f_mappings origin=pam://quarkos appid=pam://quarkos cue [cue_prompt=Touch your security key.] pinverification=1 userpresence=1 authpending_file=
