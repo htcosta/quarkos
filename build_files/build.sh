@@ -794,6 +794,7 @@ setsebool -P deny_ptrace=on
 [[ "$(matchpathcon -n /home/someone/.ssh)" == *ssh_home_t* ]]
 [[ "$(matchpathcon -n /var/home/someone/.config/BraveSoftware)" == *brave_home_t* ]]
 [[ "$(matchpathcon -n /var/home/someone/data/x)" == *user_home_t* ]]
+[[ "$(matchpathcon -n /var/lib/quarkos/recipes/1password/versions/1/app/1password)" == *quarkos_onepassword_exec_t* ]]
 # - J3: firmware metadata (LVFS) is refreshed by a timer; the bootc auto-apply-and-reboot timer is
 #   masked above, updates are applied when you reboot
 systemctl enable fwupd-refresh.timer

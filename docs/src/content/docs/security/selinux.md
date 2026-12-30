@@ -7,7 +7,7 @@ SELinux runs in enforcing mode with Fedora's targeted policy. The image adds six
 
 | Module | What it does |
 |---|---|
-| `quarkos` | The compiled `quarkos.te` and `quarkos.fc`. It holds the domain `brave_t` for the Brave binary (`brave_exec_t`) and the types for its profile (`brave_home_t`) and for `~/inbox` (`quarkos_inbox_t`); the domain `iwd_t` for the Wi-Fi daemon; and a few small rules described below. |
+| `quarkos` | The compiled `quarkos.te` and `quarkos.fc`. It holds the domain `brave_t` for the Brave binary (`brave_exec_t`) and the types for its profile (`brave_home_t`) and for `~/inbox` (`quarkos_inbox_t`); the domain `quarkos_onepassword_t` for the [1Password app](/use/recipes/#the-1password-app), which like Brave may create user namespaces and starts Brave in `brave_t`; the domain `iwd_t` for the Wi-Fi daemon; and a few small rules described below. |
 | `quarkos-sockets` | No program can create AF_ALG (the kernel crypto API), CAN, XDP or MCTP sockets. The Bluetooth daemon and `iwd` keep AF_ALG, because BlueZ and iwd do their cryptography through it. These families are built into the Fedora kernel, so a module blacklist cannot remove them; this policy is the only lever. |
 | `quarkos-userns` | Programs in the `unconfined_t` and `unconfined_service_t` domains cannot create user namespaces. Brave, the container runtime and containers can. |
 | `quarkos-brave` | What `brave_t` may **not** do. |
@@ -68,7 +68,7 @@ ps -eZ | grep brave                       # brave_t
 journalctl -b | grep "avc:  denied"       # denials, if something you use is refused
 ```
 
-A program of yours that needs a user namespace (`bwrap`, `unshare`, headless Chromium or Playwright from mise, Electron apps) fails with "Permission denied" and an `avc: denied { create } ... tclass=user_namespace` line.
+A program of yours that needs a user namespace (`bwrap`, `unshare`, headless Chromium or Playwright from mise, other Electron apps) fails with "Permission denied" and an `avc: denied { create } ... tclass=user_namespace` line.
 
 Some programs ask for one and carry on without it. The lock screen and the wallpaper program load images through Glycin, which tries to decode them inside a `bwrap` sandbox, is refused, and decodes without one (about two denials per start). The journal carries a "Glycin running without sandbox" warning for each, and there is no setting that silences it. `quarkos-control` lists these denials as **expected** and leaves them out of the "not reviewed" count: they are the policy working. It does the same for AF_ALG socket denials.
 

@@ -863,7 +863,7 @@ def write_extension_policy():
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".new"
     with open(tmp, "w") as fh:
-        json.dump({"ExtensionInstallForcelist": [f"{i};{WEBSTORE}" for i in sorted(ids)]}, fh, indent=2)
+        json.dump({"ExtensionInstallForcelist": [f"{i};{WEBSTORE}" for i in sorted(set(ids))]}, fh, indent=2)
         fh.write("\n")
     os.chmod(tmp, 0o644)  # Brave runs as the user and ignores a policy file it cannot read
     os.replace(tmp, path)
@@ -1345,7 +1345,7 @@ def kind_words(r):
     if r.get("status", {}).get("driver"):
         return "VPN client"
     if extension_of(r):
-        return "password manager command line"
+        return "password manager command line" if r.get("title", "").endswith(" CLI") else "password manager"
     return "command line"
 
 

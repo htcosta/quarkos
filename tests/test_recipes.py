@@ -477,7 +477,7 @@ class ShippedRecipesTests(unittest.TestCase):
         import tomllib
         d = os.path.join(os.path.dirname(HERE), "system_files", "usr", "share", "quarkos", "recipes")
         names = sorted(f for f in os.listdir(d) if f.endswith(".toml"))
-        self.assertEqual(names, ["1password-cli.toml", "bitwarden-cli.toml", "extra-fonts.toml", "netbird.toml", "proton-pass-cli.toml", "tailscale.toml", "twingate.toml"])
+        self.assertEqual(names, ["1password-cli.toml", "1password.toml", "bitwarden-cli.toml", "extra-fonts.toml", "netbird.toml", "proton-pass-cli.toml", "tailscale.toml", "twingate.toml"])
         for f in names:
             with open(os.path.join(d, f), "rb") as fh:
                 r = tomllib.load(fh)
@@ -485,9 +485,10 @@ class ShippedRecipesTests(unittest.TestCase):
             if s.get("gpg_key"):
                 self.assertEqual(len(s["gpg_fingerprint"].replace(" ", "")), 40, f)
             self.assertIn(s["type"], ("github", "rpm-repo", "github-digest", "manifest", "rpm-pinned"), f)
-        with open(os.path.join(d, "1password-cli.toml"), "rb") as fh:
-            op = tomllib.load(fh)["source"]
-        self.assertEqual(op["gpg_fingerprint"], "3FEF9748469ADBE15DA7CA80AC2D62742012EA22", "the fingerprint 1Password publishes for its Linux packages")
+        for name in ("1password", "1password-cli"):
+            with open(os.path.join(d, name + ".toml"), "rb") as fh:
+                op = tomllib.load(fh)["source"]
+            self.assertEqual(op["gpg_fingerprint"], "3FEF9748469ADBE15DA7CA80AC2D62742012EA22", "the fingerprint 1Password publishes for its Linux packages")
         with open(os.path.join(d, "tailscale.toml"), "rb") as fh:
             ts = tomllib.load(fh)
         self.assertEqual(ts["source"]["gpg_fingerprint"], "2596A99EAAB33821893C0A79458CA832957F5868", "the fingerprint of Tailscale's package signing key")
@@ -706,6 +707,15 @@ class ExtensionTests(unittest.TestCase):
         self.m.cmd_install(Args(name="pw2", extension=True))
         self.assertEqual(self.lst(), sorted(f"{i};{self.m.WEBSTORE}" for i in self.ids.values()))
 
+    def test_an_app_and_its_cli_share_one_entry(self):
+        same = self.ids["pw"]
+        r = self.m.load_recipes()
+        r["pw2"]["extension"]["id"] = same
+        self.m.load_recipes = lambda: r
+        self.m.cmd_extension(Args(name="pw", mode="on"))
+        self.m.cmd_extension(Args(name="pw2", mode="on"))
+        self.assertEqual(self.lst(), [f"{same};{self.m.WEBSTORE}"])
+
     def test_it_can_be_switched_off_and_on_later(self):
         self.m.cmd_install(Args(name="pw", extension=True))
         self.m.cmd_extension(Args(name="pw", mode="off"))
@@ -768,13 +778,27 @@ class ExtensionTests(unittest.TestCase):
     def test_the_shipped_password_managers_have_the_ids_of_the_chrome_web_store(self):
         import tomllib
         d = os.path.join(os.path.dirname(HERE), "system_files", "usr", "share", "quarkos", "recipes")
-        want = {"1password-cli": "aeblfdkhhhdcdjpifhhbdiojplfjncoa", "bitwarden-cli": "nngceckbapebfimnlniiiahkandclblb", "proton-pass-cli": "ghmbeldphafepmbegfdlkpapadhbakde"}
+        want = {"1password": "aeblfdkhhhdcdjpifhhbdiojplfjncoa", "1password-cli": "aeblfdkhhhdcdjpifhhbdiojplfjncoa", "bitwarden-cli": "nngceckbapebfimnlniiiahkandclblb", "proton-pass-cli": "ghmbeldphafepmbegfdlkpapadhbakde"}
         for n, i in want.items():
             with open(os.path.join(d, n + ".toml"), "rb") as fh:
                 self.assertEqual(tomllib.load(fh)["extension"]["id"], i, n)
         for n in ("netbird", "twingate", "tailscale"):
             with open(os.path.join(d, n + ".toml"), "rb") as fh:
                 self.assertNotIn("extension", tomllib.load(fh), n)
+
+
+class OnePasswordAppTests(unittest.TestCase):
+    """the app runs only with the SELinux domain that may create a user namespace (quarkos.te)"""
+    def test_the_policy_labels_the_binary_the_recipe_installs(self):
+        import tomllib
+        with open(os.path.join(SHIPPED, "1password.toml"), "rb") as fh:
+            r = tomllib.load(fh)
+        with open(os.path.join(REPO, "system_files", "usr", "share", "quarkos", "selinux", "quarkos.fc")) as fh:
+            rule = next(ln.split()[0] for ln in fh if "quarkos_onepassword_exec_t" in ln and ln.startswith("/"))
+        binary = r["links"]["1password"]
+        self.assertIn(binary, r["files"].values())
+        self.assertRegex(f"/var/lib/quarkos/recipes/1password/versions/8.12.50/{binary}", rf"\A{rule}\Z")
+        self.assertNotIn("chrome-sandbox", " ".join(r["files"]), "setuid helper: the sandbox is the user namespace")
 
 
 class OutputTests(unittest.TestCase):
@@ -797,7 +821,7 @@ class OutputTests(unittest.TestCase):
         rc, out = capture(self.m.cmd_list, Args(), columns="64")
         self.assertEqual(rc, 0)
         lines = out.splitlines()
-        self.assertTrue(lines[0].startswith("quarkos recipes") and lines[0].endswith("1 of 7 installed"), lines[0])
+        self.assertTrue(lines[0].startswith("quarkos recipes") and lines[0].endswith("1 of 8 installed"), lines[0])
         self.assertEqual(lines[1], "")
         self.assertTrue(all(len(x) <= 64 for x in lines), [x for x in lines if len(x) > 64])
         nb = next(i for i, x in enumerate(lines) if " netbird " in x)
@@ -813,7 +837,7 @@ class OutputTests(unittest.TestCase):
         row = next(x for x in lines if " netbird " in x)
         self.assertIn("NetBird, VPN client", row, "from 100 columns up the description is on the row")
         self.assertTrue(all(len(x) <= 100 for x in lines))
-        self.assertEqual(sum(1 for x in lines if x.startswith(" ") and not x.startswith("  ")), 7, "one row per recipe")
+        self.assertEqual(sum(1 for x in lines if x.startswith(" ") and not x.startswith("  ")), 8, "one row per recipe")
 
     def test_install_prints_ok_lines_and_a_next_block_with_the_login_verb(self):
         rc, out = self.install("netbird", columns="64")
@@ -935,7 +959,7 @@ class OutputTests(unittest.TestCase):
     def test_the_shipped_recipes_point_at_the_login_verb_or_the_vendor_command_of_the_user(self):
         import tomllib
         want = {"netbird": "quarkos recipes login netbird", "tailscale": "quarkos recipes login tailscale", "twingate": "quarkos recipes login twingate",
-                "1password-cli": "op account add", "bitwarden-cli": "bw login", "proton-pass-cli": "pass-cli login"}
+                "1password": "1password ", "1password-cli": "op account add", "bitwarden-cli": "bw login", "proton-pass-cli": "pass-cli login"}
         for n, cmd in want.items():
             with open(os.path.join(SHIPPED, n + ".toml"), "rb") as fh:
                 r = tomllib.load(fh)
