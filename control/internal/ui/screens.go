@@ -70,7 +70,7 @@ type brightInfo struct {
 type layoutChoice struct {
 	label string
 	kind  string // extend, mirror, only, stop
-	x, y  int
+	side  backend.Side
 	ref   backend.Output
 }
 
@@ -418,10 +418,15 @@ func (t *screensTab) key(m tea.KeyMsg) (tab, tea.Cmd) {
 		if o.Active && t.activeCount() <= 1 {
 			return t, fail(fmt.Errorf("%s is the only screen in use; it cannot be switched off", o.Name))
 		}
-		on := !o.Active
+		on, prev := !o.Active, backend.Positions(t.outs)
 		return t, t.apply(map[bool]string{true: "Screen on", false: "Screen off"}[on],
-			func() error { return backend.SetOutputEnabled(o.Name, on) },
-			func() error { return backend.SetOutputEnabled(o.Name, !on) })
+			func() error { return backend.Switch(o.Name, on) },
+			func() error {
+				if err := backend.SetOutputEnabled(o.Name, !on); err != nil {
+					return err
+				}
+				return backend.SetPositions(prev)
+			})
 	case "s":
 		if !o.Active || o.CurrentMode == nil {
 			return t, fail(fmt.Errorf("%s is off", o.Name))
@@ -485,8 +490,7 @@ func (t *screensTab) layoutChoices(o backend.Output) []layoutChoice {
 	}
 	for _, ref := range others {
 		for _, side := range []backend.Side{backend.RightOf, backend.LeftOf, backend.Above, backend.Below} {
-			x, y := backend.Place(o, ref, side)
-			out = append(out, layoutChoice{label: fmt.Sprintf("Extend: %s %s %s", o.Name, side, ref.Label()), kind: "extend", x: x, y: y, ref: ref})
+			out = append(out, layoutChoice{label: fmt.Sprintf("Extend: %s %s %s", o.Name, side, ref.Label()), kind: "extend", side: side, ref: ref})
 		}
 	}
 	for _, ref := range others {
@@ -513,7 +517,7 @@ func (t *screensTab) applyLayout(o backend.Output, c layoutChoice) tea.Cmd {
 	}
 	switch c.kind {
 	case "extend":
-		prev, next := backend.Positions(t.outs), backend.Arrange(t.outs, o.Name, c.x, c.y)
+		prev, next := backend.Positions(t.outs), backend.Arrange(t.outs, o.Name, c.ref.Name, c.side)
 		return t.apply("Layout: "+c.label, func() error {
 			if err := backend.StopMirror(); err != nil {
 				return err

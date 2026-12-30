@@ -231,20 +231,182 @@ func Positions(outs []Output) map[string]Pos {
 	return pos
 }
 
-// Arrange is the desktop with the screen name moved to (x, y). Every screen gets a position,
-// because sway moves a screen that has none by itself, and none is negative, because X11 programs
-// get no clicks there.
-func Arrange(outs []Output, name string, x, y int) map[string]Pos {
-	pos := Positions(outs)
-	pos[name] = Pos{x, y}
-	minX, minY := x, y
-	for _, p := range pos {
-		minX, minY = min(minX, p.X), min(minY, p.Y)
+// Arrange is the desktop with the screen name moved to one side of the screen ref. What stands
+// there moves on in that direction, and the gap name leaves closes (see settle).
+func Arrange(outs []Output, name, ref string, side Side) map[string]Pos {
+	rects := activeRects(outs)
+	var o, r Output
+	for _, x := range outs {
+		if x.Name == name {
+			o = x
+		}
+		if x.Name == ref {
+			r = x
+		}
 	}
-	for n, p := range pos {
-		pos[n] = Pos{p.X - minX, p.Y - minY}
+	x, y := Place(o, r, side)
+	w, h := o.LogicalSize()
+	rects[name] = Rect{x, y, w, h}
+	push(rects, name, side)
+	return settle(rects, name)
+}
+
+// Tidy is the desktop after the screen name was switched on or off: one that is on keeps its place
+// and what stood there moves to its right; the others close up.
+func Tidy(outs []Output, name string) map[string]Pos {
+	rects := activeRects(outs)
+	if _, on := rects[name]; !on {
+		name = ""
+		for _, n := range slices.Sorted(maps.Keys(rects)) {
+			if name == "" || rects[n].X+rects[n].Y < rects[name].X+rects[name].Y {
+				name = n
+			}
+		}
+	} else {
+		push(rects, name, RightOf)
+	}
+	return settle(rects, name)
+}
+
+func activeRects(outs []Output) map[string]Rect {
+	rects := map[string]Rect{}
+	for _, o := range outs {
+		if o.Active {
+			rects[o.Name] = o.Rect
+		}
+	}
+	return rects
+}
+
+func overlaps(a, b Rect) bool {
+	return a.X < b.X+b.Width && b.X < a.X+a.Width && a.Y < b.Y+b.Height && b.Y < a.Y+a.Height
+}
+
+// touches: the two share a piece of an edge, so the pointer can cross from one to the other. A
+// shared corner is not enough.
+func touches(a, b Rect) bool {
+	side := a.X+a.Width == b.X || b.X+b.Width == a.X
+	stack := a.Y+a.Height == b.Y || b.Y+b.Height == a.Y
+	return side && a.Y < b.Y+b.Height && b.Y < a.Y+a.Height || stack && a.X < b.X+b.Width && b.X < a.X+a.Width
+}
+
+// push moves every screen that the screen from covers beyond it, towards side, and then the ones
+// those cover, so a row moves along as a whole. Screens only move one way, so it ends.
+func push(rects map[string]Rect, from string, side Side) {
+	names := slices.Sorted(maps.Keys(rects))
+	for queue := []string{from}; len(queue) > 0; queue = queue[1:] {
+		m := rects[queue[0]]
+		for _, n := range names {
+			r := rects[n]
+			if n == from || n == queue[0] || !overlaps(m, r) {
+				continue
+			}
+			switch side {
+			case RightOf:
+				r.X = m.X + m.Width
+			case LeftOf:
+				r.X = m.X - r.Width
+			case Above:
+				r.Y = m.Y - r.Height
+			default:
+				r.Y = m.Y + m.Height
+			}
+			rects[n] = r
+			queue = append(queue, n)
+		}
+	}
+}
+
+// settle keeps the screen anchor where it is and every screen that hangs on to it without covering
+// another. The rest (cut off by a gap, or on top of one) moves, all by the same step so it keeps
+// its shape, the shortest way that puts one of them against a free edge. No position is negative,
+// because X11 programs get no clicks there, and every screen gets one, because sway moves a screen
+// that has none by itself.
+func settle(rects map[string]Rect, anchor string) map[string]Pos {
+	names := slices.Sorted(maps.Keys(rects))
+	placed := map[string]bool{anchor: true}
+	free := func(r Rect) bool {
+		for n := range placed {
+			if overlaps(r, rects[n]) {
+				return false
+			}
+		}
+		return true
+	}
+	hangsOn := func(r Rect) bool {
+		for n := range placed {
+			if touches(r, rects[n]) {
+				return true
+			}
+		}
+		return false
+	}
+	for len(placed) < len(names) {
+		grown := false
+		for _, n := range names {
+			if !placed[n] && free(rects[n]) && hangsOn(rects[n]) {
+				placed[n], grown = true, true
+			}
+		}
+		if grown {
+			continue
+		}
+		best, dx, dy := math.MaxInt, 0, 0
+		for _, n := range names {
+			if placed[n] {
+				continue
+			}
+			r := rects[n]
+			for _, p := range names {
+				if !placed[p] {
+					continue
+				}
+				q := rects[p]
+				// keep the other coordinate if the two still share an edge there, else line them up
+				x, y := r.X, r.Y
+				if x >= q.X+q.Width || x+r.Width <= q.X {
+					x = q.X
+				}
+				if y >= q.Y+q.Height || y+r.Height <= q.Y {
+					y = q.Y
+				}
+				for _, c := range []Pos{{q.X + q.Width, y}, {q.X - r.Width, y}, {x, q.Y + q.Height}, {x, q.Y - r.Height}} {
+					cost := abs(c.X-r.X) + abs(c.Y-r.Y)
+					if cost < best && free(Rect{c.X, c.Y, r.Width, r.Height}) {
+						best, dx, dy = cost, c.X-r.X, c.Y-r.Y
+					}
+				}
+			}
+		}
+		for _, n := range names {
+			if !placed[n] {
+				r := rects[n]
+				r.X, r.Y = r.X+dx, r.Y+dy
+				rects[n] = r
+			}
+		}
+	}
+	minX, minY := math.MaxInt, math.MaxInt
+	for _, r := range rects {
+		minX, minY = min(minX, r.X), min(minY, r.Y)
+	}
+	pos := map[string]Pos{}
+	for n, r := range rects {
+		pos[n] = Pos{r.X - minX, r.Y - minY}
 	}
 	return pos
+}
+
+// Switch turns the screen name on or off and keeps the others together (see Tidy).
+func Switch(name string, on bool) error {
+	if err := SetOutputEnabled(name, on); err != nil {
+		return err
+	}
+	outs, err := ListOutputs()
+	if err != nil {
+		return err
+	}
+	return SetPositions(Tidy(outs, name))
 }
 
 // Shift keeps the neighbours of the screen name against it when its size on the desktop changed:
