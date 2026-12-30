@@ -42,6 +42,44 @@ type vpnTab struct {
 	w       int
 }
 
+// glyphLockOpen marks a client that takes every name lookup: the encrypted DNS is not used then
+// (the same open lock as in the bar, from the Nerd Font of the terminal)
+const glyphLockOpen = "\U000F0340"
+
+// vpnLock is that mark, after a space, or nothing.
+func vpnLock(c backend.VPNClient) string {
+	if c.Lookups != backend.LookupsAll {
+		return ""
+	}
+	return " " + styWarn.Render(glyphLockOpen)
+}
+
+// vpnLookups says which names a connected client is asked for, wrapped under its label to width w.
+func vpnLookups(c backend.VPNClient, w int) []string {
+	var text string
+	st := lipgloss.NewStyle()
+	switch c.Lookups {
+	case backend.LookupsAll:
+		text, st = "every name, not your encrypted DNS", styWarn
+	case backend.LookupsOwn:
+		text = "only " + c.Label() + "'s own names"
+	default:
+		return nil
+	}
+	const label = "lookups "
+	indent := len(label) + 1
+	var out []string
+	for i, line := range strings.Split(lipgloss.NewStyle().Width(max(w-indent, 12)).Render(text), "\n") {
+		line = st.Render(strings.TrimRight(line, " "))
+		if i == 0 {
+			out = append(out, kv(label, line))
+			continue
+		}
+		out = append(out, strings.Repeat(" ", indent)+line)
+	}
+	return out
+}
+
 // vpnWide is the width from which the list and the details are side by side.
 const vpnWide = 90
 
@@ -297,7 +335,7 @@ func (t *vpnTab) View(w, h int) string {
 	case len(t.clients) == 0:
 		return t.empty(w)
 	}
-	ph := min(h, max(10, len(t.clients)+6))
+	ph := min(h, max(12, len(t.clients)+7))
 	switch {
 	case w >= vpnWide:
 		lw := (w - 1) * 51 / 100
@@ -337,13 +375,21 @@ func (t *vpnTab) listPanel(w, h int) string {
 		if sel {
 			name = styBold.Render(name)
 		}
-		row := marker(sel) + vpnDot(c.State) + " " + name + " " + vpnStyle(c.State).Render(pad(c.StateWords(), stateW))
+		lock := vpnLock(c)
+		words := c.StateWords()
+		room := stateW - lipgloss.Width(lock)
+		if lipgloss.Width(words) > room {
+			words = clip(words, room)
+		}
+		state := vpnStyle(c.State).Render(words) + lock + strings.Repeat(" ", max(room-lipgloss.Width(words), 0))
+		row := marker(sel) + vpnDot(c.State) + " " + name + " " + state
 		if showVer {
 			row += " " + styMuted.Render(c.Version)
 		}
 		out = append(out, row)
 	}
-	out = append(out, "", styMuted.Render(clip("✓ connected  · off  ! needs a login  ✗ not running", inner)))
+	out = append(out, "", styMuted.Render(clip("✓ connected  · off  ! needs a login  ✗ not running", inner)),
+		styWarn.Render(glyphLockOpen)+" "+styMuted.Render(clip("takes every name", inner-2)))
 	return panel("Clients", fmt.Sprintf("%d installed", len(t.clients)), strings.Join(out, "\n"), w, h, t.focus == 0)
 }
 
@@ -373,6 +419,7 @@ func (t *vpnTab) detailPanel(w, h int, focused bool) string {
 		kv("service ", c.Detail),
 		kv("version ", version),
 	}
+	body = append(body, vpnLookups(c, w-4)...)
 	if c.UpdateError != "" {
 		body = append(body, kv("updates ", styWarn.Render("the last check failed: "+c.UpdateError)))
 	}

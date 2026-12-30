@@ -43,6 +43,7 @@ login = "tailscale up"
 
 [status]
 driver = "tailscale"
+link = "tailscale0"  # its network interface, to see whether it takes every name lookup
 
 [unit]
 name = "tailscaled.service"

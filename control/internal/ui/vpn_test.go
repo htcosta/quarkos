@@ -205,3 +205,38 @@ func TestDashboardVPNTileShowsTheClientsAndOpensTheSection(t *testing.T) {
 		t.Error("the tile goes away when the last client is removed")
 	}
 }
+
+func TestVPNOpenLockMarksTheClientThatTakesEveryName(t *testing.T) {
+	cs := vpnClients()
+	cs[0].Lookups = backend.LookupsOwn
+	out := vpnWith(cs).View(154, 30)
+	if !strings.Contains(out, "only NetBird's own names") || strings.Count(out, glyphLockOpen) != 1 {
+		t.Errorf("only the legend has the lock while each client keeps to its own names:\n%s", out)
+	}
+	cs[0].Lookups = backend.LookupsAll
+	for _, w := range []int{90, 154} {
+		out := vpnWith(cs).View(w, 30)
+		for _, want := range []string{"takes every name", "every name, not", "encrypted", "DNS", "turn off"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("width %d does not show %q:\n%s", w, want, out)
+			}
+		}
+		if strings.Count(out, glyphLockOpen) != 2 {
+			t.Errorf("width %d: want the lock on the client's row and in the legend:\n%s", w, out)
+		}
+	}
+}
+
+func TestDashboardVPNTileHasTheOpenLock(t *testing.T) {
+	a := sized("", 154, 41)
+	cs := vpnClients()
+	a.Update(dashVPNMsg{cs})
+	if strings.Contains(a.View(), glyphLockOpen) {
+		t.Error("no lock while no client takes every name")
+	}
+	cs[0].Lookups = backend.LookupsAll
+	a.Update(dashVPNMsg{cs})
+	if v := a.View(); !strings.Contains(v, glyphLockOpen) {
+		t.Errorf("the VPN tile does not mark the client:\n%s", v)
+	}
+}

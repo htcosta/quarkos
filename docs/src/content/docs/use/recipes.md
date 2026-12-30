@@ -235,6 +235,8 @@ The VPN clients (the recipes with a `[status]`) share one button in the bar: a s
 
 The button keeps the background of the other buttons in every state; the shield and the count carry the colour. When a newer release of a client is available the tooltip says so. Commands without a service (`op`, `bw`, `pass-cli`) are not counted.
 
+**The open lock.** An open lock after the count means a connected client takes **every** name lookup, so the encrypted DNS of the system is not used while it is connected. Nothing is blocked. The tooltip names the client, and `quarkos recipes status` and the VPN section of `quarkos-control` mark it too. Whether a client does this is set by the administrator of the VPN ([Network, DNS and time](/security/network/#vpn-clients-and-dns)).
+
 ## Where things live
 
 | What | Where |

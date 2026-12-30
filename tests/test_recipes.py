@@ -683,6 +683,68 @@ class BarEntryTests(unittest.TestCase):
         self.assertIn("update", e["class"])
         self.assertIn("(update 0.86.0)", e["tooltip"])
 
+    def test_a_client_that_takes_every_name_opens_the_lock(self):
+        home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, home, ignore_errors=True)
+        theme = os.path.join(home, ".config", "quarkos", "theme")
+        os.makedirs(theme)
+        with open(os.path.join(theme, "colors.env"), "w") as fh:
+            fh.write("WARNING='#CDC699'\n")
+        own = dict(self.row("NetBird", "connected"), lookups="own")
+        takes = dict(self.row("Tailscale", "connected"), lookups="all")
+        with mock.patch.dict(os.environ, {"HOME": home}):
+            quiet, loud = self.entry(own), self.entry(own, takes)
+        lock = "\U000F0340"
+        self.assertNotIn(lock, quiet["text"])
+        self.assertNotIn("encrypted DNS", quiet["tooltip"])
+        self.assertTrue(loud["text"].endswith(f" 2 <span color='#CDC699'>{lock}</span>"), loud["text"])
+        self.assertIn("Tailscale  connected, <span color='#CDC699'>takes every name lookup</span>", loud["tooltip"])
+        self.assertIn("Your encrypted DNS is not used while it is connected.", loud["tooltip"])
+
+    def test_without_a_theme_the_lock_has_no_colour(self):
+        with mock.patch.dict(os.environ, {"HOME": "/nonexistent"}):
+            e = self.entry(dict(self.row("Tailscale", "connected"), lookups="all"))
+        self.assertTrue(e["text"].endswith(" 1 \U000F0340"), e["text"])
+
+
+class StatusLookupsTests(unittest.TestCase):
+    def test_status_says_which_client_takes_every_name(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        m = load(os.path.join(tmp, "state"), os.path.join(tmp, "r"))
+        row = {"name": "tailscale", "state": "connected", "detail": "connected", "version": "1.0.0", "boot": True,
+               "update": None, "login": "", "up": True, "lookups": "all"}
+        m.gather = lambda: [row]
+        rc, out = capture(m.cmd_status, Args())
+        self.assertEqual(rc, 0)
+        self.assertIn("connected, takes every name lookup", out)
+        row["lookups"] = "own"
+        self.assertNotIn("every name", capture(m.cmd_status, Args())[1])
+
+
+class LookupsTests(unittest.TestCase):
+    """which names a client's network link takes, from `resolvectl domain LINK`"""
+    def lookups(self, out, rc=0, link="tailscale0"):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        m = load(os.path.join(tmp, "state"), os.path.join(tmp, "r"))
+        asked = []
+        m.run_out = lambda cmd, timeout=3: (asked.append(cmd), (rc, out))[1]
+        got = m.lookups({"status": {"link": link} if link else {}})
+        self.assertEqual(asked, [["resolvectl", "domain", link]] if link else [])
+        return got
+
+    def test_the_routing_domain_takes_every_name(self):
+        self.assertEqual(self.lookups("Link 5 (tailscale0): ~. tail.example.com\n"), "all")
+
+    def test_its_own_names_only(self):
+        self.assertEqual(self.lookups("Link 5 (tailscale0): tail.example.com ~example.com\n"), "own")
+        self.assertEqual(self.lookups("Link 5 (tailscale0):\n"), "own")
+
+    def test_no_link_or_no_answer_says_nothing(self):
+        self.assertEqual(self.lookups("", rc=1), "")
+        self.assertEqual(self.lookups("", link=None), "")
+
 
 class ConnectTests(unittest.TestCase):
     def setUp(self):
@@ -714,6 +776,12 @@ class ConnectTests(unittest.TestCase):
             with open(os.path.join(d, n + ".toml"), "rb") as fh:
                 c = tomllib.load(fh)["commands"]
             self.assertTrue(c["up"] and c["down"] and c["login"], n)
+
+    def test_the_shipped_vpn_recipes_name_their_network_link(self):
+        import tomllib
+        for n, link in (("netbird", "wt0"), ("tailscale", "tailscale0"), ("twingate", "sdwan0")):
+            with open(os.path.join(SHIPPED, n + ".toml"), "rb") as fh:
+                self.assertEqual(tomllib.load(fh)["status"]["link"], link, n)
 
 
 class ManifestSourceTests(unittest.TestCase):
@@ -982,7 +1050,7 @@ class OutputTests(unittest.TestCase):
         self.m.probe_netbird = lambda binpath: ("attention", "needs login (quarkos recipes login netbird)")
         rc, out = capture(self.m.cmd_status, Args(json=True))
         rows = json.loads(out)
-        self.assertEqual(list(rows[0]), ["name", "title", "short", "state", "detail", "version", "auto", "update", "update_error", "bar", "checked", "level", "extension", "up", "login", "boot"])
+        self.assertEqual(list(rows[0]), ["name", "title", "short", "state", "detail", "version", "auto", "update", "update_error", "bar", "checked", "level", "extension", "up", "login", "boot", "lookups"])
         self.assertEqual(rows[0]["login"], "netbird up", "the TUI shows this vendor command")
         rc, out = capture(self.m.cmd_status, Args(bar=True))
         bar = json.loads(out)
