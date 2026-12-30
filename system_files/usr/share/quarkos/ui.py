@@ -36,8 +36,8 @@ def _unicode():
     return any(x in loc for x in ("UTF-8", "utf8", "UTF8"))
 
 
-GLYPHS = ({"ok": "✓", "warn": "!", "bad": "✗", "note": "·", "rule": "─"} if _unicode()
-          else {"ok": "ok", "warn": "!", "bad": "x", "note": "-", "rule": "-"})
+GLYPHS = ({"ok": "✓", "warn": "!", "bad": "✗", "note": "·", "new": "↑", "rule": "─"} if _unicode()
+          else {"ok": "ok", "warn": "!", "bad": "x", "note": "-", "new": "^", "rule": "-"})
 LABEL_W = 13
 _next_open = False
 
@@ -57,11 +57,13 @@ def cols():
     return int(c) if c.isdigit() and int(c) > 0 else 80
 
 
-def title(text, about=""):
-    """the first line of a command: its name, " - " and what it is about"""
+def title(text, about="", news=""):
+    """the first line of a command: its name, " - " and what it is about; news is something that
+    waits for you, after it in yellow"""
     c = _c(sys.stdout)
     if about:
-        print(f"{c['acc']}{text}{c['reset']}{c['mute']} - {c['reset']}{c['about']}{about}{c['reset']}\n")
+        more = f"{c['mute']} {GLYPHS['note']} {c['reset']}{c['warn']}{news}{c['reset']}" if news else ""
+        print(f"{c['acc']}{text}{c['reset']}{c['mute']} - {c['reset']}{c['about']}{about}{c['reset']}{more}\n")
     else:
         print(f"{c['acc']}{text}{c['reset']}\n")
 
@@ -104,32 +106,23 @@ def muted(text, indent=0):
     print(f"{' ' * indent}{c['mute']}{text}{c['reset']}")
 
 
-def record_fits(records):
-    """True when every record, as (name, fields, note) with the fields padded, fits one line: a list
-    is then drawn as rows, else every record gets two lines, so that a list does not mix both"""
-    gw = len(GLYPHS["ok"])
-    return all(1 + gw + 1 + len(n) + 2 + len("  ".join(f).rstrip()) + 2 + len(note) <= cols() for n, f, note in records)
-
-
-def record(kind, name, fields, note="", wide=None):
-    """one record of a list: a glyph (kind is ok, warn, bad or note), the name in bold and the fields,
-    which the caller pads so that they line up between records. The note is muted: after them when
-    wide (None: when this record fits the terminal), else on a line of its own under the name."""
+def versions(rows):
+    """things and their versions in fixed columns, under a line naming the columns. rows are (kind,
+    name, version, newer): kind is ok, warn (newer is the version to update to) or note (not there,
+    drawn muted)"""
     c = _c(sys.stdout)
-    color = {"ok": "good", "warn": "warn", "bad": "bad", "note": "mute"}[kind]
-    glyph = GLYPHS[kind].ljust(len(GLYPHS["ok"]))
-    body = "  ".join(fields).rstrip()
-    shade = c["mute"] if kind == "note" else ""
-    first = f" {c[color]}{glyph}{c['reset']} {c['bold']}{name}{c['reset']}  {shade}{body}{c['reset']}"
-    if wide is None:
-        wide = len(f" {glyph} {name}  {body}  {note}") <= cols()
-    if not note:
-        print(first.rstrip())
-    elif wide:
-        print(f"{first}  {c['mute']}{note}{c['reset']}")
-    else:
-        print(first.rstrip())
-        print(f"{' ' * (len(glyph) + 2)}{c['mute']}{note}{c['reset']}")
+    gw = len(GLYPHS["ok"])
+    wn = max(len(r[1]) for r in rows)
+    wv = max(len("version"), *(len(r[2]) for r in rows))
+    title = f"{'version':<{wv}}  newer" if any(r[3] for r in rows) else "version"
+    print(f"{' ' * (gw + wn + 4)}{c['mute']}{title}{c['reset']}")
+    for kind, name, version, newer in rows:
+        color = c[{"ok": "good", "warn": "warn", "note": "mute"}[kind]]
+        glyph = GLYPHS["new" if kind == "warn" else kind].ljust(gw)
+        shade = c["mute"] if kind == "note" else ""
+        tail = f"  {c['bold']}{c['warn']}{newer}{c['reset']}" if newer else ""
+        body = f"{name:<{wn}}  {version:<{wv}}" if newer else f"{name:<{wn}}  {version}"
+        print(f" {color}{glyph}{c['reset']} {shade}{body}{c['reset']}{tail}")
 
 
 def kv(label, value):

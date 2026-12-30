@@ -1437,30 +1437,32 @@ def list_data():
         r = recipes.get(n, {})
         up = updates.get(n, {}).get("latest") or ""
         newer = up if st and up and vkey(up) > vkey(st["version"]) else ""
-        desc = r.get("title", n) + (", VPN client" if r.get("status", {}).get("driver") else "")
         if extension_id(r) and n in installed:
-            out.append({"name": n, "kind": "ok", "state": "installed", "version": "", "level": "", "desc": desc})
+            out.append({"name": n, "kind": "ok", "version": "in Brave", "newer": ""})
         elif st:
-            out.append({"name": n, "kind": "warn" if newer else "ok", "state": f"update {newer}" if newer else "installed",
-                        "version": st["version"], "level": st.get("level") or (trust_of(r) if r else ""), "desc": desc})
+            out.append({"name": n, "kind": "warn" if newer else "ok", "version": st["version"], "newer": newer})
         else:
-            out.append({"name": n, "kind": "note", "state": "not installed", "version": "", "level": "", "desc": desc})
+            out.append({"name": n, "kind": "note", "version": "-", "newer": ""})
     return out
 
 
 def cmd_list(a):
     data = list_data()
-    have = sum(1 for d in data if d["state"] != "not installed")
-    head("", f"{have} of {len(data)} installed")
-    widths = [max(len(d[k]) for d in data) for k in ("name", "state", "version", "level")] if data else [0] * 4
-    recs = [(d["name"].ljust(widths[0]), [d["state"].ljust(widths[1]), d["version"].ljust(widths[2]), d["level"].ljust(widths[3])], d["desc"]) for d in data]
-    wide = ui.record_fits(recs)
-    for d, (name, fields, note) in zip(data, recs):
-        ui.record(d["kind"], name, fields, note, wide)
-    if not data:
+    have = sum(1 for d in data if d["kind"] != "note")
+    new = [d for d in data if d["newer"]]
+    news = f"{len(new)} newer version{'s' if len(new) > 1 else ''}" if new else ""
+    ui.title("quarkos recipes", f"{have} of {len(data)} installed", news)
+    if data:
+        ui.versions([(d["kind"], d["name"], d["version"], d["newer"]) for d in data])
+    else:
         ui.note("no recipes", "none in /usr/share/quarkos/recipes or /etc/quarkos/recipes.d")
-    next_step("quarkos recipes info NAME", "what it is, where it comes from")
-    next_step("quarkos recipes install NAME", "download, check, install")
+    if len(new) == 1:
+        next_step(f"quarkos recipes update {new[0]['name']}", f"get {new[0]['newer']}")
+    elif new:
+        next_step("quarkos recipes update", "install the newest releases")
+    else:
+        next_step("quarkos recipes info NAME", "what it is")
+        next_step("quarkos recipes install NAME", "install it")
     return 0
 
 

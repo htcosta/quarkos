@@ -10,7 +10,7 @@
 # attestation for the binary.
 # The recipe compares the download with that SHA-256, and refuses the release if Bitwarden's own
 # download link does not lead to the same tag. That catches a corrupted or swapped download; it does
-# not prove who built the file. The list shows this recipe as `checksum`.
+# not prove who built the file. `info` shows this recipe as `checksum`.
 name = "bitwarden-cli"
 title = "Bitwarden CLI"
 kind = "password manager command line"

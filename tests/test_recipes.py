@@ -739,14 +739,14 @@ class ExtensionTests(unittest.TestCase):
     def test_installing_a_program_installs_no_extension(self):
         self.m.cmd_install(Args(name="pw"))
         self.assertFalse(os.path.exists(self.policy))
-        self.assertEqual(self.row("pw-extension")["state"], "not installed")
+        self.assertEqual(self.row("pw-extension")["version"], "-")
 
     def test_it_is_installed_listed_and_removed_like_any_recipe(self):
         self.m.cmd_install(Args(name="pw-extension"))
         self.assertEqual(self.lst(), [self.entry("pw-extension")])
         self.assertEqual(os.stat(self.policy).st_mode & 0o777, 0o644)
         self.assertEqual(self.m.installed_names(), ["pw-extension"])
-        self.assertEqual(self.row("pw-extension")["state"], "installed")
+        self.assertEqual(self.row("pw-extension")["version"], "in Brave")
         self.assertEqual(self.m.gather()[0]["detail"], "installed, a Brave extension")
         rc, out = capture(self.m.cmd_list, Args())
         self.assertIn("1 of 5 installed", out)
@@ -799,8 +799,8 @@ class ExtensionTests(unittest.TestCase):
     def test_a_choice_of_an_earlier_image_is_the_installed_extension(self):
         self.old_choice("pw")
         self.assertEqual(self.m.installed_names(), ["pw-extension"])
-        self.assertEqual(self.row("pw-extension")["state"], "installed")
-        self.assertEqual(self.row("pw")["state"], "not installed")
+        self.assertEqual(self.row("pw-extension")["version"], "in Brave")
+        self.assertEqual(self.row("pw")["version"], "-")
         self.m.cmd_remove(Args(name="pw-extension"))
         self.assertEqual(self.m.installed_names(), [])
 
@@ -877,28 +877,35 @@ class OutputTests(unittest.TestCase):
     def install(self, name, **kw):
         return capture(self.m.cmd_install, Args(name=name, **kw), **{k: v for k, v in kw.items() if k in ("columns", "color")})
 
-    def test_list_is_two_lines_per_recipe_at_64_columns_and_one_row_at_100(self):
+    def test_list_is_one_line_per_recipe_in_fixed_columns(self):
         self.m.cmd_install(Args(name="netbird"))
         rc, out = capture(self.m.cmd_list, Args(), columns="64")
         self.assertEqual(rc, 0)
         lines = out.splitlines()
-        self.assertTrue(lines[0].startswith("quarkos recipes") and lines[0].endswith("1 of 12 installed"), lines[0])
-        self.assertEqual(lines[1], "")
+        self.assertTrue(lines[0].endswith("1 of 12 installed"), lines[0])
         self.assertTrue(all(len(x) <= 64 for x in lines), [x for x in lines if len(x) > 64])
-        nb = next(i for i, x in enumerate(lines) if " netbird " in x)
-        self.assertIn("installed", lines[nb])
-        self.assertIn("1.2.0", lines[nb])
-        self.assertIn("checksum", lines[nb], "how an installed recipe was checked")
-        self.assertEqual(lines[nb + 1].strip(), "NetBird, VPN client", "the description is the muted second line")
-        tw = next(i for i, x in enumerate(lines) if " twingate " in x)
-        self.assertIn("not installed", lines[tw])
+        rows = [x for x in lines if x.startswith(" ") and not x.startswith("  ")]
+        self.assertEqual(len(rows), 12, "one row per recipe")
+        head = next(x for x in lines if x.strip() == "version")
+        column = head.index("version")
+        for row in rows:
+            self.assertEqual(row[column:], "1.2.0" if " netbird " in row else "-", row)
+        self.assertNotIn("NetBird, VPN client", out, "no descriptions: info has them")
         self.assertIn("quarkos recipes info NAME", out, "list points at info")
-        rc, out = capture(self.m.cmd_list, Args(), columns="100")
+
+    def test_list_shows_a_newer_version_beside_the_old_one(self):
+        self.m.cmd_install(Args(name="netbird"))
+        with open(os.path.join(self.m.ROOT, "updates.json"), "w") as fh:
+            json.dump({"netbird": {"latest": "1.3.0"}}, fh)
+        rc, out = capture(self.m.cmd_list, Args())
         lines = out.splitlines()
+        self.assertTrue(lines[0].endswith("1 of 12 installed · 1 newer version") or lines[0].endswith("1 newer version"), lines[0])
+        head = next(x for x in lines if x.split() == ["version", "newer"])
         row = next(x for x in lines if " netbird " in x)
-        self.assertIn("NetBird, VPN client", row, "from 100 columns up the description is on the row")
-        self.assertTrue(all(len(x) <= 100 for x in lines))
-        self.assertEqual(sum(1 for x in lines if x.startswith(" ") and not x.startswith("  ")), 12, "one row per recipe")
+        self.assertEqual(row[head.index("version"):].split(), ["1.2.0", "1.3.0"])
+        self.assertEqual(row.index("1.3.0"), head.index("newer"))
+        self.assertIn("quarkos recipes update netbird", out)
+        self.assertNotIn("quarkos recipes info NAME", out)
 
     def test_install_prints_ok_lines_and_a_next_block_with_the_login_verb(self):
         rc, out = self.install("netbird", columns="64")

@@ -17,7 +17,7 @@ Everything else is one of two kinds: the **command-line tools** that every machi
 You never type `run0`. A verb that changes the system (install, update, remove, login and the others below) says so in one line, asks for the administrator password once and goes on; a typo in the arguments is refused before it asks. Looking never asks: `list`, `info`, `status`, `verify` and `update --check`. What a recipe stores under `/var/lib/quarkos/recipes` is readable by everyone (the tool sets its own umask, because the one of a `run0` session is 027): the bar reads the state of your VPN client from there, and you run its command from there.
 
 ```bash
-quarkos recipes list                       # the recipes, which are installed, how each is checked
+quarkos recipes list                       # the recipes, which are installed, what is newer
 quarkos recipes info netbird               # what it is, where it comes from, how it is checked
 quarkos recipes install bitwarden-cli      # download, check, install (a service is started too)
 quarkos recipes login netbird              # the login of a VPN client, with its link
@@ -34,39 +34,27 @@ quarkos recipes remove NAME                # remove (--purge also removes a serv
 
 ### `list`
 
-One record per recipe: a glyph, the name, the state, the version and how the download was checked (for the installed ones), and the description. When the records do not all fit on one line (a narrow window, 64 columns) the description is the muted second line of each record, so nothing wraps in the middle of a word; from about 100 columns up it is one row per recipe. A newer release shows as a `!` and `update 0.86.0` in the state.
+One line per recipe, in alphabetical order: a mark, the name and the version, in columns that do not move. `✓` is installed, `·` is not (the name is muted and the version is `-`), and an installed browser extension says `in Brave`, which keeps it up to date. When a newer release is known, the line has a `↑` and the new version in a second column, and the title counts them. What a recipe is and how its download is checked is in `info NAME`.
 
 ```text
-quarkos recipes                               3 of 12 installed
+quarkos recipes                  4 of 12 installed · 1 newer version
 
- · 1password              not installed
-   1Password app
- ✓ 1password-cli          installed      2.44.0  signed
-   1Password CLI
- ✓ 1password-extension    installed
-   1Password browser extension
- · bitwarden-cli          not installed
-   Bitwarden CLI
- · bitwarden-extension    not installed
-   Bitwarden browser extension
- · extra-fonts            not installed
-   Extra fonts
- ✓ netbird                installed      0.85.2  checksum
-   NetBird, VPN client
- · proton-drive-cli       not installed
-   Proton Drive CLI
- · proton-pass-cli        not installed
-   Proton Pass CLI
- · proton-pass-extension  not installed
-   Proton Pass browser extension
- · tailscale              not installed
-   Tailscale, VPN client
- · twingate               not installed
-   Twingate, VPN client
+                          version        newer
+ · 1password              -
+ ✓ 1password-cli          2.44.0
+ ✓ 1password-extension    in Brave
+ · bitwarden-cli          -
+ · bitwarden-extension    -
+ · extra-fonts            -
+ ↑ netbird                0.86.1         0.87.0
+ · proton-drive-cli       -
+ · proton-pass-cli        -
+ · proton-pass-extension  -
+ · tailscale              -
+ ✓ twingate               2026.351.7407
 
 next
-  quarkos recipes info NAME    what it is, where it comes from
-  quarkos recipes install NAME    download, check, install
+  quarkos recipes update netbird    get 0.87.0
 ```
 
 ### `info NAME`
@@ -171,7 +159,7 @@ No serif or monospace faces for these scripts, to keep it small. The fonts are i
 
 ## Where each one comes from, and what is checked
 
-Every recipe is shown by `quarkos recipes list` with one of three levels, and every install records which one applied:
+`quarkos recipes info NAME` gives each recipe one of three levels, and every install records which one applied:
 
 | Level | Meaning |
 |---|---|
@@ -244,11 +232,11 @@ The extension is a Brave **managed policy**, the same mechanism as the [other po
 These tools change often, so the update path is short:
 
 - `quarkos-recipes-update.timer` looks for new releases 5 minutes after boot and then daily, and records what it finds. It **only looks**, unless you switched automatic updating on for a recipe.
-- A newer release shows in three places: `quarkos recipes list` (a `!` and the version in the state), `quarkos recipes status`, the status box (`recipes  2 installed  ! 1 update(s)  quarkos recipes update`, see [Updates](/use/updates/)) and **one notification** per list of updates ("Software update available").
+- A newer release shows in three places: `quarkos recipes list` (a `↑` and the new version beside the old one), `quarkos recipes status`, the status box (`recipes  2 installed  ! 1 update(s)  quarkos recipes update`, see [Updates](/use/updates/)) and **one notification** per list of updates ("Software update available").
 - `quarkos recipes update` installs the newest release of everything installed (the browser extensions are updated by Brave), with the same checks as the first install. `quarkos recipes update netbird` does one. `quarkos recipes update --check` only looks, says which are behind and asks for no password.
 - `quarkos recipes auto NAME on` lets the daily timer install new releases of that one by itself. The default is **off**.
 - The running version and the previous one stay on disk. `quarkos recipes rollback NAME` goes back, and switches automatic updating off for it, so a bad release is not installed again on the next run.
-- A failed download or check changes nothing; it is recorded and shown in the list and in the bar's tooltip.
+- A failed download or check changes nothing; it is recorded and shown in the bar's tooltip.
 - Settings and state live outside the version folders, so an update or a rollback keeps your logins.
 
 The 7-day waiting rule that mise applies to developer tools does **not** apply here, on purpose: a password manager command line or a VPN client has to be current.

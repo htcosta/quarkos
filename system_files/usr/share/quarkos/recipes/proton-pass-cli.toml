@@ -8,7 +8,7 @@
 # named in it, and refuses it unless the SHA-256 is the one in the manifest.
 # What can be checked, and what cannot: there is no signature, no separate checksum file and no
 # build attestation, and the hash comes from the same site as the program. That catches a corrupted
-# or swapped download, not a compromised site. The list shows this recipe as `checksum`. Only the
+# or swapped download, not a compromised site. `info` shows this recipe as `checksum`. Only the
 # newest release has a hash in the manifest, so only the newest release can be installed.
 name = "proton-pass-cli"
 title = "Proton Pass CLI"
