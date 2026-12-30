@@ -75,10 +75,10 @@ class Look(unittest.TestCase):
         self.assertIn("x c", out)
         self.assertNotIn("✓", out)
 
-    def test_the_title_note_is_at_the_right_edge(self):
+    def test_the_title_says_what_it_is_about_after_a_hyphen(self):
         line = sh('ui_title Recipes "1 of 6 installed"').stdout.splitlines()[0]
-        self.assertEqual(len(line), 62)
-        self.assertTrue(line.endswith("1 of 6 installed"))
+        self.assertEqual(line, "Recipes - 1 of 6 installed")
+        self.assertEqual(sh("ui_title Recipes").stdout, "Recipes\n\n")
 
     def test_an_error_goes_to_stderr_with_its_fix(self):
         r = sh('ui_error "netbird is not installed" "quarkos recipes install netbird"')
