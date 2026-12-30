@@ -11,7 +11,7 @@ case "$-" in
         if [ -z "${EZA_COLORS-}" ]; then
             for _quarkos_f in "$HOME/.config/quarkos/theme/eza.colors" /usr/share/quarkos/themes/iris/dark/eza.colors; do
                 if [ -r "$_quarkos_f" ]; then
-                    EZA_COLORS="$(cat "$_quarkos_f")"
+                    EZA_COLORS="$(command cat "$_quarkos_f")"
                     export EZA_COLORS
                     break
                 fi

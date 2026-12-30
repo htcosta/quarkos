@@ -1344,6 +1344,32 @@ head -c 2000 /dev/zero > "${DU}/small/f"
 check "shell: du with an argument is the real du" bash -c 'eval "$(sed -n "/^du() {/,/^}/p" "$2")"; out=$(du -sh "$1/big" 2>&1); case "$out" in *"$1/big"*) [ "$(printf "%s\n" "$out" | wc -l)" = 1 ] ;; *) false ;; esac' _ "${DU}" "${SF}/etc/quarkos/zsh-aliases.zsh"
 check "shell: du alone lists the folders of the present one, the biggest first" bash -c 'eval "$(sed -n "/^du() {/,/^}/p" "$2")"; cd "$1" && [ "$(du | head -n1 | cut -f2)" = big ]' _ "${DU}" "${SF}/etc/quarkos/zsh-aliases.zsh"
 check "shell: du is a function, not an alias that puts arguments after head" bash -c '! grep -q "^alias du=" "$1"' _ "${SF}/etc/quarkos/zsh-aliases.zsh"
+
+# cat is bat: the image's cache and theme unless the account has its own
+BT="${T}/bat"
+mkdir -p "${BT}/bin" "${BT}/home"
+cat > "${BT}/bin/bat" << 'X'
+#!/bin/sh
+echo "theme=${BAT_THEME-unset} cache=${BAT_CACHE_PATH-unset} args=$*"
+X
+chmod +x "${BT}/bin/bat"
+bat_run() { # bat_run SHELLFLAGS COMMAND
+    env -u BAT_THEME -u BAT_CACHE_PATH -u BAT_CONFIG_PATH -u XDG_CONFIG_HOME -u XDG_CACHE_HOME HOME="${BT}/home" PATH="${BT}/bin:${PATH}" \
+        bash --norc --noprofile "$1" "shopt -s expand_aliases; . '${SF}/etc/profile.d/quarkos-bat.sh'; eval '$2'" 2> /dev/null
+}
+out=$(bat_run -ic 'cat x')
+check "shell: cat is bat without frame, numbers, pager or hard wrapping" has "${out}" "args=--paging=never --style=plain --wrap=never --color=auto x"
+check "shell: bat reads the theme of the image from its cache" has "${out}" "theme=quarkos cache=/usr/share/quarkos/bat"
+check "shell: a script's cat stays cat" bash -c '! grep -q "args=" <<< "$1"' _ "$(bat_run -c 'alias cat')"
+mkdir -p "${BT}/home/.config/bat"
+echo '--theme=ansi' > "${BT}/home/.config/bat/config"
+check "shell: a theme in the bat config of the account wins" has "$(bat_run -ic 'bat x')" "theme=unset cache=/usr/share/quarkos/bat"
+rm -r "${BT}/home/.config"
+check "shell: bat cache writes the account's own cache" has "$(bat_run -ic 'bat cache --build')" "cache=unset"
+mkdir -p "${BT}/home/.cache/bat"
+touch "${BT}/home/.cache/bat/themes.bin"
+check "shell: a bat cache of the account is used instead" has "$(bat_run -ic 'bat x')" "theme=unset cache=unset"
+check "shell: the bat themes hold terminal colour numbers only, so printed text follows the theme" bash -c '! grep -hoE "#[0-9a-fA-F]{6,8}" "$1"/usr/share/quarkos/themes/*/*/bat.tmTheme | grep -vqE "^#(0|1)[0-9a-f]000000$|^#00000001$"' _ "${SF}"
 check "etc: a verb it does not know is a usage error" [ "$(etc nope > /dev/null; echo $?)" = 2 ]
 check "etc: --help is short and names the verbs" bash -c 'out="$1"; [ "$(wc -l <<< "$out")" -lt 16 ] && grep -q accept <<< "$out" && grep -q scan <<< "$out"' _ "$(etc --help)"
 check "etc: the daily timer's unit runs the dispatcher with the scan verb" grep -q '^ExecStart=/usr/bin/quarkos check etc scan$' "${SF}/usr/lib/systemd/system/quarkos-etc-drift.service"

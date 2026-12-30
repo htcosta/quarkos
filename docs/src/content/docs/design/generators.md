@@ -46,7 +46,7 @@ The files of a theme are in `system_files/usr/share/quarkos/themes/NAME/`, one f
 
 `gen-theme.py` writes, in each mode folder:
 
-- `btop.theme`, `helix.toml`, `atuin.toml`, `starship.toml`, `fzf.opts` and `eza.colors`: the colours of the terminal tools. The prompt and `ls` (`starship.toml`, `eza.colors`) use colour numbers, not hex: the 16 of the terminal and slots 16 to 18, which `alacritty.toml` sets to the accent, the second accent and the strong line, so that text already printed follows a change of theme;
+- `btop.theme`, `helix.toml`, `atuin.toml`, `starship.toml`, `fzf.opts`, `eza.colors` and `bat.tmTheme`: the colours of the terminal tools. The prompt, `ls` and bat (`starship.toml`, `eza.colors`, `bat.tmTheme`) use colour numbers, not hex: the 16 of the terminal and slots 16 to 19, which `alacritty.toml` sets to the accent, the second accent, the strong line and the colour of numbers in code, so that text already printed follows a change of theme;
 - `colors.env`: the colours of the programs that read a file of `KEY='#RRGGBB'` lines (`quarkos-control`);
 - `wordmark.svg`: the word in the text colour plus a circle in the accent colour;
 

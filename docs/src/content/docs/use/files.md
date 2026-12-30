@@ -23,7 +23,7 @@ A home folder follows one rule: `inbox` for what arrives and `data` for what you
 
 ### Dot files you may see
 
-- **No bash dot files.** The shell is zsh (`.zshrc`, `.zprofile`), so a new account has no `.bashrc`, `.bash_profile`, `.bash_logout` or `.bashrc.d`. A login bash still gets mise and the eza `ls` from `/etc/profile.d`.
+- **No bash dot files.** The shell is zsh (`.zshrc`, `.zprofile`), so a new account has no `.bashrc`, `.bash_profile`, `.bash_logout` or `.bashrc.d`. A bash still gets mise, the eza `ls` and the bat `cat` from `/etc/profile.d`.
 - **`~/.local/share/flatpak/db` is not Flatpak.** There is no Flatpak in the image. The folder is where the desktop portals' permission store (`xdg-permission-store`) keeps its database: the path is fixed inside the program, and the file chooser and screen sharing portals start it. It is normally empty.
 
 ### An account that already exists

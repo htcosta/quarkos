@@ -59,12 +59,15 @@ In zsh these aliases come from `/etc/quarkos/zsh-aliases.zsh`; put your own in `
 | `sudo`, `run0` | `run0 --background=` (run0 without the red terminal background) |
 | `du` | with no argument, the folders of the present one by size, biggest first; with arguments it is the real `du` (`du -sh dir`) |
 | `ls`, `ll` | `eza --group-directories-first -l`; `lsa` adds hidden files |
+| `cat` | `bat` with highlighting only: no frame, line numbers or pager. Into a pipe or a file it writes what `cat` writes; `\cat` is the plain one (zsh and bash) |
 | `mv`, `ln`, `mkdir` | `mv -iv`, `ln -ivs`, `mkdir -p` |
 | `k`, `kns` | `kubectl`, and `kubectl config set-context --current --namespace` |
 | `gta` `gtc` `gto` `gtl` `gtd` | git add, commit, push origin, log, diff |
 | `df`, `grep`, `ip` | `df -H`, `grep --color=auto`, `ip -c` |
 | `p`, `c`, `cl`, `hg` | `pwd`, `cd`, `clear`, `history \| grep` |
 | `as` `asp` `asv` `asg`, `tf` `tfp` `tfa` `tfaa` `tfd` | `ansible`, `ansible-playbook`, `ansible-vault`, `ansible-galaxy`, and `tofu` with `plan`, `apply`, `apply --auto-approve`, `destroy`: they work when you install those tools with mise, none is in the image |
+
+`bat` uses the quarkos theme, which is made of the terminal's colour numbers, so it follows `quarkos theme`, also for what is already on the screen. A `--theme` line in your bat config or `BAT_THEME` wins. Themes of your own go in `~/.config/bat/themes`; after `bat cache --build` bat reads your cache instead of the one of the image, and the quarkos theme is in it only if you copy `bat.tmTheme` from `~/.config/quarkos/theme` there as `quarkos.tmTheme` first.
 
 ## Administration without sudo
 

@@ -274,8 +274,8 @@ for f in ath11k/WCN6855 ath11k/QCA6390 ath12k/WCN7850 ath10k/QCA6174 mediatek/mt
 done
 
 # Shell and developer tooling from Fedora: git, zsh and its plugins, jq, curl, unzip, the
-# libraries, and eight command-line tools (atuin, btop, eza, fd, fzf, helix, lazygit and ripgrep:
-# Fedora's versions are close enough to the developers' for these). The other five
+# libraries, and nine command-line tools (atuin, bat, btop, eza, fd, fzf, helix, lazygit and
+# ripgrep: Fedora's versions are close enough to the developers' for these). The other five
 # (grype, betterleaks, age, starship, restic) are NOT Fedora packages: Fedora lacks them or is far
 # behind, so they come from their developers' own releases, verified before the build, and are laid
 # into the image below (build_files/tools/*.toml, build_files/fetch-tools.py). yq is not in the
@@ -299,6 +299,7 @@ dnf5 install -y --setopt=install_weak_deps=False \
     librsvg2-tools \
     nss-tools \
     atuin \
+    bat \
     btop \
     eza \
     fd-find \
@@ -411,7 +412,7 @@ cp -a --no-preserve=ownership /ctx/tools_rootfs/usr/. /usr/
 install -Dm 0644 /ctx/tools_rootfs/tools.lock.json /usr/share/quarkos/tools.lock.json
 # every program must run here (static builds, or the libraries of this Fedora; the loop also covers
 # the packages installed above), and Helix must find its runtime folder
-for tool in grype betterleaks atuin age age-keygen fzf fd rg eza lazygit btop starship restic; do
+for tool in grype betterleaks atuin age age-keygen fzf fd rg eza bat lazygit btop starship restic; do
     "${tool}" --version > /dev/null 2>&1 || "${tool}" version > /dev/null 2>&1 || { echo "${tool} does not run" >&2; exit 1; }
 done
 case "$(hx --health 2>&1)" in *'/usr/lib64/helix/runtime'*) ;; *) echo "Helix does not find its runtime folder" >&2; exit 1 ;; esac
@@ -519,6 +520,16 @@ install -m0644 /ctx/scripts/wrapcomments.py /usr/share/quarkos/scripts/
 for theme in /usr/share/quarkos/themes/*/; do
     /usr/libexec/quarkos/theme-render "${theme%/}"
 done
+# bat's theme: a system cache, so that no account builds one. It names terminal colour numbers only,
+# so the one file serves every theme and mode. /etc/profile.d/quarkos-bat.sh points bat at it.
+bat_src=$(mktemp -d)
+install -Dm 0644 /usr/share/quarkos/themes/iris/dark/bat.tmTheme "${bat_src}/themes/quarkos.tmTheme"
+bat cache --build --source="${bat_src}" --target=/usr/share/quarkos/bat
+rm -rf "${bat_src}"
+case "$(BAT_CACHE_PATH=/usr/share/quarkos/bat bat --list-themes --color=never)" in
+    *quarkos*) ;;
+    *) echo "bat does not have the quarkos theme" >&2; exit 1 ;;
+esac
 # The boot menu has no theme (the same neutral screens for every theme): its wordmark is drawn once.
 # GRUB draws a picture at its own size, so it is 168 px wide: the left = 50%-84 in its theme.txt.
 rsvg-convert -w 168 /usr/share/quarkos/boot/wordmark.svg -o /usr/share/quarkos/boot/grub/wordmark.png
