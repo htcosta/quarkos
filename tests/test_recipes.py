@@ -352,6 +352,20 @@ class VendorKeyTests(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+class LinkCommandsTests(unittest.TestCase):
+    def test_another_sync_can_be_at_the_same_link(self):
+        with tempfile.TemporaryDirectory() as root:
+            mod = load(root, root)
+            r = {"name": "demo", "links": {"demo": "bin/demo"}}
+            mod.link_commands(r)
+            os.unlink(os.path.join(root, "bin", "demo"))  # the other one has just removed it
+            with mock.patch.object(mod.os.path, "islink", return_value=True):
+                mod.link_commands(r)
+            mod.link_commands(r)
+            self.assertEqual(os.listdir(os.path.join(root, "bin")), ["demo"])
+            self.assertEqual(os.readlink(os.path.join(root, "bin", "demo")), "../demo/current/bin/demo")
+
+
 class TailscaleProbeTests(unittest.TestCase):
     """the bar's colour comes from `tailscale status --json` (BackendState); a fake command stands in for it"""
     def probe(self, out):

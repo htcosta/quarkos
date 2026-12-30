@@ -701,10 +701,10 @@ def link_commands(r):
     bindir = os.path.join(ROOT, "bin")
     os.makedirs(bindir, exist_ok=True)
     for cmd, rel in r.get("links", {}).items():
-        link = os.path.join(bindir, cmd)
-        if os.path.islink(link):
-            os.unlink(link)
-        os.symlink(os.path.join("..", r["name"], "current", rel), link)
+        # renamed into place: at boot the services of the recipes each run `sync` at the same time
+        tmp = os.path.join(bindir, f".{cmd}.{os.getpid()}")
+        os.symlink(os.path.join("..", r["name"], "current", rel), tmp)
+        os.replace(tmp, os.path.join(bindir, cmd))
 
 
 # install
@@ -970,6 +970,8 @@ def cmd_install(a):
             write_state(a.name, st)
             if rc == 0 and NO_SYSTEMCTL:  # the installer, in a chroot
                 result("ok", "installed", f"service {unit_name(r)} starts with the first boot")
+            elif rc == 0 and "login" in r.get("commands", {}) and sysctl("is-active", "--quiet", unit_name(r)) != 0:
+                result("ok", "installed", f"service {unit_name(r)} starts once you have logged in")
             elif rc == 0:
                 result("ok", "installed", f"service {unit_name(r)} started")
             else:
