@@ -37,6 +37,8 @@ twingate = "bin/twingate-classic"
 up = ["twingate", "start"]
 down = ["twingate", "stop"]
 login = "twingate setup"
+# on PATH during `login` only: it applies setup's answer to "start at boot?"
+login_path = "/usr/libexec/quarkos/twingate-login"
 
 [status]
 driver = "twingate"

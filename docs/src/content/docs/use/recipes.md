@@ -22,6 +22,7 @@ quarkos recipes info netbird               # what it is, where it comes from, ho
 quarkos recipes install bitwarden-cli      # download, check, install (a service is started too)
 quarkos recipes login netbird              # the login of a VPN client, with its link
 quarkos recipes connect netbird            # turn a VPN client on (disconnect turns it off)
+quarkos recipes boot netbird off           # do not start it at boot (on: start it again)
 quarkos recipes verify                     # are the installed files still the ones that were installed?
 quarkos recipes status                     # what is installed, in words (and what the VPN services are doing)
 quarkos recipes update                     # the newest release of everything installed
@@ -114,6 +115,8 @@ The commands (`1password`, `op-ssh-sign`, `op`, `bw`, `pass-cli`, `netbird`, `ta
 | `proton-pass-cli` | `pass-cli login` |
 
 **`login NAME`** is for the VPN clients. The vendor's login (`netbird up`, `tailscale up`, `twingate setup`, the `login` entry of the recipe's `[commands]`) has to talk to the client's service, which only root can reach, so `quarkos recipes login` runs it as root, with the program of the recipe, and keeps your terminal: the login link and its questions appear as they do for the vendor's own command. It ends with `quarkos recipes status` as the next step. A password manager logs in as **you**, because it keeps your session in your own folder: `login` refuses it and names the vendor command to run.
+
+**Starting at boot.** An installed VPN client starts with the computer. `quarkos recipes boot NAME off` stops that, and `connect` (or <kbd>Enter</kbd> in the VPN section of `quarkos-control`) starts it when you want it. `twingate setup` asks the same question, and `quarkos recipes login twingate` applies your answer.
 
 **Twingate** signs you in through a small program of its own that runs in your session. It starts with every graphical session (`quarkos recipes login twingate` starts it too, so nothing else is needed after an install), and a notification with the sign-in link appears when Twingate needs one: click it. `twingate-notifier console` prints the link in the terminal instead.
 
