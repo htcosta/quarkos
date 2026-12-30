@@ -50,6 +50,9 @@ window#waybar {
 }
 #custom-control {
     margin-right: 6px;
+}
+/* the gear and the headset microphone are a lone icon: larger than the text of the other buttons */
+#custom-control, #custom-headset {
     padding: 0 12px;
     font-size: 16px;
 }
