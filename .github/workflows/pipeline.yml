@@ -45,7 +45,7 @@ on:
   workflow_dispatch:
     inputs:
       soak_minutes:
-        description: 'How long the soak of the vmsoak job runs, in minutes (a release and the Monday build always run 180)'
+        description: 'How long the soak of the vmsoak job runs, in minutes (a release and the Monday build run 180, or the variable SOAK_MINUTES)'
         default: '180'
         required: false
         type: string
@@ -448,7 +448,7 @@ jobs:
           UNLOCK: tpm
           SECURE_BOOT: 'on'
           SESSION: '1'
-          SOAK_MINUTES: ${{ github.event_name == 'workflow_dispatch' && inputs.soak_minutes || '180' }}
+          SOAK_MINUTES: ${{ github.event_name == 'workflow_dispatch' && inputs.soak_minutes || vars.SOAK_MINUTES || '180' }}
           SOAK_SEED: ${{ github.event_name == 'workflow_dispatch' && inputs.soak_seed || '' }}
         run: bash ci/stages/vminstall.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
