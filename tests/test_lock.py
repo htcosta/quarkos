@@ -44,7 +44,8 @@ def load():
         elif isinstance(node, ast.Assign) and any(getattr(t, "id", "") in consts for t in node.targets):
             keep.append(node)
     ns = {"re": re, "os": os, "sys": sys, "time": time, "answer_prompt": quarkos_auth.answer_prompt,
-          "is_pin_prompt": quarkos_auth.is_pin_prompt, "SKIP_PIN": quarkos_auth.SKIP_PIN,
+          "is_pin_prompt": quarkos_auth.is_pin_prompt, "is_touch_prompt": quarkos_auth.is_touch_prompt,
+          "SKIP_PIN": quarkos_auth.SKIP_PIN,
           "KEY_FAILED": quarkos_auth.KEY_FAILED}
     exec(compile(ast.Module(keep, []), LOCK, "exec"), ns)
     return ns
@@ -162,6 +163,11 @@ class UnlockTests(unittest.TestCase):
             raise RuntimeError("pam is gone")
         result = self.ns["authenticate"]("ana", "secret", lambda: None, runner=boom)
         self.assertIn("Lock service not available", result)
+
+    def test_the_touch_prompt_is_known(self):
+        self.assertTrue(self.ns["is_touch_prompt"]("Touch your security key."))
+        self.assertTrue(self.ns["is_touch_prompt"]("Please touch the device."))
+        self.assertFalse(self.ns["is_touch_prompt"]("The account is locked."))
 
     def test_only_a_pin_prompt_is_a_pin_prompt(self):
         pin = self.ns["is_pin_prompt"]

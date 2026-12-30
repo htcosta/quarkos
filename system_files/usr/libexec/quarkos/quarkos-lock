@@ -40,7 +40,8 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from quarkos_auth import (KEY_CODE, KEY_FAILED, KEY_REMOVED, PIN, PIN_HINT, PIN_MIN,  # noqa: E402
                           PIN_SHORT, SKIP_PIN, KeyField, answer_prompt, is_key_code, key_enrolled,
-                          key_plugged)
+                          key_plugged,
+                          is_touch_prompt)
 
 # PAM message styles (from security/_pam_types.h) and the return codes we look at.
 PAM_PROMPT_ECHO_OFF = 1
@@ -527,6 +528,8 @@ class LockApp:
 
     def _set_message(self, text, kind):
         # gtklock.css: #error-label red, #touch-label text colour, anything else muted
+        # opacity, not hide(): the card keeps its size
+        self.entry.set_opacity(0 if kind == "touch" and is_touch_prompt(text) else 1)
         self.msg.set_name({"error": "error-label", "touch": "touch-label"}.get(kind, ""))
         self.msg.set_text(text)
         return False

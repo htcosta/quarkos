@@ -30,7 +30,8 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from quarkos_auth import (KEY_CODE, KEY_FAILED, KEY_REMOVED, NEED_PIN, PIN, PIN_HINT,  # noqa: E402
                           PIN_MIN, PIN_SHORT, SKIP_PIN, KeyField, answer_prompt, is_key_code,
-                          key_enrolled, key_plugged)
+                          key_enrolled, key_plugged,
+                          is_touch_prompt)
 
 SESSION_CMD = ["/usr/libexec/quarkos/sway-session"]
 # seconds one step of the conversation with greetd may take: a greetd that stops answering must not
@@ -278,6 +279,8 @@ class Greeter(Gtk.Window):
 
     def set_message(self, text, kind):
         """kind: "error" (red, the default of #message), "hint" (muted) or "touch" (text colour)."""
+        # opacity, not hide(): the card keeps its size
+        self.pw.set_opacity(0 if kind == "touch" and is_touch_prompt(text) else 1)
         style = self.msg.get_style_context()
         for name in ("hint", "touch"):
             (style.add_class if name == kind else style.remove_class)(name)

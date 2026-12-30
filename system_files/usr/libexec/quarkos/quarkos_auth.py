@@ -42,6 +42,11 @@ def is_pin_prompt(text):
     return re.search(r"\bpin\b", text or "", re.IGNORECASE) is not None
 
 
+def is_touch_prompt(text):
+    """True when the key waits for a touch: nothing can be typed, so the screens hide the field."""
+    return "touch" in (text or "").lower()
+
+
 def answer_prompt(is_secret, text, password, pin, notify=None):
     """Decide the answer to one authentication prompt, the same for both screens.
 
