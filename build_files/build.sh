@@ -883,6 +883,11 @@ find /usr/share/locale -mindepth 1 -maxdepth 1 ! -name 'en*' ! -name 'locale.ali
 rpm -e man-db
 rm -rf /usr/share/doc/* /usr/share/info/* /usr/share/man/* /var/cache/man
 
+# quarkos status shows how many packages the image has: counted here, after the last change, because
+# asking rpm takes too long for a box that every new shell prints
+install -d /usr/share/quarkos
+rpm -qa | wc -l > /usr/share/quarkos/rpm-count
+
 # Drop leftovers so bootc container lint stays quiet
 rm -rf /run/dnf /run/selinux-policy
 # The iwd package ships empty state folders in /var; iwd.service creates /var/lib/iwd itself

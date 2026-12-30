@@ -3,8 +3,10 @@
 change it. The help is help() below.
 
 Environment (tests): QUARKOS_SHARE, QUARKOS_ROOT (prefix of the key files), QUARKOS_POLICY,
-QUARKOS_OS_STATUS, QUARKOS_BOOTC, QUARKOS_SKOPEO, QUARKOS_CHANNEL_TEST (not root, do not elevate).
+QUARKOS_OS_STATUS, QUARKOS_OS_RELEASE, QUARKOS_PROC_STAT, QUARKOS_BOOTC, QUARKOS_SKOPEO,
+QUARKOS_CHANNEL_TEST (not root, do not elevate).
 """
+import datetime
 import json
 import os
 import re
@@ -20,6 +22,8 @@ CHANNELS = ("stable", "testing")
 ROOT = os.environ.get("QUARKOS_ROOT", "")
 POLICY = os.environ.get("QUARKOS_POLICY", "/etc/containers/policy.json")
 SUMMARY = os.environ.get("QUARKOS_OS_STATUS", "/var/lib/quarkos/os-status")
+OS_RELEASE = os.environ.get("QUARKOS_OS_RELEASE", "/etc/os-release")
+PROC_STAT = os.environ.get("QUARKOS_PROC_STAT", "/proc/stat")
 BOOTC = os.environ.get("QUARKOS_BOOTC", "bootc")
 SKOPEO = os.environ.get("QUARKOS_SKOPEO", "skopeo")
 TESTING = bool(os.environ.get("QUARKOS_CHANNEL_TEST"))
@@ -55,6 +59,26 @@ def read_summary(path=None):
     return out
 
 
+def running_version():
+    """IMAGE_VERSION of the running system, or ''"""
+    return read_summary(OS_RELEASE).get("IMAGE_VERSION", "").strip('"')
+
+
+def of_this_boot(checked):
+    """whether the daily check ran after the start of this boot: what an earlier one saw as staged is
+    what runs now, or is gone"""
+    try:
+        at = datetime.datetime.fromisoformat(checked.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return False
+    try:
+        with open(PROC_STAT, encoding="utf-8") as fh:
+            boot = next((int(line.split()[1]) for line in fh if line.startswith("btime ")), 0)
+    except OSError:
+        boot = 0
+    return at >= boot
+
+
 def run_out(cmd, timeout=60):
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -78,7 +102,8 @@ def following():
             except (ValueError, AttributeError):
                 pass
     s = read_summary()
-    return s.get("image", ""), s.get("version", ""), s.get("staged_version", "")
+    staged = s.get("staged_version", "") if of_this_boot(s.get("checked", "")) else ""
+    return s.get("image", ""), running_version(), staged
 
 
 def policy_allows(repo, channel):

@@ -310,18 +310,15 @@ mkdir -p "${RG}/empty-out"
 QUARKOS_RECIPES_ROOT="${RG}/none" sh "${GEN}" "${RG}/empty-out"
 check "recipes-generator: with no recipes it writes nothing" [ -z "$(ls -A "${RG}/empty-out")" ]
 
-# quarkos-motd-gather: what quarkos status shows
+# quarkos-motd-gather: the slow part of what quarkos status shows
 MG="${T}/mg"
 mkdir -p "${MG}/bin" "${MG}/home/.config/quarkos" "${MG}/rr/foo" "${MG}/rr/bar" "${MG}/rr/baz"
 sed -e "s|^EXCLUDES=.*|EXCLUDES=${SF}/usr/share/quarkos/motd/secrets-exclude.txt|" "${LIBX}/quarkos-motd-gather" > "${MG}/gather"
 real_jq "${MG}/bin"
 fake "${MG}/bin" df 'printf "Filesystem Size Used Avail Use%% Mounted on\n/dev/vda3 100G 40G 60G 40%% /var\n"'
-fake "${MG}/bin" rpm 'printf "a\nb\nc\nd\ne\n"'
 fake "${MG}/bin" ionice 'shift; exec "$@"'
 fake "${MG}/bin" mise 'case "$1" in
-  ls) printf "node\ngo\nuv\n" ;;
-  outdated) echo "{\"a\":{\"current\":\"1.0\",\"latest\":\"1.1\"},\"b\":{\"current\":\"26.6.0~aube~abc\",\"latest\":\"26.6.0\"},\"c\":{\"current\":null,\"latest\":\"2\"}}" ;;
-  hook-env) echo "mise WARN  x is not in the lockfile" >&2; echo "mise WARN  y is not in the lockfile" >&2 ;;
+  outdated) [ -z "${QUARKOS_TEST_OFFLINE:-}" ] || exit 1; echo "{\"a\":{\"current\":\"1.0\",\"latest\":\"1.1\"},\"b\":{\"current\":\"26.6.0~aube~abc\",\"latest\":\"26.6.0\"},\"c\":{\"current\":null,\"latest\":\"2\"}}" ;;
 esac'
 fake "${MG}/bin" grype '[ "$1" = db ] && exit 0
 echo "$*" >> "${QUARKOS_TEST_LOG}.grype"
@@ -337,8 +334,6 @@ while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift ;; --config) cp "$2" "${
 [ -z "${QUARKOS_TEST_BL_CRASH:-}" ] || exit 2
 echo "{\"findings\":[{\"location\":{\"path\":\"/home/x/.aws/credentials\",\"start_line\":3},\"rule_id\":\"aws-access-key\"}]}" > "$out"
 exit 1'
-printf 'version=20261224.0\nupdate=staged\nchecked=2026-12-24T08:00:00Z\n' > "${MG}/os-status"
-printf 'changed=2\nwatched=40\n' > "${MG}/etc-drift"
 printf '{"version": "1.0"}\n' > "${MG}/rr/foo/state.json"
 printf '{"version": "2.0"}\n' > "${MG}/rr/bar/state.json"
 printf '{"version": "1.10"}\n' > "${MG}/rr/baz/state.json"
@@ -346,26 +341,24 @@ printf '{"foo":{"latest":"1.2"},"bar":{"latest":"1.9"},"baz":{"latest":"1.9"}}\n
 printf '**/.cache2/**\n' > "${MG}/home/.config/quarkos/motd-secrets-exclude"
 S="${MG}/state"
 gather() { # gather [VAR=value ...]: one run
-    env HOME="${MG}/home" XDG_CONFIG_HOME="${MG}/home/.config" PATH="${MG}/bin:${PATH}" QUARKOS_MOTD_STATE="${S}" QUARKOS_OS_STATUS="${MG}/os-status" \
-        QUARKOS_ETC_DRIFT="${MG}/etc-drift" QUARKOS_RECIPES_ROOT="${MG}/rr" QUARKOS_TEST_LOG="${MG}/log" "$@" bash "${MG}/gather"
+    env HOME="${MG}/home" XDG_CONFIG_HOME="${MG}/home/.config" PATH="${MG}/bin:${PATH}" QUARKOS_MOTD_STATE="${S}" \
+        QUARKOS_RECIPES_ROOT="${MG}/rr" QUARKOS_TEST_LOG="${MG}/log" "$@" bash "${MG}/gather"
 }
 val() { sed -n "s/^$1=//p" "${S}" | head -n1; }
 : > "${MG}/hold-marker"
 rm -f "${MG}/hold-marker"
 gather QUARKOS_TEST_HOLD="${MG}/hold-marker" &
 FIRST=$!
-wait_for 20 grep -q 'grype_available=pending' "${S}"
-check "motd-gather: the quick facts are written at once, before the scans have finished" bash -c 'grep -q "^disk_percent=40%" "$1" && grep -q "^grype_available=pending" "$1" && grep -q "^rpm_installed=5" "$1"' _ "${S}"
-check "motd-gather: a second run while one is working leaves at once and changes nothing" bash -c 'cd "$3"; env HOME="$1/home" PATH="$1/bin:$PATH" QUARKOS_MOTD_STATE="$2" QUARKOS_OS_STATUS=/nonexistent QUARKOS_TEST_LOG="$1/log2" bash "$1/gather"; [ "$?" = 0 ] && [ ! -e "$1/log2.grype" ]' _ "${MG}" "${S}" "${MG}"
+wait_for 20 grep -q '^disk_percent=' "${S}"
+check "motd-gather: the quick facts are written at once, before the scans have finished" bash -c 'grep -q "^disk_percent=40%" "$1" && grep -q "^grype_available=pending" "$1"' _ "${S}"
+check "motd-gather: a second run while one is working leaves at once and changes nothing" bash -c 'cd "$3"; env HOME="$1/home" PATH="$1/bin:$PATH" QUARKOS_MOTD_STATE="$2" QUARKOS_TEST_LOG="$1/log2" bash "$1/gather"; [ "$?" = 0 ] && [ ! -e "$1/log2.grype" ]' _ "${MG}" "${S}" "${MG}"
 touch "${MG}/hold-marker"
 wait "${FIRST}"
 check "motd-gather: the first run ends with status 0" [ "$?" = 0 ]
-check "motd-gather: the disk, the operating system and the packages" bash -c '[ "$(sed -n "s/^disk_used=//p" "$1")" = 40G ] && [ "$(sed -n "s/^disk_total=//p" "$1")" = 100G ] && [ "$(sed -n "s/^rpm_installed=//p" "$1")" = 5 ]' _ "${S}"
-check "motd-gather: the image update and its check time come from os-status" bash -c 'grep -qx "os_update=staged" "$1" && grep -qx "os_version=20261224.0" "$1" && grep -qx "os_checked=2026-12-24T08:00:00Z" "$1"' _ "${S}"
-check "motd-gather: the changes of /etc come from the summary of the root timer" bash -c 'grep -qx "etc_known=yes" "$1" && grep -qx "etc_changed=2" "$1" && grep -qx "etc_watched=40" "$1"' _ "${S}"
-check "motd-gather: no summary of /etc is said to be unknown" bash -c 'env HOME="$1/home" PATH="$1/bin:$PATH" QUARKOS_MOTD_STATE="$1/s2" QUARKOS_OS_STATUS=/nonexistent QUARKOS_ETC_DRIFT=/nonexistent QUARKOS_RECIPES_ROOT=/nonexistent QUARKOS_TEST_LOG="$1/log3" QUARKOS_TEST_HOLD="$1/hold-marker" bash "$1/gather" && grep -qx "etc_known=no" "$1/s2" && grep -qx "os_update=unknown" "$1/s2"' _ "${MG}"
-check "motd-gather: mise tools are counted, and an npm tool with a hash after its version is not outdated" bash -c 'grep -qx "mise_installed=3" "$1" && grep -qx "mise_outdated=1" "$1" && grep -qx "mise_missing=1" "$1" && grep -qx "mise_unlocked=2" "$1"' _ "${S}"
-check "motd-gather: a recipe with a newer release is listed, an older one is not (1.10 is newer than 1.9)" bash -c 'grep -qx "recipes_installed=3" "$1" && grep -qx "recipes_updates=1" "$1" && grep -qx "recipes_update_list=foo 1.2" "$1"' _ "${S}"
+check "motd-gather: the newer releases are kept with the version they were seen for, and an npm tool with a hash after its version is not outdated" bash -c '[ "$(sed -n "/^\[mise_outdated\]$/,/^$/p" "$1" | grep -c .)" = 2 ] && grep -qx "$(printf "a\t1.0\t1.1")" "$1" && grep -q "^mise_checked=2" "$1"' _ "${S}"
+env HOME="${MG}/home" PATH="${MG}/bin:${PATH}" QUARKOS_MOTD_STATE="${MG}/s2" QUARKOS_RECIPES_ROOT=/nonexistent QUARKOS_TEST_LOG="${MG}/log3" QUARKOS_TEST_HOLD="${MG}/hold-marker" QUARKOS_TEST_OFFLINE=1 bash "${MG}/gather"
+check "motd-gather: without a network it does not say that the tools were checked" grep -qx "mise_checked=" "${MG}/s2"
+check "motd-gather: a recipe with a newer release is listed, an older one is not (1.10 is newer than 1.9)" grep -qx "recipes_update_list=foo 1.2" "${S}"
 check "motd-gather: vulnerabilities are counted by severity" bash -c 'grep -qx "grype_high=1" "$1" && grep -qx "grype_critical=1" "$1" && grep -qx "grype_available=true" "$1"' _ "${S}"
 check "motd-gather: an incident has its id, severity, package, path and fix state" bash -c 'grep -qP "^CVE-2026-1\tHigh\topenssl\t/usr/lib/libssl.so\tfixed$" "$1" && grep -qP "^CVE-2026-2\tCritical\tcurl\tunknown\tnot-fixed$" "$1" && ! grep -q "CVE-2026-3" "$1"' _ "${S}"
 check "motd-gather: the secrets found are counted, with the file, the rule and the line" bash -c 'grep -qx "secrets_findings=1" "$1" && grep -qP "^/home/x/.aws/credentials\taws-access-key\t3\tunknown$" "$1"' _ "${S}"
@@ -385,8 +378,16 @@ check "motd-gather: it reads the default rules too" has "${bl}" "useDefault = tr
 check "motd-gather: the report is redacted and the scan is on the home folder" has "$(cat "${MG}/log.bl")" "--redact"
 n1="$(wc -l < "${MG}/log.grype")"
 gather > /dev/null
-check "motd-gather: a second run within a day does not scan again" [ "$(wc -l < "${MG}/log.grype")" = "${n1}" ]
+check "motd-gather: a second run soon after does not scan again" [ "$(wc -l < "${MG}/log.grype")" = "${n1}" ]
 check "motd-gather: and carries the results over" bash -c 'grep -qx "grype_high=1" "$1" && grep -qx "secrets_findings=1" "$1" && grep -q "CVE-2026-1" "$1"' _ "${S}"
+aged() { sed -i "s/^scan_timestamp=.*/scan_timestamp=$(date -u -d "$1 hours ago" +%FT%TZ)/" "${S}"; }
+aged 10
+gather > /dev/null
+check "motd-gather: results 10 hours old are still used" [ "$(wc -l < "${MG}/log.grype")" = "${n1}" ]
+aged 12
+gather > /dev/null
+check "motd-gather: results 12 hours old are scanned again, so twice a day" [ "$(wc -l < "${MG}/log.grype")" = $((n1 + 1)) ]
+n1=$((n1 + 1))
 gather QUARKOS_MOTD_SCAN_MAX_AGE=0 > /dev/null
 check "motd-gather: with a maximum age of 0 it scans every time" [ "$(wc -l < "${MG}/log.grype")" = $((n1 + 1)) ]
 rm -f "${S}"

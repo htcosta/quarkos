@@ -1,5 +1,5 @@
 [Unit]
-Description=Collect the data quarkos status shows (disk, OS image update, packages, vulnerability scan)
+Description=Collect the slow data of quarkos status (newer tools, vulnerability and secrets scans)
 
 [Service]
 Type=oneshot

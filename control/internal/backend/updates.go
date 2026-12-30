@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -12,12 +13,16 @@ import (
 // The Updates section: the quarkos image (what quarkos-os-status.timer found out as root and wrote
 // down) and the mise tools of the person at the keyboard.
 
-// OSStatusFile is overridable for tests.
-var OSStatusFile = "/var/lib/quarkos/os-status"
+// OSStatusFile, OSReleaseFile and ProcStatFile are overridable for tests.
+var (
+	OSStatusFile  = "/var/lib/quarkos/os-status"
+	OSReleaseFile = "/etc/os-release"
+	ProcStatFile  = "/proc/stat"
+)
 
 type OSStatus struct {
 	Checked time.Time `json:"checked"`
-	Update  string    `json:"update"` // none, available, staged, unknown
+	Update  string    `json:"update"` // none, available, staged, unknown, stale
 	Image   string    `json:"image"`
 	Version string    `json:"version"`
 	Built   string    `json:"built"`
@@ -73,13 +78,38 @@ func ReadOSNotes() (string, bool) {
 	return Clean(string(b)), true
 }
 
-// ReadOSStatus is false when the check has never run.
+// ReadOSStatus is false when the check has never run. The version is the one of the running system.
+// A check from before this boot is "stale": only its time and the stage setting are kept.
 func ReadOSStatus() (OSStatus, bool) {
 	b, err := os.ReadFile(OSStatusFile)
 	if err != nil {
 		return OSStatus{}, false
 	}
-	return ParseOSStatus(string(b)), true
+	st := ParseOSStatus(string(b))
+	if st.Checked.Unix() < bootTime() {
+		st = OSStatus{Update: "stale", Checked: st.Checked, Stage: st.Stage}
+	}
+	if v := fileValue(OSReleaseFile, "IMAGE_VERSION="); v != "" {
+		st.Version = strings.Trim(v, `"`)
+	}
+	return st, true
+}
+
+// bootTime is the start of this boot in Unix seconds, 0 when it cannot be read.
+func bootTime() int64 {
+	t, _ := strconv.ParseInt(fileValue(ProcStatFile, "btime "), 10, 64)
+	return t
+}
+
+// fileValue is the rest of the first line of the file that starts with prefix.
+func fileValue(path, prefix string) string {
+	b, _ := os.ReadFile(path)
+	for _, l := range strings.Split(string(b), "\n") {
+		if v, ok := strings.CutPrefix(l, prefix); ok {
+			return v
+		}
+	}
+	return ""
 }
 
 // MiseTool is one tool of the global list whose installed version is behind, or which is not

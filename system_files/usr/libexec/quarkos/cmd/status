@@ -2,15 +2,18 @@
 # quarkos status: the state of the machine at a glance, and the box that every new interactive shell
 # prints: disk, the OS image (is a newer bootc image available), rpm packages, /etc, mise tools,
 # recipes and the grype (vulnerabilities) and betterleaks (secrets) results.
-# It only reads and formats the state that quarkos-motd-gather collected
-# (~/.local/state/quarkos/motd) on its timer, so it is instant; nothing is scanned here. Counts
-# only, with a pointer to the file for details.
+# Everything is read when the box is drawn: disk, trash, the running image, the image and /etc
+# checks' own result files, the local mise list and the recipes. Only what takes the network or
+# minutes comes from the file quarkos-motd-gather writes on its timer
+# (~/.local/state/quarkos/motd): the newer tool releases and the grype and betterleaks results.
+# Nothing here asks the network, so it is instant. Counts only, with a pointer to the file.
 #   quarkos status           the box: a title with the state of the machine between two rules, a row
 #     for each thing, a rule; as wide as its longest row (at least 44 cells, at most the terminal).
 #     Without a state file it says so and how to make one
 #   quarkos status --quiet   the same, but nothing at all when there is no state file yet (the
 #     shell start uses it: a new home has none for the first minute)
-# QUARKOS_MOTD_STATE overrides the state file and QUARKOS_TRASH_STAT the trash's counters (used by
+# QUARKOS_MOTD_STATE, QUARKOS_TRASH_STAT, QUARKOS_OS_RELEASE, QUARKOS_OS_STATUS, QUARKOS_PROC_STAT,
+# QUARKOS_ETC_DRIFT, QUARKOS_RECIPES_ROOT and QUARKOS_RPM_COUNT override the files it reads (used by
 # the tests and by design/gen-cli-shots.py).
 # No -e: a scan that failed is shown as not known, and the rest of the box is still drawn.
 # shellcheck disable=SC2034
@@ -18,6 +21,7 @@ set -uo pipefail
 shopt -s extglob
 # shellcheck source=/dev/null
 . "${QUARKOS_SHARE:-/usr/share/quarkos}/ui.sh"
+. "${QUARKOS_SHARE:-/usr/share/quarkos}/kv.sh"
 
 STATE_FILE="${QUARKOS_MOTD_STATE:-${XDG_STATE_HOME:-${HOME}/.local/state}/quarkos/motd}"
 
@@ -45,14 +49,14 @@ if [ ! -f "${STATE_FILE}" ]; then
     exit 1
 fi
 
-# the key=value lines at the top of the file; the [sections] after the blank line are not read
+# the key=value lines at the top of the file; the [sections] after the blank line are read below
 declare -A data
 while IFS='=' read -r key value; do
     [ -n "${key}" ] || break
     data["${key}"]="${value}"
 done < "${STATE_FILE}"
 get() { echo "${data[$1]:-0}"; }
-num() { [ "$1" -gt 0 ] 2> /dev/null; }
+some() { [ "$1" -gt 0 ] 2> /dev/null; } # more than none
 
 # the rows wrap at 64 cells on a wide terminal, so that the box stays a box and not a bar across it
 cols="$(ui_cols)"
@@ -101,9 +105,10 @@ row() {
 }
 fix() { printf '\037%s%s%s' "${UI_C_MUTE}" "$1" "${UI_C_RESET}"; }
 
-# how long ago the last collection was
+# how old the scan results are (the other rows are read now)
 rel=unknown
-if now_epoch="$(date -u +%s 2> /dev/null)" && ts_epoch="$(date -u -d "$(get timestamp)" +%s 2> /dev/null)"; then
+if now_epoch="$(date -u +%s 2> /dev/null)" && ts="${data[scan_timestamp]:-${data[timestamp]:-}}" && [ -n "${ts}" ] \
+    && ts_epoch="$(date -u -d "${ts}" +%s 2> /dev/null)"; then
     diff=$((now_epoch - ts_epoch))
     if [ "${diff}" -lt 60 ]; then rel="just now"
     elif [ "${diff}" -lt 3600 ]; then rel="$((diff / 60))m ago"
@@ -111,12 +116,50 @@ if now_epoch="$(date -u +%s 2> /dev/null)" && ts_epoch="$(date -u -d "$(get time
     else rel="$((diff / 86400))d ago"; fi
 fi
 
-os_update="${data[os_update]:-unknown}"
-mise_outdated="$(get mise_outdated)" mise_missing="$(get mise_missing)" mise_unlocked="$(get mise_unlocked)"
+read -r disk_used disk_total disk_percent < <(df -h /var 2> /dev/null | awk 'NR==2 {print $3, $2, $5}')
+
+# The image row is about the running system. The check is read from its own file, and one from
+# before this boot says nothing about what runs now.
+os_release="${QUARKOS_OS_RELEASE:-/etc/os-release}"
+os_name="$(kv_in "${os_release}" PRETTY_NAME)" os_version="$(kv_in "${os_release}" IMAGE_VERSION)"
+os_name="${os_name//\"/}" os_version="${os_version//\"/}"
+os_status="${QUARKOS_OS_STATUS:-/var/lib/quarkos/os-status}"
+os_update=unknown
+if check_of_this_boot "${os_status}"; then os_update="$(kv_in "${os_status}" update)"; fi
+# counted when the image was built
+rpm_installed="$(cat "${QUARKOS_RPM_COUNT:-/usr/share/quarkos/rpm-count}" 2> /dev/null)"
+
+# /etc: the summary of the root check (quarkos check etc, boot and daily)
+etc_drift="${QUARKOS_ETC_DRIFT:-/var/lib/quarkos/etc-drift}"
+etc_changed="$(kv_in "${etc_drift}" changed)" etc_watched="$(kv_in "${etc_drift}" watched)"
+etc_changed="${etc_changed//[!0-9]/}" etc_watched="${etc_watched//[!0-9]/}"
+etc_changed="${etc_changed:-0}" etc_watched="${etc_watched:-0}"
+
+recipes_installed=0 recipes_updates=0
+if command -v jq > /dev/null; then
+    { read -r recipes_installed; read -r recipes_updates; } < <(recipes_state "${QUARKOS_RECIPES_ROOT:-/var/lib/quarkos/recipes}")
+fi
+
+# mise, from what is on the disk. Offline, so that it never waits for the network, and without the
+# session variables of an activated shell, with which hook-env says nothing when nothing changed.
+local_mise() {
+    (cd "${HOME}" 2> /dev/null; env -u __MISE_SESSION -u __MISE_DIFF -u __MISE_WATCH -u MISE_QUIET MISE_OFFLINE=1 mise "$@" < /dev/null)
+}
+mise_installed=0 mise_missing=0 mise_outdated=0 mise_unlocked=0
+if command -v mise > /dev/null && command -v jq > /dev/null; then
+    seen="$(awk '$0 == "[mise_outdated]" {f = 1; next} /^\[/ {f = 0} f && NF' "${STATE_FILE}")"
+    # a tool counts as outdated while the version the check saw is still the one in use
+    read -r mise_installed mise_missing mise_outdated < <(local_mise ls --json 2> /dev/null | jq -r --arg seen "${seen}" '
+        . as $ls | [([.[][] | select(.installed)] | length), ([.[][] | select(.installed | not)] | length),
+        ([$seen | split("\n")[] | select(length > 0) | split("\t") as [$n, $cur]
+          | select(any($ls[$n][]?; .active and .installed and .version == $cur))] | length)] | @tsv' 2> /dev/null)
+    # what an older home is missing compared with this image: tools the lock file does not have
+    # (mise warns once per tool at every prompt, so the hook is quiet and this is the one
+    # place it is said)
+    mise_unlocked="$(MISE_LOG_LEVEL=warn local_mise hook-env -s bash 2>&1 > /dev/null | grep -c 'is not in the lockfile')"
+fi
+
 grype_high="$(get grype_high)" grype_critical="$(get grype_critical)" secrets="$(get secrets_findings)"
-recipes_installed="$(get recipes_installed)" recipes_updates="$(get recipes_updates)"
-etc_changed="$(get etc_changed)" etc_watched="$(get etc_watched)"
-disk_percent="$(get disk_percent)"
 
 # the trash (rm is an alias for trash-it): the two numbers trash-it keeps in ~/.trash/.stat, so
 # nothing is walked here. Root's trash (/root/.trash) cannot be read by the account:
@@ -133,12 +176,12 @@ trash_bytes="${trash_bytes:-0}" trash_count="${trash_count:-0}"
 # the state of the whole box: the worst row. Red for what may be an incident (a secret, a critical
 # vulnerability, a change in /etc where it matters), yellow for what wants a look.
 state_kind=good state_text="all good"
-if [ "${os_update}" = available ] || [ "${os_update}" = staged ] || num "${mise_outdated}" || num "${mise_missing}" \
-    || num "${mise_unlocked}" || num "${recipes_updates}" || num "${grype_high}" || num "${etc_changed}" \
+if [ "${os_update}" = available ] || [ "${os_update}" = staged ] || some "${mise_outdated}" || some "${mise_missing}" \
+    || some "${mise_unlocked}" || some "${recipes_updates}" || some "${grype_high}" || some "${etc_changed}" \
     || [ "${disk_percent%\%}" -ge 90 ] 2> /dev/null || [ "${trash_bytes}" -ge 1073741824 ] 2> /dev/null; then
     state_kind=warn state_text="needs attention"
 fi
-if num "${grype_critical}" || num "${secrets}" || num "${etc_watched}"; then
+if some "${grype_critical}" || some "${secrets}" || some "${etc_watched}"; then
     state_kind=bad state_text="needs attention"
 fi
 
@@ -150,9 +193,9 @@ exec 4>&1 > "${body_file}"
 
 # disk
 if [ "${disk_percent%\%}" -ge 90 ] 2> /dev/null; then
-    row disk "$(bold "$(get disk_used)") of $(get disk_total) ${G_WARN} $(get disk_percent) full"
+    row disk "$(bold "${disk_used:-}") of ${disk_total:-} ${G_WARN} ${disk_percent:-} full"
 else
-    row disk "$(bold "$(get disk_used)") of $(get disk_total) $(mute "($(get disk_percent))")"
+    row disk "$(bold "${disk_used:-?}") of ${disk_total:-?} $(mute "(${disk_percent:-?})")"
 fi
 
 # trash: quiet when empty, a warning from 1 GiB, with the way to empty it
@@ -165,42 +208,41 @@ else
 fi
 
 # the OS image: the bootc answer is the reason this box exists on an image-based system
-image="${data[os_name]:-quarkos}${data[os_version]:+ $(mute "(${data[os_version]})")}"
+image="${os_name:-quarkos}${os_version:+ $(mute "(${os_version})")}"
 case "${os_update}" in
     none) row image "${image}" "${G_OK} up to date" ;;
     available) row image "${image}" "${G_WARN} new image available" "$(fix "run0 bootc upgrade --apply")" ;;
     staged) row image "${image}" "${G_WARN} update staged: reboot to apply" ;;
     *) row image "${image}" "${G_NOTE} $(mute "not checked")" ;;
 esac
-row rpm "$(get rpm_installed) installed $(mute "· from the image")"
+[ -z "${rpm_installed}" ] || row rpm "${rpm_installed//[!0-9]/} installed $(mute "· from the image")"
 
 # /etc against the image and the install-time baseline (quarkos check etc)
-if [ "${data[etc_known]:-no}" = yes ]; then
+if [ -r "${etc_drift}" ]; then
     if [ "${etc_changed}" -eq 0 ] 2> /dev/null; then
         row etc "${G_OK} $(mute "unchanged since the install")"
-    elif num "${etc_watched}"; then
+    elif some "${etc_watched}"; then
         row etc "${G_BAD} ${etc_changed} changed, ${etc_watched} where it matters" "$(fix "quarkos check etc")"
     else
         row etc "${G_WARN} ${etc_changed} changed" "$(fix "quarkos check etc")"
     fi
 fi
 
-# mise: tools of the list that are not installed yet are not "outdated" (older state files have no
-# such key)
-tools_pieces=("$(get mise_installed) installed")
-if num "${mise_missing}"; then tools_pieces+=("${G_WARN} ${mise_missing} not installed" "$(fix "mise install")"); fi
-if num "${mise_outdated}"; then tools_pieces+=("${G_WARN} ${mise_outdated} outdated" "$(fix "mise upgrade")"); fi
-if ! num "${mise_missing}" && ! num "${mise_outdated}"; then tools_pieces+=("${G_OK} $(mute "up to date")"); fi
+# mise: tools of the list that are not installed yet are not "outdated"
+tools_pieces=("${mise_installed:-0} installed")
+if some "${mise_missing}"; then tools_pieces+=("${G_WARN} ${mise_missing} not installed" "$(fix "mise install")"); fi
+if some "${mise_outdated}"; then tools_pieces+=("${G_WARN} ${mise_outdated} outdated" "$(fix "mise upgrade")"); fi
+if ! some "${mise_missing}" && ! some "${mise_outdated}" && [ -n "${data[mise_checked]:-}" ]; then tools_pieces+=("${G_OK} $(mute "up to date")"); fi
 row tools "${tools_pieces[@]}"
 # an older home than the image: said once here, not by mise at every prompt
-if num "${mise_unlocked}"; then
+if some "${mise_unlocked}"; then
     row lock "${G_WARN} ${mise_unlocked} tool(s) not in your lock file" "$(fix "quarkos tools lock")"
 fi
 
 # software installed with quarkos recipes (only when there is some): a newer release of one of them
 # is a reason to look, these are the tools that hold credentials
-if num "${recipes_installed}"; then
-    if num "${recipes_updates}"; then
+if some "${recipes_installed}"; then
+    if some "${recipes_updates}"; then
         row recipes "${recipes_installed} installed" "${G_WARN} ${recipes_updates} update(s)" "$(fix "quarkos recipes update")"
     else
         row recipes "${recipes_installed} installed" "${G_OK} $(mute "no updates")"
@@ -210,8 +252,8 @@ fi
 case "${data[grype_available]:-false}" in
     true)
         g="${G_OK}"
-        num "${grype_high}" && g="${G_WARN}"
-        num "${grype_critical}" && g="${G_BAD}"
+        some "${grype_high}" && g="${G_WARN}"
+        some "${grype_critical}" && g="${G_BAD}"
         row grype "${g} ${grype_high} high $(mute "·") ${grype_critical} critical" ;;
     pending) row grype "${G_NOTE} $(mute "scanning...")" ;;
     *) row grype "${G_NOTE} $(mute "not installed")" ;;
@@ -220,7 +262,7 @@ esac
 # "leaked"
 case "${data[secrets_available]:-false}" in
     true)
-        if num "${secrets}"; then row secrets "${G_BAD} ${secrets} finding(s)"; else row secrets "${G_OK} 0 findings"; fi ;;
+        if some "${secrets}"; then row secrets "${G_BAD} ${secrets} finding(s)"; else row secrets "${G_OK} 0 findings"; fi ;;
     pending) row secrets "${G_NOTE} $(mute "scanning...")" ;;
     failed) row secrets "${G_WARN} $(mute "scan failed")" ;;
     *) row secrets "${G_NOTE} $(mute "not installed")" ;;

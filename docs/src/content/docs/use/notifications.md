@@ -18,7 +18,7 @@ Notifications are small square boxes at the top right (mako), in the theme colou
 | **Update downloaded** | once for each system image that was downloaded and waits for a restart; it stays a minute | no |
 | **USB device blocked** | USBGuard stopped a device it does not know; the notification names the commands to allow it | yes |
 
-The scans (secrets, vulnerabilities) run at most once a day, niced, in the background; their results are in the status box, which every new shell prints and `quarkos status` prints on demand. The software update notification names the command: `quarkos recipes update`.
+The scans (secrets, vulnerabilities) run at most twice a day, niced, in the background; their results are in the status box, which every new shell prints and `quarkos status` prints on demand. The software update notification names the command: `quarkos recipes update`.
 
 ## Where they come from
 

@@ -204,20 +204,25 @@ N="${T}/nt"
 mkdir -p "${N}"
 printf '#!/bin/bash\necho "$*" >> %s/log\n' "${N}" > "${N}/notify"
 chmod +x "${N}/notify"
-notify() { QUARKOS_OS_STATUS="${N}/st" QUARKOS_STATE_DIR="${N}/state" NOTIFY="${1:-${N}/notify}" bash "${SF}/usr/libexec/quarkos/quarkos-update-notify"; }
+printf 'btime 1797292800\n' > "${N}/proc-stat" # 2026-12-15T00:00:00Z
+since=checked=2026-12-15T08:00:00Z
+notify() { QUARKOS_PROC_STAT="${N}/proc-stat" QUARKOS_OS_STATUS="${N}/st" QUARKOS_STATE_DIR="${N}/state" NOTIFY="${1:-${N}/notify}" bash "${SF}/usr/libexec/quarkos/quarkos-update-notify"; }
 count() { grep -c "Update downloaded" "${N}/log" 2> /dev/null || echo 0; }
-printf 'update=none\n' > "${N}/st"
+printf '%s\nupdate=none\n' "${since}" > "${N}/st"
 notify
 check "notify: nothing staged, nothing shown" [ "$(count)" = 0 ]
-printf 'update=staged\nstaged=sha256:aaa\nstaged_version=45.2\n' > "${N}/st"
+printf 'checked=2026-12-14T08:00:00Z\nupdate=staged\nstaged=sha256:old\n' > "${N}/st"
+notify
+check "notify: what a check before this boot saw as staged is not announced" [ "$(count)" = 0 ]
+printf '%s\nupdate=staged\nstaged=sha256:aaa\nstaged_version=45.2\n' "${since}" > "${N}/st"
 notify
 notify
 check "notify: a staged image is shown once" [ "$(count)" = 1 ]
 check "notify: for a minute at least" has "$(cat "${N}/log")" "--expire-time=60000"
-printf 'update=staged\nstaged=sha256:bbb\n' > "${N}/st"
+printf '%s\nupdate=staged\nstaged=sha256:bbb\n' "${since}" > "${N}/st"
 notify
 check "notify: a new staged image is shown again" [ "$(count)" = 2 ]
-printf 'update=staged\nstaged=sha256:ccc\n' > "${N}/st"
+printf '%s\nupdate=staged\nstaged=sha256:ccc\n' "${since}" > "${N}/st"
 notify false
 check "notify: a notification that failed is tried again later" [ "$(cat "${N}/state/update-notified")" = "sha256:bbb" ]
 
@@ -590,7 +595,7 @@ check "sway config: the rename window floats" grep -q 'app_id="quarkos-prompt"] 
 TH="${T}/theme"
 mkdir -p "${TH}/etc" "${TH}/share/themes" "${TH}/bin" "${TH}/home"
 cp "${SF}/usr/share/quarkos/theme-lib.sh" "${TH}/share/theme-lib.sh"
-cp "${SF}/usr/share/quarkos/ui.sh" "${SF}/usr/share/quarkos/ui.py" "${TH}/share/"
+cp "${SF}/usr/share/quarkos/ui.sh" "${SF}/usr/share/quarkos/ui.py" "${SF}/usr/share/quarkos/kv.sh" "${TH}/share/"
 for t in iris signal; do
     d="${TH}/share/themes/${t}"
     mkdir -p "${d}/wallpapers" "${d}/dark/gtk" "${d}/light/gtk"
@@ -1174,45 +1179,77 @@ check "home: an unknown verb is refused" has "$(thx home sideways)" "quarkos sys
 check "home: --help has the verbs, not the header" hasnt "$(thx home --help)" "brings an EXISTING"
 check "home: no line is wider than 64 columns" bash -c 'COLUMNS=64; [ -z "$(printf "%s\n" "$1" | awk "length(\$0) > 64")" ]' _ "$(COLUMNS=64 thx home)"
 
-# quarkos status: the box of a new shell, from the state file only. It is built with the library
-# of the look (ui.sh) and adapts to the width of the terminal
+# quarkos status: the box of a new shell. It reads this machine when it is drawn, and takes only
+# what needs the network or minutes from the state file. It is built with the library of the look
+# (ui.sh) and adapts to the width of the terminal
 M="${T}/motd"
-mkdir -p "${M}"
+mkdir -p "${M}/bin" "${M}/rr/a" "${M}/rr/b" "${M}/rr-good/a" "${M}/rr-good/b"
 cat > "${M}/state" << 'X'
 timestamp=2026-12-15T21:00:00Z
-disk_used=18G
-disk_total=237G
-disk_percent=8%
-os_update=staged
-os_name=quarkos 45
-os_version=45.20261209.0
-rpm_installed=767
-etc_known=yes
-etc_changed=0
-etc_watched=0
-mise_installed=15
-mise_outdated=5
-mise_missing=2
-recipes_installed=1
-recipes_updates=2
+scan_timestamp=2026-12-15T15:00:00Z
+mise_checked=2026-12-15T21:00:00Z
 grype_available=true
 grype_high=0
 grype_critical=0
 secrets_available=true
 secrets_findings=83
 
-[secrets_incidents]
-a	b	1	unknown
+[mise_outdated]
 X
+# five tools that are still on the version the check saw, and one that was upgraded since
+for i in 1 2 3 4 5; do printf 't%s\t1.0\t1.1\n' "${i}"; done >> "${M}/state"
+printf 't6\t0.9\t1.0\n\n[secrets_incidents]\na\tb\t1\tunknown\n' >> "${M}/state"
 # a state in which nothing needs a look
-sed -e 's/^os_update=.*/os_update=none/' -e 's/^mise_outdated=.*/mise_outdated=0/' -e 's/^mise_missing=.*/mise_missing=0/' \
-    -e 's/^recipes_updates=.*/recipes_updates=0/' -e 's/^secrets_findings=.*/secrets_findings=0/' "${M}/state" > "${M}/good"
+sed -e 's/^secrets_findings=.*/secrets_findings=0/' -e '/^t[0-9]\t/d' "${M}/state" > "${M}/good"
+mise_ls() { # mise_ls INSTALLED MISSING: the answer of mise ls --json
+    local i sep=""
+    printf '{'
+    for ((i = 1; i <= $1 + $2; i++)); do
+        printf '%s"t%s":[{"version":"1.0","installed":%s,"active":true}]' "${sep}" "${i}" "$([ "${i}" -le "$1" ] && echo true || echo false)"
+        sep=,
+    done
+    printf '}\n'
+}
+mise_ls 15 2 > "${M}/ls.json"
+mise_ls 15 0 > "${M}/ls-good.json"
+cat > "${M}/bin/mise" << 'X'
+#!/bin/sh
+echo "${MISE_OFFLINE:-online} $1" >> "${QUARKOS_TEST_LS%/*}/mise.log"
+case "$1" in
+    ls) cat "${QUARKOS_TEST_LS}" ;;
+    hook-env) [ -z "${QUARKOS_TEST_UNLOCKED:-}" ] || printf 'mise WARN  x is not in the lockfile\nmise WARN  y is not in the lockfile\n' >&2 ;;
+esac
+X
+printf '#!/bin/sh\nprintf "Filesystem Size Used Avail Use%%%% Mounted on\\n/dev/a 237G 18G 219G 8%%%% /var\\n"\n' > "${M}/bin/df"
+chmod +x "${M}/bin/mise" "${M}/bin/df"
+for r in rr rr-good; do
+    printf '{"version": "1.0"}\n' > "${M}/${r}/a/state.json"
+    printf '{"version": "1.0"}\n' > "${M}/${r}/b/state.json"
+done
+printf '{"a":{"latest":"1.1"},"b":{"latest":"1.1"}}\n' > "${M}/rr/updates.json"
+printf '{"a":{"latest":"1.0"},"b":{"latest":"1.0"}}\n' > "${M}/rr-good/updates.json"
+printf 'PRETTY_NAME="quarkos 45"\nIMAGE_VERSION=45.20261209.0\n' > "${M}/os-release"
+printf 'btime 1797292800\n' > "${M}/proc-stat" # 2026-12-15T00:00:00Z
+printf 'checked=2026-12-15T20:00:00Z\nupdate=staged\nversion=45.1\n' > "${M}/os-staged"
+printf 'checked=2026-12-15T20:00:00Z\nupdate=none\nversion=45.1\n' > "${M}/os-none"
+printf 'checked=2026-12-14T20:00:00Z\nupdate=staged\nversion=45.1\n' > "${M}/os-old"
+printf 'changed=0\nwatched=0\n' > "${M}/etc-drift"
+printf 'changed=3\nwatched=1\n' > "${M}/etc-changed"
+echo 767 > "${M}/rpm-count"
+machine() { # machine STATE-FILE-NAME COMMAND...: the command on the fake machine of the box
+    local v="$1" os=os-staged rr=rr ls=ls.json
+    shift
+    case "${v}" in good*) os=os-none rr=rr-good ls=ls-good.json ;; esac
+    QUARKOS_MOTD_STATE="${M}/${v}" QUARKOS_TRASH_STAT="${M}/none" QUARKOS_OS_RELEASE="${M}/os-release" QUARKOS_PROC_STAT="${M}/proc-stat" \
+        QUARKOS_OS_STATUS="${M_OS:-${M}/${os}}" QUARKOS_ETC_DRIFT="${M_ETC:-${M}/etc-drift}" QUARKOS_RECIPES_ROOT="${M}/${rr}" \
+        QUARKOS_RPM_COUNT="${M_RPM:-${M}/rpm-count}" QUARKOS_TEST_LS="${M}/${ls}" "$@"
+}
 motd() { # motd COLUMNS [STATE-FILE-NAME]: the box, in plain text with the letters of the console
-    COLUMNS="$1" TERM=xterm QUARKOS_MOTD_STATE="${M}/${2:-state}" QUARKOS_TRASH_STAT="${M}/none" th status
+    COLUMNS="$1" TERM=xterm QTEST_PREPATH="${M}/bin:" machine "${2:-state}" th status
 }
 motd_utf() { # motd_utf COLUMNS [COLOUR]: with the Unicode glyphs, and colour when asked
     COLUMNS="$1" TERM=xterm LC_ALL=C.UTF-8 QUARKOS_UI_COLOR="${2:-0}" NO_COLOR=1 QUARKOS_SHARE="${SF}/usr/share/quarkos" HOME="${M}" \
-        QUARKOS_MOTD_STATE="${M}/state" QUARKOS_TRASH_STAT="${M}/none" bash "${SF}/usr/libexec/quarkos/cmd/status" 2> /dev/null
+        PATH="${M}/bin:${PATH}" machine state bash "${SF}/usr/libexec/quarkos/cmd/status" 2> /dev/null
 }
 longest() { local n=0 l; while IFS= read -r l; do [ "${#l}" -gt "${n}" ] && n="${#l}"; done; echo "${n}"; }
 out="$(motd 64)"
@@ -1239,11 +1276,19 @@ check "status: and every state goes on a line of its own under the values" has "
 out="$(motd 64 good)"
 check "status: nothing to look at is 'all good'" has "$(sed -n 2p <<< "${out}")" "all good"
 check "status: and its glyphs are ticks" has "${out}" "ok 0 findings"
-sed -e '/^etc_/d' "${M}/good" > "${M}/etc1"
-{ echo etc_known=yes; echo etc_changed=3; echo etc_watched=1; cat "${M}/etc1"; } > "${M}/etc2"
-out="$(motd 64 etc2)"
+out="$(M_ETC="${M}/etc-changed" motd 64 good)"
 check "status: a change of /etc where it matters is red, with the command that shows it" has "${out}" "x 3 changed, 1 where it matters  quarkos check etc"
 check "status: and the box needs attention" has "$(sed -n 2p <<< "${out}")" "needs attention"
+out="$(motd 64)"
+check "status: the disk, the packages of the image, /etc and the recipes are read when it is drawn" bash -c 'for s in "18G of 237G (8%)" "767 installed" "ok unchanged since the install" "2 installed  ! 2 update(s)"; do grep -qF -- "$s" <<< "$1" || exit 1; done' _ "${out}"
+check "status: without a count of the packages there is no rpm row" hasnt "$(M_RPM="${M}/none" motd 64)" " rpm "
+out="$(M_OS="${M}/os-old" motd 64)"
+check "status: what a check before this boot found says nothing about now" has "${out}" "- not checked"
+check "status: ... so no update is said to be staged" hasnt "${out}" "update staged"
+check "status: ... and the version is still the one of the running system" has "${out}" "45.20261209.0"
+check "status: a tool that the lock file does not have is said" has "$(QUARKOS_TEST_UNLOCKED=1 motd 64)" "! 2 tool(s) not in your lock file"
+sed "s/^scan_timestamp=.*/scan_timestamp=$(date -u -d '5 hours ago' +%FT%TZ)/" "${M}/good" > "${M}/good-5h"
+check "status: the age at the bottom is the age of the scans, the only old results" has "$(motd 64 good-5h)" "checked  5h ago"
 check "status: no state file by hand says so, with the command that makes one" has "$(QUARKOS_MOTD_STATE="${M}/none" th status)" "systemctl --user start quarkos-motd.service"
 check "status: and fails" bash -c '! QUARKOS_SHARE="$1/usr/share/quarkos" QUARKOS_MOTD_STATE=/nonexistent bash "$1/usr/libexec/quarkos/cmd/status" > /dev/null 2>&1' _ "${SF}"
 check "status: --quiet prints nothing without a state file" [ -z "$(QUARKOS_MOTD_STATE="${M}/none" th status --quiet)" ]
@@ -1259,11 +1304,13 @@ check "status: with colour forced the state is the terminal's own red" has "${ou
 check "status: the accent is colour 16 of the 256 table, not a 24-bit colour" has "${out}" $'\033[1;38;5;16mquarkos'
 check "status: it has no colour codes of its own" bash -c '! grep -q "38;2\|\\\\e\[\|033\[[0-9]" "$1/usr/libexec/quarkos/cmd/status"' _ "${SF}"
 mkdir -p "${M}/heavy"
-for p in bootc rpm mise grype betterleaks df curl podman systemctl; do printf '#!/bin/sh\necho "$0" >> "${QUARKOS_TEST_LOG}"\n' > "${M}/heavy/${p}"; chmod +x "${M}/heavy/${p}"; done
+for p in bootc rpm grype betterleaks curl podman systemctl; do printf '#!/bin/sh\necho "$0" >> "${QUARKOS_TEST_LOG}"\n' > "${M}/heavy/${p}"; chmod +x "${M}/heavy/${p}"; done
 : > "${M}/heavy.log"
-out="$(PATH="${M}/heavy:${PATH}" QUARKOS_TEST_LOG="${M}/heavy.log" QUARKOS_SHARE="${SF}/usr/share/quarkos" QUARKOS_MOTD_STATE="${M}/state" bash "${SF}/usr/libexec/quarkos/cmd/status" 2>&1)"
-check "status: it only reads the state file, so it starts none of the programs that make the state" [ ! -s "${M}/heavy.log" ]
-check "status: and it did show the state (the control of the check above)" has "${out}" "quarkos"
+: > "${M}/mise.log"
+out="$(PATH="${M}/heavy:${M}/bin:${PATH}" QUARKOS_TEST_LOG="${M}/heavy.log" QUARKOS_SHARE="${SF}/usr/share/quarkos" machine state bash "${SF}/usr/libexec/quarkos/cmd/status" 2>&1)"
+check "status: it asks no program that is slow or uses the network" [ ! -s "${M}/heavy.log" ]
+check "status: mise is only asked offline, and never for newer releases" bash -c 'grep -qx "1 ls" "$1" && ! grep -qv "^1 " "$1" && ! grep -q outdated "$1"' _ "${M}/mise.log"
+check "status: and it did show the state (the control of the checks above)" has "${out}" "quarkos"
 
 # quarkos check etc: the status, the baseline and the scan, against a fake ostree and a fake /etc
 EA="${T}/etcd"
@@ -1500,7 +1547,7 @@ for want in "OK    pcscd.socket enabled" "OK    quarkos-os-status.timer is enabl
     "OK    nftables.service reloads and stops only the quarkos table" "OK    input chain policy is drop" \
     "OK    faillock: 10 failures in 15 minutes" "OK    pwquality: 14 characters" "OK    the session and the greeter set GTK_A11Y=none" \
     "OK    the user services get NO_AT_BRIDGE and GTK_A11Y from sway" \
-    "OK    quarkos status collects its data under MemoryHigh=400M" "OK    the slow scans of quarkos status run at most once in 23 hours" \
+    "OK    quarkos status collects its data under MemoryHigh=400M" "OK    the slow scans of quarkos status run at most once in 11 hours" \
     "OK    greetd tries the key first" "OK    polkit-1 tries the key first" \
     "OK    quarkos-lock tries the key first (the PIN and the password are separate steps)" \
     "OK    quarkos-lock-key asks the key and nothing else" \
@@ -1524,7 +1571,7 @@ sed -i 's/^minlen = 14/minlen = 8/' "${AN}/etc/security/pwquality.conf.d/10-quar
 sed -i 's/ GTK_A11Y=none//' "${AN}/usr/libexec/quarkos/sway-session"
 sed -i '/import-environment/s/ NO_AT_BRIDGE GTK_A11Y//g' "${AN}/usr/share/quarkos/sway/config"
 sed -i '/^MemoryHigh=/d' "${AN}/usr/lib/systemd/user/quarkos-motd.service"
-sed -i 's/:-82800/:-0/' "${AN}/usr/libexec/quarkos/quarkos-motd-gather"
+sed -i 's/:-39600/:-0/' "${AN}/usr/libexec/quarkos/quarkos-motd-gather"
 rm "${AN}/etc/systemd/system/sockets.target.wants/pcscd.socket" "${AN}/etc/systemd/system/timers.target.wants/quarkos-os-status.timer" \
     "${AN}/etc/systemd/user/timers.target.wants/quarkos-motd.timer"
 mkdir -p "${AN}/usr/lib/modprobe.d"
