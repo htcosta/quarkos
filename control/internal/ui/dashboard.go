@@ -500,7 +500,7 @@ func (t *dashboard) tile(name string, w int) (title, note string, lines []string
 		case !t.slow.haveOS:
 			lines = []string{styMuted.Render(glyphNote + " the image was never checked"), styMuted.Render("open Updates and press c")}
 		default:
-			state := map[string]string{"none": styGood.Render("✓ up to date"), "available": styWarn.Render(glyphWarn + " newer image available"), "staged": styWarn.Render(glyphWarn + " restart to use the new image")}[t.slow.os.Update]
+			state := map[string]string{"none": styGood.Render("✓ up to date"), "available": styWarn.Render(glyphWarn + " newer image available"), "staged": styWarn.Render(glyphWarn + " restart to use the new image"), "stale": styMuted.Render(glyphNote + " not checked since this start")}[t.slow.os.Update]
 			if state == "" {
 				state = styWarn.Render(glyphWarn + " last check had no answer")
 			}

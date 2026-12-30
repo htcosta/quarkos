@@ -105,8 +105,8 @@ command -v starship >/dev/null && eval "$(starship init zsh)"
 command -v atuin >/dev/null && eval "$(atuin init zsh)"
 
 # The status box (disk, bootc image update, packages, scans): printed by every new interactive
-# shell, so by every new terminal window and tab. quarkos status only reads the file
-# quarkos-motd-gather wrote on its timer, so it costs nothing.
+# shell, so by every new terminal window and tab. quarkos status reads local files only (no
+# network, no scan), so it costs next to nothing.
 [ -t 1 ] && [ "$EUID" != 0 ] && command -v quarkos >/dev/null && quarkos status --quiet
 
 # Must stay last: zsh-syntax-highlighting installs a zle-line-pre-redraw hook, and hooks run in

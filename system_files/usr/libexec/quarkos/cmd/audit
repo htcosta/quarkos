@@ -393,7 +393,7 @@ grep -q 'NO_AT_BRIDGE=1' "$ROOT/usr/libexec/quarkos/sway-session" 2>/dev/null &&
 grep -q 'GTK_A11Y=none' "$ROOT/usr/libexec/quarkos/sway-session" 2>/dev/null && grep -q 'GTK_A11Y=none' "$ROOT/usr/libexec/quarkos/quarkos-greeter-session" 2>/dev/null && ok "the session and the greeter set GTK_A11Y=none" || fail "GTK_A11Y=none is missing from the session scripts"
 grep -q 'import-environment .*NO_AT_BRIDGE GTK_A11Y' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "the user services get NO_AT_BRIDGE and GTK_A11Y from sway" || fail "the sway config does not hand NO_AT_BRIDGE and GTK_A11Y to the user services"
 grep -q '^MemoryHigh=400M' "$ROOT/usr/lib/systemd/user/quarkos-motd.service" 2>/dev/null && ok "quarkos status collects its data under MemoryHigh=400M" || fail "quarkos-motd.service lacks MemoryHigh=400M"
-grep -q 'QUARKOS_MOTD_SCAN_MAX_AGE:-82800' "$ROOT/usr/libexec/quarkos/quarkos-motd-gather" 2>/dev/null && ok "the slow scans of quarkos status run at most once in 23 hours" || fail "quarkos-motd-gather does not limit its scans to one in 23 hours (82800 seconds)"
+grep -q 'QUARKOS_MOTD_SCAN_MAX_AGE:-39600' "$ROOT/usr/libexec/quarkos/quarkos-motd-gather" 2>/dev/null && ok "the slow scans of quarkos status run at most once in 11 hours" || fail "quarkos-motd-gather does not limit its scans to one in 11 hours (39600 seconds)"
 pkg_absent passim "it shares firmware metadata on the network"
 pkg_absent fuzzel "there is no program launcher"
 [ -x "$ROOT/usr/bin/eza" ] && ok "eza (the ls of the shell) is in the image" || fail "eza is missing"

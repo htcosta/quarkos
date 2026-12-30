@@ -8,7 +8,7 @@ This page says why the image is the way it is. Each entry gives the choice as it
 ## Base and updates
 
 - **Fedora bootc, one image, updated as a unit.** The machine is replaced by the next image and never changed package by package, so a mix of old and new packages cannot happen. See [Updates](/use/updates/).
-- **No package manager at runtime.** `dnf5`, its repositories and `rpm-ostree` layering are removed in the last build step. `rpm` stays, because the status box and the vulnerability scan read its database. What is not in the image is not on the machine, which makes the audit a complete list.
+- **No package manager at runtime.** `dnf5`, its repositories and `rpm-ostree` layering are removed in the last build step. `rpm` stays, because the vulnerability scan reads its database. What is not in the image is not on the machine, which makes the audit a complete list.
 - **A rolling release with no Fedora number in the name.** The version is `YYYYMMDD.N`, and the image moves to the next Fedora when a person decides. A numbered release line is a support promise that one person cannot keep.
 - **A release is a tag that a person cuts.** A push to `main` builds, scans and audits a candidate and releases nothing. The tag on `main` builds the release, and only after every gate has passed is the image signed and the tag `stable` moved. Machines follow `stable`. Releasing on every push made four releases in one day.
 - **Updates are staged and never applied by themselves.** A timer runs `bootc upgrade` without `--apply` unless the connection is metered, and a notification says an image is waiting. The auto-apply timer is masked, so the machine never reboots on its own.

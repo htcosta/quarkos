@@ -4,7 +4,8 @@
 # Started by quarkos-update-notify.timer in the user's session. It reads /var/lib/quarkos/os-status
 # (world readable, written as root by quarkos-os-status) and shows a notification when update=staged
 # and the staged image (its digest) is not the one it already told about. The digest of the last one
-# it told about is kept in ~/.local/state/quarkos/update-notified. QUARKOS_OS_STATUS,
+# it told about is kept in ~/.local/state/quarkos/update-notified. A check from before this boot is
+# ignored: its staged image is the one that runs now. QUARKOS_OS_STATUS,
 # QUARKOS_STATE_DIR and NOTIFY override the three places (used by the tests).
 set -u
 STATUS="${QUARKOS_OS_STATUS:-/var/lib/quarkos/os-status}"
@@ -14,6 +15,7 @@ NOTIFY="${NOTIFY:-notify-send}"
 
 kv() { kv_in "${STATUS}" "$1"; }
 
+check_of_this_boot "${STATUS}" || exit 0
 [ "$(kv update)" = staged ] || exit 0
 digest="$(kv staged)"
 [ -n "${digest}" ] || exit 0

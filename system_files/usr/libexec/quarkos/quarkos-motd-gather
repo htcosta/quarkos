@@ -1,24 +1,21 @@
 #!/bin/bash
 # quarkos-motd-gather: collects what quarkos status shows, on a systemd user timer
 # (quarkos-motd.timer), never on shell start.
-# What it reads: rpm (installed count), bootc (is a newer image available:
-# /var/lib/quarkos/os-status, written as root by quarkos-os-status), grype scanning Fedora, and
-# betterleaks for the secrets scan.
+# It collects only what quarkos status cannot read when it draws the box: which mise tools have a
+# newer release (network), and the two slow scans, grype on everything installed and betterleaks for
+# secrets. It also records the disk use and the recipe updates for quarkos-health-notify.
 #
-# State: ~/.local/state/quarkos/motd, written twice per run. First the quick facts (disk, os,
-# package counts), so the MOTD has something to show minutes after login; then, when the slow scans
-# (grype, betterleaks) have finished, the complete file. Hybrid format:
+# State: ~/.local/state/quarkos/motd. A home without one gets a first file at once, so the box can
+# be drawn; then, when the slow scans (grype, betterleaks) have finished, the complete file. Format:
 # key=value lines, a blank line, then [section] blocks with the incident details.
 # Scanners that are not installed (grype, betterleaks; both are in the image, from their developers'
 # releases: /usr/share/quarkos/tools.lock.json) are recorded as unavailable.
-# QUARKOS_MOTD_STATE and QUARKOS_OS_STATUS override the paths (used by the tests).
+# QUARKOS_MOTD_STATE overrides the state file (used by the tests).
 set -uo pipefail
 
 STATE_DIR="${XDG_STATE_HOME:-${HOME}/.local/state}/quarkos"
 STATE_FILE="${QUARKOS_MOTD_STATE:-${STATE_DIR}/motd}"
-OS_STATUS="${QUARKOS_OS_STATUS:-/var/lib/quarkos/os-status}"
 . "${QUARKOS_SHARE:-/usr/share/quarkos}/kv.sh"
-ETC_DRIFT="${QUARKOS_ETC_DRIFT:-/var/lib/quarkos/etc-drift}"
 EXCLUDES=/usr/share/quarkos/motd/secrets-exclude.txt
 USER_EXCLUDES="${XDG_CONFIG_HOME:-${HOME}/.config}/quarkos/motd-secrets-exclude"
 mkdir -p "$(dirname "${STATE_FILE}")"
@@ -27,37 +24,12 @@ flock -n 9 || exit 0
 TMP_STATE="$(mktemp "${STATE_FILE}.XXXXXX")"
 trap 'rm -f "${TMP_STATE}" "${TMP_GRYPE:-}" "${TMP_SECRETS:-}"' EXIT
 
-kv() { kv_in "${OS_STATUS}" "$1"; }
-
-# quick facts
-read -r disk_used disk_total disk_percent < <(df -h /var | awk 'NR==2 {print $3, $2, $5}')
-os_name="$(. /etc/os-release && echo "${PRETTY_NAME:-quarkos}")"
-rpm_installed="$(num "$(rpm -qa 2> /dev/null | wc -l)")"
-os_update="$(kv update)"; os_update="${os_update:-unknown}"
-os_checked="$(kv checked)"
-# /etc against the image (quarkos check etc, a root timer writes the summary)
-etc_changed="$(num "$(sed -n 's/^changed=//p' "${ETC_DRIFT}" 2> /dev/null | head -n1)")"
-etc_watched="$(num "$(sed -n 's/^watched=//p' "${ETC_DRIFT}" 2> /dev/null | head -n1)")"
-[ -r "${ETC_DRIFT}" ] && etc_known=yes || etc_known=no
-os_version="$(kv version)"
-
-# On a home that has no state yet (the first login) write what is already known at once: the rest
-# (mise asks the network, the scans take minutes) used to be waited for, and the first terminals
-# of a new system showed no status for five minutes or more. The complete file replaces this one.
+# On a home that has no state yet (the first login) write a file at once: the rest (mise asks the
+# network, the scans take minutes) used to be waited for, and the first terminals of a new system
+# showed no status for five minutes or more. The complete file replaces this one.
 if [ ! -s "${STATE_FILE}" ]; then
     {
         echo "timestamp=$(date -u +%FT%TZ)"
-        echo "disk_used=${disk_used}"
-        echo "disk_total=${disk_total}"
-        echo "disk_percent=${disk_percent}"
-        echo "os_name=${os_name}"
-        echo "os_version=${os_version}"
-        echo "os_update=${os_update}"
-        echo "os_checked=${os_checked}"
-        echo "rpm_installed=${rpm_installed}"
-        echo "etc_known=${etc_known}"
-        echo "etc_changed=${etc_changed}"
-        echo "etc_watched=${etc_watched}"
         command -v grype > /dev/null && echo "grype_available=pending"
         command -v betterleaks > /dev/null && echo "secrets_available=pending"
     } > "${TMP_STATE}"
@@ -65,50 +37,29 @@ if [ ! -s "${STATE_FILE}" ]; then
     cp -f "${TMP_STATE}" "${STATE_FILE}.new" && mv -f "${STATE_FILE}.new" "${STATE_FILE}"
 fi
 
-mise_installed=0 mise_outdated=0 mise_missing=0
+disk_percent="$(df -h /var | awk 'NR==2 {print $5}')"
+
+mise_checked="" mise_outdated_list=""
 if command -v mise > /dev/null; then
     cd "${HOME}" || true  # mise scopes its answers to the current directory's config
-    mise_installed="$(num "$(mise ls --installed 2> /dev/null | wc -l)")"
     # `mise outdated` already compares with the newest release that is old enough for
     # minimum_release_age (7 days): a release younger than that is not counted.
     # Two kinds of answer are not "outdated": a tool of the list that is not installed yet (no
-    # current version: counted on its own), and an npm tool that is installed as
-    # "26.6.0~aube~<hash>" while the newest version is "26.6.0" (the same version).
-    mise_json="$(mise outdated --json 2> /dev/null)"
-    mise_outdated="$(num "$(jq '[to_entries[] | select(.value.current != null) | select((.value.current | split("~")[0]) != .value.latest)] | length' <<< "${mise_json}" 2> /dev/null)")"
-    mise_missing="$(num "$(jq '[to_entries[] | select(.value.current == null)] | length' <<< "${mise_json}" 2> /dev/null)")"
-fi
-
-# Software that quarkos recipes installed (VPN clients, password managers): how many, and which
-# have a newer release (found by the daily check, recorded in updates.json)
-recipes_installed=0 recipes_updates=0 recipes_update_list=""
-RR="${QUARKOS_RECIPES_ROOT:-/var/lib/quarkos/recipes}"
-if [ -d "${RR}" ] && command -v jq > /dev/null; then
-    for sj in "${RR}"/*/state.json; do
-        [ -f "${sj}" ] || continue
-        rn="$(basename "$(dirname "${sj}")")"
-        recipes_installed=$((recipes_installed + 1))
-        cur="$(jq -r '.version // empty' "${sj}" 2> /dev/null)"
-        lat="$(jq -r --arg n "${rn}" '.[$n].latest // empty' "${RR}/updates.json" 2> /dev/null)"
-        if [ -n "${cur}" ] && [ -n "${lat}" ] && [ "${lat}" != "${cur}" ] && [ "$(printf '%s\n%s\n' "${cur}" "${lat}" | sort -V | tail -n1)" = "${lat}" ]; then
-            recipes_updates=$((recipes_updates + 1))
-            recipes_update_list="${recipes_update_list}${recipes_update_list:+, }${rn} ${lat}"
-        fi
-    done
-    # Brave extensions have no state.json. The names an earlier quarkos wrote end in -cli or in
-    # nothing, so without the suffix each extension counts once.
-    if [ -f "${RR}/extensions.json" ]; then
-        ext="$(jq -r '[.[] | strings | sub("-(cli|extension)$"; "")] | unique | length' "${RR}/extensions.json" 2> /dev/null)"
-        recipes_installed=$((recipes_installed + ${ext:-0}))
+    # current version: quarkos status counts those itself), and an npm tool that is installed as
+    # "26.6.0~aube~<hash>" while the newest version is "26.6.0" (the same version). The versions are
+    # kept, so that a tool upgraded since is no longer counted.
+    if mise_json="$(mise outdated --json 2> /dev/null)" \
+        && mise_outdated_list="$(jq -r 'to_entries[] | select(.value.current != null) | select((.value.current | split("~")[0]) != .value.latest)
+            | [.key, .value.current, .value.latest] | @tsv' <<< "${mise_json}" 2> /dev/null)"; then
+        mise_checked="$(date -u +%FT%TZ)"
     fi
 fi
 
-# What an older home is missing compared with this image: tools the mise lock file does not have
-# (mise warns once per tool at every prompt, so the hook is quiet and this is the one place it is
-# said).
-mise_unlocked=0
-if command -v mise > /dev/null; then
-    mise_unlocked="$(num "$(MISE_LOG_LEVEL=warn mise hook-env -s bash 2>&1 > /dev/null | grep -c 'is not in the lockfile')")"
+# Software that quarkos recipes installed with a newer release, for quarkos-health-notify
+recipes_update_list=""
+RR="${QUARKOS_RECIPES_ROOT:-/var/lib/quarkos/recipes}"
+if [ -d "${RR}" ] && command -v jq > /dev/null; then
+    { read -r _; read -r _; read -r recipes_update_list; } < <(recipes_state "${RR}")
 fi
 
 grype_available=false grype_high=0 grype_critical=0 grype_incidents=""
@@ -117,15 +68,15 @@ command -v grype > /dev/null && command -v jq > /dev/null && grype_available=pen
 command -v betterleaks > /dev/null && command -v jq > /dev/null && secrets_available=pending
 
 # The slow scans (grype reads every installed file, about 200 MB of memory for a few minutes;
-# betterleaks reads the home folder) run at most once a day:
-# the timer fires four times a day and 90 seconds after login, and a scan after every login was the
+# betterleaks reads the home folder) run at most twice a day:
+# the timer fires four times a day and 15 seconds after login, and a scan after every login was the
 # largest thing the session started. In between, the last results are carried over
-# (QUARKOS_MOTD_SCAN_MAX_AGE, in seconds, default 23 hours; 0 scans every time).
+# (QUARKOS_MOTD_SCAN_MAX_AGE, in seconds, default 11 hours; 0 scans every time).
 prev() { sed -n "s/^$1=//p" "${STATE_FILE}" 2> /dev/null | head -n1; }
 prev_section() { awk -v s="[$1]" '$0 == s {f = 1; next} /^\[/ {f = 0} f && NF' "${STATE_FILE}" 2> /dev/null; }
 scan_timestamp="" scan_fresh=false
 if [ -n "$(prev scan_timestamp)" ] && now_s="$(date -u +%s)" && then_s="$(date -u -d "$(prev scan_timestamp)" +%s 2> /dev/null)" \
-    && [ $((now_s - then_s)) -lt "${QUARKOS_MOTD_SCAN_MAX_AGE:-82800}" ] && [ $((now_s - then_s)) -ge 0 ]; then
+    && [ $((now_s - then_s)) -lt "${QUARKOS_MOTD_SCAN_MAX_AGE:-39600}" ] && [ $((now_s - then_s)) -ge 0 ]; then
     scan_fresh=true scan_timestamp="$(prev scan_timestamp)"
     grype_available="$(prev grype_available)" grype_high="$(num "$(prev grype_high)")" grype_critical="$(num "$(prev grype_critical)")"
     secrets_available="$(prev secrets_available)" secrets_findings="$(num "$(prev secrets_findings)")"
@@ -135,23 +86,8 @@ fi
 write_state() {
     {
         echo "timestamp=$(date -u +%FT%TZ)"
-        echo "disk_used=${disk_used}"
-        echo "disk_total=${disk_total}"
         echo "disk_percent=${disk_percent}"
-        echo "os_name=${os_name}"
-        echo "os_version=${os_version}"
-        echo "os_update=${os_update}"
-        echo "os_checked=${os_checked}"
-        echo "rpm_installed=${rpm_installed}"
-        echo "etc_known=${etc_known}"
-        echo "etc_changed=${etc_changed}"
-        echo "etc_watched=${etc_watched}"
-        echo "mise_installed=${mise_installed}"
-        echo "mise_outdated=${mise_outdated}"
-        echo "mise_missing=${mise_missing}"
-        echo "mise_unlocked=${mise_unlocked}"
-        echo "recipes_installed=${recipes_installed}"
-        echo "recipes_updates=${recipes_updates}"
+        echo "mise_checked=${mise_checked}"
         echo "recipes_update_list=${recipes_update_list}"
         echo "grype_available=${grype_available}"
         echo "grype_high=${grype_high}"
@@ -159,6 +95,9 @@ write_state() {
         echo "secrets_available=${secrets_available}"
         echo "secrets_findings=${secrets_findings}"
         echo "scan_timestamp=${scan_timestamp}"
+        echo
+        echo "[mise_outdated]"
+        [ -n "${mise_outdated_list}" ] && echo "${mise_outdated_list}"
         echo
         echo "[grype_incidents]"
         [ -n "${grype_incidents}" ] && echo "${grype_incidents}"

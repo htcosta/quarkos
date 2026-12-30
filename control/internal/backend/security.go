@@ -16,7 +16,7 @@ import (
 // checks quarkos can run: its own audit of the hardening (quarkos check audit), a scan of
 // everything installed for known vulnerabilities (grype) and a scan of the home folder for
 // credentials left lying around (betterleaks). The two scans are the ones the login summary
-// (quarkos status) already runs once a day; this section reads their results and can start them
+// (quarkos status) already runs twice a day; this section reads their results and can start them
 // now.
 
 // PostureItem is one line of "this machine, right now".
