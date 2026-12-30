@@ -79,7 +79,9 @@ def claimed():
 def narrow():
     """Set the link's domains from the resource list, if they differ."""
     now = claimed()
-    listing = None if now is None else run(TWINGATE, "resources", "--all")
+    # not online: there is no list to read, and asking only puts warnings in the log
+    online = now is not None and (run(TWINGATE, "status") or "").strip().lower().startswith("online")
+    listing = run(TWINGATE, "resources", "--all") if online else None
     if listing is None:
         return
     want = domains(listing) or EVERYTHING

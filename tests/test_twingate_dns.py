@@ -64,7 +64,7 @@ class TwingateDnsTests(unittest.TestCase):
         ):
             self.assertIsNone(dns.domains(text), text)
 
-    def narrow(self, link, resources):
+    def narrow(self, link, resources, status="online\n"):
         """Run one pass with fake commands; return the domains that were set, or None."""
         calls = []
 
@@ -72,7 +72,12 @@ class TwingateDnsTests(unittest.TestCase):
             calls.append(command)
             if command[:2] == ("resolvectl", "domain") and len(command) == 3:
                 return f"Link 7 (sdwan0): {link}\n"
-            return resources if command[0] == dns.TWINGATE else ""
+            if command[0] != dns.TWINGATE:
+                return ""
+            if command[1] == "status":
+                return status
+            self.assertEqual(status, "online\n", "asked for resources while not online")
+            return resources
 
         with mock.patch.object(dns, "run", run), mock.patch("builtins.print"):
             dns.narrow()
@@ -86,6 +91,11 @@ class TwingateDnsTests(unittest.TestCase):
     def test_a_failed_read_changes_nothing(self):
         self.assertIsNone(self.narrow("~.", None))
         self.assertIsNone(self.narrow("~a.example.test", None))
+
+    def test_the_list_is_not_asked_for_while_not_online(self):
+        text = listing(row("a.example.test"))
+        for status in ("offline\n", "authenticating\n", None):
+            self.assertIsNone(self.narrow("~.", text, status), status)
 
     def test_a_list_that_stops_being_understood_gives_every_name_back(self):
         self.assertEqual(self.narrow("~a.example.test", listing(row("*"))), {"~."})
