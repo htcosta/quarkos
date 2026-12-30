@@ -151,7 +151,7 @@ Details of H1, H3, H6 and H7 are in [Network, DNS and time](/security/network/).
 | I3 | `login.defs`: `UMASK 027` (new files are not readable by other users) and `YESCRYPT_COST_FACTOR 8` |
 | I4 | USBGuard blocks every USB device that no rule allows. See [USBGuard](/security/usbguard/) |
 | I5 | The LUKS volume is unlocked by a passphrase, the TPM with a PIN, or the TPM alone, through `systemd-cryptsetup`. See [Disk unlock](/security/disk-unlock/) |
-| I6 | A security key is opt-in: `/usr/lib/pam.d/quarkos-key` is one `auth sufficient pam_u2f.so` line (PIN and touch, `pinverification=1`, never `nouserok`) that the login screen, the lock screen (`quarkos-lock`) and polkit (`run0`) include first, and nothing else does. `quarkos-lock` asks for the key PIN and the password as separate steps, so the password is never sent to the key as a PIN, which could block the key. It fails at once for a user who is not in `/etc/u2f_mappings`, so the password stack follows as it did. See [Security key](/use/security-key/) |
+| I6 | A security key is opt-in: `/usr/lib/pam.d/quarkos-key` is one `auth sufficient pam_u2f.so` line (PIN and touch, `pinverification=1`, never `nouserok`) that the login screen, the lock screen (`quarkos-lock`) and polkit (`run0`) include first, and nothing else does. The two screens ask for the key PIN and the password in separate fields, so the password is never sent to the key as a PIN, which could block the key. A login by PIN alone never tries what was typed as a password (on the lock screen through `quarkos-lock-key`, the key and then `pam_deny`). It fails at once for a user who is not in `/etc/u2f_mappings`, so the password stack follows as it did. See [Security key](/use/security-key/) |
 
 ## J. Supply chain
 

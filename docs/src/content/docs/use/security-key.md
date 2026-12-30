@@ -19,12 +19,28 @@ quarkos system key report        # what the system sees of the key, to paste in 
 With a key set up, the **login screen**, the **lock screen** and **run0** ask for the key's **PIN** and a **touch** instead of the password. The password is not given up:
 
 - With no key plugged in, nothing changes: the password is asked.
-- A wrong PIN or a key that is not touched falls through to the password.
+- The password is one button (or **Esc**) away, and a wrong PIN or a key that is not touched leaves it as it was.
 - Only the PIN of the key and a touch open anything. A key without its PIN opens nothing, so a lost key is not a way in.
 
 The key never replaces the password for `passwd`, for the disk unlock or for anything else that is not the three places above. This is deliberate: one PAM file, `/usr/lib/pam.d/quarkos-key`, is included first by the login screen, the lock screen and polkit, and `system-auth` is untouched.
 
-The login screen asks for the password field as always. When a key is set up and plugged in, the first thing PAM asks is the key's PIN, so the field turns into "Security key PIN" and says so. Type the PIN and touch the key. **Esc** (or Enter with nothing typed) goes on with the password you already typed: it does not try a PIN, because every wrong PIN counts against the eight tries the key allows.
+## The login screen and the lock screen
+
+With your key plugged in, both screens ask for its **PIN** straight away: the field says "Security key" and "PIN".
+
+1. Type the PIN and press **Enter**. Enter on an empty field does nothing, and a PIN shorter than 4 characters is not sent.
+2. **Touch** the key when the screen says so.
+
+**Use password** (or **Esc**) changes to the password, and **Use security key** (or Esc again) changes back. Changing empties the field. A password typed there is never sent to the key, and a PIN is never tried as a password.
+
+- When the key does not unlock, the screen says so and asks for the PIN again. Each wrong PIN counts against the eight tries the key allows.
+- Unplug the key and the field asks for the password. Plug a key in while you type the password and the field stays as it is; only the button appears.
+- On the login screen the PIN is asked once your user name is there, because the key is set up per user. So a typed name shows whether that user has a key.
+- On the login screen a wrong PIN also counts once towards the [account lockout](/use/boot-and-login/#the-greeter) (10 failures in 15 minutes, cleared by a login): `greetd` has one set of rules for every login, so the password check runs, with nothing to check. On the lock screen it does not count, because the PIN has [rules of its own](/build/lock-screen/#the-pam-services).
+
+The lock screen is quarkos's own (`quarkos-lock`) for this: a locker with one field, like `gtklock` or `swaylock`, would answer the key's PIN prompt with the password, and eight such wrong PINs would block the key. See [the lock screen design](/build/lock-screen/).
+
+## In a terminal
 
 In a terminal (`run0`) the PIN is asked first as well. To use the password instead of the key, unplug the key. A wrong PIN costs one of its tries and the password prompt follows.
 

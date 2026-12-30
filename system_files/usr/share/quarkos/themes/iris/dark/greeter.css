@@ -46,6 +46,33 @@ entry selection {
     font-size: 13spx;
     min-height: 18spx;
 }
+#message.hint {
+    color: #9FA1A7;
+}
+#message.touch {
+    color: #E6E8EB;
+}
+#key-label, #key-label label {
+    color: #8E9AFF;
+    font-size: 13spx;
+    font-weight: 600;
+}
+#switch {
+    background-color: transparent;
+    background-image: none;
+    color: #E6E8EB;
+    border: 1px solid #515256;
+    border-radius: 0;
+    padding: 7spx 14spx;
+    box-shadow: none;
+    text-shadow: none;
+}
+#switch label {
+    font-size: 13spx;
+}
+#switch:hover, #switch:focus {
+    border-color: #8E9AFF;
+}
 #clock {
     color: #E6E8EB;
     font-size: 40spx;

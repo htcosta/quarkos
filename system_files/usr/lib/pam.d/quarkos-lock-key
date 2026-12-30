@@ -1,0 +1,9 @@
+#%PAM-1.0
+# quarkos lock screen, a login by PIN alone: the security key (quarkos-key, sufficient) and nothing
+# else. There is no password stack here on purpose: a wrong PIN or a missed touch ends in pam_deny,
+# so faillock does not count it as a wrong password. The password has its own service (quarkos-lock),
+# and the screen offers it next to the PIN.
+auth       include     quarkos-key
+auth       required    pam_deny.so
+account    required    pam_nologin.so
+account    include     system-auth

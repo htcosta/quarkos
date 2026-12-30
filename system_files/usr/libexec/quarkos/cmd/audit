@@ -983,6 +983,10 @@ done
 lf="$ROOT/etc/pam.d/quarkos-lock"
 [ -f "$lf" ] || lf="$ROOT/usr/lib/pam.d/quarkos-lock"
 [ "$(grep -E '^auth' "$lf" 2>/dev/null | head -n1 | tr -s ' \t' ' ')" = 'auth include quarkos-key' ] && ok "quarkos-lock tries the key first (the PIN and the password are separate steps)" || fail "the first auth line of quarkos-lock is not 'auth include quarkos-key'"
+# a login by PIN alone must never reach the password: the key, then deny
+kf="$ROOT/etc/pam.d/quarkos-lock-key"
+[ -f "$kf" ] || kf="$ROOT/usr/lib/pam.d/quarkos-lock-key"
+[ "$(grep -E '^auth' "$kf" 2>/dev/null | tr -s ' \t' ' ')" = "$(printf 'auth include quarkos-key\nauth required pam_deny.so')" ] && ok "quarkos-lock-key asks the key and nothing else" || fail "the auth lines of quarkos-lock-key are not the key and then pam_deny"
 # only a real directive counts, not a comment that names pam_u2f (quarkos-lock's comment does)
 [ -n "$(grep -rlE '^[^#]*pam_u2f' "$ROOT/etc/pam.d" "$ROOT/usr/lib/pam.d" 2>/dev/null | grep -v '/quarkos-key$')" ] && fail "pam_u2f is used outside quarkos-key (system-auth must not ask for the key)" || ok "pam_u2f is in quarkos-key only, so passwd and the other services keep the password alone"
 if [ -e "$ROOT/etc/u2f_mappings" ]; then

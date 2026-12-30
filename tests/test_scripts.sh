@@ -1464,6 +1464,7 @@ mkdir -p "${AN}/usr/lib/pam.d" "${AN}/etc/pam.d"
 printf '%s\n' '#%PAM-1.0' 'auth       include     quarkos-key' 'auth       substack    system-auth' > "${AN}/usr/lib/pam.d/greetd"
 printf '%s\n' '#%PAM-1.0' 'auth       include     quarkos-key' 'auth       include      system-auth' > "${AN}/usr/lib/pam.d/polkit-1"
 printf '%s\n' '#%PAM-1.0' 'auth       include     quarkos-key' 'auth       substack    system-auth' > "${AN}/usr/lib/pam.d/quarkos-lock"
+printf '%s\n' '#%PAM-1.0' 'auth       include     quarkos-key' 'auth       required    pam_deny.so' > "${AN}/usr/lib/pam.d/quarkos-lock-key"
 printf '%s\n' '#%PAM-1.0' 'auth sufficient pam_unix.so' > "${AN}/usr/lib/pam.d/system-auth"
 aun > "${AN}/out-good"
 for want in "OK    pcscd.socket enabled" "OK    quarkos-os-status.timer is enabled" \
@@ -1475,6 +1476,7 @@ for want in "OK    pcscd.socket enabled" "OK    quarkos-os-status.timer is enabl
     "OK    quarkos status collects its data under MemoryHigh=400M" "OK    the slow scans of quarkos status run at most once in 23 hours" \
     "OK    greetd tries the key first" "OK    polkit-1 tries the key first" \
     "OK    quarkos-lock tries the key first (the PIN and the password are separate steps)" \
+    "OK    quarkos-lock-key asks the key and nothing else" \
     "OK    the key stack has no nouserok and no alwaysok" "OK    the key needs its PIN as well as the touch" \
     "OK    pam_u2f is in quarkos-key only" \
     "OK    mise: paranoid mode" "OK    mise: nothing is installed by itself" "OK    NetworkManager leaves the Wi-Fi MAC address to iwd" \
@@ -1504,6 +1506,7 @@ printf 'install uvcvideo /bin/false\n' >> "${AN}/usr/lib/modprobe.d/quarkos-blac
 sed -i 's/pinverification=1/pinverification=1 nouserok/' "${AN}/usr/lib/pam.d/quarkos-key"
 sed -i '/quarkos-key/d' "${AN}/usr/lib/pam.d/greetd"
 sed -i '/quarkos-key/d' "${AN}/usr/lib/pam.d/quarkos-lock"
+sed -i 's/required    pam_deny.so/substack    system-auth/' "${AN}/usr/lib/pam.d/quarkos-lock-key"
 printf '%s\n' 'auth sufficient pam_u2f.so authfile=/etc/u2f_mappings' >> "${AN}/usr/lib/pam.d/system-auth"
 aun > "${AN}/out-bad"
 for want in "FAIL  the input chain of ${AN}/etc/nftables/quarkos.nft does not have 'policy drop'" \
@@ -1512,6 +1515,7 @@ for want in "FAIL  the input chain of ${AN}/etc/nftables/quarkos.nft does not ha
     "FAIL  20-quarkos-dot.conf lacks an empty FallbackDNS=" "FAIL  20-quarkos-dot.conf lacks DNSSEC=allow-downgrade" \
     "FAIL  the first auth line of greetd is not 'auth include quarkos-key'" \
     "FAIL  the first auth line of quarkos-lock is not 'auth include quarkos-key'" \
+    "FAIL  the auth lines of quarkos-lock-key are not the key and then pam_deny" \
     "FAIL  quarkos-key has nouserok or alwaysok: a user with no key would be let in" \
     "FAIL  pam_u2f is used outside quarkos-key" \
     "FAIL  the sway config does not bind Super+n" "FAIL  /etc/mise/config.toml lacks paranoid = true" \

@@ -46,7 +46,7 @@ entry selection {
     background-color: #C44405;
     color: #FEFAEF;
 }
-#error-label, #warning-label {
+#message-box #error-label, #warning-label {
     color: #833734;
     font-size: 13px;
     min-height: 18px;
@@ -54,6 +54,30 @@ entry selection {
 #message-box label {
     color: #645547;
     font-size: 13px;
+}
+#message-box #touch-label {
+    color: #20160F;
+}
+#key-label, #key-label label {
+    color: #C44405;
+    font-size: 13px;
+    font-weight: 600;
+}
+#switch {
+    background-color: transparent;
+    background-image: none;
+    color: #20160F;
+    border: 1px solid #93836E;
+    border-radius: 0;
+    padding: 7px 14px;
+    box-shadow: none;
+    text-shadow: none;
+}
+#switch label {
+    font-size: 13px;
+}
+#switch:hover, #switch:focus {
+    border-color: #C44405;
 }
 #clock-label {
     color: #20160F;

@@ -32,7 +32,8 @@ def load():
             or (isinstance(n, ast.Assign) and any(getattr(t, "id", "") in ("SESSION_CMD", "SOCK_TIMEOUT") for t in n.targets))]
     ns = {"json": json, "socket": socket, "struct": struct, "os": os, "re": re,
           "answer_prompt": quarkos_auth.answer_prompt, "is_pin_prompt": quarkos_auth.is_pin_prompt,
-          "NEED_PIN": quarkos_auth.NEED_PIN, "SKIP_PIN": quarkos_auth.SKIP_PIN}
+          "NEED_PIN": quarkos_auth.NEED_PIN, "SKIP_PIN": quarkos_auth.SKIP_PIN,
+          "KEY_FAILED": quarkos_auth.KEY_FAILED}
     exec(compile(ast.Module(keep, []), GREETER, "exec"), ns)
     return ns
 
@@ -57,7 +58,8 @@ def send(conn, obj):
 
 
 class FakeGreetd:
-    """A greetd that plays one login. mode: good, wrong, silent, garbage."""
+    """A greetd that plays one login. mode: good, wrong, silent, garbage, key, keyskip, keyfail,
+    keywrong (the key refuses and PAM ends in auth_error)."""
 
     def __init__(self, path, mode):
         self.mode = mode
@@ -101,8 +103,16 @@ class FakeGreetd:
                         self.note(conn)  # start_session
                         send(conn, {"type": "success"})
                         return
+                    if self.mode == "keywrong":
+                        send(conn, {"type": "error", "error_type": "auth_error", "description": "no"})
+                        self.note(conn)  # cancel_session
+                        send(conn, {"type": "success"})
+                        return
                 send(conn, {"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password: "})
                 self.note(conn)
+                if self.mode == "keyfail" and self.seen[-1] == {"type": "cancel_session"}:
+                    send(conn, {"type": "success"})
+                    return
                 if self.mode == "wrong":
                     send(conn, {"type": "error", "error_type": "auth_error", "description": "no"})
                     self.note(conn)  # cancel_session
@@ -121,9 +131,9 @@ class LoginTests(unittest.TestCase):
         self.path = os.path.join(self.tmp, "greetd.sock")
         self.ns = load()
 
-    def play(self, mode, **kw):
+    def play(self, mode, password="secret", **kw):
         srv = FakeGreetd(self.path, mode)
-        return srv, self.ns["login"](self.path, "ana", "secret", **kw)
+        return srv, self.ns["login"](self.path, "ana", password, **kw)
 
     def test_a_good_login_starts_the_session(self):
         srv, result = self.play("good")
@@ -183,6 +193,22 @@ class LoginTests(unittest.TestCase):
         self.assertIsNone(result)
         self.assertEqual(srv.seen[1], {"type": "post_auth_message_response", "response": "0000"})
         self.assertEqual(srv.seen[2], {"type": "post_auth_message_response", "response": "secret"})
+
+    def test_a_login_by_pin_alone_never_answers_the_password_prompt(self):
+        srv, result = self.play("keyfail", password=None, pin="0000")
+        self.assertEqual(result, self.ns["KEY_FAILED"])
+        self.assertEqual(srv.seen, [{"type": "create_session", "username": "ana"},
+                                    {"type": "post_auth_message_response", "response": "0000"},
+                                    {"type": "cancel_session"}])
+
+    def test_a_login_by_pin_alone_that_fails_does_not_blame_the_password(self):
+        srv, result = self.play("keywrong", password=None, pin="0000")
+        self.assertEqual(result, self.ns["KEY_FAILED"])
+
+    def test_a_login_by_pin_alone_starts_the_session(self):
+        srv, result = self.play("key", password=None, pin="1234")
+        self.assertIsNone(result)
+        self.assertEqual(srv.seen[-1]["type"], "start_session")
 
     def test_only_a_pin_prompt_is_a_pin_prompt(self):
         pin = self.ns["is_pin_prompt"]
