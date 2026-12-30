@@ -29,7 +29,7 @@ The key never replaces the password for `passwd`, for the disk unlock or for any
 With your key plugged in, both screens ask for its **PIN** straight away: the field says "Security key" and "PIN".
 
 1. Type the PIN and press **Enter**. Enter on an empty field does nothing, and a PIN shorter than 4 characters is not sent.
-2. **Touch** the key when the screen says so.
+2. **Touch** the key when the screen says so. The login and lock screens hide the field while they wait for it.
 
 **Use password** (or **Esc**) changes to the password, and **Use security key** (or Esc again) changes back. Changing empties the field. A password typed there is never sent to the key, and a PIN is never tried as a password.
 
