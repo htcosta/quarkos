@@ -87,6 +87,9 @@ func (t *updTab) loadOS() tea.Cmd {
 	return func() tea.Msg {
 		s, ok := backend.ReadOSStatus()
 		n, _ := backend.ReadOSNotes()
+		if s.Update == "stale" {
+			n = "" // about the image that waited before the restart
+		}
 		return updLoadMsg{s, ok, n}
 	}
 }
@@ -296,6 +299,8 @@ func (t *updTab) imagePanel(w, h int) string {
 				ver = " (" + s.StagedVersion + ")"
 			}
 			state = styWarn.Render(glyphWarn+" A newer image is downloaded"+ver) + styMuted.Render("   it is used after the next restart (R restarts now)")
+		case "stale":
+			state = styMuted.Render(glyphNote + " Not checked since this start   c asks now")
 		default:
 			state = styWarn.Render(glyphWarn+" The last check did not get an answer") + styMuted.Render(" (no network, or no registry)")
 		}

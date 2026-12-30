@@ -38,14 +38,26 @@ quarkos  status                                needs attention
  checked  3m ago
 ```
 
-It only reads the state file that a timer collected, so it is instant; without one (a new account, the first minute) `quarkos status` says so and the shell start stays quiet (`quarkos status --quiet`). The **image** row is fed by the file above:
+The box shows the machine as it is when it is drawn. It reads local files and asks `mise` offline, so it takes a fraction of a second and never waits for the network. A user timer collects only what needs the network or minutes of work (`quarkos-motd-gather`, 15 seconds after login and four times a day); without its first file (a new account, the first seconds) `quarkos status` says so and the shell start stays quiet (`quarkos status --quiet`). The **checked** line at the bottom is the age of the two scans.
+
+| Row | How old it can be |
+|---|---|
+| disk, trash, rpm, recipes installed, tools installed and not installed, lock | read when the box is drawn (the packages are counted when the image is built) |
+| image (the running version) | read when the box is drawn |
+| image (is there a newer one) | the daily root check, first 3 minutes after a start |
+| etc | the daily root check, first 4 minutes after a start |
+| recipes with a newer release | the daily root check, first 5 minutes after a start |
+| tools outdated | up to 6 hours; a tool you upgraded is no longer counted at once |
+| grype, secrets | up to 12 hours: the scans run at most twice a day |
+
+The **image** row is fed by the file above:
 
 | It says | Meaning |
 |---|---|
 | up to date | the last check found nothing newer |
 | new image available | there is one that was not downloaded (metered connection, `stage=off`, or the download failed); the row ends with `run0 bootc upgrade --apply` |
 | update staged, reboot to apply | an update was downloaded and waits for a reboot |
-| not checked | the check failed or has not run (no network, registry unreachable, an archive that was moved). It is never shown as "up to date" |
+| not checked | the check failed or has not run since this start (no network, registry unreachable, an archive that was moved). It is never shown as "up to date", and what a check before a restart found is not repeated |
 
 The **tools** row counts the tools of your global list (mise): how many are installed, how many are **outdated** (`mise upgrade`) and how many are **not installed** yet (`mise install`). "Outdated" follows the 7 day rule: a release younger than `minimum_release_age` (7 days) is not newer for mise, so it is not counted. A tool that is not installed yet is counted on its own.
 

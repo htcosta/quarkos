@@ -52,6 +52,13 @@ class Channel(unittest.TestCase):
         self.calls = os.path.join(self.tmp, "calls")
         self.status = os.path.join(self.tmp, "status.json")
         self.summary = os.path.join(self.tmp, "os-status")
+        # the running system: its os-release and its boot time (2026-12-23T00:00:00Z)
+        self.os_release = os.path.join(self.tmp, "os-release")
+        with open(self.os_release, "w") as fh:
+            fh.write('PRETTY_NAME="quarkos"\nIMAGE_VERSION=20261230.0\n')
+        self.proc_stat = os.path.join(self.tmp, "stat")
+        with open(self.proc_stat, "w") as fh:
+            fh.write("cpu 0\nbtime 1797984000\n")
 
     def follow(self, ref, version="20261218.0", staged=None):
         s = {"spec": {"image": {"image": ref}},
@@ -63,7 +70,8 @@ class Channel(unittest.TestCase):
     def run_program(self, *args, stable_version="", testing_version="", **fake):
         env = dict(os.environ, PATH=self.bin + ":" + os.environ["PATH"], CALLS=self.calls, STATUS_JSON=self.status,
                    QUARKOS_SHARE=os.path.join(SF, "usr/share/quarkos"), QUARKOS_ROOT=self.root, QUARKOS_POLICY=self.policy,
-                   QUARKOS_OS_STATUS=self.summary, QUARKOS_BOOTC=os.path.join(self.bin, "bootc"),
+                   QUARKOS_OS_STATUS=self.summary, QUARKOS_OS_RELEASE=self.os_release, QUARKOS_PROC_STAT=self.proc_stat,
+                   QUARKOS_BOOTC=os.path.join(self.bin, "bootc"),
                    QUARKOS_SKOPEO=os.path.join(self.bin, "skopeo"), QUARKOS_CHANNEL_TEST="1", NO_COLOR="1", QUARKOS_UI_COLOR="0",
                    FAKE_STABLE_VERSION=stable_version, FAKE_TESTING_VERSION=testing_version)
         for k, v in fake.items():
@@ -104,11 +112,22 @@ class Channel(unittest.TestCase):
 
     def test_without_bootc_the_summary_of_the_daily_check_is_read(self):
         with open(self.summary, "w") as fh:
-            fh.write(f"checked=2026-12-23T04:00:00Z\nimage={REPO}:testing\nversion=20261229.0\nstaged_version=\n")
+            fh.write(f"checked=2026-12-23T04:00:00Z\nimage={REPO}:testing\nversion=20261229.0\nstaged_version=20261230.1\n")
         rc, out, _ = self.run_program(no_status="1")
         self.assertEqual(rc, 0, out)
         self.assertIn("testing", out)
-        self.assertIn("20261229.0", out)
+        # the version is the one of the running system, not the one the check saw
+        self.assertIn("20261230.0", out)
+        self.assertNotIn("20261229.0", out)
+        self.assertIn("20261230.1: restart to use it", out)
+
+    def test_what_a_check_before_this_boot_saw_as_staged_is_not_said(self):
+        with open(self.summary, "w") as fh:
+            fh.write(f"checked=2026-12-22T04:00:00Z\nimage={REPO}:testing\nversion=20261229.0\nstaged_version=20261230.0\n")
+        rc, out, _ = self.run_program(no_status="1")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("20261230.0", out)
+        self.assertNotIn("restart to use it", out)
 
     def test_nothing_known_is_said_and_is_not_a_failure(self):
         rc, out, _ = self.run_program(no_status="1")

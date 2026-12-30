@@ -43,28 +43,17 @@ AUDIT_SECTIONS = ["Kernel arguments", "Blocked kernel modules", "Firewall", "DNS
 MOTD_COLS = 64  # the width the status box is drawn for
 FONT_SIZE, CELL_W, LINE_H = 40 / 3, 8, 18  # 13.33px: a cell is 8px wide, as in the terminal
 STATE = """timestamp={ts}
-disk_used=27G
-disk_total=232G
-disk_percent=12%
-os_update=none
-os_name=quarkos
-os_version=45.20261218.0
-rpm_installed=772
-etc_known=yes
-etc_changed=0
-etc_watched=0
-mise_installed=5
-mise_outdated=0
-mise_missing=0
-mise_unlocked=0
+mise_checked={ts}
 grype_available=true
 grype_high=0
 grype_critical=0
 secrets_available=true
 secrets_findings=0
-recipes_installed=1
-recipes_updates=0
 """
+# what the box reads when it is drawn: stand-ins for df and mise, and the files of the other checks
+FAKE_DF = 'echo Filesystem Size Used Avail Use% Mounted; echo "/dev/vda 232G 27G 205G 12% /var"'
+FAKE_MISE = """[ "$1" = ls ] && echo '{"a":[{"installed":true},{"installed":true},{"installed":true},
+{"installed":true},{"installed":true}]}'"""
 PAGE = """<!doctype html><meta charset="utf-8"><style>
 @font-face {{ font-family: JB; src: url("file://{fonts}/JetBrainsMonoNerdFontMono-Regular.ttf"); font-weight: 400; }}
 @font-face {{ font-family: JB; src: url("file://{fonts}/JetBrainsMonoNerdFontMono-Bold.ttf"); font-weight: 700; }}
@@ -84,9 +73,24 @@ def run_motd(mode):
         state = os.path.join(d, "state")
         ts = subprocess.run(["date", "-u", "-d", "3 minutes ago", "+%Y-%m-%dT%H:%M:%SZ"], capture_output=True, text=True, check=True).stdout.strip()
         open(state, "w").write(STATE.format(ts=ts))
+        release, status = os.path.join(d, "os-release"), os.path.join(d, "os-status")
+        open(release, "w").write("PRETTY_NAME=quarkos\nIMAGE_VERSION=45.20261218.0\n")
+        open(status, "w").write(f"checked={ts}\nupdate=none\n")
+        drift, rpm, recipes, tools = (os.path.join(d, n) for n in ("etc-drift", "rpm-count", "recipes", "bin"))
+        open(drift, "w").write("changed=0\nwatched=0\n")
+        open(rpm, "w").write("772\n")
+        os.makedirs(os.path.join(recipes, "a"))
+        open(os.path.join(recipes, "a", "state.json"), "w").write('{"version": "1.0"}\n')
+        os.makedirs(tools)
+        for name, body in (("df", FAKE_DF), ("mise", FAKE_MISE)):
+            open(os.path.join(tools, name), "w").write(f"#!/bin/sh\n{body}\n")
+            os.chmod(os.path.join(tools, name), 0o755)
         env = dict(os.environ, COLUMNS=str(MOTD_COLS), TERM="xterm", LC_ALL="C.UTF-8", QUARKOS_UI_COLOR="1", HOME=d,
                    QUARKOS_SHARE=os.path.join(ROOT, "system_files/usr/share/quarkos"), QUARKOS_MOTD_STATE=state,
-                   QUARKOS_TRASH_STAT=os.path.join(d, "none"))
+                   QUARKOS_TRASH_STAT=os.path.join(d, "none"),
+                   QUARKOS_OS_RELEASE=release, QUARKOS_OS_STATUS=status, QUARKOS_PROC_STAT=os.path.join(d, "none"),
+                   QUARKOS_ETC_DRIFT=drift, QUARKOS_RPM_COUNT=rpm, QUARKOS_RECIPES_ROOT=recipes,
+                   PATH=tools + os.pathsep + os.environ["PATH"])
         env.pop("NO_COLOR", None)
         return subprocess.run(["bash", MOTD], capture_output=True, text=True, check=True, env=env).stdout
 

@@ -43,7 +43,7 @@ The audit is read only. It checks that the settings the image promises are in ef
 
 ## Read the status box
 
-Every new interactive shell prints a short status box, and `quarkos status` prints it again when you want: disk, the size of your trash (`rm` moves things to `~/.trash`, see [Files](/use/files/)), whether a newer image is available, changes in `/etc`, packages, tools and the result of the vulnerability and secrets scans. The title says "all good" or "needs attention", and a row that needs a look ends with the command that fixes it. A timer collects the data, never the shell start. See [Updates](/use/updates/).
+Every new interactive shell prints a short status box, and `quarkos status` prints it again when you want: disk, the size of your trash (`rm` moves things to `~/.trash`, see [Files](/use/files/)), whether a newer image is available, changes in `/etc`, packages, tools and the result of the vulnerability and secrets scans. The title says "all good" or "needs attention", and a row that needs a look ends with the command that fixes it. It shows the machine as it is now; only the two scans, which take minutes, are run by a timer (twice a day) and never by the shell start. See [Updates](/use/updates/).
 
 ## Devices
 
