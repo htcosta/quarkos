@@ -1,6 +1,6 @@
 #!/bin/sh
-# `twingate setup` asks whether to start at boot and then runs `systemctl enable` or `disable`, which
-# cannot work on a service that quarkos generates. Only `quarkos recipes login` has this on PATH.
+# `twingate setup` asks whether to start at boot and then runs `systemctl enable` or `disable`:
+# neither works on a service that quarkos generates. Only `quarkos recipes login` has this on PATH.
 case "$*" in
   "enable twingate" | "enable twingate.service") exec /usr/bin/quarkos recipes boot twingate on ;;
   "disable twingate" | "disable twingate.service") exec /usr/bin/quarkos recipes boot twingate off ;;
