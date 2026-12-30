@@ -46,6 +46,7 @@ These are not commands to type: sway, greetd and the key bindings start them, an
 | `sway-session` | the session command greetd starts after login: sets the environment, points the theme links at the current look, runs sway |
 | `idle` | the session's idle handling: dim after 30 seconds on battery, lock after 5 minutes and before suspend, display off after 10 minutes, suspend after 15 minutes on battery. The times are set in the Power section of quarkos-control |
 | `osd` | the volume, microphone and brightness keys, with a notification that shows the result: `volume up\|down\|mute`, `mic mute`, `brightness up\|down` |
+| `sway-lid` | with an external screen, turns the laptop panel off when the lid closes and on when it opens |
 | `sway-scale` | picks a starting scale for the panel at login from its pixel width (2 for 2800 px or more, 1.5 for 2000 px or more) |
 
 ## Shell aliases

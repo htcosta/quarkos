@@ -59,6 +59,32 @@ rm -rf "${CS}/class/drm/card0-HDMI-A-1"
 check "console-font: a disconnected connector is not asked, and nothing is said" [ -z "$(QUARKOS_SYS="${CS}" cf)" ]
 check "console-font: no screen information at all is no error" bash -c 'QUARKOS_SYS="$1/none" QUARKOS_FONT_DRY_RUN=1 sh "$2"' _ "${T}" "${CF}"
 
+# sway-lid: with an external screen on, a closed lid turns the panel off and opening turns it on
+SL="${LIBX}/sway-lid"
+LD="${T}/sl"
+real_jq "${LD}/bin"
+fake "${LD}/bin" swaymsg 'if [ "$1" = -t ]; then cat "${QUARKOS_TEST_OUTPUTS}"; else echo "$*" >> "${QUARKOS_TEST_LOG}"; fi'
+fake "${LD}/bin" pgrep 'exit "${QUARKOS_TEST_MIRROR:-1}"'
+lid() { # lid close|open: what the program asks sway for, one line
+    : > "${LD}/log"
+    XDG_RUNTIME_DIR="${LD}" PATH="${LD}/bin:${PATH}" QUARKOS_TEST_OUTPUTS="${LD}/outputs.json" QUARKOS_TEST_LOG="${LD}/log" bash "${SL}" "$1" > /dev/null 2>&1
+    tr '\n' ';' < "${LD}/log"
+}
+screens() { # screens PANEL_ACTIVE [EXTERNAL_ACTIVE]; without the second there is no external screen
+    printf '[{"name":"eDP-1","active":%s}%s]\n' "$1" "${2:+,{\"name\":\"DP-1\",\"active\":$2\}}" > "${LD}/outputs.json"
+}
+screens true
+check "sway-lid: with no external screen the panel is left alone" [ -z "$(lid close)" ]
+screens true false
+check "sway-lid: an external screen that is off does not count" [ -z "$(lid close)" ]
+screens true true
+check "sway-lid: a mirror keeps both screens" [ -z "$(QUARKOS_TEST_MIRROR=0 lid close)" ]
+check "sway-lid: closing with an external screen turns the panel off" [ "$(lid close)" = "output eDP-1 disable;" ]
+check "sway-lid: opening turns it on again" [ "$(lid open)" = "output eDP-1 enable;" ]
+check "sway-lid: a panel the lid did not turn off stays as it is" [ -z "$(lid open)" ]
+screens false true
+check "sway-lid: a panel you switched off yourself is not noted" [ -z "$(lid close)$(lid open)" ]
+
 # sway-scale: a starting scale for the laptop panel
 SS="${LIBX}/sway-scale"
 SW="${T}/ss"

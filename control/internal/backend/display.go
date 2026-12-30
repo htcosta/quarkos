@@ -527,13 +527,24 @@ func RenderOutputsConfig(displays map[string]DisplaySetting) string {
 	return b.String()
 }
 
+// lidOffPanel is the connector sway-lid turned off because the lid is closed, or "".
+func lidOffPanel() string {
+	b, err := os.ReadFile(filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), "quarkos-lid-off"))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
 // RememberDisplays stores the current settings of the given outputs (merged with what is already
 // remembered, so screens that are not connected now keep theirs) and rewrites the sway include.
 func RememberDisplays(outs []Output) error {
 	var all map[string]DisplaySetting
+	closed := lidOffPanel()
 	err := UpdateState(func(s *State) {
 		for _, o := range outs {
-			if strings.TrimSpace(o.ID()) == "" {
+			// off because the lid is closed is not a setting: the panel keeps what it had
+			if strings.TrimSpace(o.ID()) == "" || (!o.Active && o.Name == closed) {
 				continue
 			}
 			s.Displays[o.ID()] = SettingOf(o)

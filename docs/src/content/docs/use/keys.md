@@ -37,7 +37,7 @@ description: "The sway and Alacritty key bindings of quarkos, grouped by what th
 
 | Keys | Action |
 |---|---|
-| <kbd>Super</kbd> <kbd>1</kbd> to <kbd>9</kbd> | go to workspace. With an external screen it is the main one: 1 to 5 are on it and 6 to 9 on the laptop panel, wherever the focus is. With no external screen the laptop panel has 1 to 9, and 1 to 5 move to the external screen when it is plugged in and come back when it is unplugged |
+| <kbd>Super</kbd> <kbd>1</kbd> to <kbd>9</kbd> | go to workspace. With an external screen it is the main one: 1 to 5 are on it and 6 to 9 on the laptop panel, wherever the focus is. With no external screen the laptop panel has 1 to 9, and 1 to 5 move to the external screen when it is plugged in and come back when it is unplugged. Closing the lid with an external screen turns the laptop panel off, so its workspaces move to the external screen until you open the lid |
 | <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>1</kbd> to <kbd>9</kbd> | move the window to workspace |
 | <kbd>Super</kbd> <kbd>[</kbd> / <kbd>]</kbd> | previous / next workspace |
 | <kbd>Super</kbd> <kbd>Shift</kbd> <kbd>[</kbd> / <kbd>]</kbd> | move the window to the previous / next workspace |
