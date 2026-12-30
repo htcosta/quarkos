@@ -899,13 +899,20 @@ def login_hint(r):
     return cmd.strip(), why.rstrip(")")
 
 
-def recipe_command(argv):
+def recipe_command(argv, path=None):
     """run a command of a recipe as root with the program of the recipe (an argument list, nothing goes through a shell)"""
     exe = os.path.join(ROOT, "bin", argv[0])
     if not os.path.exists(exe):
         die(f"{argv[0]} is not there", "quarkos recipes sync")
     sys.stdout.flush()  # what was printed comes before what the program prints, also in a pipe
-    return subprocess.run([exe] + list(argv[1:])).returncode
+    env = dict(os.environ, PATH=f"{path}:{os.environ.get('PATH', os.defpath)}") if path else None
+    return subprocess.run([exe] + list(argv[1:]), env=env).returncode
+
+
+def start_if_off(r):
+    """a service that is not started at boot has to run before its command can talk to it"""
+    if has_unit(r) and not (read_state(r["name"]) or {}).get("enabled", True):
+        sysctl("start", unit_name(r))
 
 
 def cmd_login(a):
@@ -928,7 +935,8 @@ def cmd_login(a):
     head("login", a.name)
     ui.muted(f"{line}  (as root, with the program of this recipe)")
     print()
-    rc = recipe_command(argv)
+    start_if_off(r)
+    rc = recipe_command(argv, r.get("commands", {}).get("login_path"))
     print()
     if rc == 0:
         ui.ok("login", f"{line} finished")
@@ -1013,12 +1021,34 @@ def cmd_connect(a):
     need_root()
     word = "connect" if a.direction == "up" else "disconnect"
     head(word, a.name)
-    rc = recipe_command(argv)
+    if a.direction == "up":
+        start_if_off(r)
+    if argv == "service":  # no command of the vendor does it: stop the unit
+        argv = ["systemctl", "stop", unit_name(r)]
+        rc = sysctl(*argv[1:])
+    else:
+        rc = recipe_command(argv)
     if rc == 0:
         ui.ok("turned on" if a.direction == "up" else "turned off", r.get("title", a.name))
     else:
         ui.fail("failed", f"{' '.join(argv)} ended with status {rc}")
     return rc
+
+
+def cmd_boot(a):
+    """whether the service of a recipe starts with the computer; the running service is left as it is"""
+    r = recipe_for(a.name)
+    if not read_state(a.name) or not has_unit(r):
+        die(f"{a.name} is not an installed service", f"quarkos recipes info {a.name}")
+    need_root()
+    head("boot", f"{a.name} {a.mode}")
+    with Lock():
+        st = read_state(a.name)
+        st["enabled"] = a.mode == "on"
+        write_state(a.name, st)
+    sysctl("daemon-reload")
+    ui.ok("boot", f"{r.get('title', a.name)} {'starts' if st['enabled'] else 'does not start'} at boot")
+    return 0
 
 
 def cmd_update(a):
@@ -1266,12 +1296,17 @@ def gather():
             cls, text = probe(r, st)
         else:
             cls, text = "installed", "installed, fonts" if r.get("fonts") else "installed (a command, no service)"
+        boot = st.get("enabled", True)
+        # off by your choice is not a failure: show it as not connected, so it can be turned on
+        if cls == "stopped" and not boot and sysctl("is-failed", "--quiet", unit_name(r)) != 0 and sysctl("is-active", "--quiet", unit_name(r)) != 0:
+            cls, text = "disconnected", "not connected"
         up = updates.get(n, {})
         newer = up.get("latest") if up.get("latest") and vkey(up["latest"]) > vkey(st["version"]) else None
         rows.append({"name": n, "title": r.get("title", n), "short": r.get("short", n[:2].upper()), "state": cls, "detail": text,
                      "version": st["version"], "auto": bool(st.get("auto")), "update": newer, "update_error": up.get("error"),
                      "bar": "status" in r, "checked": st.get("verified", ""), "level": st.get("level", ""),
-                     "extension": n in extensions, "up": bool(r.get("commands", {}).get("up")), "login": r.get("commands", {}).get("login", "")})
+                     "extension": n in extensions, "up": bool(r.get("commands", {}).get("up")), "login": r.get("commands", {}).get("login", ""),
+                     "boot": boot})
     return rows
 
 
@@ -1511,7 +1546,7 @@ def cmd_status(a):
     dot = ui.GLYPHS["note"]
     for x in rows:
         words = STATE_WORDS.get(x["state"], "installed, a command" if x["detail"].startswith("installed (") else x["detail"])
-        result(kinds.get(x["state"], "note"), x["name"], f"{words} {dot} {x['version']}" + (f" {dot} update {x['update']} is available" if x["update"] else ""))
+        result(kinds.get(x["state"], "note"), x["name"], f"{words} {dot} {x['version']}" + ("" if x["boot"] else f" {dot} not started at boot") + (f" {dot} update {x['update']} is available" if x["update"] else ""))
         if x["state"] == "attention" and x["login"]:
             todo.append((f"quarkos recipes login {x['name']}", "log in again"))
         elif x["state"] == "disconnected" and x["up"]:
@@ -1537,6 +1572,7 @@ HELP_VERBS = [
     ("remove NAME", "remove it (--purge: its settings too)"),
     ("connect NAME", "turn a VPN client on"),
     ("disconnect NAME", "turn a VPN client off"),
+    ("boot NAME on|off", "start a VPN client at boot, or not"),
     ("sync", "default settings and commands on PATH"),
 ]
 
@@ -1592,6 +1628,7 @@ def main():
     p = sub.add_parser("status"); p.add_argument("--json", action="store_true"); p.add_argument("--waybar", type=int); p.add_argument("--bar", action="store_true"); p.set_defaults(fn=cmd_status)
     p = sub.add_parser("connect"); p.add_argument("name"); p.set_defaults(fn=cmd_connect, direction="up")
     p = sub.add_parser("disconnect"); p.add_argument("name"); p.set_defaults(fn=cmd_connect, direction="down")
+    p = sub.add_parser("boot"); p.add_argument("name"); p.add_argument("mode", choices=["on", "off"]); p.set_defaults(fn=cmd_boot)
     sub.add_parser("sync").set_defaults(fn=cmd_sync)
     a = ap.parse_args(args)
     try:

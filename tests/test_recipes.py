@@ -231,6 +231,82 @@ class HostileInputTests(unittest.TestCase):
         self.assertEqual(self.m.installed_names(), ["demo"])
 
 
+class BootTests(unittest.TestCase):
+    """whether an installed VPN client starts with the computer"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        recipes = os.path.join(self.tmp, "recipes")
+        os.makedirs(recipes)
+        with open(os.path.join(recipes, "vpn.toml"), "w") as fh:
+            fh.write('name = "vpn"\n[source]\ntype = "github"\nrepo = "a/b"\n[status]\ndriver = "systemd"\n'
+                     '[commands]\nup = ["vpn", "up"]\n[unit]\nname = "vpn.service"\ntext = "[Service]"\n')
+        self.m = load(os.path.join(self.tmp, "state"), recipes)
+        self.vdir = os.path.join(self.m.pdir("vpn"), "current")
+        os.makedirs(os.path.join(self.m.pdir("vpn"), "unit"))
+        os.makedirs(self.vdir)
+        with open(os.path.join(self.m.pdir("vpn"), "unit", "vpn.service"), "w") as fh:
+            fh.write("[Service]\n")
+        self.m.write_state("vpn", {"name": "vpn", "version": "1", "enabled": True})
+        self.calls = []
+        # is-active: not running; is-failed: not failed
+        self.m.sysctl = lambda *a, check=False: self.calls.append(a) or (1 if a[0].startswith("is-") else 0)
+
+    def wanted_at_boot(self):
+        out = os.path.join(self.tmp, "generated")
+        shutil.rmtree(out, ignore_errors=True)
+        os.makedirs(out)
+        generator = os.path.join(REPO, "system_files", "usr", "lib", "systemd", "system-generators", "quarkos-recipes-generator")
+        subprocess.run(["sh", generator, out], env=dict(os.environ, QUARKOS_RECIPES_ROOT=self.m.ROOT), check=True)
+        return os.path.lexists(os.path.join(out, "multi-user.target.wants", "vpn.service"))
+
+    def test_boot_off_and_on_decide_what_the_generator_wants(self):
+        self.assertTrue(self.wanted_at_boot())
+        self.m.cmd_boot(Args(name="vpn", mode="off"))
+        self.assertFalse(self.wanted_at_boot())
+        self.m.cmd_boot(Args(name="vpn", mode="on"))
+        self.assertTrue(self.wanted_at_boot())
+
+    def test_off_by_choice_is_not_connected_and_connect_starts_the_service_first(self):
+        self.assertEqual(self.m.gather()[0]["state"], "stopped")
+        self.m.cmd_boot(Args(name="vpn", mode="off"))
+        self.assertEqual(self.m.gather()[0]["state"], "disconnected")
+        self.m.recipe_command = lambda argv, path=None: self.calls.append(tuple(argv)) or 0
+        del self.calls[:]
+        self.m.cmd_connect(Args(name="vpn", direction="up"))
+        self.assertEqual(self.calls, [("start", "vpn.service"), ("vpn", "up")])
+
+    def test_disconnect_can_stop_the_service_instead_of_running_a_command(self):
+        path = os.path.join(self.tmp, "recipes", "vpn.toml")
+        with open(path) as fh:
+            text = fh.read()
+        with open(path, "w") as fh:
+            fh.write(text.replace('up = ["vpn", "up"]', 'up = ["vpn", "up"]\ndown = "service"'))
+        self.m.recipe_command = lambda argv, path=None: self.fail(f"ran {argv}")
+        self.assertEqual(self.m.cmd_connect(Args(name="vpn", direction="down")), 0)
+        self.assertEqual(self.calls, [("stop", "vpn.service")])
+        with open(os.path.join(SHIPPED, "twingate.toml")) as fh:
+            self.assertIn('down = "service"', fh.read())
+
+    def test_twingate_setup_answer_reaches_the_boot_setting(self):
+        with open(os.path.join(SHIPPED, "twingate.toml")) as fh:
+            self.assertIn('login_path = "/usr/libexec/quarkos/twingate-login"', fh.read())
+        with open(os.path.join(REPO, "system_files", "usr", "libexec", "quarkos", "twingate-login", "systemctl")) as fh:
+            text = fh.read()
+        fake = os.path.join(self.tmp, "fake")
+        with open(fake, "w") as fh:
+            fh.write('#!/bin/sh\necho "$0 $*"\n')
+        os.chmod(fake, 0o755)
+        shim = os.path.join(self.tmp, "systemctl")
+        with open(shim, "w") as fh:
+            fh.write(text.replace("/usr/bin/quarkos", fake).replace("/usr/bin/systemctl", fake))
+        for args, want in ((["enable", "twingate"], "recipes boot twingate on"), (["disable", "twingate"], "recipes boot twingate off"),
+                           (["start", "twingate"], "start twingate")):
+            out = subprocess.run(["sh", shim, *args], capture_output=True, text=True, check=True).stdout
+            self.assertEqual(out.strip(), f"{fake} {want}")
+
+
 class UnpackTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -906,7 +982,7 @@ class OutputTests(unittest.TestCase):
         self.m.probe_netbird = lambda binpath: ("attention", "needs login (quarkos recipes login netbird)")
         rc, out = capture(self.m.cmd_status, Args(json=True))
         rows = json.loads(out)
-        self.assertEqual(list(rows[0]), ["name", "title", "short", "state", "detail", "version", "auto", "update", "update_error", "bar", "checked", "level", "extension", "up", "login"])
+        self.assertEqual(list(rows[0]), ["name", "title", "short", "state", "detail", "version", "auto", "update", "update_error", "bar", "checked", "level", "extension", "up", "login", "boot"])
         self.assertEqual(rows[0]["login"], "netbird up", "the TUI shows this vendor command")
         rc, out = capture(self.m.cmd_status, Args(bar=True))
         bar = json.loads(out)
