@@ -996,6 +996,9 @@ lf="$ROOT/etc/pam.d/quarkos-lock"
 kf="$ROOT/etc/pam.d/quarkos-lock-key"
 [ -f "$kf" ] || kf="$ROOT/usr/lib/pam.d/quarkos-lock-key"
 [ "$(grep -E '^auth' "$kf" 2>/dev/null | tr -s ' \t' ' ')" = "$(printf 'auth include quarkos-key\nauth required pam_deny.so')" ] && ok "quarkos-lock-key asks the key and nothing else" || fail "the auth lines of quarkos-lock-key are not the key and then pam_deny"
+# polkit's helper hides every device by default, and then run0 asks for the password instead
+pa="$ROOT/usr/lib/systemd/system/polkit-agent-helper@.service.d/10-quarkos-key.conf"
+grep -qx 'PrivateDevices=no' "$pa" 2>/dev/null && grep -qx 'DeviceAllow=char-hidraw rw' "$pa" && ok "run0 can reach the security key" || fail "polkit-agent-helper@.service cannot reach the security key: run0 asks for the password only"
 # only a real directive counts, not a comment that names pam_u2f (quarkos-lock's comment does)
 [ -n "$(grep -rlE '^[^#]*pam_u2f' "$ROOT/etc/pam.d" "$ROOT/usr/lib/pam.d" 2>/dev/null | grep -v '/quarkos-key$')" ] && fail "pam_u2f is used outside quarkos-key (system-auth must not ask for the key)" || ok "pam_u2f is in quarkos-key only, so passwd and the other services keep the password alone"
 if [ -e "$ROOT/etc/u2f_mappings" ]; then

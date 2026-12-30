@@ -1552,7 +1552,7 @@ for want in "OK    pcscd.socket enabled" "OK    quarkos-os-status.timer is enabl
     "OK    quarkos-lock tries the key first (the PIN and the password are separate steps)" \
     "OK    quarkos-lock-key asks the key and nothing else" \
     "OK    the key stack has no nouserok and no alwaysok" "OK    the key needs its PIN as well as the touch" \
-    "OK    pam_u2f is in quarkos-key only" \
+    "OK    pam_u2f is in quarkos-key only" "OK    run0 can reach the security key" \
     "OK    mise: paranoid mode" "OK    mise: nothing is installed by itself" "OK    NetworkManager leaves the Wi-Fi MAC address to iwd" \
     "OK    sway opens quarkos-control with Super+n" "OK    the global mise list is small (4 tools)" "OK    needed modules are allowed"; do
     check "audit: the real files pass: ${want#OK    }" grep -qF "${want}" "${AN}/out-good"
@@ -1582,6 +1582,7 @@ sed -i '/quarkos-key/d' "${AN}/usr/lib/pam.d/greetd"
 sed -i '/quarkos-key/d' "${AN}/usr/lib/pam.d/quarkos-lock"
 sed -i 's/required    pam_deny.so/substack    system-auth/' "${AN}/usr/lib/pam.d/quarkos-lock-key"
 printf '%s\n' 'auth sufficient pam_u2f.so authfile=/etc/u2f_mappings' >> "${AN}/usr/lib/pam.d/system-auth"
+sed -i '/^PrivateDevices=no/d' "${AN}/usr/lib/systemd/system/polkit-agent-helper@.service.d/10-quarkos-key.conf"
 aun > "${AN}/out-bad"
 for want in "FAIL  the input chain of ${AN}/etc/nftables/quarkos.nft does not have 'policy drop'" \
     "FAIL  nftables.service.d/quarkos.conf is missing or can flush other tables" "FAIL  the Wi-Fi MAC address is not left to iwd" \
@@ -1592,6 +1593,7 @@ for want in "FAIL  the input chain of ${AN}/etc/nftables/quarkos.nft does not ha
     "FAIL  the auth lines of quarkos-lock-key are not the key and then pam_deny" \
     "FAIL  quarkos-key has nouserok or alwaysok: a user with no key would be let in" \
     "FAIL  pam_u2f is used outside quarkos-key" \
+    "FAIL  polkit-agent-helper@.service cannot reach the security key" \
     "FAIL  the sway config does not bind Super+n" "FAIL  /etc/mise/config.toml lacks paranoid = true" \
     "FAIL  the global mise list has 9 tools" "FAIL  faillock.conf lacks deny = 10" "FAIL  pwquality 10-quarkos.conf lacks minlen = 14" \
     "FAIL  GTK_A11Y=none is missing" "FAIL  the sway config does not hand NO_AT_BRIDGE and GTK_A11Y" \
