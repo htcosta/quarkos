@@ -1,7 +1,8 @@
 #!/usr/bin/python3 -I
-"""quarkos greeter: the login screen. Runs under greetd inside cage (a kiosk Wayland compositor): the wordmark, a username field
-and a password field, nothing else. Talks to greetd over $GREETD_SOCK (length-prefixed JSON, see greetd-ipc(7)).
-With a security key plugged in and set up for the name, the second field asks for its PIN, with a button over to the password.
+"""quarkos greeter: the login screen. Runs under greetd inside cage (a kiosk Wayland compositor): a box with the time, a
+username field and a password field, and the wordmark floating at the bottom of the screen, nothing else. Talks to greetd over $GREETD_SOCK (length-prefixed JSON, see greetd-ipc(7)).
+With a security key plugged in and set up for the name, the second field asks for its PIN, with a link over to the password.
+A key that is set up for exactly one user fills in that name by itself, so the PIN can be typed at once.
 
 On success it starts /usr/libexec/quarkos/sway-session. The last user name is remembered in /var/lib/greetd/last-user so only the
 password has to be typed. A failed login says "Incorrect username or password." and never which of the two was wrong.
@@ -28,9 +29,9 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 # audited file next to this one. NEED_PIN is what login() returns when the key asks for its PIN,
 # SKIP_PIN is what it is given to go on without the key.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from quarkos_auth import (KEY_CODE, KEY_FAILED, KEY_REMOVED, NEED_PIN, PIN, PIN_HINT,  # noqa: E402
-                          PIN_MIN, PIN_SHORT, SKIP_PIN, KeyField, answer_prompt, is_key_code,
-                          key_enrolled, key_plugged,
+from quarkos_auth import (KEY_CODE, KEY_FAILED, KEY_REMOVED, NEED_PIN, PIN, PIN_AFTER_PASSWORD,  # noqa: E402
+                          PIN_HINT, PIN_MIN, PIN_SHORT, SKIP_PIN, KeyField, answer_prompt,
+                          is_key_code, key_enrolled, key_plugged, sole_enrolled_user,
                           is_touch_prompt)
 
 SESSION_CMD = ["/usr/libexec/quarkos/sway-session"]
@@ -41,6 +42,17 @@ LAST_USER = os.environ.get("QUARKOS_GREETER_LAST_USER", "/var/lib/greetd/last-us
 CSS = os.environ.get("QUARKOS_GREETER_CSS", "/usr/share/quarkos/themes/iris/dark/greeter.css")
 CONF = os.environ.get("QUARKOS_GREETER_CONF", "/etc/greetd/greeter.conf")
 WORDMARK = os.environ.get("QUARKOS_GREETER_WORDMARK", "/usr/share/quarkos/quarkos-wordmark-sand.png")
+# the hardware key of the PIN field and of the touch step: pictures of the theme, next to its CSS
+KEY_ICON = os.environ.get("QUARKOS_GREETER_KEY_ICON", os.path.join(os.path.dirname(CSS), "key.svg"))
+KEY_TOUCH_ICON = os.environ.get("QUARKOS_GREETER_KEY_TOUCH_ICON", os.path.join(os.path.dirname(CSS), "key-touch.svg"))
+
+
+def icon_pixbuf(path, size):
+    """The picture at size px, or None when there is none (a theme made before the picture existed)."""
+    try:
+        return GdkPixbuf.Pixbuf.new_from_file_at_scale(path, size, size, True)
+    except GLib.Error:
+        return None
 
 
 def remember_user():
@@ -128,6 +140,11 @@ class Greeter(Gtk.Window):
         self.password_for_pin = None
         # the PIN of a key that is plugged in, or the password
         self.field = KeyField()
+        # the name that a plugged-in key filled in, until the person types another one
+        self.auto_user = None
+        # the name is filled in once for each time the key is plugged in: a name that is cleared
+        # on purpose does not come back
+        self.fill_done = False
         self.set_decorated(False)
         self.set_name("greeter")
 
@@ -138,10 +155,13 @@ class Greeter(Gtk.Window):
         self.apply_css()
         self.fullscreen()
 
+        # the box in the middle, and the wordmark floating over the bottom of the screen
+        overlay = Gtk.Overlay()
+        self.add(overlay)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         outer.set_halign(Gtk.Align.CENTER)
         outer.set_valign(Gtk.Align.CENTER)
-        self.add(outer)
+        overlay.add(outer)
 
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=int(14 * self.scale))
         card.set_name("card")
@@ -152,8 +172,25 @@ class Greeter(Gtk.Window):
             target = int(250 * self.scale)
             pixbuf = pixbuf.scale_simple(target, int(pixbuf.get_height() * target / pixbuf.get_width()), GdkPixbuf.InterpType.BILINEAR)
             logo = Gtk.Image.new_from_pixbuf(pixbuf)
-            logo.set_margin_bottom(int(18 * self.scale))
-            card.pack_start(logo, False, False, 0)
+            logo.set_name("wordmark")
+            logo.set_halign(Gtk.Align.CENTER)
+            logo.set_valign(Gtk.Align.END)
+            logo.set_margin_bottom(int(54 * self.scale))
+            overlay.add_overlay(logo)
+            overlay.set_overlay_pass_through(logo, True)
+
+        # the time and the date at the top of the box, centred
+        clockbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=int(6 * self.scale))
+        clockbox.set_margin_bottom(int(16 * self.scale))
+        self.clock = Gtk.Label(label="")
+        self.clock.set_name("clock")
+        clockbox.pack_start(self.clock, False, False, 0)
+        self.date = Gtk.Label(label="")
+        self.date.set_name("date")
+        clockbox.pack_start(self.date, False, False, 0)
+        card.pack_start(clockbox, False, False, 0)
+        self.tick()
+        GLib.timeout_add_seconds(1, self.tick)
 
         self.user = Gtk.Entry()
         self.user.set_placeholder_text("Username")
@@ -164,30 +201,32 @@ class Greeter(Gtk.Window):
         self.user.connect("changed", lambda *_: self.user_changed())
         card.pack_start(self.user, False, False, 0)
 
-        # "Security key" over the field while it asks for the PIN
-        self.key_label = Gtk.Box(spacing=int(8 * self.scale))
-        self.key_label.set_name("key-label")
-        if Gtk.IconTheme.get_default().has_icon("dialog-password-symbolic"):
-            icon = Gtk.Image.new_from_icon_name("dialog-password-symbolic", Gtk.IconSize.MENU)
-            icon.set_pixel_size(int(16 * self.scale))
-            self.key_label.pack_start(icon, False, False, 0)
-        self.key_label.pack_start(Gtk.Label(label="Security key"), False, False, 0)
-        self.key_label.show_all()
-        # hidden until there is a key: showing the whole window must not show it
-        self.key_label.set_no_show_all(True)
-        self.key_label.hide()
-        card.pack_start(self.key_label, False, False, 0)
-
+        # the hardware key at the right end of the field while it asks for the PIN
+        self.key_pixbuf = icon_pixbuf(KEY_ICON, int(18 * self.scale))
         self.pw = Gtk.Entry()
         self.pw.set_placeholder_text("Password")
         self.pw.set_visibility(False)
         self.pw.set_input_purpose(Gtk.InputPurpose.PASSWORD)
         self.pw.connect("activate", lambda *_: self.submit())
-        card.pack_start(self.pw, False, False, 0)
+        # the larger key of the touch step takes the place of the field, which keeps its size
+        pwbox = Gtk.Overlay()
+        pwbox.add(self.pw)
+        self.touch_icon = Gtk.Image()
+        self.touch_icon.set_name("touch-icon")
+        self.touch_icon.set_halign(Gtk.Align.CENTER)
+        self.touch_icon.set_valign(Gtk.Align.CENTER)
+        touch_pixbuf = icon_pixbuf(KEY_TOUCH_ICON, int(32 * self.scale))
+        if touch_pixbuf is not None:
+            self.touch_icon.set_from_pixbuf(touch_pixbuf)
+        self.touch_icon.set_no_show_all(True)
+        pwbox.add_overlay(self.touch_icon)
+        pwbox.set_overlay_pass_through(self.touch_icon, True)
+        card.pack_start(pwbox, False, False, 0)
 
         self.msg = Gtk.Label(label="")
         self.msg.set_name("message")
-        self.msg.set_xalign(0)
+        self.msg.set_xalign(0.5)
+        self.msg.set_justify(Gtk.Justification.CENTER)
         self.msg.set_line_wrap(True)
         # the line is always there: a message does not move the card
         self.msg.set_size_request(-1, int(18 * self.scale))
@@ -200,18 +239,6 @@ class Greeter(Gtk.Window):
         self.switch_button.set_no_show_all(True)
         self.switch_button.connect("clicked", lambda *_: self.switch())
         card.pack_start(self.switch_button, False, False, 0)
-
-        # the time and the date under the fields (the lock screen shows the same), centred
-        clockbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=int(6 * self.scale))
-        self.clock = Gtk.Label(label="")
-        self.clock.set_name("clock")
-        clockbox.pack_start(self.clock, False, False, 0)
-        self.date = Gtk.Label(label="")
-        self.date.set_name("date")
-        clockbox.pack_start(self.date, False, False, 0)
-        card.pack_start(clockbox, False, False, 0)
-        self.tick()
-        GLib.timeout_add_seconds(1, self.tick)
 
         self.connect("key-press-event", self.on_key)
         self.remember = remember_user()
@@ -242,14 +269,36 @@ class Greeter(Gtk.Window):
         return True
 
     def user_changed(self):
+        # a name that is not the one the key filled in is the person's own
+        if self.user.get_text().strip() != self.auto_user:
+            self.auto_user = None
         self.forget_pin_step()
         self.poll_key()
+
+    def fill_user(self, plugged):
+        """A key that is set up for exactly one user fills in that name, so the PIN can be typed at
+        once. The name goes again with the key, unless the person typed it or changed it."""
+        typed = self.user.get_text().strip()
+        if not plugged:
+            self.fill_done = False
+            if self.auto_user and typed == self.auto_user:
+                self.user.set_text("")
+                self.user.grab_focus()
+        elif not self.fill_done:
+            self.fill_done = True
+            name = None if typed else sole_enrolled_user()
+            if name:
+                self.auto_user = name
+                self.user.set_text(name)
+                self.user.select_region(0, 0)
+                self.pw.grab_focus()
 
     def poll_key(self):
         """A key plugged in or removed, or another user name: ask for what fits now."""
         if self.busy or self.password_for_pin is not None:
             return True
         plugged = key_plugged()
+        self.fill_user(plugged)
         was = self.field.ready
         if self.field.update(plugged and key_enrolled(self.user.get_text().strip()), bool(self.pw.get_text())):
             self.pw.set_text("")
@@ -264,8 +313,8 @@ class Greeter(Gtk.Window):
 
     def show_field(self):
         pin = self.field.mode == PIN
-        self.pw.set_placeholder_text("PIN" if pin else "Password")
-        self.key_label.set_visible(pin)
+        self.pw.set_placeholder_text("Security key PIN" if pin else "Password")
+        self.set_key_icon(pin)
         self.switch_button.set_label("Use password" if pin else "Use security key")
         self.switch_button.set_visible(self.field.ready and not self.busy)
 
@@ -277,10 +326,17 @@ class Greeter(Gtk.Window):
         self.set_message(PIN_HINT if self.field.mode == PIN else "", "hint")
         self.pw.grab_focus()
 
+    def set_key_icon(self, on):
+        """The hardware key at the right end of the field, only while it asks for the PIN."""
+        self.pw.set_icon_from_pixbuf(Gtk.EntryIconPosition.SECONDARY, self.key_pixbuf if on else None)
+        self.pw.set_icon_activatable(Gtk.EntryIconPosition.SECONDARY, False)
+
     def set_message(self, text, kind):
         """kind: "error" (red, the default of #message), "hint" (muted) or "touch" (text colour)."""
         # opacity, not hide(): the card keeps its size
-        self.pw.set_opacity(0 if kind == "touch" and is_touch_prompt(text) else 1)
+        touch = kind == "touch" and is_touch_prompt(text)
+        self.pw.set_opacity(0 if touch else 1)
+        self.touch_icon.set_visible(touch)
         style = self.msg.get_style_context()
         for name in ("hint", "touch"):
             (style.add_class if name == kind else style.remove_class)(name)
@@ -383,7 +439,8 @@ class Greeter(Gtk.Window):
             # (or Esc) goes on with the password already typed
             self.password_for_pin = password
             self.pw.set_placeholder_text("Security key PIN")
-            self.set_message("Type the PIN, then touch the key. Esc: use the password.", "hint")
+            self.set_key_icon(True)
+            self.set_message(PIN_AFTER_PASSWORD, "hint")
         else:
             self.password_for_pin = None
             self.show_field()

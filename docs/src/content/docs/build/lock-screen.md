@@ -6,7 +6,7 @@ description: "A session lock of our own, so the security key works on the lock s
 `quarkos-lock` is the lock screen: a Wayland session lock of our own, so the security key can unlock
 the screen the way it already logs you in. It locks with a real `ext-session-lock-v1` surface and
 runs PAM in-process as the user. With a key plugged in it asks for the PIN from the start, with the
-password one button away.
+password one link away.
 
 It is the only locker in the image. sway, the only desktop, always supports
 `ext-session-lock-v1`. If the screen could not be locked all the same, `quarkos lock` fails and shows
@@ -54,13 +54,13 @@ empty or skipped PIN returns `("skip", None)`, never `("send", "")`, so a PIN is
 Both screens look once a second for a key: a `hidraw` device that udev marked `ID_SECURITY_TOKEN`
 (`key_plugged`), and a line for the user in `/etc/u2f_mappings` (`key_enrolled`). A key that
 [USBGuard](/security/usbguard/) blocks has no such device. `KeyField` holds what the field asks for.
-It changes only when the answer to "is there a key for this user" changes, or on the button or Esc:
+It changes only when the answer to "is there a key for this user" changes, or on the link or Esc:
 
 | What happens | The field asks for |
 |---|---|
 | a key is there and the field is empty | the PIN |
-| a key is plugged in while something is typed | what it asked before; the button appears |
-| the button or Esc | the other one, with the field emptied |
+| a key is plugged in while something is typed | what it asked before; the link appears |
+| the link or Esc | the other one, with the field emptied |
 | the key is unplugged | the password |
 
 A YubiKey touched while a PIN field waits types a Yubico OTP code and Enter. `is_key_code` (32 or
@@ -230,8 +230,11 @@ sway session from the image (headless wlroots):
 - `lock_lock()` plus one `new_surface()` per output raises the lock and the `locked` signal fires;
 - `quarkos-lock --daemonize` returns `0` only once the screen is locked, so `swayidle` suspends
   behind a locked screen;
-- the card renders with the theme (it reads the theme's `gtklock.css`): the wordmark, the time and
-  the date, the user name and the password field;
+- the card renders with the theme (it reads the theme's `gtklock.css`): the time and the date, the
+  user name and the password field, and the wordmark floating over the bottom of each screen (a
+  `Gtk.Overlay` in every lock window, the card moves between their main children). The hardware key
+  of the PIN field is the theme's `key.svg`, and the one of the touch step its `key-touch.svg`, both
+  drawn by `design/gen-sway.py` in the accent colour;
 - with a virtual keyboard and the real `libpam`: the password unlocks, a wrong or an empty one does not;
 - the password still unlocks after a monitor went away half way through typing it, after a new one
   came, after all of them went and one came back, and after the locker was killed;
@@ -243,5 +246,5 @@ monitors and the crash on every image, in a virtual machine and with its keyboar
 was tried there by hand: the screen is locked before the machine sleeps, and the password unlocks it
 afterwards.
 
-Left for real hardware: a real key (the PIN field, the button, the touch, and the count of wrong PINs), real
+Left for real hardware: a real key (the PIN field, the link, the touch, and the count of wrong PINs), real
 monitors and docks, and the suspend of a real laptop.
