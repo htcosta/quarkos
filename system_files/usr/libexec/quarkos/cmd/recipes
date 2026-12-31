@@ -776,6 +776,97 @@ def render(text, r):
     return text.replace("{current}", os.path.join(pdir(r["name"]), "current"))
 
 
+REL_RE = re.compile(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
+DROPIN_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
+UNIT_RE = re.compile(r"[a-z0-9][a-z0-9_.-]*\.service")
+
+
+def check_own_files(r):
+    """refuse a recipe whose own files (support, drop-ins, extra units) could land outside its folder"""
+    for rel, s in r.get("support", {}).items():
+        if not REL_RE.fullmatch(rel) or ".." in rel.split("/") or not isinstance(s, dict) or not isinstance(s.get("text"), str):
+            raise RuntimeError(f"the recipe's own file {rel[:40]!r} is not a plain relative path with a text")
+    u = r.get("unit", {})
+    for n in u.get("dropins", {}):
+        if not DROPIN_RE.fullmatch(n) or n == "10-quarkos-recipes":
+            raise RuntimeError(f"the recipe's drop-in {n[:40]!r} has a name that is not allowed")
+    for n in u.get("extra", {}):
+        if not UNIT_RE.fullmatch(n) or n == u.get("name"):
+            raise RuntimeError(f"the recipe's extra unit {n[:40]!r} has a name that is not allowed")
+
+
+def write_support(r, vdir):
+    """the files a recipe carries itself go to <version folder>/support; True when one was not as it says"""
+    changed = False
+    for rel, s in r.get("support", {}).items():
+        to = os.path.join(vdir, "support", rel)
+        text = render(s["text"], r)
+        mode = 0o755 if s.get("exec") else 0o644
+        try:
+            with open(to) as fh:
+                if fh.read() == text and os.stat(to).st_mode & 0o777 == mode:
+                    continue
+        except OSError:
+            pass
+        os.makedirs(os.path.dirname(to), exist_ok=True)
+        with open(to, "w") as fh:
+            fh.write(text)
+        os.chmod(to, mode)
+        changed = True
+    return changed
+
+
+def has_own_files(r):
+    u = r.get("unit", {})
+    return bool(r.get("support") or u.get("dropins") or u.get("extra"))
+
+
+def refresh_own(r):
+    """put a recipe's own files in place for the version that runs. An image that brings a recipe with
+    more of its own than the installed copy had (a recipe that used to rely on files of the image) is
+    otherwise only complete after the next release of the software. True when something changed."""
+    name = r["name"]
+    cur = os.path.join(pdir(name), "current")
+    if not has_own_files(r) or not os.path.isdir(cur) or not read_state(name):
+        return False
+    try:
+        check_own_files(r)
+        vdir = os.path.realpath(cur)
+        changed = write_support(r, vdir)
+        if changed:
+            manifest = os.path.join(vdir, "manifest.sha256")
+            with open(manifest) as fh:
+                lines = [ln for ln in fh.read().splitlines() if ln.partition("  ")[2] and not ln.partition("  ")[2].startswith("support/")]
+            for dp, _, files in os.walk(os.path.join(vdir, "support")):
+                for f in files:
+                    with open(os.path.join(dp, f), "rb") as fh:
+                        lines.append(f"{sha256(fh.read())}  {os.path.relpath(os.path.join(dp, f), vdir)}")
+            with open(manifest, "w") as fh:
+                fh.write("\n".join(sorted(lines)) + "\n")
+        if has_unit(r):
+            before = tree_hash(os.path.join(pdir(name), "unit")) + tree_hash(os.path.join(pdir(name), "units"))
+            write_unit(r)
+            changed |= before != tree_hash(os.path.join(pdir(name), "unit")) + tree_hash(os.path.join(pdir(name), "units"))
+    except (OSError, RuntimeError, KeyError):
+        return False
+    if changed:
+        restorecon(pdir(name))
+    return changed
+
+
+def tree_hash(folder):
+    out = []
+    for dp, _, files in sorted(os.walk(folder)):
+        for f in sorted(files):
+            with open(os.path.join(dp, f), "rb") as fh:
+                out.append(f"{os.path.relpath(os.path.join(dp, f), folder)} {sha256(fh.read())}")
+    return "\n".join(out)
+
+
+def extra_units(r):
+    return list(r.get("unit", {}).get("extra", {}))
+
+
 def write_unit(r, extracted=None):
     """(re)write the unit and its drop-in under /var/lib/quarkos/recipes/<name>/unit; the systemd generator turns them into units"""
     name = r["name"]
@@ -795,7 +886,19 @@ def write_unit(r, extracted=None):
         fh.write(render(text, r))
     os.chmod(path, 0o644)
     dd = path + ".d"
-    os.makedirs(dd, exist_ok=True)
+    shutil.rmtree(dd, ignore_errors=True)  # a drop-in that the recipe dropped goes with it
+    os.makedirs(dd)
+    for n, text in u.get("dropins", {}).items():
+        with open(os.path.join(dd, n + ".conf"), "w") as fh:
+            fh.write(render(text, r))
+    # more units of the recipe, started by its own unit and not wanted by a target
+    xdir = os.path.join(pdir(name), "units")
+    shutil.rmtree(xdir, ignore_errors=True)
+    for n, text in u.get("extra", {}).items():
+        os.makedirs(xdir, exist_ok=True)
+        with open(os.path.join(xdir, n), "w") as fh:
+            fh.write(render(text, r))
+        os.chmod(os.path.join(xdir, n), 0o644)
     with open(os.path.join(dd, "10-quarkos-recipes.conf"), "w") as fh:
         # before every start: put back default settings in /etc that an image rollback may have
         # taken away (no systemctl: this runs inside the start job)
@@ -849,6 +952,7 @@ def stage(r, version, report=None):
     report(how, level) is called as soon as the download is checked, before it is unpacked."""
     name = r["name"]
     check_version(version)
+    check_own_files(r)
     data, kind, how, level = get_package(r, version)
     if report:
         report(how, level)
@@ -875,6 +979,7 @@ def stage(r, version, report=None):
                 to = os.path.join(dst, "seed", rel)
                 os.makedirs(os.path.dirname(to), exist_ok=True)
                 shutil.copy2(src, to)
+        write_support(r, dst)
         up = r.get("unit", {}).get("from_package")
         if up:
             to = os.path.join(dst, "seed", "unit.orig")
@@ -1060,7 +1165,8 @@ def cmd_login(a):
     ui.muted(f"{line}  (as root, with the program of this recipe)")
     print()
     start_if_off(r)
-    rc = recipe_command(argv, r.get("commands", {}).get("login_path"))
+    path = r.get("commands", {}).get("login_path")
+    rc = recipe_command(argv, render(path, r) if path else None)
     print()
     if rc == 0:
         ui.ok("login", f"{line} finished")
@@ -1204,9 +1310,15 @@ def apply_recipe(old, r):
         lp = os.path.join(ROOT, "bin", cmd)
         if os.path.islink(lp):
             os.unlink(lp)
-    if has_unit(old) and (not has_unit(r) or unit_name(r) != unit_name(old)):
+    if not has_unit(old):
+        return
+    moved = not has_unit(r) or unit_name(r) != unit_name(old)
+    for n in extra_units(old) if moved else set(extra_units(old)) - set(extra_units(r)):
+        sysctl("stop", n)
+    if moved:
         sysctl("stop", unit_name(old))
-        shutil.rmtree(os.path.join(pdir(r["name"]), "unit"), ignore_errors=True)
+        for d in ("unit", "units"):
+            shutil.rmtree(os.path.join(pdir(r["name"]), d), ignore_errors=True)
         sysctl("daemon-reload")
 
 
@@ -1247,6 +1359,8 @@ def cmd_update(a):
             approve_extensions()
     recipes = load_recipes()
     offered = offered_recipes()
+    if not a.check and any([refresh_own(recipes[n]) for n in names if n in recipes]):
+        sysctl("daemon-reload")
     updates = read_updates() if os.path.isdir(ROOT) else {}
     code = 0
     waiting = False
@@ -1376,6 +1490,8 @@ def cmd_remove(a):
             die(f"{a.name} is not installed")
         if has_unit(r):
             sysctl("stop", unit_name(r))
+            for n in extra_units(r):
+                sysctl("stop", n)
         bindir = os.path.join(ROOT, "bin")
         for cmd in r.get("links", {}):
             lp = os.path.join(bindir, cmd)
@@ -1410,6 +1526,7 @@ def cmd_sync(a):
         if r and read_state(n):
             link_commands(r)
             seed_etc(r)
+            refresh_own(r)  # units load at the next daemon-reload: no systemctl inside a start job
     return 0
 
 
