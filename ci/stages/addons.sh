@@ -17,14 +17,14 @@ scratch=$(mktemp -d)
 export QUARKOS_SHARE="$share" QUARKOS_ADDONS_DIRS="$share/addons" QUARKOS_ADDONS_ROOT="$scratch/var" \
   QUARKOS_ADDONS_ETC="$scratch/etc" QUARKOS_ADDONS_NO_SYSTEMCTL=1 NO_COLOR=1
 rq() { python3 -I system_files/usr/libexec/quarkos/cmd/addons "$@"; }
-links_of() { python3 -I -c 'import sys, tomllib; print(*tomllib.load(open(sys.argv[1], "rb")).get("links", {}))' "$1"; }
+links_of() { python3 -I -c 'import sys, tomllib; print(*tomllib.load(open(sys.argv[1], "rb")).get("links", {}))' "$1/addon.toml"; }
 rm -f "$CI_OUT/addons-failed.md"
 failed() { printf -- '- **%s**: %s\n' "$1" "$2" >> "$CI_OUT/addons-failed.md"; }
 one() {
   local name=$1 cmd bin
   if ! rq install "$name" --no-extension; then failed "$name" "the install failed"; return 1; fi
   if ! rq verify "$name"; then failed "$name" "the files are not as they were installed"; return 1; fi
-  for cmd in $(links_of "$share/addons/$name.toml"); do
+  for cmd in $(links_of "$share/addons/$name"); do
     bin="$QUARKOS_ADDONS_ROOT/bin/$cmd"
     if [ ! -x "$bin" ]; then failed "$name" "the command $cmd is not where the add-on says"; return 1; fi
     # not every program answers --version: only noted, the install and the signature are the test
@@ -32,8 +32,8 @@ one() {
     if out=$(timeout 20 "$bin" --version 2>&1); then printf '%s\n' "$out" | head -n 3; else echo "$cmd did not answer --version (noted, not a failure)"; fi
   done
 }
-for file in "$share"/addons/*.toml; do
-  name=$(basename "$file" .toml)
+for folder in "$share"/addons/*/; do
+  name=$(basename "$folder")
   gate "$name" one "$name"
 done
 # The software that was installed is not in the image, so the image scan never sees it: grype reads
@@ -42,8 +42,8 @@ done
 # to update the add-on (quarkos addons update fetches the newest release) or tell the vendor.
 export GRYPE_DB_CACHE_DIR="${GRYPE_DB_CACHE_DIR:-$HOME/.cache/grype}"
 scan() {
-  local names=() file
-  for file in "$share"/addons/*.toml; do names+=("$(basename "$file" .toml)"); done
+  local names=() folder
+  for folder in "$share"/addons/*/; do names+=("$(basename "$folder")"); done
   grype "dir:$QUARKOS_ADDONS_ROOT" -o "json=$CI_OUT/addons-grype.json" -q
   python3 ci/policy/addons-summary.py "$CI_OUT/addons-grype.json" "$QUARKOS_ADDONS_ROOT" "${names[@]}" > "$CI_OUT/addons-scan.md"
   cat "$CI_OUT/addons-scan.md"

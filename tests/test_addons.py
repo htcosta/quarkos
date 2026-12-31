@@ -24,6 +24,14 @@ REPO = os.path.dirname(HERE)
 SCRIPT = os.path.join(REPO, "system_files", "usr", "libexec", "quarkos", "cmd", "addons")
 SHARE = os.path.join(REPO, "system_files", "usr", "share", "quarkos")
 SHIPPED = os.path.join(SHARE, "addons")
+sys.path.insert(0, SHARE)
+from addonpkg import read_addon  # noqa: E402
+
+
+def shipped(name):
+    """an add-on of the image as the tool reads it"""
+    return read_addon(os.path.join(SHIPPED, name))
+
 
 
 def load(root, addons_dir, key=None):
@@ -433,14 +441,13 @@ class BootTests(unittest.TestCase):
         self.m.addon_command = lambda argv, path=None: self.fail(f"ran {argv}")
         self.assertEqual(self.m.cmd_connect(Args(name="vpn", direction="down")), 0)
         self.assertEqual(self.calls, [("stop", "vpn.service")])
-        with open(os.path.join(SHIPPED, "twingate.toml")) as fh:
+        with open(os.path.join(SHIPPED, "twingate", "addon.toml")) as fh:
             self.assertIn('down = "service"', fh.read())
 
     def test_twingate_setup_answer_reaches_the_boot_setting(self):
-        with open(os.path.join(SHIPPED, "twingate.toml")) as fh:
+        with open(os.path.join(SHIPPED, "twingate", "addon.toml")) as fh:
             self.assertIn('login_path = "{current}/support/login"', fh.read())
-        with open(os.path.join(SHIPPED, "twingate.toml"), "rb") as fh:
-            text = self.m.tomllib.load(fh)["support"]["login/systemctl"]["text"]
+        text = shipped("twingate")["support"]["login/systemctl"]["text"]
         fake = os.path.join(self.tmp, "fake")
         with open(fake, "w") as fh:
             fh.write('#!/bin/sh\necho "$0 $*"\n')
@@ -697,11 +704,10 @@ class PinnedPackagesTests(unittest.TestCase):
 class ShippedAddonsTests(unittest.TestCase):
     def test_the_extra_fonts_are_pinned_and_fontconfig_looks_where_they_go(self):
         import tomllib
-        with open(os.path.join(SHIPPED, "extra-fonts.toml"), "rb") as fh:
-            r = tomllib.load(fh)
+        r = shipped("extra-fonts")
         s = r["source"]
         self.assertEqual(s["gpg_fingerprint"], "4F50A6114CD5C6976A7F1179655A4B02F577861E", "Fedora 45's package signing key")
-        self.assertTrue(os.path.isfile(os.path.join(SHIPPED, s["gpg_key"])))
+        self.assertTrue(os.path.isfile(os.path.join(SHIPPED, "extra-fonts", s["gpg_key"])))
         for name, want in s["packages"].items():
             self.assertRegex(want, r"\A[0-9a-f]{64}\Z", name)
         for member, rel in r["files"].items():
@@ -711,23 +717,19 @@ class ShippedAddonsTests(unittest.TestCase):
 
 
     def test_every_addon_that_names_a_key_pins_its_fingerprint(self):
-        import tomllib
         d = os.path.join(os.path.dirname(HERE), "system_files", "usr", "share", "quarkos", "addons")
-        names = sorted(f for f in os.listdir(d) if f.endswith(".toml"))
-        self.assertEqual(names, ["1password-cli.toml", "1password.toml", "bitwarden-cli.toml", "extra-fonts.toml", "netbird.toml", "proton-pass-cli.toml", "tailscale.toml", "twingate.toml"])
+        names = sorted(os.listdir(d))
+        self.assertEqual(names, ["1password", "1password-cli", "bitwarden-cli", "extra-fonts", "netbird", "proton-pass-cli", "tailscale", "twingate"])
         for f in names:
-            with open(os.path.join(d, f), "rb") as fh:
-                r = tomllib.load(fh)
+            r = shipped(f)
             s = r["source"]
             if s.get("gpg_key"):
                 self.assertEqual(len(s["gpg_fingerprint"].replace(" ", "")), 40, f)
             self.assertIn(s["type"], ("github", "rpm-repo", "github-digest", "manifest", "rpm-pinned"), f)
         for name in ("1password", "1password-cli"):
-            with open(os.path.join(d, name + ".toml"), "rb") as fh:
-                op = tomllib.load(fh)["source"]
+            op = shipped(name)["source"]
             self.assertEqual(op["gpg_fingerprint"], "3FEF9748469ADBE15DA7CA80AC2D62742012EA22", "the fingerprint 1Password publishes for its Linux packages")
-        with open(os.path.join(d, "tailscale.toml"), "rb") as fh:
-            ts = tomllib.load(fh)
+        ts = shipped("tailscale")
         self.assertEqual(ts["source"]["gpg_fingerprint"], "2596A99EAAB33821893C0A79458CA832957F5868", "the fingerprint of Tailscale's package signing key")
         self.assertEqual(ts["status"]["driver"], "tailscale")
         self.assertEqual(ts["unit"]["from_package"], "lib/systemd/system/tailscaled.service")
@@ -735,9 +737,7 @@ class ShippedAddonsTests(unittest.TestCase):
 
     def test_the_paths_twingate_looks_at_lead_to_programs_the_addon_installs(self):
         import re
-        import tomllib
-        with open(os.path.join(SHIPPED, "twingate.toml"), "rb") as fh:
-            files = tomllib.load(fh)["files"]
+        files = shipped("twingate")["files"]
         with open(os.path.join(os.path.dirname(HERE), "build_files", "build.sh")) as fh:
             links = re.findall(r"ln -s /var/lib/quarkos/addons/twingate/current/(\S+) /usr/bin/(\S+)", fh.read())
         self.assertEqual([name for _, name in links], ["twingate-notifier", "twingated"])
@@ -917,18 +917,14 @@ class ConnectTests(unittest.TestCase):
             self.m.cmd_connect(Args(name="vpn", direction="up"))
 
     def test_the_shipped_vpn_addons_name_both_commands(self):
-        import tomllib
         d = os.path.join(os.path.dirname(HERE), "system_files", "usr", "share", "quarkos", "addons")
         for n in ("netbird", "tailscale", "twingate"):
-            with open(os.path.join(d, n + ".toml"), "rb") as fh:
-                c = tomllib.load(fh)["commands"]
+            c = shipped(n)["commands"]
             self.assertTrue(c["up"] and c["down"] and c["login"], n)
 
     def test_the_shipped_vpn_addons_name_their_network_link(self):
-        import tomllib
         for n, link in (("netbird", "wt0"), ("tailscale", "tailscale0"), ("twingate", "sdwan0")):
-            with open(os.path.join(SHIPPED, n + ".toml"), "rb") as fh:
-                self.assertEqual(tomllib.load(fh)["status"]["link"], link, n)
+            self.assertEqual(shipped(n)["status"]["link"], link, n)
 
 
 class ManifestSourceTests(unittest.TestCase):
@@ -1081,23 +1077,19 @@ class ExtensionTests(unittest.TestCase):
         self.assertIsNone(self.m.extension_of(r))
 
     def test_the_shipped_password_managers_have_the_ids_of_the_chrome_web_store(self):
-        import tomllib
         d = os.path.join(os.path.dirname(HERE), "system_files", "usr", "share", "quarkos", "addons")
         want = {"1password": "aeblfdkhhhdcdjpifhhbdiojplfjncoa", "1password-cli": "aeblfdkhhhdcdjpifhhbdiojplfjncoa", "bitwarden-cli": "nngceckbapebfimnlniiiahkandclblb", "proton-pass-cli": "ghmbeldphafepmbegfdlkpapadhbakde"}
         for n, i in want.items():
-            with open(os.path.join(d, n + ".toml"), "rb") as fh:
-                self.assertEqual(tomllib.load(fh)["extension"]["id"], i, n)
+            self.assertEqual(shipped(n)["extension"]["id"], i, n)
         for n in ("netbird", "twingate", "tailscale"):
-            with open(os.path.join(d, n + ".toml"), "rb") as fh:
-                self.assertNotIn("extension", tomllib.load(fh), n)
+            self.assertNotIn("extension", shipped(n), n)
 
 
 class OnePasswordAppTests(unittest.TestCase):
     """the app runs only with the SELinux domain that may create a user namespace (quarkos.te)"""
     def test_the_policy_labels_the_binary_the_addon_installs(self):
         import tomllib
-        with open(os.path.join(SHIPPED, "1password.toml"), "rb") as fh:
-            r = tomllib.load(fh)
+        r = shipped("1password")
         with open(os.path.join(REPO, "system_files", "usr", "share", "quarkos", "selinux", "quarkos.fc")) as fh:
             rule = next(ln.split()[0] for ln in fh if "quarkos_onepassword_exec_t" in ln and ln.startswith("/"))
         binary = r["links"]["1password"]
@@ -1276,8 +1268,7 @@ class OutputTests(unittest.TestCase):
         want = {"netbird": "quarkos addons login netbird", "tailscale": "quarkos addons login tailscale", "twingate": "quarkos addons login twingate",
                 "1password": "1password ", "1password-cli": "op account add", "bitwarden-cli": "bw login", "proton-pass-cli": "pass-cli login"}
         for n, cmd in want.items():
-            with open(os.path.join(SHIPPED, n + ".toml"), "rb") as fh:
-                r = tomllib.load(fh)
+            r = shipped(n)
             self.assertTrue(r["after_install"].startswith(cmd), n)
             self.assertNotIn("run0", r["after_install"])
 
@@ -1341,8 +1332,7 @@ class LoginTests(unittest.TestCase):
     def test_the_shipped_vpn_logins_are_the_vendor_commands_the_tui_also_shows(self):
         import tomllib
         for n, cmd in (("netbird", "netbird up"), ("tailscale", "tailscale up"), ("twingate", "twingate setup")):
-            with open(os.path.join(SHIPPED, n + ".toml"), "rb") as fh:
-                self.assertEqual(tomllib.load(fh)["commands"]["login"], cmd, n)
+            self.assertEqual(shipped(n)["commands"]["login"], cmd, n)
 
 
 class ElevationTests(unittest.TestCase):

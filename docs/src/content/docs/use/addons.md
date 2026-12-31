@@ -225,7 +225,7 @@ The 7-day waiting rule that mise applies to developer tools does **not** apply h
 
 The add-ons can come from a signed package instead of the image, so one can be added, changed or removed without a new system release. A system uses the package only when it has the public key `/etc/pki/containers/quarkos-addons-cosign.pub`. **Without that key nothing described here happens**: no download, no folders, the add-ons of the image as ever.
 
-- The package is one OCI image with a file per add-on (`NAME.toml`), the vendor keys they name (`keys/`) and an `index.toml` with `format` and `serial`. `skopeo` fetches it and checks its cosign signature against the public key before it takes a byte; the policy for that is written for the one call, so nothing in `/etc/containers` can weaken it. Only plain files with those names are read, with size limits; a link, another path or a file that does not parse refuses the whole package.
+- The package is one OCI image with a folder per add-on, as described below, and an `index.toml` with `format` and `serial`. `skopeo` fetches it and checks its cosign signature against the public key before it takes a byte; the policy for that is written for the one call, so nothing in `/etc/containers` can weaken it. Only plain files with those names are read, with size limits; a link, another path or a file that does not parse refuses the whole package.
 - The newest one is stored under `/var/lib/quarkos/addons/.package`. A package with a lower `serial` than one seen before is refused, and so is another package with the same serial. A package in a `format` this system does not know is kept out, and the add-ons you have stay (update quarkos to read it).
 - **Order of the add-ons:** yours in `/etc/quarkos/addons.d`, then the fetched package, then the image's. With a package on the machine the image's own add-ons are used only for an add-on the package does not have.
 - A failed fetch (no network, a bad signature, an older serial) changes nothing. `quarkos addons list` says that the last fetch failed.
@@ -271,13 +271,13 @@ The Twingate daemon needs a few libraries (libnl3, json-c, cryptsetup-libs, dbus
 
 ## Adding or changing an add-on
 
-Copy a file from `/usr/share/quarkos/addons` to `/etc/quarkos/addons.d/<name>.toml` (as root) and change it. **An add-on with the same name as one of the image's or of the package replaces it**, so this is also how you pin a different source for a shipped one. A file that does not parse is ignored with a message.
+An add-on is a folder: `addon.toml` says what it is, and what it brings to the machine are files next to it. Copy a folder from `/usr/share/quarkos/addons` to `/etc/quarkos/addons.d/<name>` (as root) and change it. One file, `addons.d/<name>.toml`, works too when the add-on needs nothing but `addon.toml`. **An add-on with the same name as one of the image's or of the package replaces it**, so this is also how you pin a different source for a shipped one. A file that does not parse is ignored with a message.
 
 At the top:
 
 | Key | Meaning |
 |---|---|
-| `name` | lower case letters, digits and `-`, at most 31 characters; the file name without `.toml` when left out |
+| `name` | lower case letters, digits and `-`, at most 31 characters; the name of the folder (or of the file without `.toml`) when left out |
 | `title` | the name shown in lists and the bar's tooltip |
 | `short` | two letters that name the client where a short name is needed (`quarkos addons status --waybar N`), for an add-on with a `[status]` |
 | `after_install` | the next step printed after the install: a command, and after three spaces its reason in parentheses. A VPN client names `quarkos addons login NAME`; a password manager names the vendor's own command, which you run as yourself |
@@ -295,11 +295,22 @@ The tables:
 - **`[files]`** maps a path inside the download to where it goes under the version folder (`"netbird" = "bin/netbird"`). Every file listed must exist, or nothing is installed.
 - **`[links]`** maps a command name to a file of the version folder; it goes on your `PATH`.
 - **`[seed]`** maps files of the package to default settings copied into `/etc` when missing, never overwritten.
-- **`[unit]`**, only for a service: `name`, and the unit either written out in `text` or taken from the vendor's package with `from_package` and rewritten with `replace` (pairs of old and new text). `{current}` stands for the folder of the running version. `dropin` adds text to the add-on's own drop-in. `[unit.dropins]` adds more drop-ins (a table of name and text, written as `NAME.conf`), and `[unit.extra]` more units that the first one starts (a table of unit name and text; no target wants them, so they run only when something pulls them in, such as `Wants=` in a drop-in).
-- **`[support]`**, scripts and other files that belong to the add-on itself, not to the download: a table of paths (`"helper"`, `"dir/tool"`) with the `text` of each and `exec = true` for a program. They are written under `support/` in the version folder, so `{current}/support/helper` is their path in a unit, and `verify` checks them with the rest. A path may not leave that folder. An image update that gives an installed add-on such files writes them on the first boot, before the services start (`quarkos-addons-boot.service`), so they are in use at once.
-- **`[user_units]`**, units for your own session, such as a notifier: a table of unit name and text. A generator of the image (`/usr/lib/systemd/user-generators/quarkos-addons-user-generator`) loads them at the start of every session and wants them from `sway-session.target`, also for a service that does not start at boot. `session_unit` at the top of an add-on names one of them for `login` to start in your session (it loads the new units first). Twingate's sign-in notifier is one.
+- **`[unit]`**, only for a service: `name`, and the service itself, either as the file `units/<name>` or taken from the vendor's package with `from_package` and rewritten with `replace` (pairs of old and new text). `dropin` adds text to the add-on's own drop-in.
+- **`session_unit`** at the top names a unit of `user-units/` for `login` to start in your session (it loads the new units first). Twingate's sign-in notifier is one.
+
+The files next to `addon.toml`:
+
+| File | What it is |
+|---|---|
+| `units/<unit>.service` | the service that `[unit]` names |
+| `units/<unit>.service.d/*.conf` | drop-ins of that service, also of the vendor's one |
+| `units/<other>.service` | more units, which the first one starts (such as with `Wants=` in a drop-in); no target wants them |
+| `user-units/*.service` | units of your own session, such as a notifier. A generator of the image (`/usr/lib/systemd/user-generators/quarkos-addons-user-generator`) loads them at the start of every session and wants them from `sway-session.target`, also for a service that does not start at boot |
+| `support/` | scripts and other files of the add-on itself, not of the download. Those that start with `#!` are executable. They are written under `support/` in the version folder, so `{current}/support/helper` is their path in a unit, and `verify` checks them with the rest |
+| `keys/` | vendor keys that `addon.toml` names |
+
+In units and drop-ins, `{current}` stands for the folder of the running version. An image update that brings an installed add-on new files of these writes them on the first boot, before the services start (`quarkos-addons-boot.service`), so they are in use at once.
 - **`[commands]`** `login_path` is a folder put first on the `PATH` while `login` runs; `{current}` works in it too.
-- **`[unit]` in general:** `{current}` stands for the folder of the running version in every text above.
 - **`[status]`**, only for a service that should have a bar entry: `driver = "netbird"`, `"tailscale"`, `"twingate"` or `"systemd"` (is the service active).
 - **`[commands]`**, only for a VPN client: `up` and `down` (argument lists, run as root by `connect` and `disconnect`, which the VPN section of [`quarkos-control`](/use/control/) uses) and `login`, the vendor's login as one string (`"netbird up"`), run as root by `login`. The program is the one of this add-on.
 - **`[extension]`**, only for a password manager: `name` and `id`, the 32 letters (a to p) of its Chrome Web Store id. `quarkos addons extension NAME on` turns it on and `quarkos addons install` offers it, as above.

@@ -588,6 +588,56 @@ class MovedFromTheOldName(Base):
         self.assertFalse(os.path.islink(self.old))
 
 
+class Folders(Base):
+    """an add-on as a folder: what it brings are files next to addon.toml"""
+
+    def files(self, name="demo", unit="one"):
+        toml = addon(name) + f'[unit]\nname = "{name}.service"\n'
+        return {f"{name}/addon.toml": toml,
+                f"{name}/units/{name}.service": f"[Service]\nExecStart={{current}}/bin/demo {unit}\n",
+                f"{name}/units/{name}.service.d/extra.conf": "[Service]\nNice=1\n",
+                f"{name}/units/helper.service": "[Service]\nExecStart={current}/support/bin/helper\n",
+                f"{name}/user-units/tray.service": "[Service]\nExecStart=/bin/true\n",
+                f"{name}/support/bin/helper": "#!/bin/sh\ntrue\n",
+                f"{name}/support/data": "plain\n"}
+
+    def lay_out(self, folder, files):
+        for rel, text in files.items():
+            os.makedirs(os.path.dirname(os.path.join(folder, rel)), exist_ok=True)
+            with open(os.path.join(folder, rel), "w") as fh:
+                fh.write(text)
+
+    def test_the_files_of_a_folder_are_what_the_add_on_brings(self):
+        os.remove(os.path.join(self.image, "demo.toml"))
+        self.lay_out(self.image, self.files())
+        r = self.m.load_addons()["demo"]
+        self.assertIn("demo one", r["unit"]["text"].replace("{current}/bin/", ""))
+        self.assertEqual(list(r["unit"]["dropins"]), ["extra"])
+        self.assertEqual(list(r["unit"]["extra"]), ["helper.service"])
+        self.assertEqual(list(r["user_units"]), ["tray.service"])
+        self.assertEqual({k: v["exec"] for k, v in r["support"].items()}, {"bin/helper": True, "data": False})
+
+    def test_a_package_of_folders_is_taken(self):
+        entries = [("index.toml", b"format = 1\nserial = 4\n")] + [(n, t.encode()) for n, t in self.files().items()]
+        self.publish(entries=entries)
+        rc, out = self.update()
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.serial(), 4)
+        self.assertEqual(list(self.m.load_addons()["demo"]["unit"]["extra"]), ["helper.service"])
+
+    def test_a_package_with_a_path_that_leads_out_or_nowhere_is_refused(self):
+        for bad in ("demo/support/../../etc", "demo/other/file", "demo/support/.hidden", "demo/support/a/b/c", "stray"):
+            self.publish(entries=[("index.toml", b"format = 1\nserial = 5\n"), (bad, b"x")])
+            self.update()
+            self.assertIsNone(self.serial(), bad)
+
+    def test_a_file_with_no_place_in_units_drops_the_add_on(self):
+        os.remove(os.path.join(self.image, "demo.toml"))
+        self.lay_out(self.image, dict(self.files(), **{"demo/units/demo.timer": "[Timer]\n"}))
+        _, out = capture(self.m.load_addons)
+        self.assertNotIn("demo", self.m.load_addons())
+
+
 class TrustAnchors(Base):
     def test_a_key_that_the_image_has_is_not_taken_from_the_package(self):
         os.makedirs(os.path.join(self.image, "keys"))

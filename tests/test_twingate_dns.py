@@ -6,16 +6,18 @@ import importlib.util
 import os
 import shlex
 import subprocess
+import sys
 import tempfile
-import tomllib
 import unittest
 from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SYSTEM = os.path.join(REPO, "system_files")
 # the script and the drop-ins are the add-on's own files, not the image's
-with open(os.path.join(SYSTEM, "usr/share/quarkos/addons/twingate.toml"), "rb") as fh:
-    ADDON = tomllib.load(fh)
+sys.path.insert(0, os.path.join(SYSTEM, "usr/share/quarkos"))
+from addonpkg import read_addon  # noqa: E402
+
+ADDON = read_addon(os.path.join(SYSTEM, "usr/share/quarkos", "addons/twingate"))
 SCRIPT = os.path.join(tempfile.mkdtemp(), "twingate-dns")
 with open(SCRIPT, "w", encoding="utf-8") as fh:
     fh.write(ADDON["support"]["twingate-dns"]["text"])

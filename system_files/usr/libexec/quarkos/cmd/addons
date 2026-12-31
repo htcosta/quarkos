@@ -141,15 +141,16 @@ def offered_addons():
         if not os.path.isdir(d):
             continue
         for fn in sorted(os.listdir(d)):
-            if not fn.endswith(".toml") or (package and d == package[0] and fn == "index.toml"):
+            path = os.path.join(d, fn)
+            folder = os.path.isfile(os.path.join(path, "addon.toml"))
+            if not folder and (not fn.endswith(".toml") or (package and d == package[0] and fn == "index.toml")):
                 continue
             try:
-                with open(os.path.join(d, fn), "rb") as fh:
-                    r = tomllib.load(fh)
-            except (OSError, tomllib.TOMLDecodeError) as e:
-                print(f"quarkos addons: ignoring {d}/{fn}: {e}", file=sys.stderr)
+                r = addonpkg.read_addon(path)
+            except (OSError, ValueError) as e:
+                print(f"quarkos addons: ignoring {path}: {e}", file=sys.stderr)
                 continue
-            name = r.get("name") or fn[:-5]
+            name = r.get("name") or (fn if folder else fn[:-5])
             if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,30}", name):
                 print(f"quarkos addons: ignoring {d}/{fn}: bad name {name!r}", file=sys.stderr)
                 continue
@@ -159,10 +160,10 @@ def offered_addons():
             if isinstance(src, dict) and isinstance(src.get("gpg_key"), str) and "://" not in src["gpg_key"]:
                 # a trust anchor must not come from what it checks: a key that the image has
                 # is taken from the image, also for an add-on of the package
-                shipped = os.path.abspath(os.path.join(ADDON_DIRS[0], src["gpg_key"]))
-                own = os.path.abspath(os.path.join(d, src["gpg_key"]))
+                own = os.path.abspath(os.path.join(path if folder else d, src["gpg_key"]))
+                shipped = os.path.abspath(os.path.join(ADDON_DIRS[0], os.path.relpath(own, d)))
                 src["gpg_key"] = shipped if package and d == package[0] and os.path.isfile(shipped) else own
-            r["_file"] = os.path.join(d, fn)
+            r["_file"] = path
             addons[name] = r
     return addons
 
