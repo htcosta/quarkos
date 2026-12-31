@@ -6,7 +6,7 @@ name = "twingate"
 title = "Twingate"
 short = "TG"
 after_install = "quarkos recipes login twingate   (a notification then has the sign-in link: click it)"
-# the sign-in notifications: a user service of the image, which `login` starts in your session
+# the sign-in notifications: a user service of this recipe, which `login` starts in your session
 session_unit = "twingate-desktop-notifier.service"
 purge = ["/var/lib/twingate", "/etc/twingate"]
 
@@ -18,7 +18,8 @@ package = "twingate-latest"
 [files]
 "usr/sbin/twingated" = "sbin/twingated"
 "usr/bin/twingate-classic" = "bin/twingate-classic"
-# the sign-in goes through it; the client reaches it at a link the image ships in /usr/bin
+# the sign-in goes through it; the client reaches it at a link the image ships in /usr/bin (see
+# the notifier unit below)
 "usr/bin/twingate-notifier" = "bin/twingate-notifier"
 
 # default settings copied into /etc when missing, never overwritten
@@ -250,4 +251,23 @@ case "$*" in
   "disable twingate" | "disable twingate.service") exec /usr/bin/quarkos recipes boot twingate off ;;
 esac
 exec /usr/bin/systemctl "$@"
+'''
+
+[user_units]
+"twingate-desktop-notifier.service" = '''
+# Desktop notifications for the sign-in. The user generator of the image wants it from
+# sway-session.target; it does nothing until the program is there. On a machine that installed the
+# recipe before this unit came with it, the unit of the image had no enable link in /etc, so the
+# notifier did not start with the session.
+[Unit]
+Description=Desktop notifications for Twingate Client
+ConditionPathExists={current}/bin/twingate-notifier
+After=graphical-session-pre.target
+PartOf=sway-session.target
+
+[Service]
+Environment=LOG_LEVEL=info
+Restart=on-failure
+RestartSec=3s
+ExecStart={current}/bin/twingate-notifier
 '''

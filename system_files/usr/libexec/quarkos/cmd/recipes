@@ -786,6 +786,9 @@ def check_own_files(r):
     for rel, s in r.get("support", {}).items():
         if not REL_RE.fullmatch(rel) or ".." in rel.split("/") or not isinstance(s, dict) or not isinstance(s.get("text"), str):
             raise RuntimeError(f"the recipe's own file {rel[:40]!r} is not a plain relative path with a text")
+    for n, text in r.get("user_units", {}).items():
+        if not UNIT_RE.fullmatch(n) or not isinstance(text, str):
+            raise RuntimeError(f"the recipe's session unit {n[:40]!r} has a name that is not allowed")
     u = r.get("unit", {})
     for n in u.get("dropins", {}):
         if not DROPIN_RE.fullmatch(n) or n == "10-quarkos-recipes":
@@ -816,9 +819,24 @@ def write_support(r, vdir):
     return changed
 
 
+def write_user_units(r):
+    """units for the user session (a notifier, say), loaded by the user generator of the image"""
+    udir = os.path.join(pdir(r["name"]), "user-units")
+    shutil.rmtree(udir, ignore_errors=True)
+    for n, text in r.get("user_units", {}).items():
+        os.makedirs(udir, exist_ok=True)
+        with open(os.path.join(udir, n), "w") as fh:
+            fh.write(render(text, r))
+        os.chmod(os.path.join(udir, n), 0o644)
+
+
 def has_own_files(r):
     u = r.get("unit", {})
-    return bool(r.get("support") or u.get("dropins") or u.get("extra"))
+    return bool(r.get("support") or r.get("user_units") or u.get("dropins") or u.get("extra"))
+
+
+def own_hash(name):
+    return "\n".join(tree_hash(os.path.join(pdir(name), d)) for d in ("unit", "units", "user-units"))
 
 
 def refresh_own(r):
@@ -843,10 +861,11 @@ def refresh_own(r):
                         lines.append(f"{sha256(fh.read())}  {os.path.relpath(os.path.join(dp, f), vdir)}")
             with open(manifest, "w") as fh:
                 fh.write("\n".join(sorted(lines)) + "\n")
+        before = own_hash(name)
         if has_unit(r):
-            before = tree_hash(os.path.join(pdir(name), "unit")) + tree_hash(os.path.join(pdir(name), "units"))
             write_unit(r)
-            changed |= before != tree_hash(os.path.join(pdir(name), "unit")) + tree_hash(os.path.join(pdir(name), "units"))
+        write_user_units(r)
+        changed |= before != own_hash(name)
     except (OSError, RuntimeError, KeyError):
         return False
     if changed:
@@ -1030,6 +1049,7 @@ def activate(r, version, how, level="", st=None):
     seed_etc(r)
     if has_unit(r):
         write_unit(r)
+    write_user_units(r)
     restorecon(pdir(name))
     refresh_fonts(r)
     return st
@@ -1158,9 +1178,12 @@ def cmd_login(a):
         die(f"{r.get('title', a.name)} has no login that runs as root: its login is yours", cmd)
     argv = shlex.split(line)
     unit = r.get("session_unit")
-    # before need_root: only you can reach the services of your own session
-    if unit and os.geteuid() != 0 and sysctl("--user", "start", unit) != 0:
-        result("warn", "sign-in", f"{unit} did not start: systemctl --user status {unit}")
+    # before need_root: only you can reach the services of your own session. The unit is generated
+    # from the recipe, so a session that started before the install has to load it first.
+    if unit and os.geteuid() != 0:
+        sysctl("--user", "daemon-reload")
+        if sysctl("--user", "start", unit) != 0:
+            result("warn", "sign-in", f"{unit} did not start: systemctl --user status {unit}")
     need_root()
     head("login", a.name)
     ui.muted(f"{line}  (as root, with the program of this recipe)")
