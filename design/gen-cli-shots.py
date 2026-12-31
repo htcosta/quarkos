@@ -76,11 +76,11 @@ def run_motd(mode):
         release, status = os.path.join(d, "os-release"), os.path.join(d, "os-status")
         open(release, "w").write("PRETTY_NAME=quarkos\nIMAGE_VERSION=45.20261218.0\n")
         open(status, "w").write(f"checked={ts}\nupdate=none\n")
-        drift, rpm, recipes, tools = (os.path.join(d, n) for n in ("etc-drift", "rpm-count", "recipes", "bin"))
+        drift, rpm, addons, tools = (os.path.join(d, n) for n in ("etc-drift", "rpm-count", "addons", "bin"))
         open(drift, "w").write("changed=0\nwatched=0\n")
         open(rpm, "w").write("772\n")
-        os.makedirs(os.path.join(recipes, "a"))
-        open(os.path.join(recipes, "a", "state.json"), "w").write('{"version": "1.0"}\n')
+        os.makedirs(os.path.join(addons, "a"))
+        open(os.path.join(addons, "a", "state.json"), "w").write('{"version": "1.0"}\n')
         os.makedirs(tools)
         for name, body in (("df", FAKE_DF), ("mise", FAKE_MISE)):
             open(os.path.join(tools, name), "w").write(f"#!/bin/sh\n{body}\n")
@@ -89,7 +89,7 @@ def run_motd(mode):
                    QUARKOS_SHARE=os.path.join(ROOT, "system_files/usr/share/quarkos"), QUARKOS_MOTD_STATE=state,
                    QUARKOS_TRASH_STAT=os.path.join(d, "none"),
                    QUARKOS_OS_RELEASE=release, QUARKOS_OS_STATUS=status, QUARKOS_PROC_STAT=os.path.join(d, "none"),
-                   QUARKOS_ETC_DRIFT=drift, QUARKOS_RPM_COUNT=rpm, QUARKOS_RECIPES_ROOT=recipes,
+                   QUARKOS_ETC_DRIFT=drift, QUARKOS_RPM_COUNT=rpm, QUARKOS_ADDONS_ROOT=addons,
                    PATH=tools + os.pathsep + os.environ["PATH"])
         env.pop("NO_COLOR", None)
         return subprocess.run(["bash", MOTD], capture_output=True, text=True, check=True, env=env).stdout

@@ -6,8 +6,8 @@ import (
 	"sort"
 )
 
-// VPNClient is one installed VPN client (NetBird, Twingate, Tailscale), as `quarkos recipes status
-// --json` reports it. The client is installed and driven by quarkos recipes, so what the bar, the
+// VPNClient is one installed VPN client (NetBird, Twingate, Tailscale), as `quarkos addons status
+// --json` reports it. The client is installed and driven by quarkos addons, so what the bar, the
 // command line and quarkos-control show cannot disagree.
 type VPNClient struct {
 	Name        string `json:"name"`
@@ -22,7 +22,7 @@ type VPNClient struct {
 	Bar         bool   `json:"bar"` // true for the VPN clients
 	Checked     string `json:"checked"`
 	Level       string `json:"level"`
-	Up          bool   `json:"up"`    // the recipe has a command to turn it on
+	Up          bool   `json:"up"`    // the add-on has a command to turn it on
 	Login       string `json:"login"` // the command that logs in
 	// Lookups is which names a connected client is asked for: LookupsAll, LookupsOwn, or empty
 	Lookups string `json:"lookups"`
@@ -35,7 +35,7 @@ const (
 	LookupsOwn = "own"
 )
 
-// Label is the name to show: the recipe's title, or its name.
+// Label is the name to show: the add-on's title, or its name.
 func (c VPNClient) Label() string {
 	if c.Title != "" {
 		return c.Title
@@ -63,12 +63,12 @@ func (c VPNClient) StateWords() string {
 	return c.State
 }
 
-// ParseVPNClients keeps the VPN clients of the JSON list `quarkos recipes status --json` prints
-// (the other installed recipes are not VPN clients), in name order.
+// ParseVPNClients keeps the VPN clients of the JSON list `quarkos addons status --json` prints
+// (the other installed add-ons are not VPN clients), in name order.
 func ParseVPNClients(out string) ([]VPNClient, error) {
 	var rows []VPNClient
 	if err := json.Unmarshal([]byte(out), &rows); err != nil {
-		return nil, fmt.Errorf("quarkos recipes status: %v", err)
+		return nil, fmt.Errorf("quarkos addons status: %v", err)
 	}
 	var vpn []VPNClient
 	for _, r := range rows {
@@ -83,14 +83,14 @@ func ParseVPNClients(out string) ([]VPNClient, error) {
 // VPNClients lists the installed VPN clients and what each one is doing. A client that is not
 // installed is not in the list.
 func VPNClients() ([]VPNClient, error) {
-	out, err := run("quarkos", "recipes", "status", "--json")
+	out, err := run("quarkos", "addons", "status", "--json")
 	if err != nil {
 		return nil, err
 	}
 	return ParseVPNClients(out)
 }
 
-// VPNConnectStep turns a client on or off (it needs root: the program is the one its recipe names).
+// VPNConnectStep turns a client on or off (it needs root: the program is the one its add-on names).
 func VPNConnectStep(c VPNClient, on bool) AdminStep {
 	verb, title := "disconnect", "Turn off "+c.Label()
 	if on {
@@ -99,7 +99,7 @@ func VPNConnectStep(c VPNClient, on bool) AdminStep {
 	return vpnStep(title, verb, c.Name)
 }
 
-// VPNUpdateStep installs the newest release of one client, checked as the recipe says.
+// VPNUpdateStep installs the newest release of one client, checked as the add-on says.
 func VPNUpdateStep(c VPNClient) AdminStep {
 	return vpnStep("Update "+c.Label(), "update", c.Name)
 }
@@ -114,7 +114,7 @@ func VPNAutoStep(c VPNClient, on bool) AdminStep {
 }
 
 func vpnStep(title string, args ...string) AdminStep {
-	cmd, script := "quarkos recipes", "quarkos recipes"
+	cmd, script := "quarkos addons", "quarkos addons"
 	for _, a := range args {
 		cmd += " " + a
 		script += " " + shq(a)

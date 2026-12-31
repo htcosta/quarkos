@@ -1,12 +1,12 @@
-# Twingate client (https://www.twingate.com), installed by quarkos recipes, not part of the image.
+# Twingate client (https://www.twingate.com), installed by quarkos addons, not part of the image.
 # Twingate publishes its Linux client only as an RPM in an unsigned repository: the download is
 # checked against the repository's SHA-256 index (hash chain repomd.xml -> primary -> package), but
 # the index itself is only protected by HTTPS.
 name = "twingate"
 title = "Twingate"
 short = "TG"
-after_install = "quarkos recipes login twingate   (a notification then has the sign-in link: click it)"
-# the sign-in notifications: a user service of this recipe, which `login` starts in your session
+after_install = "quarkos addons login twingate   (a notification then has the sign-in link: click it)"
+# the sign-in notifications: a user service of this add-on, which `login` starts in your session
 session_unit = "twingate-desktop-notifier.service"
 purge = ["/var/lib/twingate", "/etc/twingate"]
 
@@ -58,7 +58,7 @@ dropin = '''
 RestartSec=30s
 '''
 
-# More of the recipe's own: nothing of Twingate is kept in the image. Drop-ins join the vendor's
+# More of the add-on's own: nothing of Twingate is kept in the image. Drop-ins join the vendor's
 # unit, extra units are started by it, and support files go into the version folder ({current}).
 [unit.dropins]
 quarkos-dns = '''
@@ -68,14 +68,14 @@ Wants=quarkos-twingate-dns.service
 '''
 quarkos-firewall = '''
 # Twingate looks for a firewall only as firewalld, ufw or iptables, on a PATH built into the client.
-# Inside this service alone, /usr/local/sbin is a folder of the recipe with one program in it: a
+# Inside this service alone, /usr/local/sbin is a folder of the add-on with one program in it: a
 # firewall-cmd that reports the state of quarkos's nftables rules. The whole folder is bound because
 # SELinux does not let systemd create a single file to bind onto.
 [Service]
 BindReadOnlyPaths={current}/support/fwshim:/usr/local/sbin
 '''
 quarkos-setup = '''
-# Until Twingate has been set up (quarkos recipes login twingate, or a service key), twingated exits
+# Until Twingate has been set up (quarkos addons login twingate, or a service key), twingated exits
 # at once and systemd starts it again every 30 seconds: do not start it before that.
 [Service]
 ExecCondition=/bin/sh -c 'grep -qs "[^[:space:]]" /etc/twingate/network.conf || [ -s /etc/twingate/service_key.json ]'
@@ -124,7 +124,7 @@ import time
 
 LINK = "sdwan0"
 EVERYTHING = {"~."}
-TWINGATE = os.environ.get("QUARKOS_TWINGATE", "/var/lib/quarkos/recipes/bin/twingate")
+TWINGATE = os.environ.get("QUARKOS_TWINGATE", "/var/lib/quarkos/addons/bin/twingate")
 NAME = re.compile(r"[a-z0-9_-]+(\.[a-z0-9_-]+)*")
 READ_EVERY = 60
 
@@ -249,10 +249,10 @@ exec = true
 text = '''
 #!/bin/sh
 # `twingate setup` asks whether to start at boot and then runs `systemctl enable` or `disable`:
-# neither works on a service that quarkos generates. Only `quarkos recipes login` has this on PATH.
+# neither works on a service that quarkos generates. Only `quarkos addons login` has this on PATH.
 case "$*" in
-  "enable twingate" | "enable twingate.service") exec /usr/bin/quarkos recipes boot twingate on ;;
-  "disable twingate" | "disable twingate.service") exec /usr/bin/quarkos recipes boot twingate off ;;
+  "enable twingate" | "enable twingate.service") exec /usr/bin/quarkos addons boot twingate on ;;
+  "disable twingate" | "disable twingate.service") exec /usr/bin/quarkos addons boot twingate off ;;
 esac
 exec /usr/bin/systemctl "$@"
 '''
@@ -261,7 +261,7 @@ exec /usr/bin/systemctl "$@"
 "twingate-desktop-notifier.service" = '''
 # Desktop notifications for the sign-in. The user generator of the image wants it from
 # sway-session.target; it does nothing until the program is there. On a machine that installed the
-# recipe before this unit came with it, the unit of the image had no enable link in /etc, so the
+# add-on before this unit came with it, the unit of the image had no enable link in /etc, so the
 # notifier did not start with the session.
 [Unit]
 Description=Desktop notifications for Twingate Client

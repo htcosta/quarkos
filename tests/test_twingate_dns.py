@@ -13,12 +13,12 @@ from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SYSTEM = os.path.join(REPO, "system_files")
-# the script and the drop-ins are the recipe's own files, not the image's
-with open(os.path.join(SYSTEM, "usr/share/quarkos/recipes/twingate.toml"), "rb") as fh:
-    RECIPE = tomllib.load(fh)
+# the script and the drop-ins are the add-on's own files, not the image's
+with open(os.path.join(SYSTEM, "usr/share/quarkos/addons/twingate.toml"), "rb") as fh:
+    ADDON = tomllib.load(fh)
 SCRIPT = os.path.join(tempfile.mkdtemp(), "twingate-dns")
 with open(SCRIPT, "w", encoding="utf-8") as fh:
-    fh.write(RECIPE["support"]["twingate-dns"]["text"])
+    fh.write(ADDON["support"]["twingate-dns"]["text"])
 loader = importlib.machinery.SourceFileLoader("twingate_dns", SCRIPT)
 dns = importlib.util.module_from_spec(importlib.util.spec_from_loader("twingate_dns", loader))
 loader.exec_module(dns)
@@ -115,7 +115,7 @@ class NotSetUpTests(unittest.TestCase):
     """twingate.service is not started before there is something to sign in with"""
 
     def starts(self, files):
-        command = next(line for line in RECIPE["unit"]["dropins"]["quarkos-setup"].splitlines() if line.startswith("ExecCondition="))
+        command = next(line for line in ADDON["unit"]["dropins"]["quarkos-setup"].splitlines() if line.startswith("ExecCondition="))
         with tempfile.TemporaryDirectory() as etc:
             for name, text in files.items():
                 with open(os.path.join(etc, name), "w", encoding="utf-8") as fh:

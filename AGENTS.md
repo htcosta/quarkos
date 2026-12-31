@@ -31,7 +31,7 @@ Read this before changing anything. It is short on purpose.
 ## Tests
 
 - Tests are in `tests/`, and every file there starts with `test_` (`test_scripts.sh`,
-  `test_fetch_tools.py`, `test_recipes.py`). A test of a new program is a new `test_*` file, started by
+  `test_fetch_tools.py`, `test_addons.py`). A test of a new program is a new `test_*` file, started by
   the `test-scripts` stage (`ci/stages/test-scripts.sh`); Go tests sit next to their code
   (`*_test.go`).
 
@@ -49,7 +49,7 @@ Read this before changing anything. It is short on purpose.
   and `stable` (the one machines follow). A release is a git tag `YYYYMMDD.N` on main, cut by a
   person with `mise run release`; a push to main never releases.
 - Sensitive software that not everybody uses (the VPN clients NetBird, Twingate and Tailscale, the
-  1Password app, the password manager CLIs of 1Password, Bitwarden and Proton Pass) is a recipe in
-  `system_files/usr/share/quarkos/recipes`, taken from the developer and installed on the machine by
-  `quarkos recipes`, not in the image. So are the fonts for scripts beyond Latin, Greek and Cyrillic
+  1Password app, the password manager CLIs of 1Password, Bitwarden and Proton Pass) is an add-on in
+  `system_files/usr/share/quarkos/addons`, taken from the developer and installed on the machine by
+  `quarkos addons`, not in the image. So are the fonts for scripts beyond Latin, Greek and Cyrillic
   (`extra-fonts`, Fedora's packages). Developer tools you install yourself come from mise.

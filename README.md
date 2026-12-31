@@ -41,7 +41,7 @@ the audit and a test before it is released.
   From their developers, verified at build time: grype, betterleaks, age, starship, restic.
 - **VPN and passwords, if you want them.** Not in the image: NetBird, Twingate and Tailscale, and
   the 1Password app, the 1Password, Bitwarden and Proton Pass command lines are installed on the machine by
-  `quarkos recipes`, from the developer and checked.
+  `quarkos addons`, from the developer and checked.
 - **Developer tools per user.** Languages and project tools come from mise, installed from a lock
   file that records where each tool came from. The starting set is kubectl, sofka, fnox and yq.
 - **Its own installer.** `quarkos-install` runs from a live ISO: UEFI, encrypted btrfs, one account.

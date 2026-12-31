@@ -61,7 +61,7 @@ The five tools have no man pages: the image carries none. Only `age`, `age-keyge
 
 ## Vendor repositories
 
-The repository files are in `system_files/etc/yum.repos.d`. The image has two, both signed. The vendors of the VPN clients and of the password manager command lines are not here: that software is installed on the machine by `quarkos recipes`, see [Recipes](/use/recipes/).
+The repository files are in `system_files/etc/yum.repos.d`. The image has two, both signed. The vendors of the VPN clients and of the password manager command lines are not here: that software is installed on the machine by `quarkos addons`, see [Add-ons](/use/addons/).
 
 | Package | Repository | Checked against |
 |---|---|---|
@@ -72,7 +72,7 @@ The signing keys are files of the image (`/usr/share/quarkos/rpm-keys`), each co
 
 The build records what it installed from these repositories in `/usr/share/quarkos/vendor-packages.txt`: for each package its exact version, the hash of its header and the signature that rpm recorded. It is a record to check against, not a gate: the vendors release when they like. The repository files are removed at the end of the build, so the image has no package manager and no repository.
 
-The libraries that Twingate's daemon needs (`libnl3`, `json-c`, `cryptsetup-libs`, `dbus-libs` and `libstdc++`) are Fedora packages of the image, so that the Twingate recipe has them. The recipe refuses to install when one is missing.
+The libraries that Twingate's daemon needs (`libnl3`, `json-c`, `cryptsetup-libs`, `dbus-libs` and `libstdc++`) are Fedora packages of the image, so that the Twingate add-on has them. The add-on refuses to install when one is missing.
 
 ## Add or change a tool
 

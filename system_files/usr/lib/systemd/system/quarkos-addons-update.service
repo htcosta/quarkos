@@ -1,21 +1,21 @@
 [Unit]
-Description=quarkos recipes: fetch new recipes, look for new releases of what was installed with quarkos recipes (and update what is switched on with `quarkos recipes auto NAME on`)
-# something was installed, or the system can fetch the recipes package (its public key is there)
-ConditionPathExists=|/var/lib/quarkos/recipes
-ConditionPathExists=|/etc/pki/containers/quarkos-recipes-cosign.pub
+Description=quarkos addons: fetch new addons, look for new releases of what was installed with quarkos addons (and update what is switched on with `quarkos addons auto NAME on`)
+# something was installed, or the system can fetch the add-ons package (its public key is there)
+ConditionPathExists=|/var/lib/quarkos/addons
+ConditionPathExists=|/etc/pki/containers/quarkos-addons-cosign.pub
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=oneshot
 # a failed check (no network, vendor down) must not fail the unit: it is recorded and shown in
-# `quarkos recipes list`, the status box and the bar's tooltip
-ExecStart=-/usr/bin/quarkos recipes update --auto
+# `quarkos addons list`, the status box and the bar's tooltip
+ExecStart=-/usr/bin/quarkos addons update --auto
 # This runs as root and downloads and unpacks vendor archives, so it gets the same sandbox as
 # quarkos-os-status. It writes only under /var/lib/quarkos, so the home, the kernel knobs, the
 # clock and the host name are off limits, and it reaches only the ordinary network families. It is
-# not locked down further (ProtectSystem=strict) because a recipe may install a systemd unit under
-# /etc; that is left for the recipe rework.
+# not locked down further (ProtectSystem=strict) because an add-on may install a systemd unit under
+# /etc; that is left for the add-on rework.
 PrivateTmp=yes
 ProtectHome=yes
 ProtectKernelModules=yes

@@ -108,7 +108,7 @@ func (f *Fake) Install(ctx context.Context, a answers.Answers, progress func(Pro
 		res.RecoveryKey = "6C5V-DKH7-CN3R-7SWU-NB9G-4XG6-4S29-5N2R"
 	}
 	if f.NoNetwork {
-		for _, r := range answers.Recipes {
+		for _, r := range answers.Addons {
 			if a.Software.Has(r.Name) {
 				res.SoftwareFailed = append(res.SoftwareFailed, r.Name)
 			}

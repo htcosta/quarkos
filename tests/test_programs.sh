@@ -1,7 +1,7 @@
 #!/bin/bash
 # Tests of the shipped programs that test_scripts.sh does not run: the console font, the scale of
 # the laptop panel, the first USBGuard rules, the Brave theme helper, the theme pictures, the login
-# and the sway session, the traffic collector, the generator of the recipes' units and the
+# and the sway session, the traffic collector, the generator of the add-ons' units and the
 # collector of the status. Each runs against fake programs and a scratch folder, and a program that
 # has a path of the machine written in it is run from a copy with that path changed (sed), so
 # nothing real is touched. A failed check prints FAIL and the exit status is 1.
@@ -288,38 +288,38 @@ lines="$(wc -l < "${QT}/run/dns.log")"
 check "traffic: the question log is cut to about the last 3000 lines" [ "${lines}" -le 3600 ] && [ "${lines}" -ge 3000 ]
 check "traffic: the cut keeps the newest questions" bash -c 'tail -n1 "$1" | grep -q "question 3700 "' _ "${QT}/run/dns.log"
 
-# quarkos-recipes-generator: the units of the recipes that are installed
+# quarkos-addons-generator: the units of the add-ons that are installed
 RG="${T}/rg"
 mkdir -p "${RG}/root/foo/unit/foo.service.d" "${RG}/root/off/unit" "${RG}/root/nostate/unit" "${RG}/out"
 printf '{"enabled": true, "version": "1.0"}\n' > "${RG}/root/foo/state.json"
 printf '[Service]\nExecStart=/usr/bin/foo\n' > "${RG}/root/foo/unit/foo.service"
-printf '[Service]\nExecStartPre=/usr/bin/quarkos-recipes check foo\n' > "${RG}/root/foo/unit/foo.service.d/10-old.conf"
+printf '[Service]\nExecStartPre=/usr/bin/quarkos-addons check foo\n' > "${RG}/root/foo/unit/foo.service.d/10-old.conf"
 mkdir -p "${RG}/root/foo/units"
 printf '[Service]\nExecStart=/usr/bin/helper\n' > "${RG}/root/foo/units/foo-helper.service"
 printf '{"enabled": false}\n' > "${RG}/root/off/state.json"
 printf '[Service]\nExecStart=/usr/bin/off\n' > "${RG}/root/off/unit/off.service"
 printf '[Service]\nExecStart=/usr/bin/nostate\n' > "${RG}/root/nostate/unit/nostate.service"
-GEN="${SF}/usr/lib/systemd/system-generators/quarkos-recipes-generator"
-QUARKOS_RECIPES_ROOT="${RG}/root" sh "${GEN}" "${RG}/out"
-check "recipes-generator: the unit of an installed recipe is copied" [ -f "${RG}/out/foo.service" ]
-check "recipes-generator: an enabled recipe is wanted by multi-user.target" [ "$(readlink "${RG}/out/multi-user.target.wants/foo.service")" = ../foo.service ]
-check "recipes-generator: a recipe that is switched off has its unit and is not wanted" bash -c '[ -f "$1/off.service" ] && [ ! -e "$1/multi-user.target.wants/off.service" ]' _ "${RG}/out"
-check "recipes-generator: a folder without a state file is not a recipe" [ ! -e "${RG}/out/nostate.service" ]
-check "recipes-generator: a drop-in is copied and names the program as it is called now" has "$(cat "${RG}/out/foo.service.d/10-old.conf")" "/usr/bin/quarkos recipes check foo"
-check "recipes-generator: a second unit of the recipe is copied and wanted by no target" bash -c '[ -f "$1/foo-helper.service" ] && [ ! -e "$1/multi-user.target.wants/foo-helper.service" ]' _ "${RG}/out"
-UG="${SF}/usr/lib/systemd/user-generators/quarkos-recipes-user-generator"
+GEN="${SF}/usr/lib/systemd/system-generators/quarkos-addons-generator"
+QUARKOS_ADDONS_ROOT="${RG}/root" sh "${GEN}" "${RG}/out"
+check "addons-generator: the unit of an installed add-on is copied" [ -f "${RG}/out/foo.service" ]
+check "addons-generator: an enabled add-on is wanted by multi-user.target" [ "$(readlink "${RG}/out/multi-user.target.wants/foo.service")" = ../foo.service ]
+check "addons-generator: an add-on that is switched off has its unit and is not wanted" bash -c '[ -f "$1/off.service" ] && [ ! -e "$1/multi-user.target.wants/off.service" ]' _ "${RG}/out"
+check "addons-generator: a folder without a state file is not an add-on" [ ! -e "${RG}/out/nostate.service" ]
+check "addons-generator: a drop-in is copied and names the program as it is called now" has "$(cat "${RG}/out/foo.service.d/10-old.conf")" "/usr/bin/quarkos addons check foo"
+check "addons-generator: a second unit of the add-on is copied and wanted by no target" bash -c '[ -f "$1/foo-helper.service" ] && [ ! -e "$1/multi-user.target.wants/foo-helper.service" ]' _ "${RG}/out"
+UG="${SF}/usr/lib/systemd/user-generators/quarkos-addons-user-generator"
 mkdir -p "${RG}/root/foo/user-units" "${RG}/root/off/user-units" "${RG}/uout"
 printf '[Service]\nExecStart=/usr/bin/notify\n' > "${RG}/root/foo/user-units/foo-notify.service"
 printf '[Service]\nExecStart=/usr/bin/notify\n' > "${RG}/root/off/user-units/off-notify.service"
-QUARKOS_RECIPES_ROOT="${RG}/root" sh "${UG}" "${RG}/uout"
-check "recipes-user-generator: the session unit of a recipe is copied and wanted by sway-session.target" [ "$(readlink "${RG}/uout/sway-session.target.wants/foo-notify.service")" = ../foo-notify.service ]
-check "recipes-user-generator: a service that does not start at boot still has its session unit wanted" [ "$(readlink "${RG}/uout/sway-session.target.wants/off-notify.service")" = ../off-notify.service ]
-check "recipes-user-generator: it ends with status 0 when there is nothing" bash -c 'QUARKOS_RECIPES_ROOT="$1/none" sh "$2" "$1/uout"' _ "${RG}" "${UG}"
-check "recipes-generator: the unit is a copy, not a link into /var" [ ! -L "${RG}/out/foo.service" ]
-check "recipes-generator: it always ends with status 0, so it cannot hold up the boot" bash -c 'QUARKOS_RECIPES_ROOT="$1/none" sh "$2" "$1/out"' _ "${RG}" "${GEN}"
+QUARKOS_ADDONS_ROOT="${RG}/root" sh "${UG}" "${RG}/uout"
+check "addons-user-generator: the session unit of an add-on is copied and wanted by sway-session.target" [ "$(readlink "${RG}/uout/sway-session.target.wants/foo-notify.service")" = ../foo-notify.service ]
+check "addons-user-generator: a service that does not start at boot still has its session unit wanted" [ "$(readlink "${RG}/uout/sway-session.target.wants/off-notify.service")" = ../off-notify.service ]
+check "addons-user-generator: it ends with status 0 when there is nothing" bash -c 'QUARKOS_ADDONS_ROOT="$1/none" sh "$2" "$1/uout"' _ "${RG}" "${UG}"
+check "addons-generator: the unit is a copy, not a link into /var" [ ! -L "${RG}/out/foo.service" ]
+check "addons-generator: it always ends with status 0, so it cannot hold up the boot" bash -c 'QUARKOS_ADDONS_ROOT="$1/none" sh "$2" "$1/out"' _ "${RG}" "${GEN}"
 mkdir -p "${RG}/empty-out"
-QUARKOS_RECIPES_ROOT="${RG}/none" sh "${GEN}" "${RG}/empty-out"
-check "recipes-generator: with no recipes it writes nothing" [ -z "$(ls -A "${RG}/empty-out")" ]
+QUARKOS_ADDONS_ROOT="${RG}/none" sh "${GEN}" "${RG}/empty-out"
+check "addons-generator: with no add-ons it writes nothing" [ -z "$(ls -A "${RG}/empty-out")" ]
 
 # quarkos-motd-gather: the slow part of what quarkos status shows
 MG="${T}/mg"
@@ -353,7 +353,7 @@ printf '**/.cache2/**\n' > "${MG}/home/.config/quarkos/motd-secrets-exclude"
 S="${MG}/state"
 gather() { # gather [VAR=value ...]: one run
     env HOME="${MG}/home" XDG_CONFIG_HOME="${MG}/home/.config" PATH="${MG}/bin:${PATH}" QUARKOS_MOTD_STATE="${S}" \
-        QUARKOS_RECIPES_ROOT="${MG}/rr" QUARKOS_TEST_LOG="${MG}/log" "$@" bash "${MG}/gather"
+        QUARKOS_ADDONS_ROOT="${MG}/rr" QUARKOS_TEST_LOG="${MG}/log" "$@" bash "${MG}/gather"
 }
 val() { sed -n "s/^$1=//p" "${S}" | head -n1; }
 : > "${MG}/hold-marker"
@@ -367,9 +367,9 @@ touch "${MG}/hold-marker"
 wait "${FIRST}"
 check "motd-gather: the first run ends with status 0" [ "$?" = 0 ]
 check "motd-gather: the newer releases are kept with the version they were seen for, and an npm tool with a hash after its version is not outdated" bash -c '[ "$(sed -n "/^\[mise_outdated\]$/,/^$/p" "$1" | grep -c .)" = 2 ] && grep -qx "$(printf "a\t1.0\t1.1")" "$1" && grep -q "^mise_checked=2" "$1"' _ "${S}"
-env HOME="${MG}/home" PATH="${MG}/bin:${PATH}" QUARKOS_MOTD_STATE="${MG}/s2" QUARKOS_RECIPES_ROOT=/nonexistent QUARKOS_TEST_LOG="${MG}/log3" QUARKOS_TEST_HOLD="${MG}/hold-marker" QUARKOS_TEST_OFFLINE=1 bash "${MG}/gather"
+env HOME="${MG}/home" PATH="${MG}/bin:${PATH}" QUARKOS_MOTD_STATE="${MG}/s2" QUARKOS_ADDONS_ROOT=/nonexistent QUARKOS_TEST_LOG="${MG}/log3" QUARKOS_TEST_HOLD="${MG}/hold-marker" QUARKOS_TEST_OFFLINE=1 bash "${MG}/gather"
 check "motd-gather: without a network it does not say that the tools were checked" grep -qx "mise_checked=" "${MG}/s2"
-check "motd-gather: a recipe with a newer release is listed, an older one is not (1.10 is newer than 1.9)" grep -qx "recipes_update_list=foo 1.2" "${S}"
+check "motd-gather: an add-on with a newer release is listed, an older one is not (1.10 is newer than 1.9)" grep -qx "addons_update_list=foo 1.2" "${S}"
 check "motd-gather: vulnerabilities are counted by severity" bash -c 'grep -qx "grype_high=1" "$1" && grep -qx "grype_critical=1" "$1" && grep -qx "grype_available=true" "$1"' _ "${S}"
 check "motd-gather: an incident has its id, severity, package, path and fix state" bash -c 'grep -qP "^CVE-2026-1\tHigh\topenssl\t/usr/lib/libssl.so\tfixed$" "$1" && grep -qP "^CVE-2026-2\tCritical\tcurl\tunknown\tnot-fixed$" "$1" && ! grep -q "CVE-2026-3" "$1"' _ "${S}"
 check "motd-gather: the secrets found are counted, with the file, the rule and the line" bash -c 'grep -qx "secrets_findings=1" "$1" && grep -qP "^/home/x/.aws/credentials\taws-access-key\t3\tunknown$" "$1"' _ "${S}"

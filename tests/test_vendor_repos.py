@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The vendor repositories of the image: every one checks the signatures of its packages with a key
 that is a file of the image, and the fingerprints that its repo file names are the keys of that file.
-(none of the repositories of the image is unsigned any more: Twingate, whose vendor signs nothing, is a recipe).
+(none of the repositories of the image is unsigned any more: Twingate, whose vendor signs nothing, is an add-on).
 Run: python3 tests/test_vendor_repos.py"""
 import base64
 import configparser

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Tests of the parts of the recipe check in a virtual machine (ci/vm/run_addons.py) that need no
+"""Tests of the parts of the add-on check in a virtual machine (ci/vm/run_addons.py) that need no
 machine: what is read from the guest's lines and what fails the check. Run:
 python3 tests/test_vm_addons.py (also run by test-scripts)."""
 import os
@@ -31,7 +31,7 @@ class Addons(unittest.TestCase):
 
     def test_an_install_that_fails_or_says_nothing_fails(self):
         for install in ({"install": "failed"}, {}):
-            self.assertEqual(run_addons.verdict(install, {})[0], ["the recipe did not install"])
+            self.assertEqual(run_addons.verdict(install, {})[0], ["the add-on did not install"])
 
     def test_missing_dropins_after_the_reboot_fail(self):
         after = dict(good(run_addons.AFTER), dropins="")

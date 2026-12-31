@@ -1,11 +1,11 @@
-"""What grype found in the software that the recipes install, one row for each recipe (a report).
+"""What grype found in the software that the add-ons install, one row for each add-on (a report).
 
-    recipes-summary.py GRYPE.JSON SCAN-ROOT RECIPE...
+    addons-summary.py GRYPE.JSON SCAN-ROOT ADDON...
 
-SCAN-ROOT is the folder grype scanned: the state folder of `quarkos recipes`, where each recipe has
-a folder of its own. A finding belongs to the recipe whose folder holds the file it was found in.
+SCAN-ROOT is the folder grype scanned: the state folder of `quarkos addons`, where each add-on has
+a folder of its own. A finding belongs to the add-on whose folder holds the file it was found in.
 The table counts every finding by severity and lists the Critical and High ones that have a fix,
-because those are the ones where a newer release of the vendor's software (which `quarkos recipes
+because those are the ones where a newer release of the vendor's software (which `quarkos addons
 update` installs) or a patched library would help."""
 import collections
 import json
@@ -15,8 +15,8 @@ SEVERITIES = ("Critical", "High", "Medium", "Low")
 LISTED = 8
 
 
-def recipe_of(match, root, names):
-    """the recipe whose folder holds the file of this finding"""
+def addon_of(match, root, names):
+    """the add-on whose folder holds the file of this finding"""
     for loc in match["artifact"].get("locations", []):
         path = loc.get("path", "")
         if path.startswith(root):
@@ -24,7 +24,7 @@ def recipe_of(match, root, names):
         first = path.lstrip("/").split("/", 1)[0]
         if first in names:
             return first
-    return "(not in a recipe)"
+    return "(not in an add-on)"
 
 
 def fix_of(match):
@@ -36,8 +36,8 @@ def summarize(report, root, names):
     """markdown, and the number of Critical or High findings that have a fix"""
     by = collections.defaultdict(list)
     for m in report.get("matches", []):
-        by[recipe_of(m, root.rstrip("/"), set(names))].append(m)
-    rows = ["| recipe | Critical | High | Medium | Low | Critical or High with a fix |", "|---|---|---|---|---|---|"]
+        by[addon_of(m, root.rstrip("/"), set(names))].append(m)
+    rows = ["| add-on | Critical | High | Medium | Low | Critical or High with a fix |", "|---|---|---|---|---|---|"]
     detail, actionable = [], 0
     for name in list(names) + [k for k in by if k not in names]:
         ms = by.get(name, [])
@@ -50,17 +50,17 @@ def summarize(report, root, names):
             detail.append(f"- {name}: {v['severity']} {v['id']} in {a['name']} {a['version']}, fixed in {fix_of(m)}")
     text = "\n".join(rows)
     if detail:
-        text += "\n\nCritical or High with a fix (at most %d for each recipe):\n\n" % LISTED + "\n".join(detail)
+        text += "\n\nCritical or High with a fix (at most %d for each add-on):\n\n" % LISTED + "\n".join(detail)
     return text + "\n", actionable
 
 
 def main(argv):
-    # the path is the report that the recipes stage just wrote, given by the stage script itself
+    # the path is the report that the add-ons stage just wrote, given by the stage script itself
     with open(argv[1], encoding="utf-8") as fh:  # nosemgrep: python-path-traversal
         report = json.load(fh)
     text, actionable = summarize(report, argv[2], argv[3:])
     print(text, end="")
-    print(f"{actionable} Critical or High finding(s) with a fix in the software of the recipes (a report, nothing fails)",
+    print(f"{actionable} Critical or High finding(s) with a fix in the software of the add-ons (a report, nothing fails)",
           file=sys.stderr)
     return 0
 

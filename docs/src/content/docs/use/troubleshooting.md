@@ -133,11 +133,11 @@ Keep a second terminal open (`Ctrl+Alt+F3`) when changing anything about passwor
 
 ## The bar shows a VPN entry in red or grey
 
-The bar has one VPN button when you installed a VPN client with [`quarkos recipes`](/use/recipes/): a shield and how many of them are connected. Hover to see each one by name, and the VPN section of `quarkos-control` or `quarkos recipes status` says the same in words. Red means a service is not running: `run0 systemctl status netbird.service` (or `twingate.service`, `tailscaled.service`) shows why, and `run0 systemctl daemon-reload` makes systemd read the units again. Grey means the service runs but is not connected: log in with `quarkos recipes login NAME` (`netbird`, `twingate` or `tailscale`; Twingate stays grey until the account is set up). Yellow means the login failed or expired.
+The bar has one VPN button when you installed a VPN client with [`quarkos addons`](/use/addons/): a shield and how many of them are connected. Hover to see each one by name, and the VPN section of `quarkos-control` or `quarkos addons status` says the same in words. Red means a service is not running: `run0 systemctl status netbird.service` (or `twingate.service`, `tailscaled.service`) shows why, and `run0 systemctl daemon-reload` makes systemd read the units again. Grey means the service runs but is not connected: log in with `quarkos addons login NAME` (`netbird`, `twingate` or `tailscale`; Twingate stays grey until the account is set up). Yellow means the login failed or expired.
 
 ## A VPN service says the client is too old
 
-The clients are not part of the image: they are updated by `quarkos recipes`, which looks daily for a newer release. `quarkos recipes update` installs it now (`quarkos recipes update --check` says what is newer), and `quarkos recipes auto NAME on` lets the daily timer do it by itself.
+The clients are not part of the image: they are updated by `quarkos addons`, which looks daily for a newer release. `quarkos addons update` installs it now (`quarkos addons update --check` says what is newer), and `quarkos addons auto NAME on` lets the daily timer do it by itself.
 
 ## `run0 chronyc tracking` prints nothing, or `chronyc` fails
 

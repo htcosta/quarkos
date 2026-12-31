@@ -477,10 +477,10 @@ rm "${SH}/cancel"
 shot window > "${SH}/out" 2>&1; rc=$?
 check "screenshot: a window shot with no focused window says so" bash -c '[ "$2" = 1 ] && grep -q "no window has the focus" "$1/out"' _ "${SH}" "${rc}"
 
-# small structural facts of the code: a private key is born private, and the recipes stage notes a
+# small structural facts of the code: a private key is born private, and the add-ons stage notes a
 # program that does not answer
 check "gen-brave: the signing key is created with mode 0600, not chmod-ed after" bash -c 'grep -q "os.O_EXCL, 0o600" "$1" && ! grep -q "os.chmod(key" "$1"' _ "${SF}/../design/gen-brave.py"
-check "recipes stage: a program that does not answer --version is noted" grep -qF 'if out=$(timeout 20 "$bin" --version' "${SF}/../ci/stages/recipes.sh"
+check "add-ons stage: a program that does not answer --version is noted" grep -qF 'if out=$(timeout 20 "$bin" --version' "${SF}/../ci/stages/addons.sh"
 
 check "design: oklch.py is the colour maths and nothing of the old palette" bash -c 'cd "$1/design" && python3 -c "import oklch; assert callable(oklch.lch) and callable(oklch.fit) and callable(oklch.cr); assert not hasattr(oklch, \"HUES\") and not hasattr(oklch, \"build\")" && [ ! -e earth.py ]' _ "${SF}/.."
 # installer/flash.sh: writes the installer ISO to a stick only when the device is a safe target
@@ -1248,7 +1248,7 @@ machine() { # machine STATE-FILE-NAME COMMAND...: the command on the fake machin
     shift
     case "${v}" in good*) os=os-none rr=rr-good ls=ls-good.json ;; esac
     QUARKOS_MOTD_STATE="${M}/${v}" QUARKOS_TRASH_STAT="${M}/none" QUARKOS_OS_RELEASE="${M}/os-release" QUARKOS_PROC_STAT="${M}/proc-stat" \
-        QUARKOS_OS_STATUS="${M_OS:-${M}/${os}}" QUARKOS_ETC_DRIFT="${M_ETC:-${M}/etc-drift}" QUARKOS_RECIPES_ROOT="${M}/${rr}" \
+        QUARKOS_OS_STATUS="${M_OS:-${M}/${os}}" QUARKOS_ETC_DRIFT="${M_ETC:-${M}/etc-drift}" QUARKOS_ADDONS_ROOT="${M}/${rr}" \
         QUARKOS_RPM_COUNT="${M_RPM:-${M}/rpm-count}" QUARKOS_TEST_LS="${M}/${ls}" "$@"
 }
 motd() { # motd COLUMNS [STATE-FILE-NAME]: the box, in plain text with the letters of the console
@@ -1260,16 +1260,16 @@ motd_utf() { # motd_utf COLUMNS [COLOUR]: with the Unicode glyphs, and colour wh
 }
 longest() { local n=0 l; while IFS= read -r l; do [ "${#l}" -gt "${n}" ] && n="${#l}"; done; echo "${n}"; }
 out="$(motd 64)"
-check "status: the box opens with a rule" [ "$(head -n1 <<< "${out}")" = "$(printf '%*s' 61 '' | tr ' ' -)" ]
-check "status: the title is quarkos and status, with the state at the right edge of the box" [ "$(sed -n 2p <<< "${out}")" = " quarkos  status                             needs attention " ]
+check "status: the box opens with a rule" [ "$(head -n1 <<< "${out}")" = "$(printf '%*s' 60 '' | tr ' ' -)" ]
+check "status: the title is quarkos and status, with the state at the right edge of the box" [ "$(sed -n 2p <<< "${out}")" = " quarkos  status                            needs attention " ]
 check "status: a rule under the title, and one that closes the box" bash -c '[ "$(sed -n 3p <<< "$1")" = "$(sed -n 1p <<< "$1")" ] && [ "$(tail -n1 <<< "$1")" = "$(sed -n 1p <<< "$1")" ]' _ "${out}"
 check "status: no line is longer than a 64 column terminal" [ "$(longest <<< "${out}")" -le 64 ]
-check "status: the labels are the rows of the canvas" bash -c 'for k in disk image rpm etc tools recipes grype secrets; do grep -q "^ $k " <<< "$1" || exit 1; done' _ "${out}"
+check "status: the labels are the rows of the canvas" bash -c 'for k in disk image rpm etc tools add-ons grype secrets; do grep -q "^ $k " <<< "$1" || exit 1; done' _ "${out}"
 check "status: a row that does not fit goes on to the line under it, under the values" has "${out}" $'quarkos 45 (45.20261209.0)\n          ! update staged: reboot to apply'
 check "status: a state of its own is a glyph and a word" has "${out}" "x 83 finding(s)"
 check "status: the fix of a row is the command that fixes it" has "${out}" "! 2 not installed  mise install"
 check "status: the outdated tools have their fix" has "${out}" "mise upgrade"
-check "status: the recipes fix is the new command" has "${out}" "quarkos recipes update"
+check "status: the add-ons fix is the new command" has "${out}" "quarkos addons update"
 check "status: no run0 quarkos in the box" hasnt "${out}" "run0 quarkos"
 check "status: no arrow" hasnt "${out}" "->"
 check "status: the details row names the state file" has "${out}" "details  ${M}/state"
@@ -1287,7 +1287,7 @@ out="$(M_ETC="${M}/etc-changed" motd 64 good)"
 check "status: a change of /etc where it matters is red, with the command that shows it" has "${out}" "x 3 changed, 1 where it matters  quarkos check etc"
 check "status: and the box needs attention" has "$(sed -n 2p <<< "${out}")" "needs attention"
 out="$(motd 64)"
-check "status: the disk, the packages of the image, /etc and the recipes are read when it is drawn" bash -c 'for s in "18G of 237G (8%)" "767 installed" "ok unchanged since the install" "2 installed  ! 2 update(s)"; do grep -qF -- "$s" <<< "$1" || exit 1; done' _ "${out}"
+check "status: the disk, the packages of the image, /etc and the add-ons are read when it is drawn" bash -c 'for s in "18G of 237G (8%)" "767 installed" "ok unchanged since the install" "2 installed  ! 2 update(s)"; do grep -qF -- "$s" <<< "$1" || exit 1; done' _ "${out}"
 check "status: without a count of the packages there is no rpm row" hasnt "$(M_RPM="${M}/none" motd 64)" " rpm "
 out="$(M_OS="${M}/os-old" motd 64)"
 check "status: what a check before this boot found says nothing about now" has "${out}" "- not checked"
@@ -1650,7 +1650,7 @@ check "iso: the stage installs the GNU tools that the builder uses, which the Wo
 check "iso: the stage runs the builder's containers without cgroups, as the container has none to give" grep -q '^export PODMAN_RUN_OPTS=--cgroups=disabled$' "${SF}/../ci/stages/iso.sh"
 check "iso: every podman run and create of the builder takes those options" bash -c '! grep -E "\\\$PODMAN (run|create)" "$1" | grep -v "PODMAN_RUN_OPTS"' _ "${SF}/../installer/build-iso.sh"
 check "audit: the stage of the CI asks for the plain list" grep -q 'check audit --static --plain' "${SF}/../ci/stages/audit.sh"
-check "audit: it names no program that was renamed" bash -c '! grep -nE "usr/bin/quarkos-(dns|mise|recipes|tpm|etc-drift|wallpaper|theme-switch|theme|home|disk|lock|view|screenshot|workspace|status|tools|setup|etc|channel|idle|osd)|run0 quarkos-audit" "$1"' _ "${SF}/usr/libexec/quarkos/cmd/audit"
+check "audit: it names no program that was renamed" bash -c '! grep -nE "usr/bin/quarkos-(dns|mise|addons|tpm|etc-drift|wallpaper|theme-switch|theme|home|disk|lock|view|screenshot|workspace|status|tools|setup|etc|channel|idle|osd)|run0 quarkos-audit" "$1"' _ "${SF}/usr/libexec/quarkos/cmd/audit"
 check "audit: an option it does not know is a usage error" [ "$(au --nope > /dev/null; echo $?)" = 2 ]
 check "audit: --help is short" [ "$(au --help | wc -l)" -lt 16 ]
 out="$(QUARKOS_UI_COLOR=1 au --static)"

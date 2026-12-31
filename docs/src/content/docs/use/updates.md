@@ -32,7 +32,7 @@ quarkos  status                                needs attention
  etc      ✓ unchanged since the install
  tools    15 installed  ! 2 not installed  mise install
           ! 5 outdated  mise upgrade
- recipes  1 installed  ✓ no updates
+ add-ons  1 installed  ✓ no updates
  grype    ✓ 0 high · 0 critical
  secrets  ✓ 0 findings
  checked  3m ago
@@ -42,11 +42,11 @@ The box shows the machine as it is when it is drawn. It reads local files and as
 
 | Row | How old it can be |
 |---|---|
-| disk, trash, rpm, recipes installed, tools installed and not installed, lock | read when the box is drawn (the packages are counted when the image is built) |
+| disk, trash, rpm, add-ons installed, tools installed and not installed, lock | read when the box is drawn (the packages are counted when the image is built) |
 | image (the running version) | read when the box is drawn |
 | image (is there a newer one) | the daily root check, first 3 minutes after a start |
 | etc | the daily root check, first 4 minutes after a start |
-| recipes with a newer release | the daily root check, first 5 minutes after a start |
+| add-ons with a newer release | the daily root check, first 5 minutes after a start |
 | tools outdated | up to 6 hours; a tool you upgraded is no longer counted at once |
 | grype, secrets | up to 12 hours: the scans run at most twice a day |
 
@@ -61,7 +61,7 @@ The **image** row is fed by the file above:
 
 The **tools** row counts the tools of your global list (mise): how many are installed, how many are **outdated** (`mise upgrade`) and how many are **not installed** yet (`mise install`). "Outdated" follows the 7 day rule: a release younger than `minimum_release_age` (7 days) is not newer for mise, so it is not counted. A tool that is not installed yet is counted on its own.
 
-The **recipes** row appears only when something was installed with [`quarkos recipes`](/use/recipes/): how many are installed and how many have a newer release, with the command that updates them (`quarkos recipes update`). A **lock** row appears when tools of the image are not in your mise lock file yet (`quarkos tools lock`). The **etc** row comes from [`quarkos check etc`](/security/etc-drift/), and a **details** row names the state file when a scan found something. It is separate from the image: those updates do not need a reboot of the image.
+The **addons** row appears only when something was installed with [`quarkos addons`](/use/addons/): how many are installed and how many have a newer release, with the command that updates them (`quarkos addons update`). A **lock** row appears when tools of the image are not in your mise lock file yet (`quarkos tools lock`). The **etc** row comes from [`quarkos check etc`](/security/etc-drift/), and a **details** row names the state file when a scan found something. It is separate from the image: those updates do not need a reboot of the image.
 
 ## Updating
 
@@ -112,9 +112,9 @@ The pull is checked like every other: the policy comes with the image the machin
 
 `fwupd` handles UEFI and device firmware from LVFS: `fwupdmgr refresh`, `fwupdmgr get-updates`, `fwupdmgr update`. If `bootloader-update.service` fails because the firmware lacks the Microsoft UEFI CA 2023 key, update the firmware with `fwupdmgr`, see [Troubleshooting](/use/troubleshooting/).
 
-## The recipes
+## The add-ons
 
-The VPN clients and the password manager command lines that you chose are installed and updated by `quarkos recipes`, not by the image: `quarkos recipes update`, see [Recipes](/use/recipes/). They survive an image update and a rollback.
+The VPN clients and the password manager command lines that you chose are installed and updated by `quarkos addons`, not by the image: `quarkos addons update`, see [Add-ons](/use/addons/). They survive an image update and a rollback.
 
 ## The mise tools
 

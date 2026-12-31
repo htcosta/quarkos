@@ -20,7 +20,7 @@ If you want to choose your own tools, quarkos is the wrong base. That is a fair 
 - **A hardened base.** An encrypted btrfs disk (LUKS2) that unlocks with a passphrase, the TPM, or the TPM and a PIN; Secure Boot; kernel arguments and sysctls; a module blacklist; no setuid helpers; an nftables firewall; DNS over TLS; authenticated time (NTS); USBGuard; SELinux enforcing with policy modules of its own; and Brave confined in its own SELinux domain. See [Security](/security/overview/).
 - **A control center in the terminal.** `quarkos-control` (Super+n) drives Wi-Fi, Bluetooth, network, VPN clients, firewall, traffic, sound, displays, power, SELinux, logs, updates and backups. See [quarkos-control](/use/control/).
 - **Command-line tools included.** From Fedora: atuin, bat, btop, eza, fd, fzf, helix, lazygit, ripgrep. From their developers, verified at build time: grype, betterleaks, age, starship, restic. See [Programs](/use/programs/).
-- **VPN and passwords, if you want them.** Not in the image: the VPN clients NetBird, Twingate and Tailscale (each with an entry in the bar) the 1Password app and the 1Password, Bitwarden and Proton Pass command lines are installed on the machine by `quarkos recipes`, from the developer and checked, and updated without an image build. The installer offers them. See [Recipes](/use/recipes/).
+- **VPN and passwords, if you want them.** Not in the image: the VPN clients NetBird, Twingate and Tailscale (each with an entry in the bar) the 1Password app and the 1Password, Bitwarden and Proton Pass command lines are installed on the machine by `quarkos addons`, from the developer and checked, and updated without an image build. The installer offers them. See [Add-ons](/use/addons/).
 - **Developer tools per user.** Languages and project tools come from [mise](/security/developer-tools/), installed from a lock file that records where each tool came from. The starting set is kubectl, sofka, fnox and yq.
 - **Its own installer.** `quarkos-install` runs from a live ISO: UEFI, encrypted btrfs, one account. See [Install](/start/install/).
 - **Updates as a unit.** `bootc` stages the next image next to the running one. The machine never reboots by itself, and the previous image stays as the rollback. See [Updates](/use/updates/).
@@ -57,7 +57,7 @@ If you want to choose your own tools, quarkos is the wrong base. That is a fair 
 | Firewall | `nftables` | firewalld, iptables |
 | Names | `systemd-resolved` with DNS over TLS (`quarkos system dns` changes the mode) | plain unencrypted DNS |
 | Time | `chrony` with NTS | unauthenticated time |
-| VPN and password manager command lines | [`quarkos recipes`](/use/recipes/): NetBird, Twingate, Tailscale, the 1Password app, and the 1Password, Bitwarden and Proton Pass command lines, chosen by you, from the developer | the same software baked into the image, or taken through a third-party plugin |
+| VPN and password manager command lines | [`quarkos addons`](/use/addons/): NetBird, Twingate, Tailscale, the 1Password app, and the 1Password, Bitwarden and Proton Pass command lines, chosen by you, from the developer | the same software baked into the image, or taken through a third-party plugin |
 | USB | USBGuard: a new device is blocked until you allow it | trusting every plugged-in device, automounting |
 | Access control | SELinux, enforcing | AppArmor, permissive mode |
 | Administration | `run0` (polkit); in zsh `sudo` is an alias for it | `sudo`, `su`, `pkexec` and the other setuid helpers |

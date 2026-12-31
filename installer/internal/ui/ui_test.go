@@ -231,10 +231,10 @@ func TestWholeFlow(t *testing.T) {
 	want(t, m, "Use NTS")
 	m = key(t, m, "n")
 
-	// software: optional; two recipes and the extension of one of them
+	// software: optional; two add-ons and the extension of one of them
 	want(t, m, "Software")
 	want(t, m, "optional")
-	want(t, m, "quarkos recipes install NAME")
+	want(t, m, "quarkos addons install NAME")
 	m = key(t, m, " ") // 1Password CLI
 	m = key(t, m, "down")
 	m = key(t, m, "down")
@@ -283,7 +283,7 @@ func TestWholeFlow(t *testing.T) {
 		t.Errorf("dns: %+v", a.DNS)
 	case len(a.Time.Servers) != 2 || a.Time.NTS:
 		t.Errorf("time: %+v", a.Time)
-	case len(a.Software.Recipes) != 2 || a.Software.Recipes[0] != "1password-cli" || a.Software.Recipes[1] != "netbird" ||
+	case len(a.Software.Addons) != 2 || a.Software.Addons[0] != "1password-cli" || a.Software.Addons[1] != "netbird" ||
 		len(a.Software.BraveExtensions) != 1 || a.Software.BraveExtensions[0] != "1password-cli":
 		t.Errorf("software: %+v", a.Software)
 	case !a.Encryption.RecoveryKey || a.Encryption.Passphrase != "another long passphrase 99":
@@ -626,7 +626,7 @@ func TestSoftwareCanBeSkippedWithNothingTicked(t *testing.T) {
 	if mm.pages[mm.cur].name() != "summary" {
 		t.Fatalf("nothing ticked must go straight on, on %s", mm.pages[mm.cur].name())
 	}
-	if len(mm.a.Software.Recipes) != 0 || len(mm.a.Software.BraveExtensions) != 0 {
+	if len(mm.a.Software.Addons) != 0 || len(mm.a.Software.BraveExtensions) != 0 {
 		t.Errorf("software: %+v", mm.a.Software)
 	}
 	for _, l := range mm.a.Summary() {
@@ -691,15 +691,15 @@ func TestSoftwareBackKeepsTheChoice(t *testing.T) {
 
 func TestSoftwareWithoutNetworkIsReportedOnTheLastPage(t *testing.T) {
 	for _, c := range []struct {
-		recipes []string
-		wants   []string
+		addons []string
+		wants  []string
 	}{
 		{[]string{"tailscale"}, []string{"Tailscale could not be installed (no network?)", "install tailscale"}},
 		{[]string{"tailscale", "bitwarden-cli"}, []string{"Bitwarden CLI, Tailscale could not be installed (no network?)", "Install each one later", "install NAME"}},
 	} {
 		m, mm := newModel(t, &Fake{NoNetwork: true})
 		mm.a.Disk.Device = "/dev/nvme0n1"
-		mm.a.Software = answers.Software{Recipes: c.recipes}
+		mm.a.Software = answers.Software{Addons: c.addons}
 		ip := pageIndex(mm, "install")
 		mm.cur = ip
 		m = runCmd(t, m, mm.pages[ip].enter(mm), 0)
@@ -721,7 +721,7 @@ func TestSoftwareWithoutNetworkIsReportedOnTheLastPage(t *testing.T) {
 func TestAnExtensionIsListedOnTheLastPageWhenItsProgramIsNot(t *testing.T) {
 	m, mm := newModel(t, &Fake{NoNetwork: true})
 	mm.a.Disk.Device = "/dev/nvme0n1"
-	mm.a.Software = answers.Software{Recipes: []string{"proton-pass-cli"}, BraveExtensions: []string{"proton-pass-cli"}}
+	mm.a.Software = answers.Software{Addons: []string{"proton-pass-cli"}, BraveExtensions: []string{"proton-pass-cli"}}
 	ip := pageIndex(mm, "install")
 	mm.cur = ip
 	m = runCmd(t, m, mm.pages[ip].enter(mm), 0)
@@ -740,7 +740,7 @@ func TestAnExtensionIsListedOnTheLastPageWhenItsProgramIsNot(t *testing.T) {
 func TestSoftwareThatWorkedIsListedOnTheLastPage(t *testing.T) {
 	m, mm := newModel(t, &Fake{})
 	mm.a.Disk.Device = "/dev/nvme0n1"
-	mm.a.Software = answers.Software{Recipes: []string{"netbird"}}
+	mm.a.Software = answers.Software{Addons: []string{"netbird"}}
 	ip := pageIndex(mm, "install")
 	mm.cur = ip
 	m = runCmd(t, m, mm.pages[ip].enter(mm), 0)

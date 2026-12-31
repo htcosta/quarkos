@@ -3,7 +3,7 @@
 # (quarkos-motd.timer), never on shell start.
 # It collects only what quarkos status cannot read when it draws the box: which mise tools have a
 # newer release (network), and the two slow scans, grype on everything installed and betterleaks for
-# secrets. It also records the disk use and the recipe updates for quarkos-health-notify.
+# secrets. It also records the disk use and the add-on updates for quarkos-health-notify.
 #
 # State: ~/.local/state/quarkos/motd. A home without one gets a first file at once, so the box can
 # be drawn; then, when the slow scans (grype, betterleaks) have finished, the complete file. Format:
@@ -55,11 +55,11 @@ if command -v mise > /dev/null; then
     fi
 fi
 
-# Software that quarkos recipes installed with a newer release, for quarkos-health-notify
-recipes_update_list=""
-RR="${QUARKOS_RECIPES_ROOT:-/var/lib/quarkos/recipes}"
+# Software that quarkos addons installed with a newer release, for quarkos-health-notify
+addons_update_list=""
+RR="${QUARKOS_ADDONS_ROOT:-/var/lib/quarkos/addons}"
 if [ -d "${RR}" ] && command -v jq > /dev/null; then
-    { read -r _; read -r _; read -r recipes_update_list; } < <(recipes_state "${RR}")
+    { read -r _; read -r _; read -r addons_update_list; } < <(addons_state "${RR}")
 fi
 
 grype_available=false grype_high=0 grype_critical=0 grype_incidents=""
@@ -88,7 +88,7 @@ write_state() {
         echo "timestamp=$(date -u +%FT%TZ)"
         echo "disk_percent=${disk_percent}"
         echo "mise_checked=${mise_checked}"
-        echo "recipes_update_list=${recipes_update_list}"
+        echo "addons_update_list=${addons_update_list}"
         echo "grype_available=${grype_available}"
         echo "grype_high=${grype_high}"
         echo "grype_critical=${grype_critical}"

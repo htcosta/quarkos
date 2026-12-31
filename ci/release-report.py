@@ -132,12 +132,12 @@ def soak_lines(soak):
     return lines
 
 
-def recipes_line(runs):
-    """what the last Friday test of the recipes said, and how old it is"""
+def addons_line(runs):
+    """what the last Friday test of the add-ons said, and how old it is"""
     if not runs:
-        return "No run of the recipes test found."
+        return "No run of the add-ons test found."
     r = runs[0]
-    return f"The last test of the recipes (`recipes-watch`) {r.get('conclusion') or r.get('status')} on {str(r.get('created_at'))[:10]}: {r.get('html_url', '')}"
+    return f"The last test of the add-ons (`addons-watch`) {r.get('conclusion') or r.get('status')} on {str(r.get('created_at'))[:10]}: {r.get('html_url', '')}"
 
 
 def outcome(version, tag, channels):
@@ -164,7 +164,7 @@ def render(c):
     out += ["## The machine (boot test)", "", c["machine"], ""]
     for note in c.get("machine_notes") or []:
         out.append(f"- to read: {note}")
-    out += ["", "## The soak", "", *c["soak"], "", "## The recipes", "", c["recipes"], "", "## Where everything is", "", *c["links"], ""]
+    out += ["", "## The soak", "", *c["soak"], "", "## The add-ons", "", c["addons"], "", "## Where everything is", "", *c["links"], ""]
     return "\n".join(out)
 
 
@@ -256,7 +256,7 @@ def main(argv):
     scan = read_json("ci-out-scan/grype.json")
     sev, fixed = scan_counts(scan) if scan else ({}, 0)
     stable = attempt("stable digest", lambda: registry_digest(repo, "stable"))
-    recipes = attempt("recipes", lambda: api("actions/workflows/recipes-watch.yml/runs?branch=main&per_page=1", token, repo)["workflow_runs"], [])
+    addons = attempt("addons", lambda: api("actions/workflows/addons-watch.yml/runs?branch=main&per_page=1", token, repo)["workflow_runs"], [])
     run_url = f"{server}/{repo}/actions/runs/{run}"
     version = e("VERSION") or tag or "(not a release)"
     c = {"title": f"quarkos {version}" + ("" if tag else f" (a run of {event}, not a release)"),
@@ -273,7 +273,7 @@ def main(argv):
          "machine": machine_rows(vm, base) if vm else "the boot test's metrics were not found",
          "machine_notes": vm.get("notes") if vm else None,
          "soak": soak_lines(soak),
-         "recipes": recipes_line(recipes or []),
+         "addons": addons_line(addons or []),
          "links": [f"- this run: {run_url}", f"- the artifacts of the tests (screenshots, serial logs, metrics): {run_url}#artifacts",
                    "- how to read it: https://quarkos.org/build/testing/"]}
     if not base:

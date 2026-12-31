@@ -5,7 +5,7 @@ description: "The firewall, DNS over TLS, authenticated time, Wi-Fi through iwd 
 
 ## Firewall
 
-The firewall is nftables only; firewalld is not installed. One table, `inet quarkos`, is loaded by `nftables.service` from `/etc/nftables/quarkos.nft`. The table is replaced atomically, and `reload` and `stop` touch only that table, never the tables that podman and the VPN clients create (the VPN clients are not part of the image: you install them as [recipes](/use/recipes/)).
+The firewall is nftables only; firewalld is not installed. One table, `inet quarkos`, is loaded by `nftables.service` from `/etc/nftables/quarkos.nft`. The table is replaced atomically, and `reload` and `stop` touch only that table, never the tables that podman and the VPN clients create (the VPN clients are not part of the image: you install them as [add-ons](/use/addons/)).
 
 Inbound traffic is dropped unless it is:
 
@@ -64,11 +64,11 @@ nmcli connection modify <name> ipv4.dns-search '~example.internal'
 
 ## VPN clients and DNS
 
-The VPN clients (NetBird, Twingate and Tailscale) are not in the image: `quarkos recipes install NAME` installs one from its vendor ([Recipes](/use/recipes/)). Each sets DNS on its own interface, and not through NetworkManager. `quarkos system dns` lists every link that has DNS servers of its own, the names that each claims, and flags the one that claims every name (the routing domain `~.`). While a connected client does, the bar shows an open lock next to the VPN shield, and `quarkos recipes status` and `quarkos-control` say `takes every name lookup`. quarkos blocks nothing: it is your VPN's setting.
+The VPN clients (NetBird, Twingate and Tailscale) are not in the image: `quarkos addons install NAME` installs one from its vendor ([Add-ons](/use/addons/)). Each sets DNS on its own interface, and not through NetworkManager. `quarkos system dns` lists every link that has DNS servers of its own, the names that each claims, and flags the one that claims every name (the routing domain `~.`). While a connected client does, the bar shows an open lock next to the VPN shield, and `quarkos addons status` and `quarkos-control` say `takes every name lookup`. quarkos blocks nothing: it is your VPN's setting.
 
 - **A client that keeps to its own domains** gets those names and nothing else; everything else goes to the DoT servers as before. This is the default of NetBird (without a primary nameserver group) and of Tailscale (MagicDNS and split DNS: the tailnet domain and the split-DNS suffixes).
 - **A client that claims every name** (`~.` and the default route) takes over **all** lookups, and they do not go over TLS: the virtual machine test confirms that resolved gives it every name. This is the choice of whoever administers the VPN, never the default. NetBird does it when its administrator marks a nameserver group as primary, and Tailscale when the tailnet administrator turns on "Override DNS servers" (a user can opt out with `tailscale set --accept-dns=false`). Both set `DNSOverTLS=no` on their link, and NetBird's own source says that the names it does not handle are then forwarded to the DNS servers of the machine's other default-route links, which is the network's server, in plain DNS.
-- **Twingate** is not open source. Its client talks to `systemd-resolved` over D-Bus and claims every name on its own; quarkos narrows its link to the names of your resources ([Recipes](/use/recipes/)). When the resource list holds something quarkos cannot read, such as `*` alone, Twingate keeps every name and the open lock shows.
+- **Twingate** is not open source. Its client talks to `systemd-resolved` over D-Bus and claims every name on its own; quarkos narrows its link to the names of your resources ([Add-ons](/use/addons/)). When the resource list holds something quarkos cannot read, such as `*` alone, Twingate keeps every name and the open lock shows.
 
 NetBird and Tailscale were read in their source (`client/internal/dns/systemd_linux.go` in `netbirdio/netbird`; `net/dns/manager.go` and `resolved.go` in `tailscale/tailscale`). Tailscale (both cases) and Twingate were also seen on a connected laptop; NetBird has not been.
 
@@ -88,7 +88,7 @@ The firewall drops what nobody asked for, on a VPN's interface too: a service on
 - **Tailscale SSH**, only after `tailscale set --ssh`
 - **`tailscale serve` and `funnel`**, and its web interface, only when you set them up
 
-Who may connect is decided by the access rules of your tailnet. `run0 /var/lib/quarkos/recipes/bin/tailscale set --shields-up` refuses incoming connections such as SSH and `serve`, whatever those rules say; it does **not** stop file sharing. Tailscale needs no open port: without one it still connects directly in most networks, and through its relays in the others.
+Who may connect is decided by the access rules of your tailnet. `run0 /var/lib/quarkos/addons/bin/tailscale set --shields-up` refuses incoming connections such as SSH and `serve`, whatever those rules say; it does **not** stop file sharing. Tailscale needs no open port: without one it still connects directly in most networks, and through its relays in the others.
 
 ## Authenticated time
 

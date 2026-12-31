@@ -1,5 +1,5 @@
 #!/bin/bash
-# The shell scripts and programs in system_files, against fake programs, quarkos recipes,
+# The shell scripts and programs in system_files, against fake programs, quarkos addons,
 # fetch-tools, the vendor repository files, the check of the accepted Go findings and the library of
 # the virtual machine test.
 # tools: github:jqlang/jq
@@ -21,8 +21,8 @@ gate greeter bash -c 'python3 tests/test_greeter.py > /dev/null'
 gate auth bash -c 'python3 tests/test_auth.py > /dev/null'
 gate login-theme bash -c 'python3 tests/test_login_theme.py > /dev/null'
 gate lock bash -c 'python3 tests/test_lock.py > /dev/null'
-gate recipes bash -c 'python3 tests/test_recipes.py > /dev/null'
-gate recipes-package bash -c 'python3 tests/test_recipes_package.py > /dev/null'
+gate addons bash -c 'python3 tests/test_addons.py > /dev/null'
+gate addons-package bash -c 'python3 tests/test_addons_package.py > /dev/null'
 gate twingate-firewall bash -c 'python3 tests/test_twingate_firewall.py > /dev/null'
 gate twingate-dns bash -c 'python3 tests/test_twingate_dns.py > /dev/null'
 gate fetch-tools bash -c 'python3 tests/test_fetch_tools.py > /dev/null'
@@ -36,7 +36,7 @@ gate changes bash -c 'python3 tests/test_changes.py > /dev/null'
 gate gate bash -c 'python3 tests/test_gate.py > /dev/null'
 gate osv-gate bash -c 'python3 tests/test_osv_gate.py > /dev/null'
 gate release bash -c 'python3 tests/test_release.py > /dev/null'
-gate recipes-summary bash -c 'python3 tests/test_recipes_summary.py > /dev/null'
+gate addons-summary bash -c 'python3 tests/test_addons_summary.py > /dev/null'
 gate release-report bash -c 'python3 tests/test_release_report.py > /dev/null'
 gate promote bash -c 'python3 tests/test_promote.py > /dev/null'
 gate promote-notes bash -c 'python3 tests/test_promote_notes.py > /dev/null'
