@@ -16,7 +16,9 @@ How a download is checked (shown by `list` and `info`, recorded at install, and 
   checksum  a SHA-256 the vendor publishes for the release (a checksum file, or the digest of the asset) and no signature
   index     a hash chain from the repository index, which is itself unsigned: the trust rests on HTTPS to the vendor
 
-Recipes: /usr/share/quarkos/recipes (the image's) and /etc/quarkos/recipes.d (yours; the same name replaces the image's).
+Recipes: /usr/share/quarkos/recipes (the image's), replaced by the signed recipes package once one was fetched (recipepkg.py), and
+/etc/quarkos/recipes.d (yours; the same name replaces theirs). An installed recipe is read from the copy you approved, so a package that changes
+what runs as root waits for `quarkos recipes update`.
 Environment (tests): QUARKOS_RECIPES_ROOT (also means "not root, do not elevate"), QUARKOS_RECIPES_DIRS, QUARKOS_RECIPES_ETC, QUARKOS_RECIPES_NO_SYSTEMCTL.
 """
 import argparse
@@ -43,6 +45,7 @@ import zipfile
 
 # the python programs run with -I, which leaves the folder of the library off the path
 sys.path.insert(0, os.environ.get("QUARKOS_SHARE", "/usr/share/quarkos"))
+import recipepkg
 import ui
 
 ROOT = os.environ.get("QUARKOS_RECIPES_ROOT", "/var/lib/quarkos/recipes")
@@ -127,13 +130,16 @@ def next_step(cmd, why=""):
         ui.muted(line, 4)
 
 
-def load_recipes():
+def offered_recipes():
+    """the recipes as the sources say today: the fetched package instead of the image's folder when there
+    is one, and the local folders over either"""
+    package = recipepkg.stored(ROOT)
     recipes = {}
-    for d in RECIPE_DIRS:
+    for d in [package[0]] + RECIPE_DIRS[1:] if package else RECIPE_DIRS:
         if not os.path.isdir(d):
             continue
         for fn in sorted(os.listdir(d)):
-            if not fn.endswith(".toml"):
+            if not fn.endswith(".toml") or (package and d == package[0] and fn == "index.toml"):
                 continue
             try:
                 with open(os.path.join(d, fn), "rb") as fh:
@@ -153,6 +159,120 @@ def load_recipes():
             r["_file"] = os.path.join(d, fn)
             recipes[name] = r
     return recipes
+
+
+def is_local(r):
+    """a recipe of yours (/etc/quarkos/recipes.d): it always wins and is never held back"""
+    return os.path.dirname(r.get("_file", "")) in RECIPE_DIRS[1:]
+
+
+def approved_path(name):
+    pdir(name)  # refuses a name that may not become a path
+    return os.path.join(ROOT, ".approved", name + ".json")
+
+
+def read_approved(name):
+    """the copy of a recipe that was in use when you last said yes to it, or None"""
+    try:
+        with open(approved_path(name)) as fh:
+            r = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    r["_file"] = approved_path(name)
+    return r
+
+
+def in_use():
+    """the names whose recipe already does something on this machine"""
+    return set(installed_names()) | chosen_extensions()
+
+
+def load_recipes():
+    """the recipes as they act on this machine: for what is in use, the approved copy"""
+    recipes = offered_recipes()
+    if recipepkg.configured():
+        for n in in_use():
+            r = read_approved(n)
+            if r and not (n in recipes and is_local(recipes[n])):
+                recipes[n] = r
+    return recipes
+
+
+# what a recipe only shows: all else decides what runs, and as whom, so a change waits for you
+SHOWN_ONLY = ("title", "short", "after_install")
+
+
+def key_file(r):
+    """the vendor key of a recipe when it is a file, else None"""
+    key = r.get("source", {}).get("gpg_key")
+    return key if isinstance(key, str) and "://" not in key else None
+
+
+def root_parts(r):
+    """what of a recipe has an effect on the machine, comparable between two copies of it"""
+    parts = json.loads(json.dumps({k: v for k, v in r.items() if k not in SHOWN_ONLY and not k.startswith("_")}, default=str))
+    key = key_file(r)
+    if key:
+        try:
+            with open(key, "rb") as fh:
+                parts["source"]["gpg_key"] = sha256(fh.read())
+        except OSError:
+            parts["source"]["gpg_key"] = ""
+    # a set of fonts gets new releases by a new list of packages in the recipe, and runs nothing
+    if r.get("fonts") and "unit" not in r and "commands" not in r:
+        for k in ("version", "packages"):
+            parts.get("source", {}).pop(k, None)
+    return parts
+
+
+def save_approved(r):
+    """write the copy, with the vendor key file it names: the package's folder goes with the next one"""
+    path = approved_path(r["name"])
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    data = json.loads(json.dumps({k: v for k, v in r.items() if not k.startswith("_")}, default=str))
+    key = key_file(r)
+    if key and os.path.isfile(key):
+        kept = path[:-5] + ".key"
+        if os.path.abspath(key) != kept:
+            shutil.copyfile(key, kept)
+            os.chmod(kept, 0o644)
+        data["source"]["gpg_key"] = kept
+    write_json(path, data)
+
+
+def approve(r):
+    """keep this copy of a recipe as the one in use. Nothing is kept for a machine that never fetched a
+    package: its recipes change with the image, as ever."""
+    if not recipepkg.configured() or is_local(r) or r.get("_file") == approved_path(r["name"]):
+        return
+    if recipepkg.stored(ROOT) or os.path.exists(approved_path(r["name"])):
+        save_approved(r)
+
+
+def refresh_package():
+    """fetch the newest recipes package and put it in use; a failure changes nothing and is only said"""
+    try:
+        files, serial, digest = recipepkg.download(ROOT)
+        with Lock():
+            if not recipepkg.is_newer(ROOT, serial, digest):
+                recipepkg.write_state(ROOT, {"serial": serial, "digest": digest, "checked": int(time.time())})
+                return
+            # before the switch: what is in use keeps the recipe it was installed or updated with
+            before = load_recipes()
+            for n in in_use():
+                if n in before and not is_local(before[n]) and not read_approved(n):
+                    save_approved(before[n])
+            recipepkg.switch(ROOT, files, serial, digest)
+            # a change of nothing but what is shown needs no yes
+            offered = offered_recipes()
+            for n in in_use():
+                old = read_approved(n)
+                if old and n in offered and root_parts(old) == root_parts(offered[n]):
+                    approve(offered[n])
+        ui.ok("recipes", f"package {serial}")
+    except (recipepkg.PackageError, OSError) as e:
+        recipepkg.record_error(ROOT, e)
+        result("warn", "recipes", f"no new recipes package, keeping the recipes on this machine: {e}")
 
 
 def recipe_for(name):
@@ -950,8 +1070,15 @@ def cmd_login(a):
     return rc
 
 
+def offered_for(name):
+    r = offered_recipes().get(name)
+    if not r:
+        die(f"no recipe named {name!r}", "quarkos recipes list")
+    return r
+
+
 def cmd_install(a):
-    r = recipe_for(a.name)
+    r = offered_for(a.name)
     old = read_state(a.name)
     if old:
         die(f"{a.name} is already installed (version {old['version']})", f"quarkos recipes update {a.name}")
@@ -970,6 +1097,7 @@ def cmd_install(a):
 
         try:
             vdir, how, level = stage(r, version, report)
+            approve(r)
             st = activate(r, version, how, level)
         except Exception:
             if not read_state(a.name):  # a failed first install leaves nothing behind
@@ -998,17 +1126,23 @@ def cmd_install(a):
             if want:
                 set_extension(a.name, True)
                 result("ok", "extension", f"{extension_of(r)[0]} for Brave, installed by policy; it shows in Brave within seconds")
+            elif have and recipepkg.configured():
+                write_extension_policy()  # on from before: this recipe may name another id
     print_next(r)
 
 
 def cmd_extension(a):
-    r = recipe_for(a.name)
+    # turning one on for a program that is not installed takes the recipe offered today
+    fresh = a.mode == "on" and not read_state(a.name)
+    r = offered_for(a.name) if fresh else recipe_for(a.name)
     ext = extension_of(r)
     if not ext:
         die(f"{a.name} has no Brave extension")
     need_root()
     head("extension", a.name)
     with Lock():
+        if fresh:
+            approve(r)
         set_extension(a.name, a.mode == "on")
     if a.mode == "on":
         result("ok", "extension", f"{ext[0]} for Brave, installed by policy; it shows in Brave within seconds")
@@ -1055,18 +1189,64 @@ def cmd_boot(a):
     return 0
 
 
-def cmd_update(a):
+def package_state(n, recipes, offered):
+    """"changed" when the package has another recipe than the one in use, "gone" when it has none"""
+    if not recipepkg.stored(ROOT) or n not in recipes or is_local(recipes[n]):
+        return ""
+    if n not in offered:
+        return "gone"
+    return "changed" if root_parts(recipes[n]) != root_parts(offered[n]) else ""
+
+
+def apply_recipe(old, r):
+    """remove what an earlier copy of a recipe left that the new one no longer has: commands and unit"""
+    for cmd in set(old.get("links", {})) - set(r.get("links", {})):
+        lp = os.path.join(ROOT, "bin", cmd)
+        if os.path.islink(lp):
+            os.unlink(lp)
+    if has_unit(old) and (not has_unit(r) or unit_name(r) != unit_name(old)):
+        sysctl("stop", unit_name(old))
+        shutil.rmtree(os.path.join(pdir(r["name"]), "unit"), ignore_errors=True)
+        sysctl("daemon-reload")
+
+
+def approve_extensions():
+    """a manual update also says yes to the changed recipe of an extension without its program"""
+    offered = offered_recipes()
     recipes = load_recipes()
+    changed = [n for n in chosen_extensions() - set(installed_names()) if package_state(n, recipes, offered) == "changed"]
+    if changed:
+        with Lock():
+            for n in changed:
+                approve(offered[n])
+            write_extension_policy()
+
+
+def cmd_update(a):
     if a.name and not read_state(a.name):
         die(f"{a.name} is not installed", f"quarkos recipes install {a.name}")
+    # the newest recipes first; --check changes nothing, so it looks with those on the machine
+    fetch_package = recipepkg.configured() and not a.check
+    if fetch_package:
+        need_root()
     names = [a.name] if a.name else installed_names()
     if not names:
         head("update", a.name or "")
+        if fetch_package:
+            refresh_package()
+            if not a.auto:
+                approve_extensions()
         ui.note("nothing yet", "no recipe is installed; quarkos recipes list shows them")
         return 0
     if not a.check:
         need_root()
     head("update --check" if a.check else "update", a.name or "")
+    if fetch_package:
+        refresh_package()
+        if not a.auto and not a.name:
+            approve_extensions()
+    recipes = load_recipes()
+    offered = offered_recipes()
     updates = read_updates() if os.path.isdir(ROOT) else {}
     code = 0
     waiting = False
@@ -1077,6 +1257,15 @@ def cmd_update(a):
             result("fail", n, "not installed, or its recipe is gone")
             code = 1
             continue
+        changed = package_state(n, recipes, offered)
+        if changed == "gone":
+            updates.pop(n, None)
+            result("note", n, f"no longer in the recipes package; {st['version']} stays installed and is not updated")
+            continue
+        # asking for the update is the yes to the new recipe; the timer keeps the one in use
+        old_recipe, apply = r, bool(changed) and not a.check and not a.auto
+        if apply:
+            r, changed = offered[n], ""
         try:
             latest = latest_version(r)
         except Exception as e:
@@ -1085,8 +1274,12 @@ def cmd_update(a):
             code = 1
             continue
         updates[n] = {"checked": int(time.time()), "latest": latest}
+        if changed:
+            updates[n]["changed"] = True
+            result("warn", n, "its recipe changed what runs as root: that waits for quarkos recipes update")
+            waiting = True
         newer = vkey(latest) > vkey(st["version"])
-        if not newer:
+        if not newer and not apply:
             ui.note(n, f"{st['version']} is the newest")
             continue
         if a.check or (a.auto and not st.get("auto")):
@@ -1098,15 +1291,21 @@ def cmd_update(a):
                 vdir, how, level = stage(r, latest)
             except Exception as e:
                 updates[n]["error"] = str(e)[:200]
+                if apply:
+                    updates[n]["changed"] = True
                 result("fail", n, f"update failed, nothing changed: {e}")
                 code = 1
                 continue
             old = st["version"]
+            apply_recipe(old_recipe, r)
+            approve(r)
             st = activate(r, latest, how, level, read_state(n))
+            if extension_of(old_recipe) != extension_of(r):
+                write_extension_policy()
             if has_unit(r):
                 sysctl("daemon-reload")
                 sysctl("restart", unit_name(r))
-        ui.ok(n, f"updated {old} to {latest}")
+        ui.ok(n, f"updated {old} to {latest}" if old != latest else f"{latest}, with the new recipe")
         more(f"checked: {how}")
     if os.path.isdir(ROOT) and os.access(ROOT, os.W_OK):
         write_json(os.path.join(ROOT, "updates.json"), updates)
@@ -1448,6 +1647,12 @@ def cmd_info(a):
     if ext:
         kvw("Brave", f"{ext[0]} extension available, " + ("on" if ext_on else "off") + f" (id {ext[1]})")
     kvw("recipe", r["_file"])
+    changed = package_state(a.name, load_recipes(), offered_recipes()) if st else ""
+    if changed == "gone":
+        kvw("offered", "no longer in the recipes package: it stays installed and is not updated")
+    elif changed:
+        kvw("offered", "a new recipe that changes what runs as root; it waits for your update")
+        next_step(f"quarkos recipes update {a.name}", "take the new recipe")
     if not st:
         next_step(f"quarkos recipes install {a.name}", "download, check and install it")
         if ext and not ext_on:
@@ -1463,6 +1668,7 @@ def list_data():
     recipes = load_recipes()
     updates = read_updates()
     extensions = chosen_extensions()
+    offered = offered_recipes()
     out = []
     for n in sorted(set(recipes) | set(installed_names())):
         st = read_state(n)
@@ -1472,8 +1678,12 @@ def list_data():
         desc = r.get("title", n) + (", VPN client" if r.get("status", {}).get("driver") else "")
         if r and extension_of(r):
             desc += f" {ui.GLYPHS['note']} Brave extension" + (" on" if n in extensions else "")
+        changed = package_state(n, recipes, offered) if st else ""
+        if changed == "gone":
+            desc += f" {ui.GLYPHS['note']} no longer offered"
         if st:
-            out.append({"name": n, "kind": "warn" if newer else "ok", "state": f"update {newer}" if newer else "installed",
+            word = f"update {newer}" if newer else "recipe changed" if changed == "changed" else "installed"
+            out.append({"name": n, "kind": "warn" if word != "installed" else "ok", "state": word,
                         "version": st["version"], "level": st.get("level") or (trust_of(r) if r else ""), "desc": desc})
         else:
             out.append({"name": n, "kind": "note", "state": "not installed", "version": "", "level": "", "desc": desc})
@@ -1491,6 +1701,9 @@ def cmd_list(a):
         ui.record(d["kind"], name, fields, note, wide)
     if not data:
         ui.note("no recipes", "none in /usr/share/quarkos/recipes or /etc/quarkos/recipes.d")
+    error = recipepkg.configured() and recipepkg.read_state(ROOT).get("error")
+    if error:
+        result("warn", "package", f"the last fetch of the recipes failed: {error}")
     next_step("quarkos recipes info NAME", "what it is, where it comes from")
     next_step("quarkos recipes install NAME", "download, check, install")
     return 0

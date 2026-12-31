@@ -11,7 +11,8 @@
 #                     boot: what an earlier boot found out is about another running system
 #                     (QUARKOS_PROC_STAT stands in for /proc/stat in the tests)
 #   recipes_state DIR prints three lines about what quarkos recipes installed under DIR: how many,
-#                     how many have a newer release (updates.json, the daily check), and which
+#                     how many have a newer release or a recipe that waits (updates.json, the daily
+#                     check), and which
 kv_in() { sed -n "s/^$2=//p" "$1" 2> /dev/null | head -n1; }
 num() { case "${1:-}" in '' | *[!0-9]*) echo 0 ;; *) echo "$1" ;; esac; }
 check_of_this_boot() {
@@ -33,6 +34,10 @@ recipes_state() {
         if [ -n "${cur}" ] && [ -n "${latest}" ] && [ "${latest}" != "${cur}" ] && [ "$(printf '%s\n%s\n' "${cur}" "${latest}" | sort -V | tail -n1)" = "${latest}" ]; then
             newer=$((newer + 1))
             list="${list}${list:+, }${name} ${latest}"
+        elif [ "$(jq -r --arg n "${name}" '.[$n].changed // empty' "$1/updates.json" 2> /dev/null)" = true ]; then
+            # a new recipe that changes what runs as root waits for the user too
+            newer=$((newer + 1))
+            list="${list}${list:+, }${name} (new recipe)"
         fi
     done
     printf '%s\n%s\n%s\n' "${installed}" "${newer}" "${list}"
