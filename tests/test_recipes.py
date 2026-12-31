@@ -26,7 +26,10 @@ SHARE = os.path.join(REPO, "system_files", "usr", "share", "quarkos")
 SHIPPED = os.path.join(SHARE, "recipes")
 
 
-def load(root, recipes_dir):
+def load(root, recipes_dir, key=None):
+    # the recipes package is off unless a test names a public key, also on a machine that has one
+    os.environ["QUARKOS_RECIPES_KEY"] = key or os.path.join(root, "no-key")
+    sys.modules.pop("recipepkg", None)
     os.environ["QUARKOS_SHARE"] = SHARE
     os.environ["QUARKOS_RECIPES_ROOT"] = root
     os.environ["QUARKOS_RECIPES_DIRS"] = recipes_dir

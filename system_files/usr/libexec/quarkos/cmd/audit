@@ -426,7 +426,7 @@ RECIPES="1password 1password-cli bitwarden-cli extra-fonts netbird proton-pass-c
 RECIPE_FILES=""
 for r in $RECIPES; do RECIPE_FILES="$RECIPE_FILES usr/share/quarkos/recipes/$r.toml"; done
 # shellcheck disable=SC2086
-for f in usr/libexec/quarkos/cmd/recipes $RECIPE_FILES \
+for f in usr/libexec/quarkos/cmd/recipes usr/share/quarkos/recipepkg.py $RECIPE_FILES \
   usr/lib/systemd/system-generators/quarkos-recipes-generator usr/lib/systemd/system/quarkos-recipes-update.service usr/lib/systemd/system/quarkos-recipes-update.timer etc/profile.d/quarkos-recipes.sh; do
   [ -f "$ROOT/$f" ] && ok "/$f" || fail "missing /$f"
 done
@@ -471,7 +471,7 @@ if [ "$STATIC" != 1 ]; then
     # what the recipes installed runs with the user's privileges and sits in PATH: nobody but root
     # may be able to change it
     if [ -z "$(find "$RR" -not -type l \( -not -user root -o -perm /022 \) 2>/dev/null | head -1)" ]; then ok "everything under $RR belongs to root and cannot be written by others"; else fail "something under $RR is owned by someone else or writable by others: $(find "$RR" -not -type l \( -not -user root -o -perm /022 \) 2>/dev/null | head -1)"; fi
-    if [ -n "$(find "$RR" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | grep -v -e '^updates.json$' -e '^extensions.json$' -e '^bin$')" ]; then
+    if [ -n "$(find "$RR" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | grep -v -e '^updates.json$' -e '^extensions.json$' -e '^bin$' -e '^\.package$' -e '^\.approved$' -e '^\.lock$')" ]; then
       if out=$(/usr/bin/quarkos recipes verify 2>&1); then ok "installed recipes match the hashes taken when they were installed ($(printf '%s\n' "$out" | grep -c 'are as installed') checked)"; else fail "quarkos recipes verify: $(printf '%s\n' "$out" | grep -m1 -e CHANGED -e NOT)"; fi
     else
       skip "no recipe is installed"

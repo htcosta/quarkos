@@ -1,6 +1,8 @@
 [Unit]
-Description=quarkos recipes: look for new releases of what was installed with quarkos recipes (and update what is switched on with `quarkos recipes auto NAME on`)
-ConditionPathExists=/var/lib/quarkos/recipes
+Description=quarkos recipes: fetch new recipes, look for new releases of what was installed with quarkos recipes (and update what is switched on with `quarkos recipes auto NAME on`)
+# something was installed, or the system can fetch the recipes package (its public key is there)
+ConditionPathExists=|/var/lib/quarkos/recipes
+ConditionPathExists=|/etc/pki/containers/quarkos-recipes-cosign.pub
 After=network-online.target
 Wants=network-online.target
 
