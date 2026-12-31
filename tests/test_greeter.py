@@ -224,5 +224,60 @@ class LoginTests(unittest.TestCase):
         self.assertLess(body.index("try:"), body.index("GLib.idle_add"))
 
 
+LOCK = os.path.join(os.path.dirname(GREETER), "quarkos-lock")
+
+
+class Layout(unittest.TestCase):
+    """What the two screens build, read from the source (GTK is not here): the wordmark floats over the
+    screen instead of sitting in the box, the time is the first thing in the box, messages are
+    centred, and the PIN field has the hardware key and no label row."""
+
+    def source(self, path):
+        with open(path, encoding="utf-8") as fh:
+            return fh.read()
+
+    def test_the_wordmark_floats_at_the_bottom_and_is_not_in_the_box(self):
+        for path in (GREETER, LOCK):
+            text = self.source(path)
+            self.assertIn("Gtk.Overlay()", text, path)
+            self.assertIn('set_name("wordmark")', text, path)
+            self.assertIn("Gtk.Align.END", text, path)
+            self.assertIn("set_margin_bottom(int(54 * self.scale))" if path == GREETER else "set_margin_bottom(54)", text)
+            self.assertNotIn("card.pack_start(logo", text, path)
+
+    def test_the_time_is_the_first_thing_in_the_box(self):
+        text = self.source(GREETER)
+        self.assertLess(text.index("card.pack_start(clockbox"), text.index("self.user = Gtk.Entry()"))
+        text = self.source(LOCK)
+        self.assertLess(text.index("card.pack_start(self.clock"), text.index("user.set_name"))
+
+    def test_messages_are_centred(self):
+        for path in (GREETER, LOCK):
+            text = self.source(path)
+            self.assertIn("self.msg.set_xalign(0.5)", text, path)
+            self.assertIn("self.msg.set_justify(Gtk.Justification.CENTER)", text, path)
+
+    def test_the_pin_field_has_the_key_and_no_label_row(self):
+        for path in (GREETER, LOCK):
+            text = self.source(path)
+            self.assertIn('"Security key PIN" if pin else "Password"', text, path)
+            self.assertIn("EntryIconPosition.SECONDARY", text, path)
+            self.assertNotIn("key_label", text, path)
+            self.assertNotIn('Gtk.Label(label="Security key")', text, path)
+
+    def test_the_hint_after_a_password_and_the_touch_step_use_the_shared_texts(self):
+        for path in (GREETER, LOCK):
+            text = self.source(path)
+            self.assertIn("PIN_AFTER_PASSWORD", text, path)
+            self.assertNotIn("Type the PIN", text, path)
+            self.assertIn("touch_icon", text, path)
+
+    def test_the_login_screen_fills_in_the_name_of_a_key_set_up_for_one_user(self):
+        text = self.source(GREETER)
+        self.assertIn("sole_enrolled_user()", text)
+        self.assertIn("self.auto_user", text)
+        self.assertIn("self.fill_done", text)
+
+
 if __name__ == "__main__":
     unittest.main()

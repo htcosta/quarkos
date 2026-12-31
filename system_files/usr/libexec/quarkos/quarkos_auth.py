@@ -29,7 +29,9 @@ PASSWORD = "password"
 PIN = "pin"
 # a security key takes no shorter PIN, and a wrong one costs a try
 PIN_MIN = 4
-PIN_HINT = "Type the PIN and press Enter."
+PIN_HINT = "Press Enter when you are done."
+# the second step, after a password: Enter on an empty field or Esc goes on with the password
+PIN_AFTER_PASSWORD = PIN_HINT + " Esc: use the password."
 PIN_SHORT = "A PIN has at least 4 characters."
 KEY_FAILED = "The key did not unlock: wrong PIN, or not touched in time."
 KEY_REMOVED = "Security key removed."
@@ -116,6 +118,21 @@ def key_enrolled(user, mappings="/etc/u2f_mappings"):
             return any(line.startswith(user + ":") and len(line.strip()) > len(user) + 1 for line in keys)
     except OSError:
         return False
+
+
+def sole_enrolled_user(mappings="/etc/u2f_mappings"):
+    """The one user the list of keys names, or None for no user or for several. The login screen
+    uses it to fill in the name when a key is plugged in, so the PIN can be typed at once."""
+    users = set()
+    try:
+        with open(mappings) as keys:
+            for line in keys:
+                name, colon, rest = line.strip().partition(":")
+                if colon and name and rest and not name.startswith("#"):
+                    users.add(name)
+    except OSError:
+        return None
+    return users.pop() if len(users) == 1 else None
 
 
 class KeyField:

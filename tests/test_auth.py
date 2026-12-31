@@ -84,6 +84,21 @@ class KeyDetectionTests(unittest.TestCase):
             self.assertFalse(qa.key_enrolled(user, keys), user)
         self.assertFalse(qa.key_enrolled("ana", os.path.join(self.tmp.name, "nothing")))
 
+    def test_the_sole_enrolled_user_is_the_only_name_with_a_key(self):
+        one = self.write("one", "ana:abc,def,es256,+presence\nana:ghi,jkl,es256,+presence\nbob:\n# eve:x,y\n")
+        self.assertEqual(qa.sole_enrolled_user(one), "ana")
+
+    def test_no_sole_user_when_there_are_none_or_several_or_no_list(self):
+        none = self.write("none", "bob:\n\n")
+        several = self.write("several", "ana:abc,def,es256\nbob:ghi,jkl,es256\n")
+        for path in (none, several, os.path.join(self.tmp.name, "nothing")):
+            self.assertIsNone(qa.sole_enrolled_user(path), path)
+
+    def test_the_hint_names_only_the_enter_key(self):
+        self.assertEqual(qa.PIN_HINT, "Press Enter when you are done.")
+        self.assertTrue(qa.PIN_AFTER_PASSWORD.startswith(qa.PIN_HINT))
+        self.assertNotIn("touch", qa.PIN_HINT.lower())
+
 
 class KeyCodeTests(unittest.TestCase):
     CODE = "cccccbhinklnjhvtluevrbfdbnrgkcgfdcrrbtnedrtt"
