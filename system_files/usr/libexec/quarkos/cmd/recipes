@@ -913,9 +913,10 @@ def recipe_command(argv, path=None):
     return subprocess.run([exe] + list(argv[1:]), env=env).returncode
 
 
-def start_if_off(r):
-    """a service that is not started at boot has to run before its command can talk to it"""
-    if has_unit(r) and not (read_state(r["name"]) or {}).get("enabled", True):
+def start_service(r):
+    """the service has to run before its command can talk to it: it may be off by choice at boot,
+    or stopped by `disconnect` (a no-op when it already runs)"""
+    if has_unit(r):
         sysctl("start", unit_name(r))
 
 
@@ -939,7 +940,7 @@ def cmd_login(a):
     head("login", a.name)
     ui.muted(f"{line}  (as root, with the program of this recipe)")
     print()
-    start_if_off(r)
+    start_service(r)
     rc = recipe_command(argv, r.get("commands", {}).get("login_path"))
     print()
     if rc == 0:
@@ -1026,7 +1027,7 @@ def cmd_connect(a):
     word = "connect" if a.direction == "up" else "disconnect"
     head(word, a.name)
     if a.direction == "up":
-        start_if_off(r)
+        start_service(r)
     if argv == "service":  # no command of the vendor does it: stop the unit
         argv = ["systemctl", "stop", unit_name(r)]
         rc = sysctl(*argv[1:])

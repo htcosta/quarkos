@@ -277,6 +277,13 @@ class BootTests(unittest.TestCase):
         self.m.cmd_connect(Args(name="vpn", direction="up"))
         self.assertEqual(self.calls, [("start", "vpn.service"), ("vpn", "up")])
 
+    def test_connect_starts_the_service_that_disconnect_stopped_also_when_boot_is_on(self):
+        self.assertTrue(self.m.read_state("vpn").get("enabled", True))
+        self.m.recipe_command = lambda argv, path=None: self.calls.append(tuple(argv)) or 0
+        del self.calls[:]
+        self.m.cmd_connect(Args(name="vpn", direction="up"))
+        self.assertEqual(self.calls, [("start", "vpn.service"), ("vpn", "up")])
+
     def test_disconnect_can_stop_the_service_instead_of_running_a_command(self):
         path = os.path.join(self.tmp, "recipes", "vpn.toml")
         with open(path) as fh:
