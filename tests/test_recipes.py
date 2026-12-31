@@ -1004,6 +1004,16 @@ class OutputTests(unittest.TestCase):
         self.assertTrue(all(len(x) <= 100 for x in lines))
         self.assertEqual(sum(1 for x in lines if x.startswith(" ") and not x.startswith("  ")), 8, "one row per recipe")
 
+    def test_a_vpn_client_is_installed_without_starting_at_boot(self):
+        self.install("netbird")
+        self.assertIs(self.m.read_state("netbird")["enabled"], False)
+        out = os.path.join(self.tmp, "generated")
+        os.makedirs(out)
+        generator = os.path.join(REPO, "system_files", "usr", "lib", "systemd", "system-generators", "quarkos-recipes-generator")
+        subprocess.run(["sh", generator, out], env=dict(os.environ, QUARKOS_RECIPES_ROOT=self.m.ROOT), check=True)
+        self.assertFalse(os.path.lexists(os.path.join(out, "multi-user.target.wants", "netbird.service")))
+        self.assertTrue(os.path.exists(os.path.join(out, "netbird.service")), "the unit is there to be started by hand")
+
     def test_install_prints_ok_lines_and_a_next_block_with_the_login_verb(self):
         rc, out = self.install("netbird", columns="64")
         self.assertIsNone(rc)
@@ -1011,7 +1021,7 @@ class OutputTests(unittest.TestCase):
         self.assertTrue(lines[0].startswith("quarkos recipes") and lines[0].endswith("install netbird"))
         for word in ("downloaded", "checked", "installed"):
             self.assertTrue(any(x.startswith("\u2713 " + word) for x in lines), word)
-        self.assertIn("service netbird.service starts with the first boot", " ".join(out.split()), "no systemctl here: the installer's chroot")
+        self.assertIn("service netbird.service is set up, and does not start at boot", " ".join(out.split()), "no systemctl here: the installer's chroot")
         self.m.NO_SYSTEMCTL = False
         self.m.sysctl = lambda *args, check=False: 0
         self.m.cmd_remove(Args(name="netbird"))

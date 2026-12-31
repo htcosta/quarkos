@@ -977,18 +977,26 @@ def cmd_install(a):
                 shutil.rmtree(pdir(a.name), ignore_errors=True)
             raise
         if has_unit(r):
+            # a VPN client does not start at boot until you turn that on: the state is written
+            # before the reload, so the generator does not want the unit
+            vpn = "up" in r.get("commands", {})
+            st["enabled"] = not vpn
+            write_state(a.name, st)
             sysctl("daemon-reload")
             rc = sysctl("start", unit_name(r))
-            st["enabled"] = True
-            write_state(a.name, st)
             if rc == 0 and NO_SYSTEMCTL:  # the installer, in a chroot
-                result("ok", "installed", f"service {unit_name(r)} starts with the first boot")
+                if vpn:
+                    result("ok", "installed", f"service {unit_name(r)} is set up, and does not start at boot")
+                else:
+                    result("ok", "installed", f"service {unit_name(r)} starts with the first boot")
             elif rc == 0 and "login" in r.get("commands", {}) and sysctl("is-active", "--quiet", unit_name(r)) != 0:
                 result("ok", "installed", f"service {unit_name(r)} starts once you have logged in")
             elif rc == 0:
                 result("ok", "installed", f"service {unit_name(r)} started")
             else:
                 result("warn", "installed", f"{title} {version}, but {unit_name(r)} did not start: systemctl status {unit_name(r)}")
+            if vpn and not NO_SYSTEMCTL:
+                result("ok", "boot", f"{title} does not start at boot: quarkos recipes boot {a.name} on")
         elif r.get("fonts"):
             result("ok", "installed", f"{title} for every program; restart the ones that are open")
         else:
