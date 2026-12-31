@@ -638,6 +638,39 @@ class Folders(Base):
         self.assertNotIn("demo", self.m.load_addons())
 
 
+class NeedsNewerSystem(Base):
+    """an add-on from the package may ask for a newer quarkos than the system is"""
+
+    def setUp(self):
+        super().setUp()
+        release = os.path.join(self.tmp, "os-release")
+        with open(release, "w") as fh:
+            fh.write("ID=quarkos\nIMAGE_VERSION=20261201.0\n")
+        os.environ["QUARKOS_OS_RELEASE"] = release
+
+    def test_it_is_not_installed_on_an_older_system(self):
+        self.write(self.image, "demo", addon(extra='needs_quarkos = "20261202.0"\n'))
+        rc, out = capture(self.m.cmd_install, Args(name="demo"))
+        self.assertNotIn(rc, (None, 0), out)
+        self.assertIsNone(self.m.read_state("demo"))
+
+    def test_this_release_and_a_build_without_a_version_are_enough(self):
+        self.write(self.image, "demo", addon(extra='needs_quarkos = "20261201.0"\n'))
+        self.assertEqual(self.m.needs_newer(self.m.load_addons()["demo"]), "")
+        with open(os.environ["QUARKOS_OS_RELEASE"], "w") as fh:
+            fh.write("IMAGE_VERSION=dev\n")
+        self.assertEqual(self.m.needs_newer({"needs_quarkos": "99999999.0"}), "")
+
+    def test_an_installed_one_keeps_its_add_on_and_still_gets_releases(self):
+        self.install()
+        self.publish({"demo": addon(extra='needs_quarkos = "20261202.0"\n[seed]\n"a" = "b"\n')}, serial=2)
+        self.latest = "1.1.0"
+        rc, out = self.update(name="demo")
+        self.assertIn("update the system first", " ".join(out.split()))
+        self.assertEqual(self.program(), "1.1.0")
+        self.assertNotIn("needs_quarkos", self.m.load_addons()["demo"])
+
+
 class TrustAnchors(Base):
     def test_a_key_that_the_image_has_is_not_taken_from_the_package(self):
         os.makedirs(os.path.join(self.image, "keys"))

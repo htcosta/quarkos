@@ -294,6 +294,7 @@ At the top:
 | `short` | two letters that name the client where a short name is needed (`quarkos addons status --waybar N`), for an add-on with a `[status]` |
 | `after_install` | the next step printed after the install: a command, and after three spaces its reason in parentheses. A VPN client names `quarkos addons login NAME`; a password manager names the vendor's own command, which you run as yourself |
 | `purge` | absolute paths that `remove --purge` deletes |
+| `needs_quarkos` | the oldest quarkos release that can run the add-on, as `YYYYMMDD.N`. An add-on may rely on the kernel, the C library and systemd of every release, and brings the rest itself; name a release here when it needs more than that. An older system refuses to install it, and keeps the add-on it has when the package changes it so |
 | `fonts` | `true` for a set of fonts: the files are not executable, and the font cache is rebuilt after a change. Fontconfig only looks in the folder of `extra-fonts` |
 
 The tables:
