@@ -170,7 +170,7 @@ cmd_enroll() {
                 ;;
         esac
     fi
-    ui_note "asks for" "the PIN of the key, then a touch"
+    ui_note "do this" "type the PIN and press Enter, then touch the key"
     printf '\n'
     # -N: the credential needs the PIN when it is used. -n: only the credential, no user name. The
     # prompts go to the terminal (stderr), only the credential to stdout.
