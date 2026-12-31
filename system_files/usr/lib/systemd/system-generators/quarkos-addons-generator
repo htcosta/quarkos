@@ -32,8 +32,6 @@ for d in "$root"/*/; do
         if [ -d "$u.d" ]; then
             mkdir -p "$out/$name.d"
             cp "$u.d/"*.conf "$out/$name.d/" 2> /dev/null
-            # drop-ins written before the command was renamed still name the old program
-            sed -i 's|/usr/bin/quarkos-addons |/usr/bin/quarkos addons |' "$out/$name.d/"*.conf 2> /dev/null
         fi
         if ! grep -q '"enabled": false' "${d}state.json"; then
             mkdir -p "$out/multi-user.target.wants"

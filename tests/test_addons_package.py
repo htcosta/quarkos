@@ -537,6 +537,57 @@ class Replaced(Base):
         self.assertEqual(self.versions(), ["1.0.0"])
 
 
+class MovedFromTheOldName(Base):
+    """what was installed when add-ons had another name moves over at boot"""
+
+    def setUp(self):
+        super().setUp()
+        self.write(self.image, "demo", addon(unit="one"))
+        self.install()
+        self.old = os.path.join(self.tmp, "recipes")
+        os.rename(self.m.ROOT, self.old)
+        os.makedirs(self.m.ROOT)  # tmpfiles.d makes the new folder before the move
+        unit = os.path.join(self.old, "demo", "unit", "demo.service")
+        with open(unit) as fh:
+            text = fh.read().replace(self.m.ROOT + "/", "/var/lib/quarkos/recipes/")
+        with open(unit, "w") as fh:
+            fh.write(text)
+        self.own = os.path.join(self.m.ETC, "quarkos", "recipes.d")
+        os.makedirs(self.own)
+        self.write(self.own, "mine", addon("mine"))
+        self.started = []
+        self.m.sysctl = lambda *args, **kw: self.started.append(args) or 0
+
+    def test_the_boot_sync_moves_the_data_and_writes_the_units_again(self):
+        capture(self.m.cmd_sync, Args(boot=True))
+        self.assertEqual(self.program(), "1.0.0")
+        self.assertIn(self.m.ROOT, self.unit())
+        self.assertNotIn("recipes", self.unit())
+        self.assertIn(("daemon-reload",), self.started)
+        self.assertIn(("start", "--no-block", "demo.service"), self.started)
+        self.assertEqual(self.m.cmd_verify(Args()), 0)
+
+    def test_an_older_image_still_finds_it_at_the_old_place(self):
+        capture(self.m.cmd_sync, Args(boot=True))
+        self.assertEqual(os.readlink(self.old), os.path.basename(self.m.ROOT))
+        self.assertTrue(os.path.isfile(os.path.join(self.old, "demo", "state.json")))
+
+    def test_your_own_files_move_too(self):
+        capture(self.m.cmd_sync, Args(boot=True))
+        self.assertTrue(os.path.isfile(os.path.join(self.m.ETC, "quarkos", "addons.d", "mine.toml")))
+        self.assertFalse(os.path.exists(self.own))
+
+    def test_a_second_boot_changes_nothing(self):
+        capture(self.m.cmd_sync, Args(boot=True))
+        self.started.clear()
+        capture(self.m.cmd_sync, Args(boot=True))
+        self.assertEqual(self.started, [])
+
+    def test_a_service_starting_does_not_move_anything(self):
+        capture(self.m.cmd_sync, Args(boot=False))
+        self.assertFalse(os.path.islink(self.old))
+
+
 class TrustAnchors(Base):
     def test_a_key_that_the_image_has_is_not_taken_from_the_package(self):
         os.makedirs(os.path.join(self.image, "keys"))

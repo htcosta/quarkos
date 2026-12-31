@@ -263,6 +263,8 @@ The button keeps the background of the other buttons in every state; the shield 
 `/etc` belongs to one image deployment: after `bootc rollback` you get the older deployment's `/etc`. So nothing about the units is kept in `/etc`: the generator builds them from `/var`, which survives image updates and rollbacks. A service also puts back its default settings in `/etc` before every start (`quarkos addons sync`), if a rollback took them away; it never overwrites a file that is there.
 `/var/lib/quarkos/addons` carries the SELinux label of programs (`bin_t`), so the root services can run from it (the folder of the extra fonts is labelled `fonts_t`, like `/usr/share/fonts`, and `/etc/fonts/local.conf` names it). They never run from your home folder, which your own user could write.
 
+Add-ons were first called recipes. What was installed then is moved over at the first boot after the update: the data to `/var/lib/quarkos/addons` and your own files from `/etc/quarkos/recipes.d` to `addons.d`. A link stays at `/var/lib/quarkos/recipes`, so an older image that you go back to still finds it. `quarkos recipes` itself is gone.
+
 `remove NAME` stops the service and removes the program and its record, and keeps the software's own settings and state; `--purge` removes those too (for example `/var/lib/netbird` and `/etc/netbird`). A Brave extension you turned on stays: `quarkos addons extension NAME off` removes it.
 
 The Twingate daemon needs a few libraries (libnl3, json-c, cryptsetup-libs, dbus-libs and libstdc++), which the image keeps for it. The add-on refuses to install if one of them is missing.

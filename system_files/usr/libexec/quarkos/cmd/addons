@@ -927,8 +927,9 @@ def write_unit(r, extracted=None):
         os.chmod(os.path.join(xdir, n), 0o644)
     with open(os.path.join(dd, "10-quarkos-addons.conf"), "w") as fh:
         # before every start: put back default settings in /etc that an image rollback may have
-        # taken away (no systemctl: this runs inside the start job)
-        fh.write("[Service]\nExecStartPre=+/usr/bin/quarkos addons sync\n")
+        # taken away (no systemctl: this runs inside the start job). "-": an older image that was
+        # gone back to has no such command, and the service starts there all the same
+        fh.write("[Service]\nExecStartPre=-+/usr/bin/quarkos addons sync\n")
         if u.get("dropin"):
             fh.write(render(u["dropin"], r))
 
@@ -1617,11 +1618,56 @@ def cmd_remove(a):
         ui.note("kept", "its settings and state (remove --purge takes them too)")
 
 
+# the names add-ons had before; installs made then are moved over once, at boot
+OLD_NAME = "recipes"
+OLD_TEXTS = ("quarkos recipes ", "quarkos-recipes ", "/quarkos/recipes/")
+
+
+def move_into(src, dst):
+    """move what a folder holds into another; what the other already has stays as it is there"""
+    os.makedirs(dst, exist_ok=True)
+    for entry in os.listdir(src):
+        a, b = os.path.join(src, entry), os.path.join(dst, entry)
+        if not os.path.lexists(b):
+            os.rename(a, b)
+        elif os.path.isdir(a) and os.path.isdir(b) and not os.path.islink(a):
+            move_into(a, b)
+    if not os.listdir(src):
+        os.rmdir(src)
+
+
+def move_old_data():
+    """what an older quarkos stored under its old name. A link stays at the old place of the data, so
+    going back to an older image (bootc rollback) still finds what is installed."""
+    old = os.path.join(os.path.dirname(ROOT), OLD_NAME)
+    if os.path.isdir(old) and not os.path.islink(old):
+        move_into(old, ROOT)
+        if not os.path.lexists(old):
+            os.symlink(os.path.basename(ROOT), old)
+    own = os.path.join(ETC, "quarkos", OLD_NAME + ".d")
+    if os.path.isdir(own):
+        move_into(own, os.path.join(ETC, "quarkos", "addons.d"))
+
+
+def names_the_old_place(name):
+    """whether a unit of an installed add-on was written for the old name"""
+    for sub in ("unit", "units", "user-units"):
+        for dp, _, files in os.walk(os.path.join(pdir(name), sub)):
+            for f in files:
+                with open(os.path.join(dp, f), errors="replace") as fh:
+                    text = fh.read()
+                if any(t in text for t in OLD_TEXTS):
+                    return True
+    return False
+
+
 def cmd_sync(a):
     """default settings in /etc (per image deployment, so going back an image takes them away), the commands on PATH and the add-ons' own files.
     Silent. A service runs it before it starts, where it may not call systemctl; with --boot it runs once before the services and has systemd
     load the units it changed, so a system update does not leave the first boot with the units of the add-on as it was."""
     need_root()
+    if a.boot:
+        move_old_data()
     addons = load_addons()
     changed = []
     for n in installed_names():
@@ -1633,7 +1679,11 @@ def cmd_sync(a):
             # only at boot: inside a start job an update may still need the version from before
             if a.boot:
                 drop_old(n)
-            if refresh_own(r) and has_unit(r):
+            stale = a.boot and names_the_old_place(n)
+            if stale and has_unit(r):
+                write_unit(r)
+                write_user_units(r)
+            if (refresh_own(r) or stale) and has_unit(r):
                 changed.append((r, st))
     if a.boot and changed:
         sysctl("daemon-reload")

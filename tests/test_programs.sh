@@ -293,7 +293,7 @@ RG="${T}/rg"
 mkdir -p "${RG}/root/foo/unit/foo.service.d" "${RG}/root/off/unit" "${RG}/root/nostate/unit" "${RG}/out"
 printf '{"enabled": true, "version": "1.0"}\n' > "${RG}/root/foo/state.json"
 printf '[Service]\nExecStart=/usr/bin/foo\n' > "${RG}/root/foo/unit/foo.service"
-printf '[Service]\nExecStartPre=/usr/bin/quarkos-addons check foo\n' > "${RG}/root/foo/unit/foo.service.d/10-old.conf"
+printf '[Service]\nExecStartPre=/usr/bin/foo check\n' > "${RG}/root/foo/unit/foo.service.d/10-old.conf"
 mkdir -p "${RG}/root/foo/units"
 printf '[Service]\nExecStart=/usr/bin/helper\n' > "${RG}/root/foo/units/foo-helper.service"
 printf '{"enabled": false}\n' > "${RG}/root/off/state.json"
@@ -305,7 +305,7 @@ check "addons-generator: the unit of an installed add-on is copied" [ -f "${RG}/
 check "addons-generator: an enabled add-on is wanted by multi-user.target" [ "$(readlink "${RG}/out/multi-user.target.wants/foo.service")" = ../foo.service ]
 check "addons-generator: an add-on that is switched off has its unit and is not wanted" bash -c '[ -f "$1/off.service" ] && [ ! -e "$1/multi-user.target.wants/off.service" ]' _ "${RG}/out"
 check "addons-generator: a folder without a state file is not an add-on" [ ! -e "${RG}/out/nostate.service" ]
-check "addons-generator: a drop-in is copied and names the program as it is called now" has "$(cat "${RG}/out/foo.service.d/10-old.conf")" "/usr/bin/quarkos addons check foo"
+check "addons-generator: a drop-in is copied" has "$(cat "${RG}/out/foo.service.d/10-old.conf")" "ExecStartPre="
 check "addons-generator: a second unit of the add-on is copied and wanted by no target" bash -c '[ -f "$1/foo-helper.service" ] && [ ! -e "$1/multi-user.target.wants/foo-helper.service" ]' _ "${RG}/out"
 UG="${SF}/usr/lib/systemd/user-generators/quarkos-addons-user-generator"
 mkdir -p "${RG}/root/foo/user-units" "${RG}/root/off/user-units" "${RG}/uout"
