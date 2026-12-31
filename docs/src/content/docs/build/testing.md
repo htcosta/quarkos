@@ -66,6 +66,8 @@ Phase 1 is the plainest case: `bootc install` writes the image to an unencrypted
 
 The times come from a virtual machine on a shared runner: compare them with the same numbers of an earlier build and not with a real computer.
 
+**A recipe on the booted image.** On a copy of the disk, before the boot is measured, `ci/vm/run_addons.py` installs Twingate from its vendor, the recipe that asks most of the system, and checks it (`ci/vm/addon-checks.sh`): the libraries are found, the service has the drop-ins and the second unit of the recipe, the firewall check answers inside the service, nothing is denied by SELinux, and `verify` and the audit pass. It then removes the recipe's own units and scripts, as an install from an older quarkos is without them, reboots, and checks that they are back before the service starts. No account is signed in, so nothing connects. A vendor server that does not answer is a note and does not fail the stage.
+
 To run it on a machine with KVM, podman, QEMU and OVMF: `IMAGE_REF=ghcr.io/htcosta/quarkos@sha256:... bash ci/stages/vmtest.sh`. The results are in `vm-out/`. The parts that need no machine are tested by `tests/test_vm_lib.py`.
 
 ### The installer in the pipeline
