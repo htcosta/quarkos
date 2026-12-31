@@ -11,7 +11,7 @@ import run_addons  # noqa: E402
 
 
 def good(phase):
-    values = dict(phase, service_state="active", firewall_check="running", dns_unit_started="1")
+    values = dict(phase, service_state="active")
     return dict(values, install="ok")
 
 
@@ -44,7 +44,7 @@ class Addons(unittest.TestCase):
         self.assertGreaterEqual(len(failures), len(run_addons.AFTER))
 
     def test_a_service_that_a_made_up_network_does_not_keep_up_is_a_note(self):
-        install = dict(good(run_addons.INSTALL), service_state="activating", firewall_check="")
+        install = dict(good(run_addons.INSTALL), service_state="activating")
         failures, notes = run_addons.verdict(install, good(run_addons.AFTER))
         self.assertEqual(failures, [])
         self.assertIn("activating", notes[0])

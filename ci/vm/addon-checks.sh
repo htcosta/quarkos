@@ -17,21 +17,26 @@ dropins() { # the drop-ins of the recipe that systemd has loaded, as names
   systemctl show twingate.service -p DropInPaths --value | tr ' ' '\n' | sed -n 's|.*/\(.*\)\.conf$|\1|p' \
     | grep -E '^quarkos-(dns|firewall|setup)$' | sort | tr '\n' ' ' | sed 's/ $//'
 }
-denials() { journalctl -b --no-pager 2> /dev/null | grep 'avc:  *denied' | grep -c 'permissive=0'; }
+denied() { journalctl -b --no-pager 2> /dev/null | grep 'avc:  *denied' | grep 'permissive=0'; }
+denials() { # the count, and each different one as a line of the log
+  say denials "$(denied | grep -c .)"
+  denied | sed 's/.*avc: */avc: /; s/ pid=[0-9]*//; s/ ino=[0-9]*//' | sort -u | head -20 | sed 's/^/log: /'
+}
 service_checks() {
-  local pid
+  local n
   say dropins "$(dropins)"
   say dns_unit_loaded "$(systemctl show quarkos-twingate-dns.service -p LoadState --value)"
-  systemctl start twingate.service > /dev/null 2>&1
+  systemctl start --no-block twingate.service > /dev/null 2>&1
   sleep 10
   say service_state "$(systemctl is-active twingate.service)"
   # a mount namespace that cannot be set up (a missing folder to bind) fails at step NAMESPACE
   say namespace_errors "$(journalctl -b -u twingate.service --no-pager | grep -c 'NAMESPACE')"
-  say dns_unit_started "$(journalctl -b --no-pager | grep -c 'Started quarkos-twingate-dns.service')"
-  pid=$(systemctl show twingate.service -p MainPID --value)
-  if [ "${pid}" != 0 ]; then
-    say firewall_check "$(nsenter -t "${pid}" -m /usr/local/sbin/firewall-cmd --state 2>&1 | head -1)"
-  fi
+  say dns_unit_state "$(systemctl is-active quarkos-twingate-dns.service)"
+  # without an account twingated ends at once: systemd has to wait RestartSec=30s between tries
+  n=$(systemctl show twingate.service -p NRestarts --value)
+  if [ "${n:-0}" -le 2 ]; then say restart_loop no; else say restart_loop "yes, ${n} in 10s"; fi
+  say fwshim_bound "$(yes_no sh -c 'systemctl show twingate.service -p BindReadOnlyPaths --value | grep -q support/fwshim:/usr/local/sbin')"
+  say fwshim_says "$("${dir}/current/support/fwshim/firewall-cmd" --state 2>&1 | head -1)"
 }
 
 if [ "${phase}" = install ]; then
@@ -65,10 +70,11 @@ if [ "${phase}" = install ]; then
   echo '{"network":"quarkos-vmtest"}' > /etc/twingate/network.conf
   service_checks
   say verify "$(yes_no quarkos recipes verify twingate)"
+  # before the audit, which itself tries what must be refused (a user namespace, an AF_ALG socket)
+  denials
   out=$(quarkos check audit --plain 2>&1)
   say audit_fail "$(echo "${out}" | grep -c '^  FAIL')"
   echo "${out}" | grep '^  FAIL' | head -10 | sed 's/^/log: /'
-  say denials "$(denials)"
   # as a quarkos from before the recipe carried these left an install
   rm -f "${dir}"/unit/twingate.service.d/quarkos-*.conf
   rm -rf "${dir}"/units "${dir}"/user-units "${dir}"/current/support
@@ -86,7 +92,7 @@ else
   service_checks
   say verify "$(yes_no quarkos recipes verify twingate)"
   say update_runs "$(yes_no timeout 600 quarkos recipes update twingate)"
-  say denials "$(denials)"
+  denials
   systemctl stop twingate.service > /dev/null 2>&1
   say removed "$(yes_no quarkos recipes remove twingate --purge)"
   systemctl daemon-reload

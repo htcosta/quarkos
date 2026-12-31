@@ -20,8 +20,9 @@ DROPINS = "quarkos-dns quarkos-firewall quarkos-setup"
 # what each phase must answer: key -> the only good value
 INSTALL = {"libraries_missing": "000", "command_runs": "yes", "image_link_twingated": "yes", "image_link_notifier": "yes",
            "notifier_wanted": "yes", "boot_on": "yes", "dropins": DROPINS, "dns_unit_loaded": "loaded",
-           "namespace_errors": "0", "verify": "yes", "audit_fail": "0", "denials": "0", "old_layout": "yes"}
-AFTER = {"boot_sync": "0", "support_back": "yes", "dropins": DROPINS, "dns_unit_loaded": "loaded", "namespace_errors": "0",
+           "dns_unit_state": "active", "restart_loop": "no", "fwshim_bound": "yes", "fwshim_says": "running", "namespace_errors": "0", "verify": "yes", "audit_fail": "0", "denials": "0", "old_layout": "yes"}
+AFTER = {"boot_sync": "0", "support_back": "yes", "dropins": DROPINS, "dns_unit_loaded": "loaded", "dns_unit_state": "active",
+         "restart_loop": "no", "fwshim_bound": "yes", "fwshim_says": "running", "namespace_errors": "0",
          "verify": "yes", "update_runs": "yes", "denials": "0", "removed": "yes", "left_behind": "0", "unit_gone": "not-found"}
 
 
@@ -48,13 +49,9 @@ def verdict(install, after):
         for key, value in want.items():
             if got.get(key) != value:
                 failures.append(f"{phase}: {key} is {got.get(key, 'not reported')!r}, not {value!r}")
-        # a made-up network need not keep the service up: said, not failed
+        # no account: twingated need not stay up. Said, not failed
         if got.get("service_state") != "active":
-            notes.append(f"{phase}: twingate.service is {got.get('service_state', 'not reported')}")
-        elif got.get("firewall_check") != "running":
-            failures.append(f"{phase}: the firewall check inside the service says {got.get('firewall_check', 'nothing')!r}")
-        if got.get("dns_unit_started", "0") == "0":
-            notes.append(f"{phase}: the DNS unit did not start")
+            notes.append(f"{phase}: twingate.service is {got.get('service_state', 'not reported')} (no account is signed in)")
     return failures, notes
 
 
@@ -112,7 +109,8 @@ def main(argv):
     try:
         install, log = parse(boot(args, varsfile, "install"))
         if install.get("install") == "ok":
-            after, _ = parse(boot(args, varsfile, "after"))
+            after, more = parse(boot(args, varsfile, "after"))
+            log += more
     except Exception:
         error = traceback.format_exc()
     finally:

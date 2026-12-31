@@ -83,11 +83,15 @@ ExecCondition=/bin/sh -c 'grep -qs "[^[:space:]]" /etc/twingate/network.conf || 
 
 [unit.extra]
 "quarkos-twingate-dns.service" = '''
-# Started with twingate.service (its drop-in quarkos-dns.conf). To let Twingate resolve every name
-# again, for example for its DNS filtering: run0 systemctl mask --now quarkos-twingate-dns.service
+# Started with twingate.service (its drop-in quarkos-dns.conf), stopped and restarted with it.
+# To let Twingate resolve every name again, for example for its DNS filtering:
+# run0 systemctl mask --now quarkos-twingate-dns.service
+# PartOf and not BindsTo: BindsTo also requires twingate.service, so each time Twingate failed,
+# systemd started it again at once for this unit's sake and its RestartSec= never applied (more than
+# a thousand restarts in eight seconds).
 [Unit]
 Description=Twingate resolves only the names of its resources (quarkos)
-BindsTo=twingate.service
+PartOf=twingate.service
 After=twingate.service
 
 [Service]
