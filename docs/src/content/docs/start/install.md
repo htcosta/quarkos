@@ -47,10 +47,10 @@ lsblk                          # find the stick: the whole disk, for example /de
 bash flash.sh /dev/sdb
 ```
 
-`flash.sh` refuses a device that is mounted, a device that holds the running system and one that is smaller than the ISO, and asks you to type the device name before it writes anything. Everything on the stick is erased. It uses podman, or docker when there is no podman.
+`flash.sh` refuses a device that is mounted, a device that holds the running system and one that is smaller than the ISO, and asks you to type the device name before it writes anything. Everything on the stick is erased. It uses podman, or docker when there is no podman, and writes with `sudo`, or with `run0` where there is no `sudo`, as on quarkos.
 
-- **The ISO as a file.** `bash flash.sh --extract-only` leaves `quarkos-installer.iso` in the current folder, for any tool that writes an ISO to a stick. With `dd`: `sudo dd if=quarkos-installer.iso of=/dev/sdb bs=4M conv=fsync status=progress`.
-- **Another version.** `bash flash.sh --image ghcr.io/htcosta/quarkos-installer:<version> /dev/sdb`. The versions are the release tags, and `stable` is the newest.
+- **The ISO as a file.** `bash flash.sh --extract-only` leaves `quarkos-installer.iso` in the current folder, for any tool that writes an ISO to a stick. With `dd`: `sudo dd if=quarkos-installer.iso of=/dev/sdb bs=4M conv=fsync status=progress` (on quarkos, `run0` in place of `sudo`, and the full path of the file).
+- **Another version.** `bash flash.sh --image ghcr.io/htcosta/quarkos-installer:<version> /dev/sdb`. The versions are the release tags, and `stable` is the newest. A candidate that is not promoted yet is fetched as `:testing`, not by its version: that is the only tag the testing key is accepted for.
 - **Check the signature.** `flash.sh` does it itself when `cosign` is installed, with the key of the channel in the image reference (`--key FILE` for another key); without `cosign` it says that the signature was not checked, because the checksum of the ISO comes out of the same image and catches a damaged copy, not a replaced one. By hand: `cosign verify --key cosign.pub --insecure-ignore-tlog=true ghcr.io/htcosta/quarkos-installer:stable`. The public key is `etc/pki/containers/quarkos-cosign.pub` in the repository and in every installed system, and a quarkos machine checks it by itself when it pulls the image.
 - **Build it yourself.** From an image archive, see [The installer](/build/installer/).
 

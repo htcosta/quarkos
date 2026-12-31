@@ -5,7 +5,7 @@ into those of a release on `stable`.
     promote-notes.py VERSION IMAGE WHEN [--previous TAG] [--changes FILE] [--reason TEXT] < notes > notes
 
 What changes: the first paragraph (it said "a candidate", on testing), the command that follows the
-image, the tag that the installer note names, and the list of changes, which becomes the list since
+image, the installer commands and the tag that the installer note names, and the list of changes, which becomes the list since
 the previous RELEASE and not since the previous candidate. When the wait of two days was skipped the
 reason is said in the first paragraph. Everything else stays as the candidate's page has it."""
 import argparse
@@ -33,7 +33,8 @@ def rewrite(body, version, image, when, previous="", changes="", reason=""):
             skipping = True
             continue
         out.append(ln.replace(f"bootc switch {image}:testing", f"bootc switch {image}:stable")
-                     .replace("(the tag `testing` follows it)", "(the tag `stable` follows it)"))
+                     .replace("(the tag `testing` follows it)", "(the tag `stable` follows it)")
+                     .replace("-installer:testing", f"-installer:{version}"))
     return "\n".join(out).rstrip("\n") + "\n"
 
 

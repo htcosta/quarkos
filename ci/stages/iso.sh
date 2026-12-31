@@ -90,16 +90,20 @@ tags() {
   cosign verify --key "$PUB" --insecure-ignore-tlog=true "$INSTALLER_IMAGE:$CHANNEL" > /dev/null
 }
 notes() {
+  # a candidate has the testing key's signature, which is accepted for the tag testing only
+  local ref="$INSTALLER_IMAGE:$VERSION"
+  [ "$CHANNEL" != testing ] || ref="$INSTALLER_IMAGE:testing"
   {
     echo "Installer: image \`$INSTALLER_IMAGE:$VERSION\` (the tag \`$CHANNEL\` follows it), signed with the same key as the system image."
     echo
     echo "Get the ISO and write it to a USB stick (Linux, with podman):"
     echo
     echo '```'
-    echo "podman pull $INSTALLER_IMAGE:$VERSION"
-    echo "podman create --name quarkos-installer $INSTALLER_IMAGE:$VERSION /flash.sh"
+    echo "podman pull $ref"
+    echo "podman create --name quarkos-installer $ref /flash.sh"
     echo "podman cp quarkos-installer:/flash.sh ."
-    echo "bash flash.sh --image $INSTALLER_IMAGE:$VERSION /dev/sdX"
+    echo "podman rm quarkos-installer"
+    echo "bash flash.sh --image $ref /dev/sdX"
     echo '```'
     echo
     echo "\`flash.sh\` takes the ISO out of the image, checks it against its checksum and writes it to the device you name after you confirm it. The checksum of the ISO is \`quarkos-installer-$VERSION.iso.sha256\`, attached to this release."

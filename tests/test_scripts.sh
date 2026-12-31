@@ -488,7 +488,7 @@ F="${T}/flash"
 mkdir -p "${F}/bin"
 printf 'iso-bytes-iso-bytes' > "${F}/q.iso"
 printf 'dev' > "${F}/stick"
-for n in dd sudo; do printf '#!/bin/sh\nprintf "%%s %%s\\n" "$(basename "$0")" "$*" >> "%s/calls"\n' "${F}" > "${F}/bin/${n}"; done
+for n in dd sudo run0; do printf '#!/bin/sh\nprintf "%%s %%s\\n" "$(basename "$0")" "$*" >> "%s/calls"\n' "${F}" > "${F}/bin/${n}"; done
 printf '#!/bin/sh\ncase "$*" in *MOUNTPOINTS*) cat "%s/mounted" 2>/dev/null ;; *PKNAME*) echo sda ;; *"-bdno SIZE"*) cat "%s/size" ;; *) echo "sdz 1G Test usb" ;; esac\n' "${F}" "${F}" > "${F}/bin/lsblk"
 printf '#!/bin/sh\necho /dev/sda1\n' > "${F}/bin/findmnt"
 # blockdev opens the device, so for a person who is not root it fails
@@ -505,6 +505,13 @@ echo 1000 > "${F}/size"
 out="$(flash "${F}/stick" --iso "${F}/q.iso" "${F}/stick")"
 check "flash: a confirmed write runs dd on the device with fsync" has "$(cat "${F}/calls")" "dd if=${F}/q.iso of=${F}/stick bs=4M conv=fsync"
 check "flash: and ends well" has "${out}" "rc=0"
+# a fake id that is not root, and no sudo, as on quarkos
+mkdir -p "${F}/user"
+printf '#!/bin/sh\necho 1000\n' > "${F}/user/id"
+chmod +x "${F}/user/id"
+: > "${F}/calls"
+out="$(PATH="${F}/user:${PATH}" QUARKOS_SUDO=no-such-sudo flash "${F}/stick" --iso "${F}/q.iso" "${F}/stick")"
+check "flash: where there is no sudo, run0 writes" has "$(cat "${F}/calls")" "run0 dd if=${F}/q.iso of=${F}/stick"
 : > "${F}/calls"
 out="$(flash "wrong" --iso "${F}/q.iso" "${F}/stick")"
 check "flash: a wrong confirmation writes nothing" [ ! -s "${F}/calls" ]
