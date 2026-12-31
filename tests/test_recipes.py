@@ -329,6 +329,28 @@ class OwnFilesTests(unittest.TestCase):
         self.assertIsNone(self.m.read_state("own"))
         self.assertFalse(os.path.exists(os.path.join(self.m.ROOT, "x.conf")))
 
+    def test_a_unit_of_the_session_is_written_and_generated_for_the_session_target(self):
+        self.put(self.RECIPE + '[user_units]\n"own-notify.service" = "[Service]\\nExecStart={current}/bin/own\\n"\n')
+        self.install()
+        with open(self.path("user-units", "own-notify.service")) as fh:
+            self.assertEqual(fh.read(), f"[Service]\nExecStart={self.path('current')}/bin/own\n")
+        generator = os.path.join(REPO, "system_files", "usr", "lib", "systemd", "user-generators", "quarkos-recipes-user-generator")
+        for enabled, wanted in ((True, ["sway-session.target.wants"]), (False, [])):
+            out = os.path.join(self.tmp, f"user-{enabled}")
+            os.makedirs(out)
+            st = self.m.read_state("own")
+            st["enabled"] = enabled
+            self.m.write_state("own", st)
+            subprocess.run(["sh", generator, out], env=dict(os.environ, QUARKOS_RECIPES_ROOT=self.m.ROOT), check=True)
+            self.assertEqual(sorted(os.listdir(out)), sorted(["own-notify.service"] + wanted))
+        self.assertEqual(os.listdir(os.path.join(self.tmp, "user-True", "sway-session.target.wants")), ["own-notify.service"])
+        self.put(self.RECIPE)
+        self.m.cmd_sync(Args())
+        self.assertFalse(os.path.exists(self.path("user-units")), "a recipe that drops it takes it away")
+        with self.assertRaises(RuntimeError):
+            self.put(self.RECIPE + '[user_units]\n"../x.service" = "x"\n')
+            self.m.check_own_files(self.m.load_recipes()["own"])
+
     def test_removing_it_stops_the_helper_too(self):
         self.install()
         del self.calls[:]
@@ -1276,7 +1298,8 @@ class LoginTests(unittest.TestCase):
         with mock.patch.object(self.m.os, "geteuid", return_value=1000):
             rc, out = capture(self.m.cmd_login, Args(name="vpn"))
         self.assertEqual(rc, 0, "a service that does not start does not stop the login")
-        self.assertEqual(calls, [("--user", "start", "vpn-notify.service")])
+        # its unit comes from the recipe, so the session loads it before it starts it
+        self.assertEqual(calls, [("--user", "daemon-reload"), ("--user", "start", "vpn-notify.service")])
         self.assertIn("vpn-notify.service did not start", out)
 
     def test_a_failing_login_is_a_failure_and_keeps_the_exit_status(self):

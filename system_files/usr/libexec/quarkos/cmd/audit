@@ -427,7 +427,7 @@ RECIPE_FILES=""
 for r in $RECIPES; do RECIPE_FILES="$RECIPE_FILES usr/share/quarkos/recipes/$r.toml"; done
 # shellcheck disable=SC2086
 for f in usr/libexec/quarkos/cmd/recipes usr/share/quarkos/recipepkg.py $RECIPE_FILES \
-  usr/lib/systemd/system-generators/quarkos-recipes-generator usr/lib/systemd/system/quarkos-recipes-update.service usr/lib/systemd/system/quarkos-recipes-update.timer etc/profile.d/quarkos-recipes.sh; do
+  usr/lib/systemd/system-generators/quarkos-recipes-generator usr/lib/systemd/user-generators/quarkos-recipes-user-generator usr/lib/systemd/system/quarkos-recipes-update.service usr/lib/systemd/system/quarkos-recipes-update.timer etc/profile.d/quarkos-recipes.sh; do
   [ -f "$ROOT/$f" ] && ok "/$f" || fail "missing /$f"
 done
 for r in "$ROOT"/usr/share/quarkos/recipes/*.toml; do
@@ -454,8 +454,9 @@ for p in $RECIPES twingate-latest; do pkg_absent "$p" "it belongs to quarkos rec
 for l in bin/twingate-notifier sbin/twingated; do
   [ "$(readlink "$ROOT/usr/bin/${l#*/}")" = "/var/lib/quarkos/recipes/twingate/current/$l" ] && ok "/usr/bin/${l#*/} leads to the Twingate recipe" || fail "/usr/bin/${l#*/} does not lead to the Twingate recipe"
 done
-[ -f "$ROOT/usr/lib/systemd/user/twingate-desktop-notifier.service" ] && ok "/usr/lib/systemd/user/twingate-desktop-notifier.service" || fail "missing /usr/lib/systemd/user/twingate-desktop-notifier.service"
-[ "$STATIC" = 0 ] || { [ -L "$ROOT/etc/systemd/user/sway-session.target.wants/twingate-desktop-notifier.service" ] && ok "the Twingate sign-in notification is enabled for users" || fail "twingate-desktop-notifier.service is not enabled for users"; }
+python3 -I -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); assert r["session_unit"] in r["user_units"]' "$ROOT/usr/share/quarkos/recipes/twingate.toml" 2>/dev/null && ok "the Twingate recipe carries its sign-in notifier unit" || fail "the Twingate recipe lacks the unit of its sign-in notifier"
+[ ! -e "$ROOT/usr/lib/systemd/user/twingate-desktop-notifier.service" ] && ok "the sign-in notifier unit is not in the image" || fail "/usr/lib/systemd/user/twingate-desktop-notifier.service is in the image: it belongs to the Twingate recipe"
+[ -x "$ROOT/usr/lib/systemd/user-generators/quarkos-recipes-user-generator" ] && ok "the user unit generator of the recipes is executable" || fail "quarkos-recipes-user-generator is not executable"
 # a recipe is self-contained: Twingate's DNS service, drop-ins and scripts travel with its recipe
 python3 -I -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); u=r["unit"]; assert {"quarkos-dns","quarkos-firewall","quarkos-setup"} <= set(u["dropins"]) and "quarkos-twingate-dns.service" in u["extra"] and {"twingate-dns","fwshim/firewall-cmd","login/systemctl"} <= set(r["support"])' "$ROOT/usr/share/quarkos/recipes/twingate.toml" 2>/dev/null && ok "the Twingate recipe carries its DNS service, firewall check and settings" || fail "the Twingate recipe lacks its own DNS service, firewall check or settings"
 for f in usr/libexec/quarkos/twingate-dns usr/libexec/quarkos/twingate-sbin usr/libexec/quarkos/twingate-login usr/lib/systemd/system/quarkos-twingate-dns.service usr/lib/systemd/system/twingate.service.d; do
