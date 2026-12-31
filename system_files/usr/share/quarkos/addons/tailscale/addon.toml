@@ -42,7 +42,7 @@ down = ["tailscale", "down"]
 login = "tailscale up"
 
 [status]
-driver = "tailscale"
+check = "status"                                  # support/status says whether it is connected
 link = "tailscale0"  # its network interface, to see whether it takes every name lookup
 
 [unit]

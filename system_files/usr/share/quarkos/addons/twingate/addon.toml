@@ -43,7 +43,7 @@ login = "twingate setup"
 login_path = "{current}/support/login"
 
 [status]
-driver = "twingate"
+check = "status"                                  # support/status says whether it is connected
 link = "sdwan0"  # its network interface, to see whether it takes every name lookup
 
 [unit]

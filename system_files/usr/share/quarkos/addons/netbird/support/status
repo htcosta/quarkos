@@ -1,0 +1,32 @@
+#!/usr/bin/python3 -I
+"""NetBird: what the bar and `quarkos addons status` show. One line: the state, a tab, and in words."""
+
+import json
+import os
+import subprocess
+
+STATES = {"Connected": ("connected", "connected"), "Connecting": ("connecting", "connecting"),
+          "Idle": ("disconnected", "not connected"), "NeedsLogin": ("attention", "needs login (quarkos addons login netbird)"),
+          "LoginFailed": ("attention", "login failed"), "SessionExpired": ("attention", "session expired, log in again")}
+
+
+def say(state, words):
+    print(state + "\t" + words)
+
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PROGRAM = os.path.join(HERE, "..", "bin", "netbird")
+
+
+def output(*args):
+    try:
+        return subprocess.run([PROGRAM, *args], capture_output=True, text=True, timeout=3, check=False).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+try:
+    status = json.loads(output("status", "--json")).get("daemonStatus", "")
+    say(*STATES.get(status, ("disconnected", status or "unknown")))
+except (ValueError, AttributeError):
+    say("stopped", "daemon not answering")

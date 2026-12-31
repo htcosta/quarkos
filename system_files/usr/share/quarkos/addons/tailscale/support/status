@@ -1,0 +1,33 @@
+#!/usr/bin/python3 -I
+"""Tailscale: what the bar and `quarkos addons status` show. One line: the state, a tab, and in words."""
+
+import json
+import os
+import subprocess
+
+STATES = {"Running": ("connected", "connected"), "Starting": ("connecting", "connecting"),
+          "Stopped": ("disconnected", "not connected (quarkos addons connect tailscale)"),
+          "NeedsLogin": ("attention", "needs login (quarkos addons login tailscale)"),
+          "NeedsMachineAuth": ("attention", "waiting for the admin to approve this machine")}
+
+
+def say(state, words):
+    print(state + "\t" + words)
+
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PROGRAM = os.path.join(HERE, "..", "bin", "tailscale")
+
+
+def output(*args):
+    try:
+        return subprocess.run([PROGRAM, *args], capture_output=True, text=True, timeout=3, check=False).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+try:
+    status = json.loads(output("status", "--json")).get("BackendState", "")
+    say(*STATES.get(status, ("disconnected", status or "unknown")))
+except (ValueError, AttributeError):
+    say("stopped", "daemon not answering")
