@@ -1,10 +1,11 @@
 #!/bin/sh
 # systemd generator for the services that quarkos recipes installs (the VPN clients; not part of the
 # image). systemd runs it very early at every boot and at every daemon-reload; it turns what is
-# stored under /var/lib/quarkos/recipes/<name>/ (state.json, unit/<name>.service and its .d drop-in)
-# into units, and wants them from multi-user.target unless the state says "enabled": false. Nothing
-# is written to /etc, so an image rollback (which brings back the older /etc) cannot take a
-# service's unit away, and nothing here starts a service, so it cannot deadlock the boot.
+# stored under /var/lib/quarkos/recipes/<name>/ (state.json, unit/<name>.service with its .d
+# drop-ins, units/ for more units of the recipe) into units, and wants the first from
+# multi-user.target unless the state says "enabled": false. Nothing is written to /etc, so an
+# image rollback (which brings back the older /etc) cannot take a service's unit away, and nothing
+# here starts a service, so it cannot deadlock the boot.
 #
 # At boot /var is not mounted yet when generators run (ostree bind-mounts it later), so the same
 # directory is read from the stateroot under
@@ -38,6 +39,10 @@ for d in "$root"/*/; do
             mkdir -p "$out/multi-user.target.wants"
             ln -sf "../$name" "$out/multi-user.target.wants/$name"
         fi
+    done
+    # more units of the recipe: started by its own, so no target wants them
+    for u in "${d}units/"*.service; do
+        [ -f "$u" ] && cp "$u" "$out/${u##*/}"
     done
 done
 exit 0

@@ -234,6 +234,120 @@ class HostileInputTests(unittest.TestCase):
         self.assertEqual(self.m.installed_names(), ["demo"])
 
 
+class OwnFilesTests(unittest.TestCase):
+    """a recipe carries its own scripts, drop-ins and extra units: nothing of it lives in the image"""
+
+    RECIPE = (
+        'name = "own"\n[source]\ntype = "fake"\n[files]\n"own" = "bin/own"\n[links]\nown = "bin/own"\n'
+        '[unit]\nname = "own.service"\ntext = "[Service]\\nExecStart={current}/bin/own\\n"\n'
+        "[unit.dropins]\nquarkos-wants = \"[Unit]\\nWants=own-helper.service\\n\"\n"
+        "[unit.extra]\n\"own-helper.service\" = \"[Service]\\nExecStart={current}/support/helper\\n\"\n"
+        "[support.helper]\nexec = true\ntext = \"#!/bin/sh\\necho {current}\\n\"\n"
+        "[support.\"data/list\"]\ntext = \"one\\n\"\n"
+    )
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.dir = os.path.join(self.tmp, "recipes")
+        os.makedirs(self.dir)
+        self.put(self.RECIPE)
+        self.m = load(os.path.join(self.tmp, "state"), self.dir)
+        self.calls = []
+        self.m.sysctl = lambda *a, check=False: self.calls.append(a) or 0
+        self.m.SOURCES["fake"] = (lambda src: "1.0.0", lambda src, v: (zip_of({"own": b"#!/bin/sh\n"}), "zip", "a test source", "checksum"))
+
+    def put(self, text):
+        with open(os.path.join(self.dir, "own.toml"), "w") as fh:
+            fh.write(text)
+
+    def path(self, *parts):
+        return os.path.join(self.m.pdir("own"), *parts)
+
+    def install(self):
+        capture(self.m.cmd_install, Args(name="own"))
+
+    def test_install_writes_them_where_the_generator_and_the_version_folder_expect(self):
+        self.install()
+        helper = self.path("current", "support", "helper")
+        with open(helper) as fh:
+            self.assertEqual(fh.read(), f"#!/bin/sh\necho {self.path('current')}\n")
+        self.assertTrue(os.access(helper, os.X_OK))
+        self.assertFalse(os.access(self.path("current", "support", "data", "list"), os.X_OK))
+        with open(self.path("unit", "own.service.d", "quarkos-wants.conf")) as fh:
+            self.assertEqual(fh.read(), "[Unit]\nWants=own-helper.service\n")
+        with open(self.path("units", "own-helper.service")) as fh:
+            self.assertIn(f"ExecStart={self.path('current')}/support/helper", fh.read())
+        self.assertEqual(self.m.cmd_verify(Args()), 0, "they are in the hashes of the version")
+        with open(helper, "a") as fh:
+            fh.write("# changed\n")
+        self.assertEqual(self.m.cmd_verify(Args()), 1)
+
+    def test_the_generator_copies_the_extra_unit_and_wants_only_the_main_one(self):
+        self.install()
+        out = os.path.join(self.tmp, "generated")
+        os.makedirs(out)
+        generator = os.path.join(REPO, "system_files", "usr", "lib", "systemd", "system-generators", "quarkos-recipes-generator")
+        subprocess.run(["sh", generator, out], env=dict(os.environ, QUARKOS_RECIPES_ROOT=self.m.ROOT), check=True)
+        self.assertEqual(sorted(os.listdir(out)), ["multi-user.target.wants", "own-helper.service", "own.service", "own.service.d"])
+        self.assertEqual(os.listdir(os.path.join(out, "multi-user.target.wants")), ["own.service"])
+        self.assertIn("quarkos-wants.conf", os.listdir(os.path.join(out, "own.service.d")))
+
+    def test_a_recipe_that_gains_them_in_an_image_update_gets_them_at_the_next_sync(self):
+        self.put(self.RECIPE.split("[unit.dropins]")[0])
+        self.install()
+        self.assertFalse(os.path.exists(self.path("current", "support")))
+        self.put(self.RECIPE)
+        self.assertEqual(self.m.cmd_sync(Args()), 0)
+        self.assertTrue(os.access(self.path("current", "support", "helper"), os.X_OK))
+        self.assertTrue(os.path.exists(self.path("units", "own-helper.service")))
+        self.assertEqual(self.m.cmd_verify(Args()), 0)
+        stamp = os.stat(self.path("current", "support", "helper")).st_mtime_ns
+        self.assertFalse(self.m.refresh_own(self.m.load_recipes()["own"]), "nothing to do the second time")
+        self.assertEqual(os.stat(self.path("current", "support", "helper")).st_mtime_ns, stamp)
+
+    def test_update_reloads_systemd_once_when_it_brought_them(self):
+        self.put(self.RECIPE.split("[unit.dropins]")[0])
+        self.install()
+        self.put(self.RECIPE)
+        del self.calls[:]
+        self.m.cmd_update(Args())
+        self.assertEqual(self.calls.count(("daemon-reload",)), 1)
+
+    def test_paths_that_leave_the_folder_are_refused_before_anything_is_installed(self):
+        for bad in ('[support."../evil"]\ntext = "x"\n', '[support."/etc/evil"]\ntext = "x"\n', '[support."a/../../b"]\ntext = "x"\n',
+                    '[support."a b"]\ntext = "x"\n', '[support.x]\nexec = true\n',
+                    '[unit.extra."../x.service"]\ntext = "x"\n', '[unit.extra."own.service"]\n',
+                    '[unit.dropins."10-quarkos-recipes"]\n'):
+            with self.subTest(bad=bad):
+                self.put(self.RECIPE.split("[unit.dropins]")[0] + bad)
+                with self.assertRaises(RuntimeError):
+                    self.m.check_own_files(self.m.load_recipes()["own"])
+        self.put(self.RECIPE.split("[unit.dropins]")[0] + '[unit.dropins]\n"../x" = "x"\n')
+        with self.assertRaises(RuntimeError):
+            capture(self.m.cmd_install, Args(name="own"))
+        self.assertIsNone(self.m.read_state("own"))
+        self.assertFalse(os.path.exists(os.path.join(self.m.ROOT, "x.conf")))
+
+    def test_removing_it_stops_the_helper_too(self):
+        self.install()
+        del self.calls[:]
+        self.m.cmd_remove(Args(name="own"))
+        self.assertIn(("stop", "own-helper.service"), self.calls)
+        self.assertFalse(os.path.exists(self.path()))
+
+    def test_a_new_recipe_without_the_extra_unit_stops_and_forgets_it(self):
+        self.install()
+        old = self.m.load_recipes()["own"]
+        self.put(self.RECIPE.split("[unit.extra]")[0])
+        new = self.m.load_recipes()["own"]
+        del self.calls[:]
+        self.m.apply_recipe(old, new)
+        self.assertEqual(self.calls, [("stop", "own-helper.service")])
+        self.m.write_unit(new)
+        self.assertFalse(os.path.exists(self.path("units")))
+
+
 class BootTests(unittest.TestCase):
     """whether an installed VPN client starts with the computer"""
 
@@ -301,9 +415,9 @@ class BootTests(unittest.TestCase):
 
     def test_twingate_setup_answer_reaches_the_boot_setting(self):
         with open(os.path.join(SHIPPED, "twingate.toml")) as fh:
-            self.assertIn('login_path = "/usr/libexec/quarkos/twingate-login"', fh.read())
-        with open(os.path.join(REPO, "system_files", "usr", "libexec", "quarkos", "twingate-login", "systemctl")) as fh:
-            text = fh.read()
+            self.assertIn('login_path = "{current}/support/login"', fh.read())
+        with open(os.path.join(SHIPPED, "twingate.toml"), "rb") as fh:
+            text = self.m.tomllib.load(fh)["support"]["login/systemctl"]["text"]
         fake = os.path.join(self.tmp, "fake")
         with open(fake, "w") as fh:
             fh.write('#!/bin/sh\necho "$0 $*"\n')

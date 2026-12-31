@@ -294,6 +294,8 @@ mkdir -p "${RG}/root/foo/unit/foo.service.d" "${RG}/root/off/unit" "${RG}/root/n
 printf '{"enabled": true, "version": "1.0"}\n' > "${RG}/root/foo/state.json"
 printf '[Service]\nExecStart=/usr/bin/foo\n' > "${RG}/root/foo/unit/foo.service"
 printf '[Service]\nExecStartPre=/usr/bin/quarkos-recipes check foo\n' > "${RG}/root/foo/unit/foo.service.d/10-old.conf"
+mkdir -p "${RG}/root/foo/units"
+printf '[Service]\nExecStart=/usr/bin/helper\n' > "${RG}/root/foo/units/foo-helper.service"
 printf '{"enabled": false}\n' > "${RG}/root/off/state.json"
 printf '[Service]\nExecStart=/usr/bin/off\n' > "${RG}/root/off/unit/off.service"
 printf '[Service]\nExecStart=/usr/bin/nostate\n' > "${RG}/root/nostate/unit/nostate.service"
@@ -304,6 +306,7 @@ check "recipes-generator: an enabled recipe is wanted by multi-user.target" [ "$
 check "recipes-generator: a recipe that is switched off has its unit and is not wanted" bash -c '[ -f "$1/off.service" ] && [ ! -e "$1/multi-user.target.wants/off.service" ]' _ "${RG}/out"
 check "recipes-generator: a folder without a state file is not a recipe" [ ! -e "${RG}/out/nostate.service" ]
 check "recipes-generator: a drop-in is copied and names the program as it is called now" has "$(cat "${RG}/out/foo.service.d/10-old.conf")" "/usr/bin/quarkos recipes check foo"
+check "recipes-generator: a second unit of the recipe is copied and wanted by no target" bash -c '[ -f "$1/foo-helper.service" ] && [ ! -e "$1/multi-user.target.wants/foo-helper.service" ]' _ "${RG}/out"
 check "recipes-generator: the unit is a copy, not a link into /var" [ ! -L "${RG}/out/foo.service" ]
 check "recipes-generator: it always ends with status 0, so it cannot hold up the boot" bash -c 'QUARKOS_RECIPES_ROOT="$1/none" sh "$2" "$1/out"' _ "${RG}" "${GEN}"
 mkdir -p "${RG}/empty-out"

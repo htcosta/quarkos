@@ -4,13 +4,18 @@
 import os
 import subprocess
 import tempfile
+import tomllib
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCRIPT = os.path.join(REPO, "system_files/usr/libexec/quarkos/twingate-sbin/firewall-cmd")
-DROPIN = os.path.join(
-    REPO, "system_files/usr/lib/systemd/system/twingate.service.d/quarkos-firewall.conf"
-)
+# the script and its drop-in are the recipe's own files, not the image's
+with open(os.path.join(REPO, "system_files/usr/share/quarkos/recipes/twingate.toml"), "rb") as fh:
+    RECIPE = tomllib.load(fh)
+TMP = tempfile.mkdtemp()
+SCRIPT = os.path.join(TMP, "firewall-cmd")
+with open(SCRIPT, "w") as fh:
+    fh.write(RECIPE["support"]["fwshim/firewall-cmd"]["text"])
+os.chmod(SCRIPT, 0o755)
 
 HEAD = "table inet quarkos {\n\tchain input {\n"
 DROP = "\t\ttype filter hook input priority filter; policy drop;\n"
@@ -77,14 +82,12 @@ class TwingateFirewallTests(unittest.TestCase):
                 self.assertEqual(self.answer(listing, args=args), "not running")
 
     def test_the_service_alone_sees_it_as_firewall_cmd(self):
-        with open(DROPIN) as fh:
-            lines = fh.read().splitlines()
-        self.assertIn(
-            "BindReadOnlyPaths=/usr/libexec/quarkos/twingate-sbin:/usr/local/sbin", lines
-        )
+        lines = RECIPE["unit"]["dropins"]["quarkos-firewall"].splitlines()
+        self.assertIn("BindReadOnlyPaths={current}/support/fwshim:/usr/local/sbin", lines)
         # systemd may not create mount points here: nothing but a folder that exists is bound
         self.assertFalse([x for x in lines if x.startswith("TemporaryFileSystem=")])
-        self.assertEqual(os.listdir(os.path.dirname(SCRIPT)), ["firewall-cmd"])
+        self.assertEqual([k for k in RECIPE["support"] if k.startswith("fwshim/")], ["fwshim/firewall-cmd"])
+        self.assertTrue(RECIPE["support"]["fwshim/firewall-cmd"]["exec"])
         self.assertTrue(os.access(SCRIPT, os.X_OK))
 
 
