@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Tests of quarkos recipes with fake sources (nothing is downloaded): the verification of a GitHub asset, the pinned vendor key, installing a command that has no
-service, `verify` after a change, an update and a rollback, a vendor's manifest, and the Brave extensions, and what the commands print (the look of ui.py at two
+service, `verify` after a change, an update and one that is undone, a vendor's manifest, and the Brave extensions, and what the commands print (the look of ui.py at two
 widths, the login and info verbs, the elevation). Run: python3 tests/test_recipes.py (also run by the test-scripts stage)."""
 import contextlib
 import importlib.machinery
@@ -132,7 +132,7 @@ class RecipeTests(unittest.TestCase):
         os.unlink(p)
         self.assertEqual(self.m.cmd_verify(Args(name="demo")), 1, "a missing file is noticed too")
 
-    def test_update_check_records_and_update_installs_and_rollback_returns(self):
+    def test_update_check_records_and_update_installs_and_keeps_no_old_version(self):
         self.m.cmd_install(Args(name="demo"))
         self.latest = "1.1.0"
         self.m.cmd_update(Args(check=True))
@@ -142,8 +142,8 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(self.m.read_state("demo")["version"], "1.0.0", "the timer (--auto) updates only what was switched on")
         self.m.cmd_update(Args(name="demo"))
         self.assertEqual(self.m.read_state("demo")["version"], "1.1.0")
-        self.m.cmd_rollback(Args(name="demo"))
-        self.assertEqual(self.m.read_state("demo")["version"], "1.0.0")
+        self.assertEqual(os.listdir(os.path.join(self.m.ROOT, "demo", "versions")), ["1.1.0"])
+        self.assertNotIn("previous", self.m.read_state("demo"))
         self.assertEqual(self.m.cmd_verify(Args()), 0)
 
     def test_status_lists_a_command_but_not_in_the_bar(self):
@@ -1253,7 +1253,7 @@ class OutputTests(unittest.TestCase):
                 lines = out.splitlines()
                 self.assertTrue(lines[0].startswith("quarkos recipes"))
                 self.assertIn("usage  quarkos recipes VERB", out)
-                for verb in ("list", "info", "install", "login", "status", "verify", "update", "rollback", "auto", "extension", "remove", "connect", "disconnect", "sync"):
+                for verb in ("list", "info", "install", "login", "status", "verify", "update", "auto", "extension", "remove", "connect", "disconnect", "sync"):
                     self.assertTrue(any(x.startswith("  " + verb) for x in lines), verb)
                 self.assertIn("examples", out)
                 self.assertLess(len(lines), 40)
@@ -1391,7 +1391,7 @@ class ElevationTests(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertEqual(self.calls, [])
         for fn, a in ((self.m.cmd_remove, Args(name="netbird")), (self.m.cmd_auto, Args(name="netbird")), (self.m.cmd_login, Args(name="netbird")),
-                      (self.m.cmd_rollback, Args(name="netbird")), (self.m.cmd_connect, Args(name="netbird", direction="up"))):
+                      (self.m.cmd_connect, Args(name="netbird", direction="up"))):
             capture(fn, a)
         self.assertEqual(self.calls, [], "nothing installed: every one of these refused before it asked")
 
@@ -1401,9 +1401,9 @@ class ElevationTests(unittest.TestCase):
                 pass
         os.makedirs(self.m.ROOT, exist_ok=True)
         self.m.installed_names = lambda: ["netbird"]
-        self.m.read_state = lambda name: {"version": "1", "previous": "0", "versions": []}
+        self.m.read_state = lambda name: {"version": "1", "versions": []}
         for fn, a in ((self.m.cmd_sync, Args()), (self.m.cmd_update, Args()), (self.m.cmd_auto, Args(name="netbird")), (self.m.cmd_remove, Args(name="netbird")),
-                      (self.m.cmd_rollback, Args(name="netbird")), (self.m.cmd_extension, Args(name="1password-cli")),
+                      (self.m.cmd_extension, Args(name="1password-cli")),
                       (self.m.cmd_connect, Args(name="netbird", direction="up")), (self.m.cmd_connect, Args(name="netbird", direction="down")),
                       (self.m.cmd_login, Args(name="netbird"))):
             self.calls.clear()

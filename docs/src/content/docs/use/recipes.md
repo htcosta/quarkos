@@ -186,7 +186,7 @@ The programs live in `/var/lib/quarkos/recipes/<name>/versions/<version>`, owned
 
 ## The 1Password app
 
-`quarkos recipes install 1password` installs the desktop app, for its SSH agent: your private keys stay in 1Password, and `ssh` and `git` ask the app to sign. It takes about 550 MB per version, and two versions are kept.
+`quarkos recipes install 1password` installs the desktop app, for its SSH agent: your private keys stay in 1Password, and `ssh` and `git` ask the app to sign. It takes about 550 MB.
 
 - **Start it** with `1password` in a terminal. There is no launcher and no tray. To start it at login, put `exec /var/lib/quarkos/recipes/bin/1password` in a file of `~/.config/sway/config.d/`. It runs on Wayland by itself.
 - **Sign in** by entering your account details. A link from the website cannot open the app. Unlocking is with your account password.
@@ -215,9 +215,9 @@ These tools change often, so the update path is short:
 - A newer release shows in three places: `quarkos recipes list` (a `!` and the version in the state), `quarkos recipes status`, the status box (`recipes  2 installed  ! 1 update(s)  quarkos recipes update`, see [Updates](/use/updates/)) and **one notification** per list of updates ("Software update available").
 - `quarkos recipes update` fetches the newest recipes package first, then installs the newest release of everything installed, with the same checks as the first install. `quarkos recipes update netbird` does one. `quarkos recipes update --check` only looks, says which are behind and asks for no password; it fetches nothing, and neither does `list`.
 - `quarkos recipes auto NAME on` lets the daily timer install new releases of that one by itself. The default is **off**.
-- The running version and the previous one stay on disk. `quarkos recipes rollback NAME` goes back, and switches automatic updating off for it, so a bad release is not installed again on the next run.
+- **Only the version in use stays on disk**, because an old release may have a known hole. There is no command to go back. When an update's service does not start, the update is undone at once: the version and the recipe from before are in use again, and the daily timer does not try that release again by itself. A service that is off stays off through an update.
 - A failed download or check changes nothing; it is recorded and shown in the list and in the bar's tooltip.
-- Settings and state live outside the version folders, so an update or a rollback keeps your logins.
+- Settings and state live outside the version folders, so an update keeps your logins.
 
 The 7-day waiting rule that mise applies to developer tools does **not** apply here, on purpose: a password manager command line or a VPN client has to be current.
 
