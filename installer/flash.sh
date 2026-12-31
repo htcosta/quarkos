@@ -12,7 +12,8 @@
 # and you type its name to confirm before anything is written. Everything on it is erased.
 # Without cosign it says that the signature was not checked: the checksum of the ISO comes out of
 # the same image, so it catches a damaged copy and not a replaced one.
-# Needs podman or docker for --image, and root (sudo is used when you are not root) to write.
+# Needs podman or docker for --image, and root to write: when you are not root it uses sudo, or
+# run0 where there is no sudo, as on quarkos.
 set -euo pipefail
 
 IMAGE="ghcr.io/htcosta/quarkos-installer:stable"
@@ -108,9 +109,14 @@ printf 'Type the device name to confirm (%s): ' "$DEVICE"
 read -r answer
 [ "$answer" = "$DEVICE" ] || die "not confirmed: nothing is written"
 
-sudo=""
-[ "$(id -u)" = 0 ] || sudo="sudo"
+# run0 may start in another folder, so the file is named in full
+ISO=$(readlink -f "$ISO")
+root=""
+if [ "$(id -u)" != 0 ]; then
+  root=$(command -v "${QUARKOS_SUDO:-sudo}" || command -v run0 || true) # (the tests hide sudo here)
+  [ -n "$root" ] || die "writing needs root: run this as root"
+fi
 echo "== writing"
-$sudo dd if="$ISO" of="$DEVICE" bs=4M conv=fsync status=progress
-$sudo sync
+$root dd if="$ISO" of="$DEVICE" bs=4M conv=fsync status=progress
+sync
 echo "done: boot the machine from this stick in UEFI mode (Secure Boot can stay on)."

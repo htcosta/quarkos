@@ -32,6 +32,8 @@ Changes:
 Installer: image `{IMAGE}-installer:20261229.0` (the tag `testing` follows it), signed with the same key as the system image.
 
 Get the ISO.
+
+bash flash.sh --image {IMAGE}-installer:testing /dev/sdX
 """
 CHANGES = "- since the release (333)\n- and this (444)\n"
 
@@ -51,6 +53,11 @@ class Rewrite(unittest.TestCase):
         self.assertNotIn(f"bootc switch {IMAGE}:testing", text)
         self.assertIn("(the tag `stable` follows it)", text)
         self.assertNotIn("(the tag `testing` follows it)", text)
+
+    def test_the_installer_commands_name_the_version_that_was_promoted(self):
+        text = pn.rewrite(CANDIDATE, "20261229.0", IMAGE, "2026-12-28")
+        self.assertIn(f"bash flash.sh --image {IMAGE}-installer:20261229.0 /dev/sdX", text)
+        self.assertNotIn("-installer:testing", text)
 
     def test_the_changes_are_those_since_the_previous_release_and_the_candidates_list_is_gone(self):
         text = pn.rewrite(CANDIDATE, "20261229.0", IMAGE, "2026-12-28", "20261218.0", CHANGES)
