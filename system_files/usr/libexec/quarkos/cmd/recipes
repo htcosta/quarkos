@@ -155,7 +155,11 @@ def offered_recipes():
             # a key that is a path is a file shipped next to the recipe
             src = r.get("source")
             if isinstance(src, dict) and isinstance(src.get("gpg_key"), str) and "://" not in src["gpg_key"]:
-                src["gpg_key"] = os.path.abspath(os.path.join(d, src["gpg_key"]))
+                # a trust anchor must not come from what it checks: a key that the image has
+                # is taken from the image, also for a recipe of the package
+                shipped = os.path.abspath(os.path.join(RECIPE_DIRS[0], src["gpg_key"]))
+                own = os.path.abspath(os.path.join(d, src["gpg_key"]))
+                src["gpg_key"] = shipped if package and d == package[0] and os.path.isfile(shipped) else own
             r["_file"] = os.path.join(d, fn)
             recipes[name] = r
     return recipes
@@ -866,7 +870,8 @@ def refresh_own(r):
             write_unit(r)
         write_user_units(r)
         changed |= before != own_hash(name)
-    except (OSError, RuntimeError, KeyError):
+    except (OSError, RuntimeError, KeyError) as e:
+        print(f"quarkos recipes: {name}: could not write the recipe's own files: {e}", file=sys.stderr)
         return False
     if changed:
         restorecon(pdir(name))
@@ -1550,15 +1555,27 @@ def cmd_remove(a):
 
 
 def cmd_sync(a):
-    """default settings in /etc (per image deployment, so a rollback can take them away) and the commands on PATH; touches no service. Silent: a service runs it before it starts."""
+    """default settings in /etc (per image deployment, so a rollback can take them away), the commands on PATH and the recipes' own files.
+    Silent. A service runs it before it starts, where it may not call systemctl; with --boot it runs once before the services and has systemd
+    load the units it changed, so a system update does not leave the first boot with the units of the recipe as it was."""
     need_root()
     recipes = load_recipes()
+    changed = []
     for n in installed_names():
         r = recipes.get(n)
-        if r and read_state(n):
+        st = read_state(n)
+        if r and st:
             link_commands(r)
             seed_etc(r)
-            refresh_own(r)  # units load at the next daemon-reload: no systemctl inside a start job
+            if refresh_own(r) and has_unit(r):
+                changed.append((r, st))
+    if a.boot and changed:
+        sysctl("daemon-reload")
+        # a start job that was queued before the reload does not have the dependencies the new
+        # drop-ins add: asking again merges them in. --no-block, because boot waits for this command
+        for r, st in changed:
+            if st.get("enabled", True):
+                sysctl("start", "--no-block", unit_name(r))
     return 0
 
 
@@ -2031,7 +2048,7 @@ def main():
     p = sub.add_parser("connect"); p.add_argument("name"); p.set_defaults(fn=cmd_connect, direction="up")
     p = sub.add_parser("disconnect"); p.add_argument("name"); p.set_defaults(fn=cmd_connect, direction="down")
     p = sub.add_parser("boot"); p.add_argument("name"); p.add_argument("mode", choices=["on", "off"]); p.set_defaults(fn=cmd_boot)
-    sub.add_parser("sync").set_defaults(fn=cmd_sync)
+    p = sub.add_parser("sync"); p.add_argument("--boot", action="store_true"); p.set_defaults(fn=cmd_sync)
     a = ap.parse_args(args)
     try:
         sys.exit(a.fn(a) or 0)

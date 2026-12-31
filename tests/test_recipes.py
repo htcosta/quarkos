@@ -77,7 +77,7 @@ def zip_of(files):
 
 class Args:
     def __init__(self, **kw):
-        self.__dict__.update(dict(name=None, version=None, check=False, auto=False, mode="on", purge=False, json=False, waybar=None, bar=False, direction="up", extension=None), **kw)
+        self.__dict__.update(dict(name=None, version=None, check=False, auto=False, mode="on", purge=False, json=False, waybar=None, bar=False, direction="up", extension=None, boot=False), **kw)
 
 
 class RecipeTests(unittest.TestCase):
@@ -335,15 +335,16 @@ class OwnFilesTests(unittest.TestCase):
         with open(self.path("user-units", "own-notify.service")) as fh:
             self.assertEqual(fh.read(), f"[Service]\nExecStart={self.path('current')}/bin/own\n")
         generator = os.path.join(REPO, "system_files", "usr", "lib", "systemd", "user-generators", "quarkos-recipes-user-generator")
-        for enabled, wanted in ((True, ["sway-session.target.wants"]), (False, [])):
+        # also for a service that does not start at boot: it may be connected later
+        for enabled in (True, False):
             out = os.path.join(self.tmp, f"user-{enabled}")
             os.makedirs(out)
             st = self.m.read_state("own")
             st["enabled"] = enabled
             self.m.write_state("own", st)
             subprocess.run(["sh", generator, out], env=dict(os.environ, QUARKOS_RECIPES_ROOT=self.m.ROOT), check=True)
-            self.assertEqual(sorted(os.listdir(out)), sorted(["own-notify.service"] + wanted))
-        self.assertEqual(os.listdir(os.path.join(self.tmp, "user-True", "sway-session.target.wants")), ["own-notify.service"])
+            self.assertEqual(sorted(os.listdir(out)), ["own-notify.service", "sway-session.target.wants"])
+            self.assertEqual(os.listdir(os.path.join(out, "sway-session.target.wants")), ["own-notify.service"])
         self.put(self.RECIPE)
         self.m.cmd_sync(Args())
         self.assertFalse(os.path.exists(self.path("user-units")), "a recipe that drops it takes it away")

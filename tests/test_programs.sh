@@ -313,7 +313,7 @@ printf '[Service]\nExecStart=/usr/bin/notify\n' > "${RG}/root/foo/user-units/foo
 printf '[Service]\nExecStart=/usr/bin/notify\n' > "${RG}/root/off/user-units/off-notify.service"
 QUARKOS_RECIPES_ROOT="${RG}/root" sh "${UG}" "${RG}/uout"
 check "recipes-user-generator: the session unit of a recipe is copied and wanted by sway-session.target" [ "$(readlink "${RG}/uout/sway-session.target.wants/foo-notify.service")" = ../foo-notify.service ]
-check "recipes-user-generator: a recipe that is switched off has its unit and no want" bash -c '[ -f "$1/off-notify.service" ] && [ ! -e "$1/sway-session.target.wants/off-notify.service" ]' _ "${RG}/uout"
+check "recipes-user-generator: a service that does not start at boot still has its session unit wanted" [ "$(readlink "${RG}/uout/sway-session.target.wants/off-notify.service")" = ../off-notify.service ]
 check "recipes-user-generator: it ends with status 0 when there is nothing" bash -c 'QUARKOS_RECIPES_ROOT="$1/none" sh "$2" "$1/uout"' _ "${RG}" "${UG}"
 check "recipes-generator: the unit is a copy, not a link into /var" [ ! -L "${RG}/out/foo.service" ]
 check "recipes-generator: it always ends with status 0, so it cannot hold up the boot" bash -c 'QUARKOS_RECIPES_ROOT="$1/none" sh "$2" "$1/out"' _ "${RG}" "${GEN}"

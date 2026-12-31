@@ -427,7 +427,7 @@ RECIPE_FILES=""
 for r in $RECIPES; do RECIPE_FILES="$RECIPE_FILES usr/share/quarkos/recipes/$r.toml"; done
 # shellcheck disable=SC2086
 for f in usr/libexec/quarkos/cmd/recipes usr/share/quarkos/recipepkg.py $RECIPE_FILES \
-  usr/lib/systemd/system-generators/quarkos-recipes-generator usr/lib/systemd/user-generators/quarkos-recipes-user-generator usr/lib/systemd/system/quarkos-recipes-update.service usr/lib/systemd/system/quarkos-recipes-update.timer etc/profile.d/quarkos-recipes.sh; do
+  usr/lib/systemd/system-generators/quarkos-recipes-generator usr/lib/systemd/user-generators/quarkos-recipes-user-generator usr/lib/systemd/system/quarkos-recipes-update.service usr/lib/systemd/system/quarkos-recipes-update.timer usr/lib/systemd/system/quarkos-recipes-boot.service etc/profile.d/quarkos-recipes.sh; do
   [ -f "$ROOT/$f" ] && ok "/$f" || fail "missing /$f"
 done
 for r in "$ROOT"/usr/share/quarkos/recipes/*.toml; do
@@ -465,8 +465,10 @@ done
 if [ "$STATIC" = 1 ]; then
   [ -x "$ROOT/usr/lib/systemd/system-generators/quarkos-recipes-generator" ] && ok "the unit generator of the recipes is executable" || fail "quarkos-recipes-generator is not executable"
   [ -n "$(find "$ROOT/etc/systemd/system" -name quarkos-recipes-update.timer -path '*.wants/*' 2>/dev/null)" ] && ok "quarkos-recipes-update.timer enabled (it only looks; updates need 'quarkos recipes auto NAME on')" || fail "quarkos-recipes-update.timer is not enabled"
+  [ -n "$(find "$ROOT/etc/systemd/system" -name quarkos-recipes-boot.service -path '*.wants/*' 2>/dev/null)" ] && ok "quarkos-recipes-boot.service enabled (recipes' units are current before services start)" || fail "quarkos-recipes-boot.service is not enabled"
 else
   [ "$(systemctl is-enabled quarkos-recipes-update.timer 2>/dev/null)" = enabled ] && ok "quarkos-recipes-update.timer enabled" || fail "quarkos-recipes-update.timer is not enabled"
+  [ "$(systemctl is-enabled quarkos-recipes-boot.service 2>/dev/null)" = enabled ] && ok "quarkos-recipes-boot.service enabled" || fail "quarkos-recipes-boot.service is not enabled"
 fi
 grep -q 'var/lib/quarkos/recipes' "$ROOT/usr/lib/tmpfiles.d/quarkos-var.conf" 2>/dev/null && ok "tmpfiles creates /var/lib/quarkos/recipes" || fail "tmpfiles.d has no line for /var/lib/quarkos/recipes"
 if [ "$STATIC" != 1 ]; then

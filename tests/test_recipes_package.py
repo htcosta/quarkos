@@ -410,5 +410,64 @@ class HeldBack(Base):
         self.assertEqual(self.m.list_data()[0]["state"], "recipe changed", "another vendor key waits for you")
 
 
+class Upgrade(Base):
+    """an image update that gives an installed recipe files of its own"""
+
+    OWN = '''[unit.dropins]
+extra = "[Unit]\\nWants=demo-helper.service\\n"
+[unit.extra]
+"demo-helper.service" = "[Service]\\nExecStart={current}/support/helper\\n"
+[support.helper]
+text = "#!/bin/sh\\n"
+exec = true
+'''
+
+    def sync(self, **kw):
+        calls = []
+        self.m.sysctl = lambda *a, **k: calls.append(a) or 0
+        rc, out = capture(self.m.cmd_sync, Args(**kw))
+        self.assertEqual(rc, 0, out)
+        return calls
+
+    def upgraded(self):
+        self.write(self.image, "demo", recipe(unit="one"))
+        self.install()
+        self.write(self.image, "demo", recipe(unit="one") + self.OWN)
+
+    def test_the_boot_sync_writes_the_units_and_has_systemd_load_them(self):
+        self.upgraded()
+        state = self.m.read_state("demo")
+        state["enabled"] = True
+        self.m.write_state("demo", state)
+        calls = self.sync(boot=True)
+        self.assertTrue(os.path.isfile(os.path.join(self.m.ROOT, "demo", "units", "demo-helper.service")))
+        self.assertEqual(calls, [("daemon-reload",), ("start", "--no-block", "demo.service")])
+        self.assertEqual(self.sync(boot=True), [], "nothing changed: nothing is reloaded")
+
+    def test_a_service_that_does_not_start_at_boot_is_not_started(self):
+        self.upgraded()
+        state = self.m.read_state("demo")
+        state["enabled"] = False
+        self.m.write_state("demo", state)
+        self.assertEqual(self.sync(boot=True), [("daemon-reload",)])
+
+    def test_the_sync_inside_a_start_job_calls_no_systemctl(self):
+        self.upgraded()
+        self.assertEqual(self.sync(boot=False), [])
+
+
+class TrustAnchors(Base):
+    def test_a_key_that_the_image_has_is_not_taken_from_the_package(self):
+        os.makedirs(os.path.join(self.image, "keys"))
+        with open(os.path.join(self.image, "keys", "v.asc"), "w") as fh:
+            fh.write("the image's key")
+        keyed = recipe().replace('type = "fake"', 'type = "fake"\ngpg_key = "keys/v.asc"')
+        self.publish(entries=[("index.toml", b"format = 1\nserial = 1\n"), ("demo.toml", keyed.encode()),
+                              ("keys/v.asc", b"the package's key")])
+        self.update()
+        with open(self.m.load_recipes()["demo"]["source"]["gpg_key"]) as fh:
+            self.assertEqual(fh.read(), "the image's key")
+
+
 if __name__ == "__main__":
     unittest.main()

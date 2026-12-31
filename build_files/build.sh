@@ -728,6 +728,7 @@ systemctl --global enable quarkos-brave-wayland.service quarkos-brave-bus-proxy.
 # units come from a systemd generator (nothing to enable here); the timer looks for new releases
 # daily (updates only for those switched on with `auto`)
 systemctl enable quarkos-recipes-update.timer
+systemctl enable quarkos-recipes-boot.service
 systemctl enable quarkos-grub-theme.service
 systemctl enable quarkos-os-status.timer quarkos-etc-drift.timer
 # a user timer, started in every user's session (the quarkos status data)
