@@ -177,6 +177,7 @@ check "key: enroll runs pamu2fcfg with the fixed origin, the PIN option and the 
 check "key: the write is the only step run as root" bash -c '[ "$(grep -c "^run0" "$1")" = 1 ] && grep -q "^run0 --unit=quarkos-run-key --background= .*/cmd/key _write ana aGFuZGxl1,cHVia2V5MQ==,es256,+presence+pin$" "$1"' _ "${T}/log"
 check "key: the list has the user and the credential, the colon of pamu2fcfg -n taken off" [ "$(cat "${QUARKOS_U2F_MAP}")" = "ana:aGFuZGxl1,cHVia2V5MQ==,es256,+presence+pin" ]
 check "key: the list is readable by the login (0644)" [ "$(stat -c %a "${QUARKOS_U2F_MAP}")" = 644 ]
+check "key: enroll says before the prompt to type the PIN and then touch the key" has "${out}" "type the PIN and press Enter, then touch the key"
 check "key: enroll says what changed" has "${out}" "enrolled"
 check "key: enroll says the password still works" has "${out}" "password"
 QUARKOS_TEST_CRED="c2Vjb25k,c2Vjb25kcHVi,es256,+presence+pin" k enroll > /dev/null
