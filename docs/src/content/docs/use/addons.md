@@ -233,6 +233,18 @@ The add-ons can come from a signed package instead of the image, so one can be a
 - An add-on the package no longer has leaves its software installed and not updated, with a notice; `quarkos addons remove` takes it away.
 - The installer still offers only the add-ons of the image.
 
+### Publishing it
+
+The add-ons are files of this repository (`system_files/usr/share/quarkos/addons`), and the workflow `addons-publish` turns those of `main` into the package: `ghcr.io/htcosta/quarkos-addons`, signed with cosign 2.5.3. A person starts it, and it waits for the approval of the environment that holds the key. The serial is the number of commits of `main`. The same commit gives the same image, and `ci/addons-package.py` refuses to build what a machine would not take. After signing, the workflow fetches the package as a machine does, with the public key of the repository.
+
+It does nothing until this is set up, once, by the owner of the repository:
+
+1. Make a key pair of its own with cosign 2.5.3: `cosign generate-key-pair` (with a password). Keep `cosign.key` out of the repository, with a copy that you can get back to.
+2. In the repository settings, make the environment `addons`, limit it to the branch `main` and give it a required reviewer. **Do this before the next step**: GitHub makes an environment with no protection when a workflow first names one.
+3. Add the secrets `COSIGN_ADDONS_PRIVATE_KEY` (the whole of `cosign.key`) and `COSIGN_ADDONS_PASSWORD` to that environment, not to the repository.
+4. Commit `cosign.pub` as `system_files/etc/pki/containers/quarkos-addons-cosign.pub`. From the next image on, machines use the package.
+5. After the first run, make the package `quarkos-addons` public on GitHub: machines fetch it without an account.
+
 ## The bar (VPN clients)
 
 The VPN clients (the add-ons with a `[status]`) share one button in the bar: a shield and the number of clients that are connected, in the colour of the state. With none installed, nothing shows. Hover for each client by name and its state; a click opens the VPN section of [`quarkos-control`](/use/control/), where you connect, disconnect and update each client. `quarkos addons status` says the same in words, one line per installed add-on: `✓` connected, `!` needs a login or is connecting, `✗` the service is not running, `·` not connected, with the command that fixes it in the `next` block.
