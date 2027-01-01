@@ -1008,6 +1008,40 @@ class ManifestSourceTests(unittest.TestCase):
         self.assertEqual(open(os.path.join(out, "download"), "rb").read(), b"prog")
 
 
+class ExtensionAuditTests(unittest.TestCase):
+    """quarkos check audit: an extension is the image's only when the image's own /etc has it"""
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+
+    def policy(self, folder, name):
+        path = os.path.join(self.root, folder, "brave", "policies", "managed", name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as fh:
+            fh.write('{"ExtensionInstallForcelist": ["x"]}')
+
+    def audit(self):
+        share = os.path.join(REPO, "system_files", "usr", "share", "quarkos")
+        run = subprocess.run(["bash", os.path.join(REPO, "system_files", "usr", "libexec", "quarkos", "cmd", "audit"), "--static", "--plain"],
+                             env=dict(os.environ, QUARKOS_ROOT=self.root, QUARKOS_SHARE=share), capture_output=True, text=True, timeout=120, check=False)
+        return [ln.strip() for ln in run.stdout.splitlines() if "xtension" in ln and "force-install" in ln]
+
+    def test_an_extension_you_chose_does_not_fail_the_audit(self):
+        os.makedirs(os.path.join(self.root, "usr", "etc"))
+        self.policy("etc", "50-quarkos-extensions.json")
+        lines = self.audit()
+        self.assertFalse([ln for ln in lines if ln.startswith("FAIL")], lines)
+        self.assertTrue([ln for ln in lines if "50-quarkos-extensions.json" in ln], lines)
+
+    def test_an_extension_of_the_image_fails_it(self):
+        self.policy("usr/etc", "10-image.json")
+        self.assertTrue([ln for ln in self.audit() if ln.startswith("FAIL")])
+
+    def test_in_the_image_build_etc_is_the_image(self):
+        self.policy("etc", "10-image.json")
+        self.assertTrue([ln for ln in self.audit() if ln.startswith("FAIL")])
+
+
 class ExtensionTests(unittest.TestCase):
     """the official Brave extension of a password manager: one policy file that lists the ones the user chose"""
     def setUp(self):
