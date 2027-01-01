@@ -5,6 +5,11 @@
 # namespace, which the image's SELinux policy allows this one binary), BrowserSupport (needs a
 # setgid group), the polkit policy, the package's scripts, the MCP servers and the LastPass
 # importer.
+# The permission for that user namespace is not in this add-on: the image gives it to this
+# add-on's app/1password by name (selinux/quarkos.fc and quarkos.te), so another app that needs one
+# takes a new image too. Left so on purpose: a rule for any add-on would also cover the helpers next
+# to the program, or rest on a label that a relabel removes, or ask for one fixed file name, under
+# which this app has not been tried.
 name = "1password"
 title = "1Password"
 after_install = "1password   (opens the app; its SSH agent is under Settings, Developer)"
