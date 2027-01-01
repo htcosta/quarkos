@@ -596,26 +596,64 @@ class LinkCommandsTests(unittest.TestCase):
             self.assertEqual(os.readlink(os.path.join(root, "bin", "demo")), "../demo/current/bin/demo")
 
 
-class TailscaleProbeTests(unittest.TestCase):
-    """the bar's colour comes from `tailscale status --json` (BackendState); a fake command stands in for it"""
-    def probe(self, out):
-        tmp = tempfile.mkdtemp()
-        try:
-            fake = os.path.join(tmp, "tailscale")
-            with open(fake, "w") as fh:
-                fh.write("#!/bin/sh\ncat <<'EOF'\n%s\nEOF\n" % out)
-            os.chmod(fake, 0o755)
-            return load(os.path.join(tmp, "state"), os.path.join(tmp, "r")).probe_tailscale(fake)
-        finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+class StatusCheckTests(unittest.TestCase):
+    """the check an add-on brings (support/status) turns what its program says into the bar's state"""
 
-    def test_states(self):
-        self.assertEqual(self.probe('{"BackendState":"Running"}')[0], "connected")
-        self.assertEqual(self.probe('{"BackendState":"Starting"}')[0], "connecting")
-        self.assertEqual(self.probe('{"BackendState":"Stopped"}')[0], "disconnected")
-        self.assertEqual(self.probe('{"BackendState":"NeedsLogin"}')[0], "attention")
-        self.assertEqual(self.probe('{"BackendState":"NeedsMachineAuth"}')[0], "attention")
-        self.assertEqual(self.probe("not json")[0], "stopped")
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def check(self, name, program, says):
+        """run the shipped check of an add-on next to a fake of its program"""
+        for d in ("support", "bin"):
+            os.makedirs(os.path.join(self.tmp, name, d), exist_ok=True)
+        path = os.path.join(self.tmp, name, "support", "status")
+        shutil.copy(os.path.join(SHIPPED, name, "support", "status"), path)
+        fake = os.path.join(self.tmp, name, "bin", program)
+        with open(fake, "w") as fh:
+            fh.write("#!/bin/sh\ncat <<'EOF'\n%s\nEOF\n" % says)
+        os.chmod(fake, 0o755)
+        out = subprocess.run([sys.executable, "-I", path], capture_output=True, text=True, check=True).stdout
+        return tuple(out.rstrip("\n").split("\t"))
+
+    def test_tailscale(self):
+        for says, state in (("Running", "connected"), ("Starting", "connecting"), ("Stopped", "disconnected"),
+                            ("NeedsLogin", "attention"), ("NeedsMachineAuth", "attention")):
+            self.assertEqual(self.check("tailscale", "tailscale", '{"BackendState":"%s"}' % says)[0], state)
+        self.assertEqual(self.check("tailscale", "tailscale", "not json")[0], "stopped")
+
+    def test_netbird(self):
+        for says, state in (("Connected", "connected"), ("Idle", "disconnected"), ("NeedsLogin", "attention")):
+            self.assertEqual(self.check("netbird", "netbird", '{"daemonStatus":"%s"}' % says)[0], state)
+        self.assertEqual(self.check("netbird", "netbird", "[]")[0], "stopped")
+
+    def test_twingate_without_its_daemon(self):
+        if os.path.exists("/run/twingate/auth.sock"):
+            self.skipTest("this machine runs Twingate")
+        state, words = self.check("twingate", "twingate-classic", "online")
+        self.assertEqual(state, "disconnected")
+        self.assertIn("quarkos addons login twingate", words)
+
+    def test_a_shipped_check_is_named_by_its_add_on(self):
+        for name in ("netbird", "tailscale", "twingate"):
+            r = shipped(name)
+            self.assertEqual(r["status"]["check"], "status", name)
+            self.assertTrue(r["support"]["status"]["exec"], name)
+            self.assertIn("quarkos addons login " + name, r["support"]["status"]["text"])
+
+    def test_what_a_check_prints_is_not_trusted_on_a_terminal_or_as_a_state(self):
+        m = load(os.path.join(self.tmp, "state"), os.path.join(self.tmp, "none"))
+        r = {"name": "demo", "status": {"check": "status"}}
+        path = os.path.join(m.ROOT, "demo", "current", "support", "status")
+        os.makedirs(os.path.dirname(path))
+        for says, want in (("connected\\ton\\033[31m line\\nmore", ("connected", "on[31m line")), ("attention", ("attention", "attention")),
+                           ("great\\tfine", ("stopped", "its status check did not answer")), ("", ("stopped", "its status check did not answer"))):
+            with open(path, "w") as fh:
+                fh.write("#!/bin/sh\nprintf '%s\\n' \"$(printf '" + says + "')\"\n")
+            os.chmod(path, 0o755)
+            self.assertEqual(m.probe(r, {}), want, says)
+        r["status"]["check"] = "../../../usr/bin/id"
+        self.assertEqual(m.probe(r, {})[0], "stopped")
 
 
 class PinnedPackagesTests(unittest.TestCase):
@@ -731,7 +769,7 @@ class ShippedAddonsTests(unittest.TestCase):
             self.assertEqual(op["gpg_fingerprint"], "3FEF9748469ADBE15DA7CA80AC2D62742012EA22", "the fingerprint 1Password publishes for its Linux packages")
         ts = shipped("tailscale")
         self.assertEqual(ts["source"]["gpg_fingerprint"], "2596A99EAAB33821893C0A79458CA832957F5868", "the fingerprint of Tailscale's package signing key")
-        self.assertEqual(ts["status"]["driver"], "tailscale")
+        self.assertEqual(ts["status"]["check"], "status")
         self.assertEqual(ts["unit"]["from_package"], "lib/systemd/system/tailscaled.service")
 
 
@@ -1178,7 +1216,7 @@ class OutputTests(unittest.TestCase):
     def test_status_has_one_glyph_line_per_installed_addon_with_the_words_of_the_bar(self):
         self.m.cmd_install(Args(name="netbird"))
         self.m.cmd_install(Args(name="bitwarden-cli"))
-        self.m.probe_netbird = lambda binpath: ("attention", "needs login")
+        self.m.probe = lambda r, st: ("attention", "needs login")
         rc, out = capture(self.m.cmd_status, Args(), columns="64")
         lines = out.splitlines()
         self.assertTrue(lines[0].endswith("2 installed"))
@@ -1188,7 +1226,7 @@ class OutputTests(unittest.TestCase):
         self.assertIn("quarkos addons login netbird", out)
         self.assertTrue(all(len(x) <= 64 for x in lines))
         for state, glyph in (("connected", "\u2713"), ("stopped", "\u2717"), ("disconnected", "\u00b7"), ("attention", "!")):
-            self.m.probe_netbird = lambda binpath, s=state: (s, s)
+            self.m.probe = lambda r, st, s=state: (s, s)
             rc, out = capture(self.m.cmd_status, Args(), columns="100")
             row = next(x for x in out.splitlines() if " netbird" in x)
             self.assertTrue(row.startswith(glyph + " netbird"), (state, row))
@@ -1196,7 +1234,7 @@ class OutputTests(unittest.TestCase):
 
     def test_status_json_bar_and_waybar_are_machine_output_and_unchanged(self):
         self.m.cmd_install(Args(name="netbird"))
-        self.m.probe_netbird = lambda binpath: ("attention", "needs login (quarkos addons login netbird)")
+        self.m.probe = lambda r, st: ("attention", "needs login (quarkos addons login netbird)")
         rc, out = capture(self.m.cmd_status, Args(json=True))
         rows = json.loads(out)
         self.assertEqual(list(rows[0]), ["name", "title", "short", "state", "detail", "version", "auto", "update", "update_error", "bar", "checked", "level", "extension", "up", "login", "boot", "lookups"])
@@ -1213,9 +1251,6 @@ class OutputTests(unittest.TestCase):
     def test_probe_texts_name_the_login_verb_not_run0(self):
         with open(SCRIPT) as fh:
             self.assertNotIn("run0 ", "".join(l for l in fh if "probe" not in l and "ui.need_root" not in l and not l.lstrip().startswith("#") and "--background" not in l).replace("run0 opens", ""))
-        self.assertIn("quarkos addons login netbird", self.m.probe_netbird.__code__.co_consts.__repr__())
-        self.assertIn("quarkos addons login twingate", self.m.probe_twingate.__code__.co_consts.__repr__())
-        self.assertIn("quarkos addons login tailscale", self.m.probe_tailscale.__code__.co_consts.__repr__())
 
     def test_info_says_what_it_is_where_it_comes_from_how_it_is_checked_and_the_next_step(self):
         rc, out = capture(self.m.cmd_info, Args(name="tailscale"), columns="64")

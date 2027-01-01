@@ -1,0 +1,33 @@
+#!/usr/bin/python3 -I
+"""Twingate: what the bar and `quarkos addons status` show. One line: the state, a tab, and in words."""
+
+import os
+import subprocess
+
+
+def say(state, words):
+    print(state + "\t" + words)
+
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PROGRAM = os.path.join(HERE, "..", "bin", "twingate-classic")
+
+
+def output(*args):
+    try:
+        return subprocess.run([PROGRAM, *args], capture_output=True, text=True, timeout=3, check=False).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+if not os.path.exists("/run/twingate/auth.sock"):
+    say("disconnected", "not running or not set up (quarkos addons login twingate)")
+else:
+    lines = output("status").strip().split("\n")
+    word = lines[0].strip().lower()
+    if word == "online":
+        say("connected", "online")
+    elif word in ("authenticating", "connecting"):
+        say("connecting", word)
+    else:
+        say("disconnected", word or "offline")

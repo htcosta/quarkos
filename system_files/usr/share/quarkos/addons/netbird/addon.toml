@@ -29,7 +29,7 @@ down = ["netbird", "down"]
 login = "netbird up"
 
 [status]
-driver = "netbird"                                # how the bar asks whether it is connected
+check = "status"                                  # support/status says whether it is connected
 link = "wt0"  # its network interface, to see whether it takes every name lookup
 
 [unit]

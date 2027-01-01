@@ -22,9 +22,13 @@ denials() { # the count, and each different one as a line of the log
   say denials "$(denied | grep -c .)"
   denied | sed 's/.*avc: */avc: /; s/ pid=[0-9]*//; s/ ino=[0-9]*//' | sort -u | head -20 | sed 's/^/log: /'
 }
+status_answers() { # the add-on's own status check ran and answered
+  quarkos addons status --json | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin) if x["name"]=="twingate"][0]; sys.exit("status check" in r["detail"] or "files missing" in r["detail"])'
+}
 service_checks() {
   local n
   say dropins "$(dropins)"
+  say status_check "$(yes_no status_answers)"
   say dns_unit_loaded "$(systemctl show quarkos-twingate-dns.service -p LoadState --value)"
   systemctl start --no-block twingate.service > /dev/null 2>&1
   sleep 10

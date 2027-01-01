@@ -1220,7 +1220,7 @@ def print_next(r):
     cmd, why = login_hint(r)
     if cmd:
         next_step(cmd, why)
-    if r.get("status", {}).get("driver"):
+    if "status" in r:
         for line in wrap("The shield in the top bar is there now: grey until you are logged in, green when connected.", 2):
             ui.muted(line, 2)
 
@@ -1706,58 +1706,28 @@ def run_out(cmd, timeout=3):
         return 127, ""
 
 
-def probe_netbird(binpath):
-    rc, out = run_out([binpath, "status", "--json"])
-    try:
-        s = json.loads(out).get("daemonStatus", "")
-    except ValueError:
-        return "stopped", "daemon not answering"
-    return {"Connected": ("connected", "connected"), "Connecting": ("connecting", "connecting"),
-            "Idle": ("disconnected", "not connected"), "NeedsLogin": ("attention", "needs login (quarkos addons login netbird)"),
-            "LoginFailed": ("attention", "login failed"), "SessionExpired": ("attention", "session expired, log in again")
-            }.get(s, ("disconnected", s or "unknown"))
-
-
-def probe_twingate(binpath):
-    if not os.path.exists("/run/twingate/auth.sock"):
-        return "disconnected", "not running or not set up (quarkos addons login twingate)"
-    rc, out = run_out([binpath, "status"])
-    word = out.strip().split("\n")[0].strip().lower() if out.strip() else ""
-    if word == "online":
-        return "connected", "online"
-    if word in ("authenticating", "connecting"):
-        return "connecting", word
-    return "disconnected", word or "offline"
-
-
-def probe_tailscale(binpath):
-    rc, out = run_out([binpath, "status", "--json"])
-    try:
-        s = json.loads(out).get("BackendState", "")
-    except ValueError:
-        return "stopped", "daemon not answering"
-    return {"Running": ("connected", "connected"), "Starting": ("connecting", "connecting"),
-            "Stopped": ("disconnected", "not connected (quarkos addons connect tailscale)"), "NeedsLogin": ("attention", "needs login (quarkos addons login tailscale)"),
-            "NeedsMachineAuth": ("attention", "waiting for the admin to approve this machine")
-            }.get(s, ("disconnected", s or "unknown"))
-
-
 def probe_systemd(unit):
     return ("connected", "service active") if sysctl("is-active", "--quiet", unit) == 0 else ("stopped", "service not running")
 
 
 def probe(r, st):
-    driver = r.get("status", {}).get("driver", "systemd")
+    """(state, words): from the status check the add-on brings in support/, else whether its service runs.
+    A check prints one line: a state of CLASSES, a tab, and the words for it."""
     cur = os.path.join(pdir(r["name"]), "current")
     if not os.path.isdir(cur):
         return "stopped", "files missing, run quarkos addons sync"
-    if driver == "netbird":
-        return probe_netbird(os.path.join(ROOT, "bin", "netbird"))
-    if driver == "twingate":
-        return probe_twingate(os.path.join(ROOT, "bin", "twingate"))
-    if driver == "tailscale":
-        return probe_tailscale(os.path.join(ROOT, "bin", "tailscale"))
-    return probe_systemd(unit_name(r))
+    check = r.get("status", {}).get("check")
+    if not check:
+        return probe_systemd(unit_name(r))
+    path = os.path.join(cur, "support", check)
+    if not REL_RE.fullmatch(check) or ".." in check.split("/") or not os.path.isfile(path):
+        return "stopped", "its status check is missing, run quarkos addons sync"
+    _, out = run_out([path], timeout=5)
+    state, _, words = out.partition("\n")[0].partition("\t")
+    if state not in CLASSES:
+        return "stopped", "its status check did not answer"
+    # what is printed on a terminal and in the bar holds no control characters
+    return state, "".join(c for c in words if c.isprintable())[:120] or state
 
 
 def trust_of(r):
@@ -1898,7 +1868,7 @@ def check_words(r):
 def kind_words(r):
     if r.get("fonts"):
         return "set of fonts"
-    if r.get("status", {}).get("driver"):
+    if "status" in r:
         return "VPN client"
     if extension_of(r):
         return "password manager command line" if r.get("title", "").endswith(" CLI") else "password manager"
@@ -1958,7 +1928,7 @@ def list_data():
         r = addons.get(n, {})
         up = updates.get(n, {}).get("latest") or ""
         newer = up if st and up and vkey(up) > vkey(st["version"]) else ""
-        desc = r.get("title", n) + (", VPN client" if r.get("status", {}).get("driver") else "")
+        desc = r.get("title", n) + (", VPN client" if "status" in r else "")
         if r and extension_of(r):
             desc += f" {ui.GLYPHS['note']} Brave extension" + (" on" if n in extensions else "")
         changed = package_state(n, addons, offered) if st else ""

@@ -311,7 +311,7 @@ The files next to `addon.toml`:
 
 In units and drop-ins, `{current}` stands for the folder of the running version. An image update that brings an installed add-on new files of these writes them on the first boot, before the services start (`quarkos-addons-boot.service`), so they are in use at once.
 - **`[commands]`** `login_path` is a folder put first on the `PATH` while `login` runs; `{current}` works in it too.
-- **`[status]`**, only for a service that should have a bar entry: `driver = "netbird"`, `"tailscale"`, `"twingate"` or `"systemd"` (is the service active).
+- **`[status]`**, only for a service that should have a bar entry: `check = "status"` names the add-on's own script `support/status`, which prints one line: `connected`, `connecting`, `attention`, `disconnected` or `stopped`, a tab, and the words for it. It runs as whoever asks, without root, and has 5 seconds. Without `check` the entry says whether the service is active. `link` is the client's network interface.
 - **`[commands]`**, only for a VPN client: `up` and `down` (argument lists, run as root by `connect` and `disconnect`, which the VPN section of [`quarkos-control`](/use/control/) uses) and `login`, the vendor's login as one string (`"netbird up"`), run as root by `login`. The program is the one of this add-on.
 - **`[extension]`**, only for a password manager: `name` and `id`, the 32 letters (a to p) of its Chrome Web Store id. `quarkos addons extension NAME on` turns it on and `quarkos addons install` offers it, as above.
 

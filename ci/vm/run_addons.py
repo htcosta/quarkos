@@ -20,9 +20,9 @@ DROPINS = "quarkos-dns quarkos-firewall quarkos-setup"
 # what each phase must answer: key -> the only good value
 INSTALL = {"libraries_missing": "000", "command_runs": "yes", "image_link_twingated": "yes", "image_link_notifier": "yes",
            "notifier_wanted": "yes", "boot_on": "yes", "dropins": DROPINS, "dns_unit_loaded": "loaded",
-           "dns_unit_state": "active", "restart_loop": "no", "fwshim_bound": "yes", "fwshim_says": "running", "namespace_errors": "0", "verify": "yes", "audit_fail": "0", "denials": "0", "old_layout": "yes"}
+           "dns_unit_state": "active", "restart_loop": "no", "fwshim_bound": "yes", "fwshim_says": "running", "namespace_errors": "0", "status_check": "yes", "verify": "yes", "audit_fail": "0", "denials": "0", "old_layout": "yes"}
 AFTER = {"boot_sync": "0", "support_back": "yes", "dropins": DROPINS, "dns_unit_loaded": "loaded", "dns_unit_state": "active",
-         "restart_loop": "no", "fwshim_bound": "yes", "fwshim_says": "running", "namespace_errors": "0",
+         "restart_loop": "no", "fwshim_bound": "yes", "fwshim_says": "running", "namespace_errors": "0", "status_check": "yes",
          "verify": "yes", "update_runs": "yes", "denials": "0", "removed": "yes", "left_behind": "0", "unit_gone": "not-found"}
 
 
