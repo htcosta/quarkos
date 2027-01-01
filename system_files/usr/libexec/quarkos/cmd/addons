@@ -788,6 +788,21 @@ def refresh_fonts(r):
         subprocess.run(["fc-cache", "-f"], capture_output=True, check=False)
 
 
+def link_fonts(r):
+    """fontconfig looks in one folder (/etc/fonts/local.conf): a link there for each add-on that
+    brings fonts, and none for the others. True when that changed something"""
+    link = os.path.join(ROOT, ".fonts", r["name"])
+    if bool(r.get("fonts")) == os.path.islink(link):
+        return False
+    if r.get("fonts"):
+        os.makedirs(os.path.dirname(link), exist_ok=True)
+        os.symlink(os.path.join("..", r["name"], "current", "fonts"), link)
+        restorecon(os.path.dirname(link))
+    else:
+        os.unlink(link)
+    return True
+
+
 def has_unit(r):
     return "unit" in r
 
@@ -805,10 +820,18 @@ DROPIN_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 UNIT_RE = re.compile(r"[a-z0-9][a-z0-9_.-]*\.service")
 
 
+def plain(rel):
+    """a relative path that cannot lead out of the folder it is joined to"""
+    return bool(REL_RE.fullmatch(rel)) and not {".", ".."} & set(rel.split("/"))
+
+
 def check_own_files(r):
     """refuse an add-on whose own files (support, drop-ins, extra units) could land outside its folder"""
+    for rel, text in r.get("etc", {}).items():
+        if not plain(rel) or not isinstance(text, str):
+            raise RuntimeError(f"the add-on's settings file {rel[:40]!r} is not a plain relative path with a text")
     for rel, s in r.get("support", {}).items():
-        if not REL_RE.fullmatch(rel) or ".." in rel.split("/") or not isinstance(s, dict) or not isinstance(s.get("text"), str):
+        if not plain(rel) or not isinstance(s, dict) or not isinstance(s.get("text"), str):
             raise RuntimeError(f"the add-on's own file {rel[:40]!r} is not a plain relative path with a text")
     for n, text in r.get("user_units", {}).items():
         if not UNIT_RE.fullmatch(n) or not isinstance(text, str):
@@ -953,7 +976,16 @@ def write_unit(r, extracted=None):
 
 
 def seed_etc(r):
-    """copy the provider's default settings into /etc when they are missing (never overwrites)"""
+    """put the add-on's settings files and the provider's defaults into /etc when they are missing
+    (never overwrites)"""
+    for rel, text in r.get("etc", {}).items():
+        dst = os.path.join(ETC, rel)
+        if plain(rel) and not os.path.lexists(dst):
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            with open(dst, "x") as fh:
+                fh.write(text)
+            os.chmod(dst, 0o644)
+            restorecon(dst)
     seed = os.path.join(pdir(r["name"]), "current", "seed", "etc")
     if not os.path.isdir(seed):
         return
@@ -1069,6 +1101,7 @@ def activate(r, version, how, level="", st=None):
         write_unit(r)
     write_user_units(r)
     restorecon(pdir(name))
+    link_fonts(r)
     refresh_fonts(r)
     return st
 
@@ -1630,6 +1663,7 @@ def cmd_remove(a):
         if kept_extension:
             set_extension(a.name, True)  # moves a choice out of the state that is about to go
         shutil.rmtree(pdir(a.name))
+        link_fonts({"name": a.name})
         refresh_fonts(r)
         if a.purge:
             for p in r.get("purge", []):
@@ -1690,7 +1724,7 @@ def names_the_old_place(name):
 
 
 def cmd_sync(a):
-    """default settings in /etc (per image deployment, so going back an image takes them away), the commands on PATH and the add-ons' own files.
+    """default settings in /etc (per image deployment, so going back an image takes them away), the commands and fonts links and the add-ons' own files.
     Silent. A service runs it before it starts, where it may not call systemctl; with --boot it runs once before the services and has systemd
     load the units it changed, so a system update does not leave the first boot with the units of the add-on as it was."""
     need_root()
@@ -1704,6 +1738,9 @@ def cmd_sync(a):
         if r and st:
             link_commands(r)
             seed_etc(r)
+            # an image that moved where fonts are looked for: an installed set is linked there again
+            if link_fonts(r):
+                refresh_fonts(r)
             # only at boot: inside a start job an update may still need the version from before
             if a.boot:
                 drop_old(n)

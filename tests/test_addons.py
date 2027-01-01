@@ -167,6 +167,60 @@ class AddonTests(unittest.TestCase):
         self.assertFalse(os.path.lexists(os.path.join(self.m.ROOT, "bin", "demo")))
 
 
+class GenericRulesTests(unittest.TestCase):
+    """what the image does for any add-on that asks: fonts fontconfig finds, and files in /etc"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.addons = os.path.join(self.tmp, "addons")
+        os.makedirs(self.addons)
+        self.write('fonts = true\n[etc]\n"demo/policy.json" = "from the add-on"\n')
+
+    def write(self, more):
+        with open(os.path.join(self.addons, "demo.toml"), "w") as fh:
+            fh.write('name = "demo"\n' + more + '[source]\ntype = "fake"\n[files]\n"demo.ttf" = "fonts/demo.ttf"\n')
+        self.m = load(os.path.join(self.tmp, "state"), self.addons)
+        self.m.SOURCES["fake"] = (lambda src: "1", lambda src, v: (zip_of({"demo.ttf": b"a font"}), "zip", "a test source", "checksum"))
+        self.link = os.path.join(self.m.ROOT, ".fonts", "demo")
+        self.policy = os.path.join(self.m.ETC, "demo", "policy.json")
+
+    def read(self, path):
+        with open(path) as fh:
+            return fh.read()
+
+    def test_the_fonts_of_an_addon_are_linked_where_fontconfig_looks(self):
+        self.m.cmd_install(Args(name="demo"))
+        self.assertEqual(os.readlink(self.link), os.path.join("..", "demo", "current", "fonts"))
+        self.assertEqual(self.read(os.path.join(self.link, "demo.ttf")), "a font")
+        self.assertEqual(self.m.installed_names(), ["demo"], "the folder of links is not an add-on")
+        self.m.cmd_remove(Args(name="demo"))
+        self.assertFalse(os.path.lexists(self.link))
+
+    def test_a_boot_completes_what_was_installed_before_the_image_changed(self):
+        self.m.cmd_install(Args(name="demo"))
+        os.unlink(self.link)
+        os.unlink(self.policy)  # an image that no longer ships the file takes it out of /etc
+        self.m.cmd_sync(Args(boot=True))
+        self.assertTrue(os.path.islink(self.link))
+        self.assertEqual(self.read(self.policy), "from the add-on")
+
+    def test_a_settings_file_of_yours_is_not_written_over(self):
+        self.m.cmd_install(Args(name="demo"))
+        with open(self.policy, "w") as fh:
+            fh.write("mine")
+        self.m.cmd_sync(Args(boot=True))
+        self.assertEqual(self.read(self.policy), "mine")
+
+    def test_a_settings_file_cannot_lead_out_of_etc(self):
+        for bad in ("../out", "/tmp/out", "a/../../out", "."):
+            self.write(f'[etc]\n"{bad}" = "x"\n')
+            with self.assertRaises(RuntimeError, msg=bad):
+                self.m.check_own_files(self.m.load_addons()["demo"])
+            self.m.seed_etc(self.m.load_addons()["demo"])
+        self.assertFalse(os.path.exists(os.path.join(self.m.ROOT, "out")))
+
+
 class HostileInputTests(unittest.TestCase):
     """a vendor, or whoever sits behind its HTTPS, controls the version string and the archive; the
     program runs as root and makes and removes paths from the first and unpacks the second"""
@@ -751,7 +805,11 @@ class ShippedAddonsTests(unittest.TestCase):
         for member, rel in r["files"].items():
             self.assertTrue(member.startswith("usr/share/fonts/") and rel == "fonts/" + os.path.basename(member), member)
         with open(os.path.join(REPO, "system_files", "etc", "fonts", "local.conf")) as fh:
-            self.assertIn("<dir>/var/lib/quarkos/addons/extra-fonts/current/fonts</dir>", fh.read())
+            self.assertIn("<dir>/var/lib/quarkos/addons/.fonts</dir>", fh.read())
+
+    def test_tailscale_forbids_its_own_updates(self):
+        policy = shipped("tailscale")["etc"]["tailscale/syspolicy.json"]
+        self.assertEqual(json.loads(policy)["InstallUpdates"], "never")
 
 
     def test_every_addon_that_names_a_key_pins_its_fingerprint(self):

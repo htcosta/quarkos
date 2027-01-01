@@ -124,7 +124,7 @@ The commands (`1password`, `op-ssh-sign`, `op`, `bw`, `pass-cli`, `netbird`, `ta
 
 **Twingate and the firewall.** A Twingate admin can require a firewall on the device. The client only knows firewalld, ufw and iptables, so it cannot see quarkos's nftables rules by itself. Inside `twingate.service`, and nowhere else, `firewall-cmd --state` is a quarkos script that answers from the loaded rules: `running` when the `inet quarkos` input chain drops by default and no rule in it accepts everything, `not running` otherwise. The client's own log calls this firewalld.
 
-**Tailscale and its own updates.** Tailscale can replace its own programs, and its admin console can switch that on for your machine. That would go around the add-on: the version quarkos records, the way back to the previous one and your choice about automatic updates. So the image forbids it in `/etc/tailscale/syspolicy.json`; `quarkos addons update tailscale` is the way. Do not run `tailscale update` by hand: that command does not read the file.
+**Tailscale and its own updates.** Tailscale can replace its own programs, and its admin console can switch that on for your machine. That would go around the add-on: the version quarkos records, the way back to the previous one and your choice about automatic updates. So the add-on forbids it in `/etc/tailscale/syspolicy.json`, which it writes when the file is missing; `quarkos addons update tailscale` is the way. Do not run `tailscale update` by hand: that command does not read the file.
 
 **Tailscale and its logs.** Tailscale's service sends its own logs to Tailscale. To stop that, add the line `TS_NO_LOGS_NO_SUPPORT=true` to `/etc/default/tailscaled` and restart `tailscaled.service`. Tailscale then gives no support for the machine.
 
@@ -273,7 +273,7 @@ The button keeps the background of the other buttons in every state; the shield 
 | Settings of the software itself | its usual places: `~/.config/op`, `~/.config/Bitwarden CLI`, `/etc/twingate`, `/var/lib/netbird`, `/var/lib/tailscale` |
 
 `/etc` belongs to one image deployment: after `bootc rollback` you get the older deployment's `/etc`. So nothing about the units is kept in `/etc`: the generator builds them from `/var`, which survives image updates and rollbacks. A service also puts back its default settings in `/etc` before every start (`quarkos addons sync`), if a rollback took them away; it never overwrites a file that is there.
-`/var/lib/quarkos/addons` carries the SELinux label of programs (`bin_t`), so the root services can run from it (the folder of the extra fonts is labelled `fonts_t`, like `/usr/share/fonts`, and `/etc/fonts/local.conf` names it). They never run from your home folder, which your own user could write.
+`/var/lib/quarkos/addons` carries the SELinux label of programs (`bin_t`), so the root services can run from it (the `fonts/` folder of an add-on is labelled `fonts_t`, like `/usr/share/fonts`, and `/etc/fonts/local.conf` names `.fonts/`, which links to them). They never run from your home folder, which your own user could write.
 
 Add-ons were first called recipes. What was installed then is moved over at the first boot after the update: the data to `/var/lib/quarkos/addons` and your own files from `/etc/quarkos/recipes.d` to `addons.d`. A link stays at `/var/lib/quarkos/recipes`, so an older image that you go back to still finds it. `quarkos recipes` itself is gone.
 
@@ -295,7 +295,7 @@ At the top:
 | `after_install` | the next step printed after the install: a command, and after three spaces its reason in parentheses. A VPN client names `quarkos addons login NAME`; a password manager names the vendor's own command, which you run as yourself |
 | `purge` | absolute paths that `remove --purge` deletes |
 | `needs_quarkos` | the oldest quarkos release that can run the add-on, as `YYYYMMDD.N`. An add-on may rely on the kernel, the C library and systemd of every release, and brings the rest itself; name a release here when it needs more than that. An older system refuses to install it, and keeps the add-on it has when the package changes it so |
-| `fonts` | `true` for a set of fonts: the files are not executable, and the font cache is rebuilt after a change. Fontconfig only looks in the folder of `extra-fonts` |
+| `fonts` | `true` for a set of fonts, which go under `fonts/` of the version folder: fontconfig finds them there, the files are not executable, and the font cache is rebuilt after a change |
 
 The tables:
 
@@ -308,6 +308,7 @@ The tables:
 - **`[files]`** maps a path inside the download to where it goes under the version folder (`"netbird" = "bin/netbird"`). Every file listed must exist, or nothing is installed.
 - **`[links]`** maps a command name to a file of the version folder; it goes on your `PATH`.
 - **`[seed]`** maps files of the package to default settings copied into `/etc` when missing, never overwritten.
+- **`[etc]`** is the same for settings the add-on brings itself: a path below `/etc` and the text of the file.
 - **`[unit]`**, only for a service: `name`, and the service itself, either as the file `units/<name>` or taken from the vendor's package with `from_package` and rewritten with `replace` (pairs of old and new text). `dropin` adds text to the add-on's own drop-in.
 - **`session_unit`** at the top names a unit of `user-units/` for `login` to start in your session (it loads the new units first). Twingate's sign-in notifier is one.
 

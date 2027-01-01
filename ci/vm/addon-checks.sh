@@ -23,7 +23,7 @@ extension_ids() { # extension_ids [NAME-TO-LEAVE-OUT]: how many the installed ad
     [ "${n}" != "${1:-}" ] && installed "${n}" && sed -n '/^\[extension\]/,$s/^id = //p' "/usr/share/quarkos/addons/${n}/addon.toml"
   done | sort -u | grep -c .
 }
-fonts_seen() { as_user "fc-list : family file" | grep -q "${ROOT}/extra-fonts/.*NotoSansCJK"; }
+fonts_seen() { as_user "fc-list : family file" | grep -q "${ROOT}/.fonts/extra-fonts/.*NotoSansCJK"; }
 labels_right() {
   local wrong
   wrong=$(restorecon -n -v -R "${ROOT}" 2>&1)
@@ -42,6 +42,7 @@ look() { # look PREFIX: what holds for installed add-ons, after the install and 
     check "$1 op-ssh-sign is a command" test -x "${ROOT}/bin/op-ssh-sign"
   fi
   installed extra-fonts && check "$1 extra fonts are seen" fonts_seen
+  installed tailscale && check "$1 Tailscale may not update itself" grep -q '"InstallUpdates": "never"' /etc/tailscale/syspolicy.json
   check "$1 SELinux labels" labels_right
   equals "$1 extensions in the Brave policy" "$(extension_ids)" "$(policy_ids)"
   for n in netbird tailscale; do

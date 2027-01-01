@@ -7,8 +7,8 @@
 # and gpgcheck=1). The add-on downloads the key, REFUSES it unless it has that fingerprint, checks
 # the signature of the index, then the hash chain from the index to the package, then the package's
 # own signature.
-# Tailscale can replace its own programs (its admin console can switch that on). The image forbids
-# that in /etc/tailscale/syspolicy.json, so they change only through quarkos addons.
+# Tailscale can replace its own programs (its admin console can switch that on). The add-on forbids
+# that in /etc/tailscale/syspolicy.json ([etc] below), so they change only through quarkos addons.
 # Taken from the package: the daemon, the command, the vendor's own unit (pointed at the installed
 # copy) and its settings file /etc/default/tailscaled (copied when missing, never overwritten). Not
 # taken: tailscale-wait-online and tailscale-online.target.
@@ -16,7 +16,7 @@ name = "tailscale"
 title = "Tailscale"
 short = "TS"
 after_install = "quarkos addons login tailscale   (opens the login link)"
-purge = ["/var/lib/tailscale", "/var/cache/tailscale", "/etc/default/tailscaled"]
+purge = ["/var/lib/tailscale", "/var/cache/tailscale", "/etc/default/tailscaled", "/etc/tailscale/syspolicy.json"]
 
 [source]
 type = "rpm-repo"
@@ -28,6 +28,14 @@ gpg_fingerprint = "2596A99EAAB33821893C0A79458CA832957F5868"
 [files]
 "usr/sbin/tailscaled" = "sbin/tailscaled"
 "usr/bin/tailscale" = "bin/tailscale"
+
+# written to /etc when missing
+[etc]
+"tailscale/syspolicy.json" = '''
+{
+  "InstallUpdates": "never"
+}
+'''
 
 [seed]
 "etc/default/tailscaled" = "etc/default/tailscaled"
