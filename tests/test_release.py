@@ -124,6 +124,20 @@ class Release(unittest.TestCase):
         self.assertIn("never goes back", out)
         self.assertFalse([c for c in calls if c.startswith("cosign sign")], calls)
 
+    def test_the_commit_of_the_last_release_can_be_released_again(self):
+        git(self.work, "tag", "20260101.2")
+        rc, calls, out = self.run_stage()
+        self.assertEqual(rc, 0, out)
+        with open(os.path.join(self.out, "release-notes.md")) as fh:
+            self.assertIn("rebuilt with the current packages", fh.read())
+
+    def test_an_older_version_of_the_same_commit_is_refused(self):
+        git(self.work, "tag", "20260102.2")
+        rc, calls, out = self.run_stage()
+        self.assertNotEqual(rc, 0)
+        self.assertIn("never goes back", out)
+        self.assertFalse([c for c in calls if c.startswith("cosign sign")], calls)
+
     def test_a_missing_sbom_stops_the_release_before_any_tag(self):
         rc, calls, out = self.run_stage(sbom=False)
         self.assertNotEqual(rc, 0)

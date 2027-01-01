@@ -37,10 +37,18 @@ verify_commit() {
     echo "the commit of tag $tag is not on main: only main is released"
     return 1
   fi
-  # newer than every other release: the commit is not the one of another release or behind it
+  # never backwards: the commit is not behind another release. The same commit may be released
+  # again, to take up newer packages, but only under a higher version, so that running an old
+  # release's job again cannot move the channel back
+  head=$(git rev-parse HEAD)
   for t in $(git tag --list '[0-9]*'); do
     [ "$t" = "$tag" ] && continue
-    if git merge-base --is-ancestor "$(git rev-parse HEAD)" "refs/tags/$t"; then
+    if [ "$(git rev-parse "refs/tags/$t^{commit}")" = "$head" ]; then
+      if [ "$(printf '%s\n%s\n' "$t" "$tag" | sort -V | tail -n 1)" != "$tag" ]; then
+        echo "the release $t of this commit is newer than $tag: a release never goes back"
+        return 1
+      fi
+    elif git merge-base --is-ancestor "$head" "refs/tags/$t"; then
       echo "the commit of tag $tag is not newer than the release $t: a release never goes back"
       return 1
     fi
@@ -90,7 +98,7 @@ tags() {
 }
 notes() {
   # the previous release
-  prev=$(git describe --tags --abbrev=0 --match '[0-9]*' "$tag^" 2> /dev/null || true)
+  prev=$(git describe --tags --abbrev=0 --match '[0-9]*' --exclude "$tag" "$tag" 2> /dev/null || true)
   {
     if [ "$CHANNEL" = testing ]; then
       echo "quarkos \`$tag\`, a candidate: image \`$IMAGE:$tag\`, on the tag \`testing\`, not on \`stable\` until it is promoted after two days of use."
@@ -109,7 +117,9 @@ notes() {
     echo "A machine installed from the quarkos installer follows it with: \`run0 bootc switch $IMAGE:$CHANNEL\`"
     echo
     echo "Changes:"
-    if [ -n "$prev" ] && git rev-parse -q --verify "refs/tags/$prev" > /dev/null 2>&1; then git log --no-merges --format='- %s (%h)' "$prev..HEAD" -n 30; else git log --no-merges --format='- %s (%h)' -n 30; fi
+    if [ -n "$prev" ] && [ "$(git rev-parse "refs/tags/$prev^{commit}")" = "$(git rev-parse HEAD)" ]; then
+      echo "- no change in the repository: rebuilt with the current packages"
+    elif [ -n "$prev" ] && git rev-parse -q --verify "refs/tags/$prev" > /dev/null 2>&1; then git log --no-merges --format='- %s (%h)' "$prev..HEAD" -n 30; else git log --no-merges --format='- %s (%h)' -n 30; fi
   } > "$CI_OUT/release-notes.md"
 }
 # One gate, in this order, and the first step that fails stops the rest: the tags are the last thing

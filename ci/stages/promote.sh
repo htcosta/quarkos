@@ -119,6 +119,15 @@ promote() {
       || { echo "the candidate (${mine:0:7}) is not newer than the image on stable (${current:0:7}): a release never goes back"; return 1; }
   fi
 
+  # two releases of one commit differ in their packages only: the version says which is newer
+  if [ -n "$current" ] && [ "$current" = "$mine" ]; then
+    have=$(skopeo inspect --authfile ~/.docker/config.json --format '{{index .Labels "org.opencontainers.image.version"}}' "docker://$IMAGE:stable")
+    if [[ "$have" =~ ^[0-9]{8}\.[0-9]+$ ]] && [ "$(printf '%s\n%s\n' "$have" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
+      echo "stable has $have, newer than $VERSION: a release never goes back"
+      return 1
+    fi
+  fi
+
   echo "==> advisories for the fetched programs of the candidate"
   # the lock as the candidate's commit had it: what the candidate was built with
   if git show "$mine:build_files/tools.lock.toml" > "$CI_OUT/candidate-tools.lock.toml" 2> /dev/null; then
