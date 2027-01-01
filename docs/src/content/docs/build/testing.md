@@ -26,6 +26,18 @@ A test of a bug is checked by putting the fault back: the test must fail.
 
 Unit tests are not enough. Running the real binary finds bugs that fake programs hide, and a change to a program or to a screen is finished when it has been used on screen. Anything that cannot be checked in a container is tested in a virtual machine first.
 
+## The add-ons on booted machines
+
+The `vmaddons` stage (`ci/stages/vmaddons.sh`) runs `ci/vm/run_addons.py` four times, one job each. The software comes from the vendors, and a vendor server that does not answer is a note. No account is signed in, so no VPN connects.
+
+| plan | what it does |
+|---|---|
+| `all` | installs every add-on of the image under test; runs each program as an ordinary user; logs in at the greeter and starts the 1Password app; reboots; makes each install look older and updates it; makes an update that does not start and checks that it is undone and not retried; removes everything and looks for leftovers |
+| `package` | serves [the add-ons package](/use/addons/#the-add-ons-package) from a local registry, signed with a throwaway key: a new add-on arrives and installs; an unsigned, a wrongly signed and an older package are refused; a change to what runs as root waits for a manual update; a removed add-on stays installed; one that needs a newer quarkos is refused |
+| `upgrade-stable`, `upgrade-testing` | installs the release of that tag, and its add-ons and one of your own, then upgrades to the image under test with `bootc switch`, checks that all of it still works, rolls back and checks again |
+
+Each plan fails on a check that fails, on an SELinux denial, and on a phase that does not finish. To run one on a machine with KVM: `IMAGE_REF=ghcr.io/htcosta/quarkos@sha256:... ADDONS_PLAN=all bash ci/stages/vmaddons.sh`. The results are in `vm-out-addons/`.
+
 ## Testing an image in a virtual machine
 
 Plymouth, the greeter, the boot console and SELinux in enforcing mode cannot be judged in a container. The image carries QEMU/KVM, OVMF and `swtpm`, so a built image can be booted on a quarkos machine.
@@ -65,8 +77,6 @@ Phase 1 is the plainest case: `bootc install` writes the image to an unencrypted
 - **What it keeps.** The artifact `vmtest-out` (the report, the metrics, the serial log, and every screen that changed) is kept for 90 days.
 
 The times come from a virtual machine on a shared runner: compare them with the same numbers of an earlier build and not with a real computer.
-
-**An add-on on the booted image.** On a copy of the disk, before the boot is measured, `ci/vm/run_addons.py` installs Twingate from its vendor, the add-on that asks most of the system, and checks it (`ci/vm/addon-checks.sh`): the libraries are found, the service has the drop-ins and the second unit of the add-on, the firewall answer is in place for it, a service that fails for lack of an account does not restart in a loop, nothing is denied by SELinux, and `verify` and the audit pass. It then removes the add-on's own units and scripts, as an install from an older quarkos is without them, reboots, and checks that they are back before the service starts. No account is signed in, so nothing connects. A vendor server that does not answer is a note and does not fail the stage.
 
 To run it on a machine with KVM, podman, QEMU and OVMF: `IMAGE_REF=ghcr.io/htcosta/quarkos@sha256:... bash ci/stages/vmtest.sh`. The results are in `vm-out/`. The parts that need no machine are tested by `tests/test_vm_lib.py`.
 

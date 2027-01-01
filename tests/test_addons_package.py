@@ -464,7 +464,7 @@ class Replaced(Base):
         self.write(self.image, "demo", addon(unit="one"))
         self.install()
         self.calls_made = []
-        self.active, self.broken = True, set()
+        self.active, self.failed, self.broken = True, False, set()
         self.m.SETTLE = 0
         self.m.NO_SYSTEMCTL = False
         self.m.sysctl = self.systemctl
@@ -477,7 +477,7 @@ class Replaced(Base):
         if args[0] == "is-active":
             return 0 if self.active else 3
         if args[0] == "is-failed":
-            return 1
+            return 0 if self.failed else 1
         if args[0] == "restart" and self.program() in self.broken:
             return 1
         return 0
@@ -528,6 +528,15 @@ class Replaced(Base):
         self.update()
         self.assertEqual(self.versions(), ["1.1.0"])
         self.assertNotIn(("restart", "demo.service"), self.calls_made)
+
+    def test_a_service_that_had_failed_before_keeps_the_new_version(self):
+        self.active, self.failed = False, True
+        self.latest, self.broken = "1.1.0", {"1.1.0"}
+        rc, out = self.update()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("had failed before", " ".join(out.split()))
+        self.assertEqual(self.versions(), ["1.1.0"])
+        self.assertNotIn("bad", self.m.read_updates()["demo"])
 
     def test_the_boot_sync_removes_a_version_that_an_older_quarkos_kept(self):
         os.makedirs(os.path.join(self.m.ROOT, "demo", "versions", "0.9.0"))

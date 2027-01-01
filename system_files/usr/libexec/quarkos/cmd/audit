@@ -782,8 +782,13 @@ done
 [ -x "$ROOT/usr/libexec/quarkos/sway-lid" ] && grep -q '^bindswitch --reload --locked lid:on exec /usr/libexec/quarkos/sway-lid close$' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "a closed lid turns the panel off when there is an external screen (sway-lid)" || fail "sway-lid is missing or not bound to the lid in the sway config"
 [ -x "$ROOT/usr/libexec/quarkos/sway-focus-fade" ] && grep -q '^exec /usr/libexec/quarkos/sway-focus-fade' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "the focus of a window is its opacity (sway-focus-fade is started by the sway config)" || fail "sway-focus-fade is missing or not started by the sway config"
 # no extension is installed by the image: a password manager's extension is a choice of the user
-# (an add-on offers it), so no policy force-installs one
-if grep -rqs 'ExtensionInstallForcelist' "$ROOT/etc/brave/policies/managed" 2>/dev/null; then fail "a Brave policy of the image force-installs an extension"; else ok "the image force-installs no Brave extension (the theme is installed by its own policy)"; fi
+# (an add-on offers it), so no policy of the image force-installs one. On an installed system the
+# image's own copy of /etc is /usr/etc: what quarkos addons or you added in /etc is your choice
+image_policies="$ROOT/etc/brave/policies/managed"
+[ -d "$ROOT/usr/etc" ] && image_policies="$ROOT/usr/etc/brave/policies/managed"
+if grep -rqs 'ExtensionInstallForcelist' "$image_policies" 2>/dev/null; then fail "a Brave policy of the image force-installs an extension"; else ok "the image force-installs no Brave extension (the theme is installed by its own policy)"; fi
+chosen=$(grep -ls 'ExtensionInstallForcelist' "$ROOT"/etc/brave/policies/managed/*.json 2>/dev/null | sed 's|.*/||' | tr '\n' ' ')
+[ -d "$ROOT/usr/etc" ] && [ -n "$chosen" ] && ok "Brave extensions that you force-install, by your own policy: ${chosen% }"
 section "Lock screen, login screen and wallpaper"
 [ -x "$ROOT/usr/libexec/quarkos/quarkos-lock" ] && grep -q 'quarkos-lock --daemonize' "$ROOT/usr/libexec/quarkos/cmd/lock" 2>/dev/null && [ -e "$ROOT/usr/lib64/girepository-1.0/GtkSessionLock-0.1.typelib" ] && ok "the lock screen is quarkos-lock, with the session lock library it needs" || fail "quarkos-lock or the library it locks with (gtk-session-lock) is missing"
 [ -e "$ROOT/usr/lib64/libva.so.2" ] && [ -e "$ROOT/usr/lib64/dri/iHD_drv_video.so" ] && ok "video can be decoded by the graphics chip (libva and the drivers)" || fail "libva or the Intel video driver is missing: all video is decoded by the processor"

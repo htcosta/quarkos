@@ -11,6 +11,7 @@ tools-in/
 vm-work/
 vm-out/
 vm-out-install/
+vm-out-addons/
 *.token
 design/brave/*.pem
 control/quarkos-control

@@ -1,53 +1,96 @@
 #!/usr/bin/python3
-"""Tests of the parts of the add-on check in a virtual machine (ci/vm/run_addons.py) that need no
-machine: what is read from the guest's lines and what fails the check. Run:
-python3 tests/test_vm_addons.py (also run by test-scripts)."""
+"""Tests of the parts of the add-on checks in a virtual machine (ci/vm/run_addons.py and
+make_addon_packages.py) that need no machine: what is read from the guest's lines, what fails the
+check, and the packages the guest is given. Run: python3 tests/test_vm_addons.py (also run by
+test-scripts)."""
+import gzip
+import json
 import os
 import sys
+import tempfile
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ci", "vm"))
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO, "ci", "vm"))
+sys.path.insert(0, os.path.join(REPO, "system_files", "usr", "share", "quarkos"))
+import addonpkg  # noqa: E402
+import make_addon_packages  # noqa: E402
 import run_addons  # noqa: E402
 
-
-def good(phase):
-    values = dict(phase, service_state="active")
-    return dict(values, install="ok")
+ADDONS = os.path.join(REPO, "system_files", "usr", "share", "quarkos", "addons")
 
 
-class Addons(unittest.TestCase):
-    def test_lines_are_read_and_a_log_is_kept_apart(self):
-        values, log = run_addons.parse("install=failed\r\nlog: it said x=1\nnoise\ndropins=quarkos-dns quarkos-setup\n")
-        self.assertEqual(values, {"install": "failed", "dropins": "quarkos-dns quarkos-setup"})
-        self.assertEqual(log, ["it said x=1"])
+def read(out, tag):
+    """the files of a built package, read the way a machine reads them"""
+    with open(os.path.join(out, tag, "index.json")) as fh:
+        digest = json.load(fh)["manifests"][0]["digest"].split(":")[1]
+    with open(os.path.join(out, tag, "blobs", "sha256", digest)) as fh:
+        layer = json.load(fh)["layers"][0]["digest"].split(":")[1]
+    with open(os.path.join(out, tag, "blobs", "sha256", layer), "rb") as fh:
+        files = addonpkg.files_of(gzip.decompress(fh.read()))
+    return addonpkg.check(files), files
 
-    def test_all_good(self):
-        self.assertEqual(run_addons.verdict(good(run_addons.INSTALL), good(run_addons.AFTER)), ([], []))
 
-    def test_a_vendor_that_does_not_answer_is_a_note(self):
-        failures, notes = run_addons.verdict({"install": "network"}, {})
-        self.assertEqual(failures, [])
-        self.assertEqual(len(notes), 1)
+class Report(unittest.TestCase):
+    def test_the_lines_of_a_phase_are_read(self):
+        report = run_addons.Report()
+        report.take("install", "ok: install netbird\r\nlog: it said ok: x\nnoise\nnet: tailscale\ndone: install\n")
+        self.assertEqual(report.rows, [("install", "ok", "install netbird"), ("install", "net", "tailscale")])
+        self.assertEqual(report.log, ["[install] it said ok: x"])
+        self.assertEqual(report.failures(), [])
+        self.assertEqual(len(report.notes()), 1)
 
-    def test_an_install_that_fails_or_says_nothing_fails(self):
-        for install in ({"install": "failed"}, {}):
-            self.assertEqual(run_addons.verdict(install, {})[0], ["the add-on did not install"])
+    def test_a_failed_check_fails(self):
+        report = run_addons.Report()
+        report.take("after", "ok: a\nFAIL: b: is 'x', not 'y'\ndone: after\n")
+        self.assertEqual(report.failures(), ["after: b: is 'x', not 'y'"])
+        self.assertIn("FAILED: 1 checks ok, 1 failed", report.markdown("all"))
 
-    def test_missing_dropins_after_the_reboot_fail(self):
-        after = dict(good(run_addons.AFTER), dropins="")
-        failures, _ = run_addons.verdict(good(run_addons.INSTALL), after)
-        self.assertEqual(len(failures), 1)
-        self.assertIn("after the reboot: dropins", failures[0])
+    def test_a_phase_that_stops_early_fails(self):
+        report = run_addons.Report()
+        report.take("install", "ok: a\n")
+        self.assertEqual(report.failures(), ["install: the phase did not finish"])
 
-    def test_a_phase_that_never_reported_fails(self):
-        failures, _ = run_addons.verdict(good(run_addons.INSTALL), {})
-        self.assertGreaterEqual(len(failures), len(run_addons.AFTER))
+    def test_nothing_checked_is_not_a_pass(self):
+        self.assertEqual(run_addons.Report().failures(), ["no phase ran"])
 
-    def test_a_service_that_a_made_up_network_does_not_keep_up_is_a_note(self):
-        install = dict(good(run_addons.INSTALL), service_state="activating")
-        failures, notes = run_addons.verdict(install, good(run_addons.AFTER))
-        self.assertEqual(failures, [])
-        self.assertIn("activating", notes[0])
+    def test_every_plan_of_the_stage_is_known(self):
+        with open(os.path.join(REPO, "ci", "stages", "vmaddons.sh")) as fh:
+            stage = fh.read()
+        for plan in run_addons.PLANS:
+            self.assertIn(f"run {plan}", stage)
+
+
+class Packages(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        make_addon_packages.build(ADDONS, cls.tmp.name)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_every_package_reads_and_has_its_serial(self):
+        for tag, serial in make_addon_packages.SERIALS.items():
+            self.assertEqual(read(self.tmp.name, tag)[0], serial, tag)
+
+    def test_the_first_adds_an_add_on_and_changes_none(self):
+        files = read(self.tmp.name, "s10")[1]
+        self.assertIn(b'vmtest-tool = "bin/pass-cli"', files["vmtest-tool/addon.toml"])
+        self.assertNotIn(b"[extension]", files["vmtest-tool/addon.toml"])
+        with open(os.path.join(ADDONS, "netbird", "addon.toml"), "rb") as fh:
+            self.assertEqual(files["netbird/addon.toml"], fh.read())
+
+    def test_the_change_is_a_root_part_and_a_shown_one(self):
+        files = read(self.tmp.name, "s13")[1]
+        self.assertIn(b"VMTEST_MARK=13", files["netbird/addon.toml"])
+        self.assertIn(b"Tailscale (vmtest)", files["tailscale/addon.toml"])
+
+    def test_the_last_drops_one_and_needs_a_newer_system_for_another(self):
+        files = read(self.tmp.name, "s14")[1]
+        self.assertNotIn("vmtest-tool/addon.toml", files)
+        self.assertIn(b'needs_quarkos = "99999999.0"', files["vmtest-future/addon.toml"])
 
 
 if __name__ == "__main__":
