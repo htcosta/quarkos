@@ -60,7 +60,7 @@ The settings are read from the files that define them: the kernel arguments from
 | Wi-Fi, backups | iwd instead of wpa_supplicant, NetworkManager leaving the MAC address to iwd, the backup key handling of `quarkos-control` |
 | Add-ons (`quarkos addons`) | the tool, its add-ons, the update timer and the unit generator are in place; every add-on parses and an add-on with a key names its fingerprint; the Brave extension ids have the shape Brave takes; the VPN clients and password manager command lines are **not** packages of the image; `/var/lib/quarkos/addons` is labelled executable and, on a running system, belongs to root, and `quarkos addons verify` finds every installed file as installed ([Add-ons](/use/addons/)) |
 | Boot files | the hashes and copies of the kernel and initramfs, the boot entries (an empty folder is a skip, not a pass), Secure Boot, `bootupctl validate` ([Boot integrity](/build/boot-integrity/)) |
-| Tools | the five tools from their developers and `tools.lock.json`, the eight Fedora tools (nine packages, with `helix-parsers`) and the two vendor packages (Brave and mise) ([Command-line tools](/build/tools/)) |
+| Tools | the five tools from their developers, the terminal font and `tools.lock.json`, the eight Fedora tools (nine packages, with `helix-parsers`) and the two vendor packages (Brave and mise) ([Command-line tools](/build/tools/)) |
 | Container image policy | the signature policy for the quarkos image |
 | Fresh install | what a first boot needs: tmpfiles entries, labels and folders that must exist |
 | Installer results | the keyboard layout the installer writes |

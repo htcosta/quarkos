@@ -32,7 +32,7 @@ In this order:
 4. **Install the vendor packages.** Brave from its repository, and mise as the RPM that the `tools` stage fetched ([Command-line tools](/build/tools/#vendor-repositories)). The libraries that Twingate's daemon needs (installed on the machine later, as a [addon](/use/addons/)) from Fedora, and USBGuard from Fedora.
 5. **Build the SELinux policy.** Compiles the quarkos module with `selinux-policy-devel`, loads it with the five CIL modules (sockets, user namespaces, Brave, inbox, viewer), checks that six `quarkos` modules are loaded, and removes the compiler packages again.
 6. **Lay in the tool tree.** Copies `tools-out/` into `/usr`, then starts every installed tool and checks that Helix finds its runtime folder. A tool that does not run fails the build. Then it deletes the Helix grammars that are not in `build_files/helix-grammars.txt` and checks that Helix still loads ten core ones.
-7. **Add the terminal font.** JetBrainsMono Nerd Font Mono, a pinned release checked against a SHA-256 in the script.
+7. **Register the terminal font.** JetBrainsMono Nerd Font Mono came with the tool tree; its release and SHA-256 are in `build_files/tools.lock.toml`.
 8. **Build `quarkos-control`.** With a Go toolchain that is installed and removed again in the same step, modules pinned by `control/go.sum`, its unit tests run before the toolchain goes. The build retries a flaky module proxy.
 9. **Draw the look.** For every theme of the image the wallpaper PNGs and the wordmark picture of the login screen is drawn (`theme-render`), the monogram icon is rendered from its SVG, the wordmark of the neutral boot menu is drawn once, and the Plymouth pictures are drawn from `build_files/render-plymouth.py` in the neutral colours of the boot screens, the same for every theme ([Generators](/design/generators/)). The design scripts and the theme files go into the image too, for `quarkos theme add`.
 10. **Write the identity.** `/usr/lib/os-release` (`ID=quarkos`, `ID_LIKE=fedora`, `VERSION_ID` stays the Fedora release the packages come from), the issue files, and the removal of Fedora's release packages.
@@ -45,7 +45,7 @@ In this order:
 
 ## What the build does not do
 
-- It does not take anything unchecked where a check exists: Fedora packages and the Brave and mise packages are checked by rpm against their keys, the five tools by the `tools` stage, the font by a fixed SHA-256, the Go modules by `go.sum`. The VPN clients and the password manager command lines are not in the image: [add-ons](/use/addons/) check them on the machine.
+- It does not take anything unchecked where a check exists: Fedora packages and the Brave and mise packages are checked by rpm against their keys, the five tools by the `tools` stage, the font by the SHA-256 in `build_files/tools.lock.toml`, the Go modules by `go.sum`. The VPN clients and the password manager command lines are not in the image: [add-ons](/use/addons/) check them on the machine.
 - It does not leave a compiler, `make` or a Go toolchain in the image. Nothing in the image builds from source.
 - It does not build hardened_malloc: nothing in the repository does ([Hardening](/security/hardening/), E1).
 - It does not sign or publish. A pipeline run builds, scans and audits a candidate image; signing and the `stable` tag happen only when a release is cut ([Pipeline](/build/pipeline/)).

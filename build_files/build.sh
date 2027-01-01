@@ -438,23 +438,9 @@ for lang in python rust go bash toml yaml json markdown hcl sql; do
 done
 
 
-# JetBrainsMono Nerd Font Mono, the font of the terminal config. Fedora only packages the
-# plain JetBrains Mono (no Nerd icon glyphs, different family name), so this is the official
-# release, pinned and checksum verified. Only the styles the config uses (Regular, SemiBold, Italic,
-# Bold Italic) plus Bold.
-NERD_FONTS_VERSION=v3.5.1
-NERD_FONTS_JETBRAINSMONO_SHA256=04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf
-curl -fsSLo /tmp/jetbrainsmono.tar.xz \
-    "https://github.com/ryanoasis/nerd-fonts/releases/download/${NERD_FONTS_VERSION}/JetBrainsMono.tar.xz"
-echo "${NERD_FONTS_JETBRAINSMONO_SHA256}  /tmp/jetbrainsmono.tar.xz" | sha256sum -c -
-mkdir -p /usr/share/fonts/jetbrains-mono-nerd
-# --no-same-owner: as root, tar would keep the owner recorded in the archive (uid 1001) instead of
-# root.
-tar -xJf /tmp/jetbrainsmono.tar.xz --no-same-owner -C /usr/share/fonts/jetbrains-mono-nerd --wildcards \
-    'JetBrainsMonoNerdFontMono-Regular.ttf' 'JetBrainsMonoNerdFontMono-SemiBold.ttf' \
-    'JetBrainsMonoNerdFontMono-Italic.ttf' 'JetBrainsMonoNerdFontMono-BoldItalic.ttf' \
-    'JetBrainsMonoNerdFontMono-Bold.ttf' 'OFL.txt'
-rm -f /tmp/jetbrainsmono.tar.xz
+# JetBrainsMono Nerd Font Mono, the font of the terminal config, came with the tool tree
+# (build_files/tools/nerd-font.toml): make fontconfig see it
+[ -s /usr/share/fonts/jetbrains-mono-nerd/JetBrainsMonoNerdFontMono-Regular.ttf ] || { echo "the terminal font is missing" >&2; exit 1; }
 fc-cache -f /usr/share/fonts/jetbrains-mono-nerd
 
 # quarkos-control (control/): the terminal interface for Wi-Fi, Bluetooth, screens, power profile

@@ -203,7 +203,8 @@ def build_takes(repo, name):
     spec = importlib.util.spec_from_file_location("fetch_tools", os.path.join(here, "..", "build_files", "fetch-tools.py"))
     tools = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tools)
-    tag, _ = tools.newest_release(repo, name)
+    entry = tools.read_lock().get(name)
+    tag = entry["tag"] if entry else tools.newest_release(repo, name)[0]
     return tag.removeprefix("v")
 
 
