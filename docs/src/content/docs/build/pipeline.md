@@ -203,6 +203,16 @@ A promotion that stopped after the signatures can be run again: a signature that
 
 **The switch.** The candidate jobs run only when the repository variable `CHANNELS` is `true`. Without it a version tag releases to `stable` as it always did (the jobs `release` and `iso`), so the working way of releasing stays until the new one has been used once. To change over: Settings, Secrets and variables, Actions, Variables, `CHANNELS` = `true`. Until the promotion exists, a candidate is not released.
 
+## A bad release
+
+**On one machine**, now: `run0 bootc rollback` and a reboot bring back the image it had before.
+
+**For every machine**, move `stable` back: `gh workflow run rollback.yml -f version=YYYYMMDD.N -f reason="..."`, and approve the environment `release`. It builds and signs nothing (`ci/stages/rollback.sh`): the version must be an earlier release, signed with the stable key, without a blocked version. Machines take it at their next update.
+
+**Keep it from coming back** with `build_files/blocked.toml`: `"NAME@VERSION" = "reason"`, where NAME is a fetched tool, `nerd-font` or an RPM package. A blocked tool or font is passed over by `tools-lock` and stops a build that still has it locked; Brave's blocked version is left out of the install; `image-watch` does not report it; `promote` and `rollback` refuse an image that has it. A blocked Fedora package stops promotion and rollback, but the build does not pick another version.
+
+**If a release of a tool was compromised**, going back is not enough: what ran may have read keys and tokens. Block the version, roll back, and change every secret that was reachable from a machine that ran it.
+
 ## The release engineer
 
 A routine in Claude on the web (claude.ai/code/routines), once a day at 06:00 UTC. It starts a fresh session with no memory of the days before, reads the repository and the registry, tells the owner by a push notification and a report in its run log, and, when a candidate is really ready, starts its promotion so that the owner's only job is to approve it.

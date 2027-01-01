@@ -1,0 +1,6 @@
+# Versions that are never used: known bad, broken or compromised. "NAME@VERSION" = "reason".
+# NAME is a fetched tool (build_files/tools), nerd-font, or an RPM package; VERSION is without "v"
+# and without the RPM release. Honoured by the tools and tools-lock stages, the Brave install of
+# the build, image-watch, promote and rollback. Remove an entry when that version cannot come back.
+#   "brave-origin@1.2.3" = "crashes on start"
+[blocked]

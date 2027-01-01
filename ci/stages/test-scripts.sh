@@ -44,6 +44,7 @@ gate promote-notes bash -c 'python3 tests/test_promote_notes.py > /dev/null'
 gate channel bash -c 'python3 tests/test_channel.py > /dev/null'
 gate image-watch bash -c 'python3 tests/test_image_watch.py > /dev/null'
 gate advisories bash -c 'python3 tests/test_advisories.py > /dev/null'
+gate rollback bash -c 'python3 tests/test_rollback.py > /dev/null'
 gate release-engineer bash -c 'python3 tests/test_release_engineer.py > /dev/null'
 gate vm-soak bash -c 'python3 tests/test_vm_soak.py > /dev/null'
 finish

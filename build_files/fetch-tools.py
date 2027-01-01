@@ -46,6 +46,7 @@ OIDC_GITHUB = "https://token.actions.githubusercontent.com"
 UA = "quarkos-build"
 KEYS = os.path.join(HERE, "tools", "keys")
 LOCKED = os.path.join(HERE, "tools.lock.toml")
+BLOCKED = os.path.join(HERE, "blocked.toml")
 LOCK_HEADER = """# The releases of the fetched tools that an image is built from, and the SHA-256 of every file taken.
 # Written by `build_files/fetch-tools.py --update-lock` (the tools-lock workflow proposes a change).
 """
@@ -143,12 +144,14 @@ def min_age_days():
     return int(raw)
 
 
-def choose_release(releases, now, days, excepted=()):
+def choose_release(releases, now, days, excepted=(), blocked=()):
     """(tag, published) of the newest release, no draft or pre-release, at least `days` old.
     A version in `excepted` counts however young it is."""
     best = None
     for r in releases:
         if r.get("draft") or r.get("prerelease") or not r.get("published_at") or not r.get("tag_name"):
+            continue
+        if r["tag_name"].removeprefix("v") in blocked:
             continue
         when = datetime.datetime.strptime(r["published_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
         if now - when < datetime.timedelta(days=days) and r["tag_name"].removeprefix("v") not in excepted:
@@ -199,6 +202,16 @@ def check_locked(name, entry, asset, data):
         die(f"{name}: {asset} has SHA-256 {sha256(data)}, the lock says {want}: the release was changed after it was locked")
 
 
+def blocked_versions(name):
+    """{version: reason} of the versions of a tool that are never used (build_files/blocked.toml)"""
+    try:
+        with open(BLOCKED, "rb") as fh:
+            blocked = tomllib.load(fh).get("blocked", {})
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        die(f"{BLOCKED}: the block list cannot be read: {e}")
+    return {key.removeprefix(f"{name}@"): reason for key, reason in blocked.items() if key.startswith(f"{name}@")}
+
+
 def newest_release(repo, name=""):
     """(tag, published) of the release to take; a failed lookup is no reason to take 'latest' unchecked"""
     days = min_age_days()
@@ -206,7 +219,7 @@ def newest_release(repo, name=""):
         releases = gh_json(f"repos/{repo}/releases?per_page=30")
     except RuntimeError as e:
         die(str(e))
-    found = choose_release(releases, datetime.datetime.now(datetime.timezone.utc), days, excepted_versions(name))
+    found = choose_release(releases, datetime.datetime.now(datetime.timezone.utc), days, excepted_versions(name), blocked_versions(name))
     if not found:
         die(f"{repo}: no release that is at least {days} days old among the newest 30")
     return found
@@ -523,6 +536,9 @@ def main():
         else:
             say(f"!! {t['name']} is not locked: the newest release that is old enough is taken")
             tag, published = newest_release(repo, t["name"])
+        why = blocked_versions(t["name"]).get(tag.removeprefix("v"))
+        if why:
+            die(f"{t['name']} {tag} is blocked ({why}): run the tools-lock workflow for another release")
         # the same release as locked must still be the same files, also while the lock is updated
         pinned = entry if entry and entry["tag"] == tag else None
         hashes = {}

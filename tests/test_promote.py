@@ -97,8 +97,9 @@ class Promote(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.work = os.path.join(self.tmp, "work")
         os.makedirs(os.path.join(self.work, "ci/stages"))
+        os.makedirs(os.path.join(self.work, "build_files"))
         os.makedirs(os.path.join(self.work, "system_files/etc/pki/containers"))
-        for f in ("ci/lib.sh", "ci/stages/promote.sh", "ci/promote-notes.py", "ci/advisories.py"):
+        for f in ("ci/lib.sh", "ci/stages/promote.sh", "ci/promote-notes.py", "ci/advisories.py", "build_files/blocked.toml"):
             shutil.copy(os.path.join(ROOT, f), os.path.join(self.work, f))
         for pub in ("quarkos-cosign.pub", "quarkos-cosign-testing.pub"):
             with open(os.path.join(self.work, "system_files/etc/pki/containers", pub), "w") as fh:

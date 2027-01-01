@@ -482,5 +482,17 @@ class Sigsum(unittest.TestCase):
                 self.verify(data, with_tool)
 
 
+class Blocked(unittest.TestCase):
+    def test_a_blocked_release_is_passed_over(self):
+        now = ft.datetime.datetime(2027, 1, 10, tzinfo=ft.datetime.timezone.utc)
+        releases = [{"tag_name": "v2", "published_at": "2027-01-02T00:00:00Z"}, {"tag_name": "v1", "published_at": "2027-01-01T00:00:00Z"}]
+        self.assertEqual(ft.choose_release(releases, now, 5, (), {"2": "bad"})[0], "v1")
+        # blocked wins over an exception to the age
+        self.assertEqual(ft.choose_release(releases, now, 30, {"2", "1"}, {"2": "bad"})[0], "v1")
+
+    def test_the_block_list_of_the_repository_can_be_read(self):
+        self.assertIsInstance(ft.blocked_versions("brave-origin"), dict)
+
+
 if __name__ == "__main__":
     unittest.main()

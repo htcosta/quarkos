@@ -325,8 +325,15 @@ dnf5 install -y --setopt=install_weak_deps=False \
 # Brave installs under /opt, which is a normal read-only directory in this image.
 # A package host is sometimes unreachable for a few minutes (it failed two builds): retry the
 # install.
+# a blocked version (blocked.toml) is left out, so dnf takes the newest that is not
+BRAVE_EXCLUDES=$(python3 -I -c 'import sys, tomllib
+for key in tomllib.load(open(sys.argv[1], "rb")).get("blocked", {}):
+    name, _, version = key.partition("@")
+    if name == "brave-origin":
+        print(f"--exclude={name}-{version}-*")' /ctx/blocked.toml)
 for attempt in 1 2 3 4 5 6; do
-    if dnf5 install -y --setopt=install_weak_deps=False --setopt=retries=5 brave-origin; then
+    # shellcheck disable=SC2086
+    if dnf5 install -y --setopt=install_weak_deps=False --setopt=retries=5 ${BRAVE_EXCLUDES} brave-origin; then
         break
     fi
     [ "${attempt}" -lt 6 ] || { echo "brave-origin install failed six times" >&2; exit 1; }
