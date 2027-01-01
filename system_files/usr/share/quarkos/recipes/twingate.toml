@@ -6,7 +6,7 @@ name = "twingate"
 title = "Twingate"
 short = "TG"
 after_install = "quarkos recipes login twingate   (a notification then has the sign-in link: click it)"
-# the sign-in notifications: a user service of the image, which `login` starts in your session
+# the sign-in notifications: a user service of this recipe, which `login` starts in your session
 session_unit = "twingate-desktop-notifier.service"
 purge = ["/var/lib/twingate", "/etc/twingate"]
 
@@ -18,7 +18,8 @@ package = "twingate-latest"
 [files]
 "usr/sbin/twingated" = "sbin/twingated"
 "usr/bin/twingate-classic" = "bin/twingate-classic"
-# the sign-in goes through it; the client reaches it at a link the image ships in /usr/bin
+# the sign-in goes through it; the client reaches it at a link the image ships in /usr/bin (see
+# the notifier unit below)
 "usr/bin/twingate-notifier" = "bin/twingate-notifier"
 
 # default settings copied into /etc when missing, never overwritten
@@ -39,7 +40,7 @@ up = ["twingate", "start"]
 down = "service"
 login = "twingate setup"
 # on PATH during `login` only: it applies setup's answer to "start at boot?"
-login_path = "/usr/libexec/quarkos/twingate-login"
+login_path = "{current}/support/login"
 
 [status]
 driver = "twingate"
@@ -51,8 +52,226 @@ name = "twingate.service"
 from_package = "usr/lib/systemd/system/twingate.service"
 replace = [["/usr/sbin/twingated", "{current}/sbin/twingated"]]
 # When twingated exits at once, the vendor's RestartSec=2s restarts it forever (214 failures in six
-# minutes on a machine that was not set up, which the image's quarkos-setup.conf now prevents)
+# minutes on a machine that was not set up, which the quarkos-setup.conf drop-in below prevents)
 dropin = '''
 [Service]
 RestartSec=30s
+'''
+
+# More of the recipe's own: nothing of Twingate is kept in the image. Drop-ins join the vendor's
+# unit, extra units are started by it, and support files go into the version folder ({current}).
+[unit.dropins]
+quarkos-dns = '''
+# Twingate claims every name for its own DNS; this service narrows that to its resources.
+[Unit]
+Wants=quarkos-twingate-dns.service
+'''
+quarkos-firewall = '''
+# Twingate looks for a firewall only as firewalld, ufw or iptables, on a PATH built into the client.
+# Inside this service alone, /usr/local/sbin is a folder of the recipe with one program in it: a
+# firewall-cmd that reports the state of quarkos's nftables rules. The whole folder is bound because
+# SELinux does not let systemd create a single file to bind onto.
+[Service]
+BindReadOnlyPaths={current}/support/fwshim:/usr/local/sbin
+'''
+quarkos-setup = '''
+# Until Twingate has been set up (quarkos recipes login twingate, or a service key), twingated exits
+# at once and systemd starts it again every 30 seconds: do not start it before that.
+[Service]
+ExecCondition=/bin/sh -c 'grep -qs "[^[:space:]]" /etc/twingate/network.conf || [ -s /etc/twingate/service_key.json ]'
+'''
+
+[unit.extra]
+"quarkos-twingate-dns.service" = '''
+# Started with twingate.service (its drop-in quarkos-dns.conf), stopped and restarted with it.
+# To let Twingate resolve every name again, for example for its DNS filtering:
+# run0 systemctl mask --now quarkos-twingate-dns.service
+# PartOf and not BindsTo: BindsTo also requires twingate.service, so each time Twingate failed,
+# systemd started it again at once for this unit's sake and its RestartSec= never applied (more than
+# a thousand restarts in eight seconds).
+[Unit]
+Description=Twingate resolves only the names of its resources (quarkos)
+PartOf=twingate.service
+After=twingate.service
+
+[Service]
+Environment=HOME=/root
+ExecStart={current}/support/twingate-dns
+Restart=on-failure
+RestartSec=10s
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=read-only
+PrivateTmp=yes
+'''
+
+[support."twingate-dns"]
+exec = true
+text = '''
+#!/usr/bin/python3
+"""Give Twingate only the names of its resources (quarkos-twingate-dns.service).
+
+Twingate claims every name (`~.`) on its interface, so every lookup leaves quarkos's DNS over TLS.
+This narrows the claim to the account's resources, again each time Twingate sets it. A list that
+cannot be read in full keeps Twingate's own setting, so no resource ever stops resolving.
+"""
+
+import ipaddress
+import os
+import re
+import subprocess
+import time
+
+LINK = "sdwan0"
+EVERYTHING = {"~."}
+TWINGATE = os.environ.get("QUARKOS_TWINGATE", "/var/lib/quarkos/recipes/bin/twingate")
+NAME = re.compile(r"[a-z0-9_-]+(\.[a-z0-9_-]+)*")
+READ_EVERY = 60
+
+
+def name_of(address):
+    """The domain that covers an address or alias; None for an IP address."""
+    text = address.strip().lower().rstrip(".")
+    if text in ("", "-") or re.fullmatch(r"[.*?/-]*[0-9][0-9.*?/-]*", text):
+        return None
+    try:
+        ipaddress.ip_network(text, strict=False)
+        return None
+    except ValueError:
+        pass
+    labels = text.split(".")
+    wild = [i for i, label in enumerate(labels) if "*" in label or "?" in label]
+    if wild:
+        labels = labels[wild[-1] + 1 :]
+    domain = ".".join(labels)
+    if not NAME.fullmatch(domain):
+        raise ValueError(address)
+    return domain
+
+
+def domains(listing):
+    """The routing domains for `twingate resources --all`; None when they cannot be told."""
+    found, header = set(), False
+    for line in listing.splitlines():
+        cells = [cell.strip() for cell in line.split("\t")]
+        if len(cells) < 3:
+            continue
+        if cells[1].lower() == "address" and cells[2].lower() == "alias":
+            header = True
+            continue
+        if not header:
+            return None
+        try:
+            found.update(name_of(cell) for cell in cells[1:3])
+        except ValueError:
+            return None
+    found.discard(None)
+    return {"~" + name for name in found} or None
+
+
+def run(*command):
+    """The output of a command, or None when it failed."""
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=20, check=True)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout
+
+
+def claimed():
+    """The domains of Twingate's link, or None while there is no such link."""
+    out = run("resolvectl", "domain", LINK)
+    if out is None or "):" not in out:
+        return None
+    return set(out.split("):", 1)[1].split())
+
+
+def narrow():
+    """Set the link's domains from the resource list, if they differ."""
+    now = claimed()
+    # not online: there is no list to read, and asking only puts warnings in the log
+    online = now is not None and (run(TWINGATE, "status") or "").strip().lower().startswith("online")
+    listing = run(TWINGATE, "resources", "--all") if online else None
+    if listing is None:
+        return
+    want = domains(listing) or EVERYTHING
+    if want == now:
+        return
+    if run("resolvectl", "domain", LINK, *sorted(want)) is None:
+        print("could not set the domains of " + LINK, flush=True)
+        return
+    run("resolvectl", "flush-caches")
+    if want == EVERYTHING:
+        print("resource list not understood: Twingate resolves every name", flush=True)
+    else:
+        print(f"Twingate resolves the names of {len(want)} resource domains only", flush=True)
+
+
+def main():
+    read_at = -READ_EVERY
+    while True:
+        now = claimed()
+        if now is not None and ("~." in now or time.monotonic() - read_at >= READ_EVERY):
+            read_at = time.monotonic()
+            narrow()
+        time.sleep(5)
+
+
+if __name__ == "__main__":
+    main()
+'''
+
+[support."fwshim/firewall-cmd"]
+exec = true
+text = '''
+#!/bin/sh
+# Answers "firewall-cmd --state" for the Twingate client, from the loaded nftables rules.
+# Twingate's device check only knows firewalld, ufw and iptables, so it cannot see quarkos's own
+# table. Only twingate.service sees this file under that name (its firewall drop-in). It says
+# "running" only when the kernel's quarkos input chain drops by default and no rule in it accepts
+# everything. Twingate reads stdout and stderr together and ignores the exit status.
+no() {
+  echo "not running"
+  exit 252
+}
+[ "$*" = "--state" ] || no
+chain=$(/usr/sbin/nft list chain inet quarkos input 2>/dev/null) || no
+printf '%s\n' "$chain" |
+  grep -Eq '^[[:space:]]*type filter hook input priority [^;]+; policy drop;$' || no
+# a bare "accept", for example in a file in /etc/nftables/user.d/, lets everything in
+printf '%s\n' "$chain" |
+  grep -Eq '^[[:space:]]*(counter( packets [0-9]+ bytes [0-9]+)? )?accept( comment ".*")?$' && no
+echo running
+'''
+
+[support."login/systemctl"]
+exec = true
+text = '''
+#!/bin/sh
+# `twingate setup` asks whether to start at boot and then runs `systemctl enable` or `disable`:
+# neither works on a service that quarkos generates. Only `quarkos recipes login` has this on PATH.
+case "$*" in
+  "enable twingate" | "enable twingate.service") exec /usr/bin/quarkos recipes boot twingate on ;;
+  "disable twingate" | "disable twingate.service") exec /usr/bin/quarkos recipes boot twingate off ;;
+esac
+exec /usr/bin/systemctl "$@"
+'''
+
+[user_units]
+"twingate-desktop-notifier.service" = '''
+# Desktop notifications for the sign-in. The user generator of the image wants it from
+# sway-session.target; it does nothing until the program is there. On a machine that installed the
+# recipe before this unit came with it, the unit of the image had no enable link in /etc, so the
+# notifier did not start with the session.
+[Unit]
+Description=Desktop notifications for Twingate Client
+ConditionPathExists={current}/bin/twingate-notifier
+After=graphical-session-pre.target
+PartOf=sway-session.target
+
+[Service]
+Environment=LOG_LEVEL=info
+Restart=on-failure
+RestartSec=3s
+ExecStart={current}/bin/twingate-notifier
 '''

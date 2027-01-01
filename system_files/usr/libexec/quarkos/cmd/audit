@@ -426,8 +426,8 @@ RECIPES="1password 1password-cli bitwarden-cli extra-fonts netbird proton-pass-c
 RECIPE_FILES=""
 for r in $RECIPES; do RECIPE_FILES="$RECIPE_FILES usr/share/quarkos/recipes/$r.toml"; done
 # shellcheck disable=SC2086
-for f in usr/libexec/quarkos/cmd/recipes $RECIPE_FILES \
-  usr/lib/systemd/system-generators/quarkos-recipes-generator usr/lib/systemd/system/quarkos-recipes-update.service usr/lib/systemd/system/quarkos-recipes-update.timer etc/profile.d/quarkos-recipes.sh; do
+for f in usr/libexec/quarkos/cmd/recipes usr/share/quarkos/recipepkg.py $RECIPE_FILES \
+  usr/lib/systemd/system-generators/quarkos-recipes-generator usr/lib/systemd/user-generators/quarkos-recipes-user-generator usr/lib/systemd/system/quarkos-recipes-update.service usr/lib/systemd/system/quarkos-recipes-update.timer usr/lib/systemd/system/quarkos-recipes-boot.service etc/profile.d/quarkos-recipes.sh; do
   [ -f "$ROOT/$f" ] && ok "/$f" || fail "missing /$f"
 done
 for r in "$ROOT"/usr/share/quarkos/recipes/*.toml; do
@@ -454,15 +454,21 @@ for p in $RECIPES twingate-latest; do pkg_absent "$p" "it belongs to quarkos rec
 for l in bin/twingate-notifier sbin/twingated; do
   [ "$(readlink "$ROOT/usr/bin/${l#*/}")" = "/var/lib/quarkos/recipes/twingate/current/$l" ] && ok "/usr/bin/${l#*/} leads to the Twingate recipe" || fail "/usr/bin/${l#*/} does not lead to the Twingate recipe"
 done
-[ -f "$ROOT/usr/lib/systemd/user/twingate-desktop-notifier.service" ] && ok "/usr/lib/systemd/user/twingate-desktop-notifier.service" || fail "missing /usr/lib/systemd/user/twingate-desktop-notifier.service"
-[ "$STATIC" = 0 ] || { [ -L "$ROOT/etc/systemd/user/sway-session.target.wants/twingate-desktop-notifier.service" ] && ok "the Twingate sign-in notification is enabled for users" || fail "twingate-desktop-notifier.service is not enabled for users"; }
-[ -x "$ROOT/usr/libexec/quarkos/twingate-sbin/firewall-cmd" ] && grep -q '^BindReadOnlyPaths=/usr/libexec/quarkos/twingate-sbin:/usr/local/sbin$' "$ROOT/usr/lib/systemd/system/twingate.service.d/quarkos-firewall.conf" 2>/dev/null && ok "Twingate's firewall check reads the nftables rules" || fail "twingate.service.d does not give Twingate the firewall check (twingate-sbin/firewall-cmd)"
-[ -x "$ROOT/usr/libexec/quarkos/twingate-dns" ] && grep -q '^Wants=quarkos-twingate-dns.service$' "$ROOT/usr/lib/systemd/system/twingate.service.d/quarkos-dns.conf" 2>/dev/null && ok "Twingate resolves only the names of its resources" || fail "twingate.service does not start quarkos-twingate-dns.service"
+python3 -I -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); assert r["session_unit"] in r["user_units"]' "$ROOT/usr/share/quarkos/recipes/twingate.toml" 2>/dev/null && ok "the Twingate recipe carries its sign-in notifier unit" || fail "the Twingate recipe lacks the unit of its sign-in notifier"
+[ ! -e "$ROOT/usr/lib/systemd/user/twingate-desktop-notifier.service" ] && ok "the sign-in notifier unit is not in the image" || fail "/usr/lib/systemd/user/twingate-desktop-notifier.service is in the image: it belongs to the Twingate recipe"
+[ -x "$ROOT/usr/lib/systemd/user-generators/quarkos-recipes-user-generator" ] && ok "the user unit generator of the recipes is executable" || fail "quarkos-recipes-user-generator is not executable"
+# a recipe is self-contained: Twingate's DNS service, drop-ins and scripts travel with its recipe
+python3 -I -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); u=r["unit"]; assert {"quarkos-dns","quarkos-firewall","quarkos-setup"} <= set(u["dropins"]) and "quarkos-twingate-dns.service" in u["extra"] and {"twingate-dns","fwshim/firewall-cmd","login/systemctl"} <= set(r["support"])' "$ROOT/usr/share/quarkos/recipes/twingate.toml" 2>/dev/null && ok "the Twingate recipe carries its DNS service, firewall check and settings" || fail "the Twingate recipe lacks its own DNS service, firewall check or settings"
+for f in usr/libexec/quarkos/twingate-dns usr/libexec/quarkos/twingate-sbin usr/libexec/quarkos/twingate-login usr/lib/systemd/system/quarkos-twingate-dns.service usr/lib/systemd/system/twingate.service.d; do
+  [ ! -e "$ROOT/$f" ] && ok "/$f is not in the image" || fail "/$f is in the image: it belongs to the Twingate recipe"
+done
 if [ "$STATIC" = 1 ]; then
   [ -x "$ROOT/usr/lib/systemd/system-generators/quarkos-recipes-generator" ] && ok "the unit generator of the recipes is executable" || fail "quarkos-recipes-generator is not executable"
   [ -n "$(find "$ROOT/etc/systemd/system" -name quarkos-recipes-update.timer -path '*.wants/*' 2>/dev/null)" ] && ok "quarkos-recipes-update.timer enabled (it only looks; updates need 'quarkos recipes auto NAME on')" || fail "quarkos-recipes-update.timer is not enabled"
+  [ -n "$(find "$ROOT/etc/systemd/system" -name quarkos-recipes-boot.service -path '*.wants/*' 2>/dev/null)" ] && ok "quarkos-recipes-boot.service enabled (recipes' units are current before services start)" || fail "quarkos-recipes-boot.service is not enabled"
 else
   [ "$(systemctl is-enabled quarkos-recipes-update.timer 2>/dev/null)" = enabled ] && ok "quarkos-recipes-update.timer enabled" || fail "quarkos-recipes-update.timer is not enabled"
+  [ "$(systemctl is-enabled quarkos-recipes-boot.service 2>/dev/null)" = enabled ] && ok "quarkos-recipes-boot.service enabled" || fail "quarkos-recipes-boot.service is not enabled"
 fi
 grep -q 'var/lib/quarkos/recipes' "$ROOT/usr/lib/tmpfiles.d/quarkos-var.conf" 2>/dev/null && ok "tmpfiles creates /var/lib/quarkos/recipes" || fail "tmpfiles.d has no line for /var/lib/quarkos/recipes"
 if [ "$STATIC" != 1 ]; then
@@ -471,7 +477,7 @@ if [ "$STATIC" != 1 ]; then
     # what the recipes installed runs with the user's privileges and sits in PATH: nobody but root
     # may be able to change it
     if [ -z "$(find "$RR" -not -type l \( -not -user root -o -perm /022 \) 2>/dev/null | head -1)" ]; then ok "everything under $RR belongs to root and cannot be written by others"; else fail "something under $RR is owned by someone else or writable by others: $(find "$RR" -not -type l \( -not -user root -o -perm /022 \) 2>/dev/null | head -1)"; fi
-    if [ -n "$(find "$RR" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | grep -v -e '^updates.json$' -e '^extensions.json$' -e '^bin$')" ]; then
+    if [ -n "$(find "$RR" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | grep -v -e '^updates.json$' -e '^extensions.json$' -e '^bin$' -e '^\.package$' -e '^\.approved$' -e '^\.lock$')" ]; then
       if out=$(/usr/bin/quarkos recipes verify 2>&1); then ok "installed recipes match the hashes taken when they were installed ($(printf '%s\n' "$out" | grep -c 'are as installed') checked)"; else fail "quarkos recipes verify: $(printf '%s\n' "$out" | grep -m1 -e CHANGED -e NOT)"; fi
     else
       skip "no recipe is installed"

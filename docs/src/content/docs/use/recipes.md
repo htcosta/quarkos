@@ -120,7 +120,7 @@ The commands (`1password`, `op-ssh-sign`, `op`, `bw`, `pass-cli`, `netbird`, `ta
 
 **Twingate** signs you in through a small program of its own that runs in your session. It starts with every graphical session (`quarkos recipes login twingate` starts it too, so nothing else is needed after an install), and a notification with the sign-in link appears when Twingate needs one: click it. `twingate-notifier console` prints the link in the terminal instead.
 
-**Twingate and DNS.** On its own, Twingate answers every name lookup while it is connected, and passes public names on in plain DNS, so the network you are on can read them. quarkos narrows it to your resources (`quarkos-twingate-dns.service`, started with `twingate.service`): it reads `twingate resources --all` and gives Twingate only those names and aliases, so every other name uses the system's DNS over TLS. A wildcard such as `db*.example.com` gives Twingate all of `example.com`. When the list holds something it cannot read, such as `*` alone, Twingate keeps every name. If your Twingate admin relies on its Secure DNS or DNS filtering, turn this off: `run0 systemctl mask --now quarkos-twingate-dns.service`, then restart Twingate.
+**Twingate and DNS.** On its own, Twingate answers every name lookup while it is connected, and passes public names on in plain DNS, so the network you are on can read them. quarkos narrows it to your resources (`quarkos-twingate-dns.service`, a unit of the Twingate recipe, started with `twingate.service`): it reads `twingate resources --all` and gives Twingate only those names and aliases, so every other name uses the system's DNS over TLS. A wildcard such as `db*.example.com` gives Twingate all of `example.com`. When the list holds something it cannot read, such as `*` alone, Twingate keeps every name. If your Twingate admin relies on its Secure DNS or DNS filtering, turn this off: `run0 systemctl mask --now quarkos-twingate-dns.service`, then restart Twingate.
 
 **Twingate and the firewall.** A Twingate admin can require a firewall on the device. The client only knows firewalld, ufw and iptables, so it cannot see quarkos's nftables rules by itself. Inside `twingate.service`, and nowhere else, `firewall-cmd --state` is a quarkos script that answers from the loaded rules: `running` when the `inet quarkos` input chain drops by default and no rule in it accepts everything, `not running` otherwise. The client's own log calls this firewalld.
 
@@ -211,15 +211,27 @@ The extension is a Brave **managed policy**, the same mechanism as the [other po
 
 These tools change often, so the update path is short:
 
-- `quarkos-recipes-update.timer` looks for new releases 5 minutes after boot and then daily, and records what it finds. It **only looks**, unless you switched automatic updating on for a recipe.
+- `quarkos-recipes-update.timer` first fetches the newest [recipes package](#the-recipes-package) when the system has one, then looks for new releases 5 minutes after boot and then daily, and records what it finds. It **only looks**, unless you switched automatic updating on for a recipe.
 - A newer release shows in three places: `quarkos recipes list` (a `!` and the version in the state), `quarkos recipes status`, the status box (`recipes  2 installed  ! 1 update(s)  quarkos recipes update`, see [Updates](/use/updates/)) and **one notification** per list of updates ("Software update available").
-- `quarkos recipes update` installs the newest release of everything installed, with the same checks as the first install. `quarkos recipes update netbird` does one. `quarkos recipes update --check` only looks, says which are behind and asks for no password.
+- `quarkos recipes update` fetches the newest recipes package first, then installs the newest release of everything installed, with the same checks as the first install. `quarkos recipes update netbird` does one. `quarkos recipes update --check` only looks, says which are behind and asks for no password; it fetches nothing, and neither does `list`.
 - `quarkos recipes auto NAME on` lets the daily timer install new releases of that one by itself. The default is **off**.
 - The running version and the previous one stay on disk. `quarkos recipes rollback NAME` goes back, and switches automatic updating off for it, so a bad release is not installed again on the next run.
 - A failed download or check changes nothing; it is recorded and shown in the list and in the bar's tooltip.
 - Settings and state live outside the version folders, so an update or a rollback keeps your logins.
 
 The 7-day waiting rule that mise applies to developer tools does **not** apply here, on purpose: a password manager command line or a VPN client has to be current.
+
+## The recipes package
+
+The recipes can come from a signed package instead of the image, so one can be added, changed or removed without a new system release. A system uses the package only when it has the public key `/etc/pki/containers/quarkos-recipes-cosign.pub`. **Without that key nothing described here happens**: no download, no folders, the recipes of the image as ever.
+
+- The package is one OCI image with a file per recipe (`NAME.toml`), the vendor keys they name (`keys/`) and an `index.toml` with `format` and `serial`. `skopeo` fetches it and checks its cosign signature against the public key before it takes a byte; the policy for that is written for the one call, so nothing in `/etc/containers` can weaken it. Only plain files with those names are read, with size limits; a link, another path or a file that does not parse refuses the whole package.
+- The newest one is stored under `/var/lib/quarkos/recipes/.package`. A package with a lower `serial` than one seen before is refused, and so is another package with the same serial. A package in a `format` this system does not know is kept out, and the recipes you have stay (update quarkos to read it).
+- **Order of the recipes:** yours in `/etc/quarkos/recipes.d`, then the fetched package, then the image's. With a package on the machine the image's own recipes are used only for a recipe the package does not have.
+- A failed fetch (no network, a bad signature, an older serial) changes nothing. `quarkos recipes list` says that the last fetch failed.
+- **What runs as root waits for you.** What you installed keeps the copy of its recipe that you last said yes to (`/var/lib/quarkos/recipes/.approved`). When a new package changes that recipe in a way that changes what runs, as root or as you (where the software comes from, files, commands, the service, the Brave extension), the daily timer keeps the old recipe, still installs new releases of the software with it if you switched automatic updating on, and says so; `list` shows `recipe changed`. `quarkos recipes update NAME` takes the new recipe. Only a new `title`, `short` or `after_install` needs no yes, and neither does a new list of packages in a set of fonts.
+- A recipe the package no longer has leaves its software installed and not updated, with a notice; `quarkos recipes remove` takes it away.
+- The installer still offers only the recipes of the image.
 
 ## The bar (VPN clients)
 
@@ -243,8 +255,8 @@ The button keeps the background of the other buttons in every state; the shield 
 |---|---|
 | Programs and versions | `/var/lib/quarkos/recipes/<name>/versions/<version>`, with `current` pointing at the running one, and `manifest.sha256` (the hashes `verify` uses) |
 | Commands | links in `/var/lib/quarkos/recipes/bin`, which is on your `PATH` |
-| Unit files (services) | stored in `/var/lib/quarkos/recipes/<name>/unit`; a systemd generator (`/usr/lib/systemd/system-generators/quarkos-recipes-generator`) turns them into units at every boot and every `daemon-reload` |
-| Recipes | `/usr/share/quarkos/recipes` (the image's) and `/etc/quarkos/recipes.d` (yours; the same name replaces the image's) |
+| Unit files (services) | stored in `/var/lib/quarkos/recipes/<name>/unit` (and `units` for more units of the recipe, `user-units` for your session, and `current/support` for its scripts); a systemd generator (`/usr/lib/systemd/system-generators/quarkos-recipes-generator`) turns them into units at every boot and every `daemon-reload` |
+| Recipes | `/usr/share/quarkos/recipes` (the image's), the fetched package in `/var/lib/quarkos/recipes/.package/current` and `/etc/quarkos/recipes.d` (yours; the same name replaces the others), and the copies you approved in `/var/lib/quarkos/recipes/.approved` |
 | The Brave extension policy | `/etc/brave/policies/managed/50-quarkos-extensions.json`, written from your choices in `/var/lib/quarkos/recipes/extensions.json` |
 | Settings of the software itself | its usual places: `~/.config/op`, `~/.config/Bitwarden CLI`, `/etc/twingate`, `/var/lib/netbird`, `/var/lib/tailscale` |
 
@@ -257,7 +269,7 @@ The Twingate daemon needs a few libraries (libnl3, json-c, cryptsetup-libs, dbus
 
 ## Adding or changing a recipe
 
-Copy a file from `/usr/share/quarkos/recipes` to `/etc/quarkos/recipes.d/<name>.toml` (as root) and change it. **A recipe with the same name as one of the image's replaces it**, so this is also how you pin a different source for a shipped one. A file that does not parse is ignored with a message.
+Copy a file from `/usr/share/quarkos/recipes` to `/etc/quarkos/recipes.d/<name>.toml` (as root) and change it. **A recipe with the same name as one of the image's or of the package replaces it**, so this is also how you pin a different source for a shipped one. A file that does not parse is ignored with a message.
 
 At the top:
 
@@ -281,12 +293,16 @@ The tables:
 - **`[files]`** maps a path inside the download to where it goes under the version folder (`"netbird" = "bin/netbird"`). Every file listed must exist, or nothing is installed.
 - **`[links]`** maps a command name to a file of the version folder; it goes on your `PATH`.
 - **`[seed]`** maps files of the package to default settings copied into `/etc` when missing, never overwritten.
-- **`[unit]`**, only for a service: `name`, and the unit either written out in `text` or taken from the vendor's package with `from_package` and rewritten with `replace` (pairs of old and new text). `{current}` stands for the folder of the running version. `dropin` adds a drop-in file.
+- **`[unit]`**, only for a service: `name`, and the unit either written out in `text` or taken from the vendor's package with `from_package` and rewritten with `replace` (pairs of old and new text). `{current}` stands for the folder of the running version. `dropin` adds text to the recipe's own drop-in. `[unit.dropins]` adds more drop-ins (a table of name and text, written as `NAME.conf`), and `[unit.extra]` more units that the first one starts (a table of unit name and text; no target wants them, so they run only when something pulls them in, such as `Wants=` in a drop-in).
+- **`[support]`**, scripts and other files that belong to the recipe itself, not to the download: a table of paths (`"helper"`, `"dir/tool"`) with the `text` of each and `exec = true` for a program. They are written under `support/` in the version folder, so `{current}/support/helper` is their path in a unit, and `verify` checks them with the rest. A path may not leave that folder. An image update that gives an installed recipe such files writes them on the first boot, before the services start (`quarkos-recipes-boot.service`), so they are in use at once.
+- **`[user_units]`**, units for your own session, such as a notifier: a table of unit name and text. A generator of the image (`/usr/lib/systemd/user-generators/quarkos-recipes-user-generator`) loads them at the start of every session and wants them from `sway-session.target`, also for a service that does not start at boot. `session_unit` at the top of a recipe names one of them for `login` to start in your session (it loads the new units first). Twingate's sign-in notifier is one.
+- **`[commands]`** `login_path` is a folder put first on the `PATH` while `login` runs; `{current}` works in it too.
+- **`[unit]` in general:** `{current}` stands for the folder of the running version in every text above.
 - **`[status]`**, only for a service that should have a bar entry: `driver = "netbird"`, `"tailscale"`, `"twingate"` or `"systemd"` (is the service active).
 - **`[commands]`**, only for a VPN client: `up` and `down` (argument lists, run as root by `connect` and `disconnect`, which the VPN section of [`quarkos-control`](/use/control/) uses) and `login`, the vendor's login as one string (`"netbird up"`), run as root by `login`. The program is the one of this recipe.
 - **`[extension]`**, only for a password manager: `name` and `id`, the 32 letters (a to p) of its Chrome Web Store id. `quarkos recipes extension NAME on` turns it on and `quarkos recipes install` offers it, as above.
 
-`quarkos check audit` checks that the shipped recipes parse, that a recipe with a key has its fingerprint, and that extension ids have the shape Brave takes. The installer offers only the recipes of the image, not yours.
+`quarkos check audit` checks that the shipped recipes parse, that a recipe with a key has its fingerprint, and that extension ids have the shape Brave takes. The installer offers only the recipes of the image, not yours and not the package's.
 
 ## Caveats
 

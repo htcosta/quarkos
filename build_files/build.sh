@@ -728,6 +728,7 @@ systemctl --global enable quarkos-brave-wayland.service quarkos-brave-bus-proxy.
 # units come from a systemd generator (nothing to enable here); the timer looks for new releases
 # daily (updates only for those switched on with `auto`)
 systemctl enable quarkos-recipes-update.timer
+systemctl enable quarkos-recipes-boot.service
 systemctl enable quarkos-grub-theme.service
 systemctl enable quarkos-os-status.timer quarkos-etc-drift.timer
 # a user timer, started in every user's session (the quarkos status data)
@@ -738,8 +739,6 @@ systemctl --global enable quarkos-update-notify.timer
 systemctl --global enable quarkos-battery-notify.timer
 # a user service: the notification that says which Wi-Fi network was joined
 systemctl --global enable quarkos-wifi-notify.service
-# a user service: Twingate's sign-in notification; inert until quarkos recipes installs Twingate
-systemctl --global enable twingate-desktop-notifier.service
 systemctl enable pcscd.socket
 # iwd has to be running when NetworkManager starts: NetworkManager does not start it by itself
 # (tested), and without it there is no Wi-Fi device at all
