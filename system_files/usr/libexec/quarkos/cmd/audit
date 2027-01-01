@@ -1039,6 +1039,14 @@ fi
 for f in quarkos.te quarkos.fc quarkos-sockets.cil quarkos-userns.cil quarkos-brave.cil quarkos-inbox.cil quarkos-viewer.cil; do
   [ -f "$ROOT/usr/share/quarkos/selinux/$f" ] && ok "policy source $f" || fail "missing /usr/share/quarkos/selinux/$f"
 done
+# a permissive domain enforces nothing: no program may switch into one (permissive-deny.py)
+if [ ! -x "$ROOT/etc/selinux/targeted/active/modules" ] && [ "$(id -u)" != 0 ]; then
+  skip "permissive domains: the policy store is readable by root only (quarkos check audit --root)"
+elif out=$(python3 -I "$ROOT/usr/share/quarkos/selinux/permissive-deny.py" "$ROOT/etc/selinux/targeted/active" --check "$ROOT/usr/share/quarkos/selinux/quarkos-permissive.cil" 2>&1) && [ -d "$ROOT/etc/selinux/targeted/active/modules/400/quarkos-permissive" ]; then
+  ok "SELinux: no program can switch into a permissive domain"
+else
+  fail "SELinux: programs can switch into permissive domains, where nothing is enforced: $out"
+fi
 # the browser domains must be denied writes to gconf_home_t (~/.local and a ~/.local/bin a program
 # makes): without it a taken-over browser could drop a program on PATH (H1)
 bc="$ROOT/usr/share/quarkos/selinux/quarkos-brave.cil"
