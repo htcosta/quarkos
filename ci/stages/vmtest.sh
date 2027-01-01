@@ -49,16 +49,16 @@ boot() {
 
 gate host host
 gate overlay overlay
-# a recipe installed on the image, and the same after a reboot: on a copy of the disk, because it
+# an add-on installed on the image, and the same after a reboot: on a copy of the disk, because it
 # changes it
-recipes() {
+addons() {
   sudo cp --sparse=always "$WORK/disk.img" "$WORK/addons.img"
   sudo chmod 0666 "$WORK/addons.img"
   python3 ci/vm/run_addons.py --disk "$WORK/addons.img" --out "$OUT" --code "$CODE" --vars "$VARS"
 }
 
 gate disk disk
-gate recipes recipes
+gate addons addons
 gate boot boot
 if [ -f "$OUT/addons.md" ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   cat "$OUT/addons.md" >> "$GITHUB_STEP_SUMMARY"

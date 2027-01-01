@@ -75,7 +75,7 @@ filetrans_pattern(unconfined_t, user_tmp_t, quarkos_browser_ipc_t, dir, "pulse")
 filetrans_pattern(unconfined_t, user_tmp_t, quarkos_browser_ipc_t, sock_file, "quarkos-brave-wayland")
 filetrans_pattern(unconfined_t, user_tmp_t, quarkos_browser_ipc_t, sock_file, "quarkos-brave-bus")
 
-# The 1Password desktop app (quarkos recipes, "1password"): an Electron program, so like Brave it
+# The 1Password desktop app (quarkos addons, "1password"): an Electron program, so like Brave it
 # needs a user namespace for its sandbox, which the user's other programs may not create. The domain
 # is as unconfined as those programs; only the app's own binary enters it. As with Brave, a program
 # of yours that runs that binary with its own arguments can get a user namespace through it.

@@ -11,12 +11,12 @@ import (
 )
 
 // networkProbe is the address the installer asks for before it tries to install software: a short
-// HTTPS request proves name lookup, routing and TLS in one go. The recipes download from their
+// HTTPS request proves name lookup, routing and TLS in one go. The add-ons download from their
 // vendors, so no other address says more.
 const networkProbe = "https://proton.me"
 
-// recipesTool is the front door of the installed system; its "recipes" area installs the recipes.
-const recipesTool = "/usr/bin/quarkos"
+// addonsTool is the front door of the installed system; its "addons" area installs the add-ons.
+const addonsTool = "/usr/bin/quarkos"
 
 // SoftwareMessages says, in plain words, which of the chosen software was not installed and how to
 // install it later, the programs first. Empty when everything chosen was installed (or nothing
@@ -25,25 +25,25 @@ func (r Result) SoftwareMessages() []string {
 	var out []string
 	for _, n := range r.SoftwareFailed {
 		title := n
-		if rc, ok := answers.FindRecipe(n); ok {
+		if rc, ok := answers.FindAddon(n); ok {
 			title = rc.Title
 		}
-		out = append(out, title+" could not be installed (no network?). Install it later: quarkos recipes install "+n)
+		out = append(out, title+" could not be installed (no network?). Install it later: quarkos addons install "+n)
 	}
 	for _, n := range r.ExtensionsFailed {
 		title := n
-		if rc, ok := answers.FindRecipe(n); ok {
+		if rc, ok := answers.FindAddon(n); ok {
 			title = rc.ExtensionTitle()
 		}
-		out = append(out, "The "+title+" could not be turned on. Turn it on later: quarkos recipes extension "+n+" on")
+		out = append(out, "The "+title+" could not be turned on. Turn it on later: quarkos addons extension "+n+" on")
 	}
 	return out
 }
 
-// chosenRecipes returns the recipes of the answers in the order of the table.
-func chosenRecipes(s answers.Software) []answers.Recipe {
-	var l []answers.Recipe
-	for _, r := range answers.Recipes {
+// chosenAddons returns the add-ons of the answers in the order of the table.
+func chosenAddons(s answers.Software) []answers.Addon {
+	var l []answers.Addon
+	for _, r := range answers.Addons {
 		if s.Has(r.Name) {
 			l = append(l, r)
 		}
@@ -51,10 +51,10 @@ func chosenRecipes(s answers.Software) []answers.Recipe {
 	return l
 }
 
-// chosenExtensions returns the recipes whose Brave extension was chosen, in the order of the table.
-func chosenExtensions(s answers.Software) []answers.Recipe {
-	var l []answers.Recipe
-	for _, r := range answers.Recipes {
+// chosenExtensions returns the add-ons whose Brave extension was chosen, in the order of the table.
+func chosenExtensions(s answers.Software) []answers.Addon {
+	var l []answers.Addon
+	for _, r := range answers.Addons {
 		if r.Extension && s.WantsExtension(r.Name) {
 			l = append(l, r)
 		}
@@ -62,23 +62,23 @@ func chosenExtensions(s answers.Software) []answers.Recipe {
 	return l
 }
 
-// recipes installs the software the person chose into the new system with quarkos recipes, run in
+// add-ons installs the software the person chose into the new system with quarkos addons, run in
 // a chroot of the deployment. A Brave extension is turned on by itself: it needs no network here
 // (Brave downloads it) and no program. It never fails the installation: the system is complete
 // without the software, which can be installed later, so whatever goes wrong is logged and
 // remembered for the last page.
-func (e *Engine) recipes(ctx context.Context) {
-	programs := chosenRecipes(e.A.Software)
+func (e *Engine) addons(ctx context.Context) {
+	programs := chosenAddons(e.A.Software)
 	extensions := chosenExtensions(e.A.Software)
 	if len(programs) == 0 && len(extensions) == 0 {
 		return
 	}
-	failPrograms := func(l []answers.Recipe) {
+	failPrograms := func(l []answers.Addon) {
 		for _, r := range l {
-			e.st.recipesFailed = append(e.st.recipesFailed, r.Name)
+			e.st.addonsFailed = append(e.st.addonsFailed, r.Name)
 		}
 	}
-	failExtensions := func(l []answers.Recipe) {
+	failExtensions := func(l []answers.Addon) {
 		for _, r := range l {
 			e.st.extensionsFailed = append(e.st.extensionsFailed, r.Name)
 		}
@@ -105,8 +105,8 @@ func (e *Engine) recipes(ctx context.Context) {
 	// the tool must not touch systemd of a system that is not running: it only writes the files
 	// that its units are generated from at the first boot
 	tool := func(args ...string) error {
-		args = append([]string{e.st.deploy, recipesTool, "recipes"}, args...)
-		_, err := e.run(ctx, sys.Cmd{Name: "chroot", Args: args, Env: []string{"QUARKOS_RECIPES_NO_SYSTEMCTL=1"}})
+		args = append([]string{e.st.deploy, addonsTool, "addons"}, args...)
+		_, err := e.run(ctx, sys.Cmd{Name: "chroot", Args: args, Env: []string{"QUARKOS_ADDONS_NO_SYSTEMCTL=1"}})
 		return err
 	}
 	for i, r := range extensions {
@@ -133,7 +133,7 @@ func (e *Engine) recipes(ctx context.Context) {
 }
 
 // enterDeployment makes the deployment usable as a chroot: /proc, /sys and /dev of the live system,
-// the stateroot's var as /var (where the recipes keep what they install and where it has to stay),
+// the stateroot's var as /var (where the add-ons keep what they install and where it has to stay),
 // a scratch /tmp in memory and the live system's resolv.conf. The returned function undoes all of
 // it and is safe to call even when an error is returned.
 func (e *Engine) enterDeployment(ctx context.Context) (undo func(), err error) {
@@ -253,7 +253,7 @@ func (e *Engine) putResolvConf() (restore func(), err error) {
 // softwareList is the chosen software for the log, with the extensions.
 func softwareList(s answers.Software) string {
 	var l []string
-	for _, r := range chosenRecipes(s) {
+	for _, r := range chosenAddons(s) {
 		l = append(l, r.Name)
 	}
 	for _, r := range chosenExtensions(s) {

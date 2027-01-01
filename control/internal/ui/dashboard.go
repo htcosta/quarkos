@@ -65,7 +65,7 @@ type (
 		jobsBad  int
 		lastBack time.Time
 	}
-	dashVPNMsg struct { // the installed VPN clients (none when quarkos recipes cannot say)
+	dashVPNMsg struct { // the installed VPN clients (none when quarkos addons cannot say)
 		clients []backend.VPNClient
 	}
 	dashTickMsg     struct{ gen int }
@@ -270,8 +270,8 @@ func (t *dashboard) slowLoad() tea.Cmd {
 	}
 }
 
-// loadVPN asks quarkos recipes which VPN clients are installed. It has its own command because the
-// answer takes longer than the other slow ones (the recipe asks each client's own program).
+// loadVPN asks quarkos addons which VPN clients are installed. It has its own command because the
+// answer takes longer than the other slow ones (the add-on asks each client's own program).
 func (t *dashboard) loadVPN() tea.Cmd {
 	return func() tea.Msg {
 		cs, _ := backend.VPNClients()

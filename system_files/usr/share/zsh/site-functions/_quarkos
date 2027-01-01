@@ -3,7 +3,7 @@
 local -a areas
 areas=(
   'theme:theme, dark or light, wallpaper'
-  'recipes:software that is not in the image'
+  'addons:software that is not in the image'
   'tools:your developer tools (mise) and their policy'
   'status:the state of the machine at a glance'
   'check:audit the hardening, what changed in /etc'
@@ -33,7 +33,7 @@ fi
 local -a verbs
 case $words[2] in
   theme) verbs=(list current set wallpaper add remove path check init apply sync help) ;;
-  recipes) verbs=(list info install login connect disconnect update auto boot extension remove verify status sync help) ;;
+  addons) verbs=(list info install login connect disconnect update auto boot extension remove verify status sync help) ;;
   tools) verbs=(lock audit policy) ;;
   check) verbs=(audit etc) ;;
   system) verbs=(dns disk home) ;;

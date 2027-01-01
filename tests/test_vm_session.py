@@ -161,7 +161,7 @@ class Pages(unittest.TestCase):
 
     def test_the_software_page_is_skipped_with_enter_and_is_not_a_word_of_the_steps(self):
         page = ("All of this is optional and is not part of the system image. It is downloaded from the vendors\n"
-                "Tick nothing to skip. Anything left out can be installed later with: quarkos recipes install NAME\n"
+                "Tick nothing to skip. Anything left out can be installed later with: quarkos addons install NAME\n"
                 "Software   [ ] NetBird   [ ] Tailscale   [ ] Twingate")
         name, keys = walk.match(self.rules, screen("step 10 of 11\n" + page, 9))
         self.assertEqual((name, keys), ("software", ["enter"]))

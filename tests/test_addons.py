@@ -1,7 +1,7 @@
 #!/usr/bin/python3
-"""Tests of quarkos recipes with fake sources (nothing is downloaded): the verification of a GitHub asset, the pinned vendor key, installing a command that has no
+"""Tests of quarkos addons with fake sources (nothing is downloaded): the verification of a GitHub asset, the pinned vendor key, installing a command that has no
 service, `verify` after a change, an update and one that is undone, a vendor's manifest, and the Brave extensions, and what the commands print (the look of ui.py at two
-widths, the login and info verbs, the elevation). Run: python3 tests/test_recipes.py (also run by the test-scripts stage)."""
+widths, the login and info verbs, the elevation). Run: python3 tests/test_addons.py (also run by the test-scripts stage)."""
 import contextlib
 import importlib.machinery
 import importlib.util
@@ -21,22 +21,22 @@ from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-SCRIPT = os.path.join(REPO, "system_files", "usr", "libexec", "quarkos", "cmd", "recipes")
+SCRIPT = os.path.join(REPO, "system_files", "usr", "libexec", "quarkos", "cmd", "addons")
 SHARE = os.path.join(REPO, "system_files", "usr", "share", "quarkos")
-SHIPPED = os.path.join(SHARE, "recipes")
+SHIPPED = os.path.join(SHARE, "addons")
 
 
-def load(root, recipes_dir, key=None):
-    # the recipes package is off unless a test names a public key, also on a machine that has one
-    os.environ["QUARKOS_RECIPES_KEY"] = key or os.path.join(root, "no-key")
-    sys.modules.pop("recipepkg", None)
+def load(root, addons_dir, key=None):
+    # the add-ons package is off unless a test names a public key, also on a machine that has one
+    os.environ["QUARKOS_ADDONS_KEY"] = key or os.path.join(root, "no-key")
+    sys.modules.pop("addonpkg", None)
     os.environ["QUARKOS_SHARE"] = SHARE
-    os.environ["QUARKOS_RECIPES_ROOT"] = root
-    os.environ["QUARKOS_RECIPES_DIRS"] = recipes_dir
-    os.environ["QUARKOS_RECIPES_ETC"] = os.path.join(root, "etc")
-    os.environ["QUARKOS_RECIPES_NO_SYSTEMCTL"] = "1"
-    loader = importlib.machinery.SourceFileLoader("quarkos_recipes", SCRIPT)
-    spec = importlib.util.spec_from_loader("quarkos_recipes", loader)
+    os.environ["QUARKOS_ADDONS_ROOT"] = root
+    os.environ["QUARKOS_ADDONS_DIRS"] = addons_dir
+    os.environ["QUARKOS_ADDONS_ETC"] = os.path.join(root, "etc")
+    os.environ["QUARKOS_ADDONS_NO_SYSTEMCTL"] = "1"
+    loader = importlib.machinery.SourceFileLoader("quarkos_addons", SCRIPT)
+    spec = importlib.util.spec_from_loader("quarkos_addons", loader)
     mod = importlib.util.module_from_spec(spec)
     loader.exec_module(mod)
     mod.ui.LABEL_W = 13  # `status` widens it for the names it shows
@@ -80,14 +80,14 @@ class Args:
         self.__dict__.update(dict(name=None, version=None, check=False, auto=False, mode="on", purge=False, json=False, waybar=None, bar=False, direction="up", extension=None, boot=False), **kw)
 
 
-class RecipeTests(unittest.TestCase):
+class AddonTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
-        self.recipes = os.path.join(self.tmp, "recipes")
-        os.makedirs(self.recipes)
-        with open(os.path.join(self.recipes, "demo.toml"), "w") as fh:
+        self.addons = os.path.join(self.tmp, "addons")
+        os.makedirs(self.addons)
+        with open(os.path.join(self.addons, "demo.toml"), "w") as fh:
             fh.write('name = "demo"\ntitle = "Demo"\n[source]\ntype = "fake"\n[files]\n"demo" = "bin/demo"\n[links]\ndemo = "bin/demo"\n')
-        self.m = load(os.path.join(self.tmp, "state"), self.recipes)
+        self.m = load(os.path.join(self.tmp, "state"), self.addons)
         self.versions = {"1.0.0": b"#!/bin/sh\necho one\n", "1.1.0": b"#!/bin/sh\necho two\n"}
         self.latest = "1.0.0"
         self.m.SOURCES["fake"] = (lambda src: self.latest, lambda src, v: (zip_of({"demo": self.versions[v]}), "zip", "a test source", "checksum"))
@@ -106,13 +106,13 @@ class RecipeTests(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.m.ROOT, "demo", "unit")), "a command has no unit")
 
     def test_what_run0_installs_is_readable_by_the_user(self):
-        # run0 opens a login session with umask 027: the folder and state of a recipe were then
+        # run0 opens a login session with umask 027: the folder and state of an add-on were then
         # unreadable to the user, so the bar saw no VPN client and the command said "permission
         # denied"
         old = os.umask(0o027)
         argv = sys.argv
         try:
-            sys.argv = ["quarkos-recipes", "install", "demo"]
+            sys.argv = ["quarkos-addons", "install", "demo"]
             with self.assertRaises(SystemExit):
                 self.m.main()
         finally:
@@ -166,12 +166,12 @@ class HostileInputTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
-        self.recipes = os.path.join(self.tmp, "recipes")
-        os.makedirs(self.recipes)
-        with open(os.path.join(self.recipes, "demo.toml"), "w") as fh:
+        self.addons = os.path.join(self.tmp, "addons")
+        os.makedirs(self.addons)
+        with open(os.path.join(self.addons, "demo.toml"), "w") as fh:
             fh.write('name = "demo"\ntitle = "Demo"\n[source]\ntype = "fake"\n[files]\n"demo" = "bin/demo"\n[links]\ndemo = "bin/demo"\n')
         self.root = os.path.join(self.tmp, "state")
-        self.m = load(self.root, self.recipes)
+        self.m = load(self.root, self.addons)
         self.latest = "1.0.0"
         self.asked = []
 
@@ -199,7 +199,7 @@ class HostileInputTests(unittest.TestCase):
             self.assertEqual(self.m.check_version(ok), ok)
 
     def test_stage_checks_the_version_itself(self):
-        r = self.m.load_recipes()["demo"]
+        r = self.m.load_addons()["demo"]
         with self.assertRaises(RuntimeError):
             self.m.stage(r, "../../escape")
         self.assertEqual(self.asked, [])
@@ -212,7 +212,7 @@ class HostileInputTests(unittest.TestCase):
         self.assertIn("could not check", out)
         self.assertEqual(self.m.read_state("demo")["version"], "1.0.0")
 
-    def test_a_name_that_is_not_a_recipe_name_is_never_a_path(self):
+    def test_a_name_that_is_not_a_addon_name_is_never_a_path(self):
         for bad in ("../x", "..", "a/b", "A", ".stage-x", "x" * 40, ""):
             with self.assertRaises(ValueError, msg=repr(bad)):
                 self.m.pdir(bad)
@@ -228,16 +228,16 @@ class HostileInputTests(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertTrue(os.path.exists(os.path.join(victim, "state.json")))
 
-    def test_the_list_of_installed_ignores_the_folders_that_are_not_recipes(self):
+    def test_the_list_of_installed_ignores_the_folders_that_are_not_addons(self):
         self.m.cmd_install(Args(name="demo"))
         os.makedirs(os.path.join(self.root, ".stage-abc"))
         self.assertEqual(self.m.installed_names(), ["demo"])
 
 
 class OwnFilesTests(unittest.TestCase):
-    """a recipe carries its own scripts, drop-ins and extra units: nothing of it lives in the image"""
+    """an add-on carries its own scripts, drop-ins and extra units: nothing of it lives in the image"""
 
-    RECIPE = (
+    ADDON = (
         'name = "own"\n[source]\ntype = "fake"\n[files]\n"own" = "bin/own"\n[links]\nown = "bin/own"\n'
         '[unit]\nname = "own.service"\ntext = "[Service]\\nExecStart={current}/bin/own\\n"\n'
         "[unit.dropins]\nquarkos-wants = \"[Unit]\\nWants=own-helper.service\\n\"\n"
@@ -249,9 +249,9 @@ class OwnFilesTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
-        self.dir = os.path.join(self.tmp, "recipes")
+        self.dir = os.path.join(self.tmp, "addons")
         os.makedirs(self.dir)
-        self.put(self.RECIPE)
+        self.put(self.ADDON)
         self.m = load(os.path.join(self.tmp, "state"), self.dir)
         self.calls = []
         self.m.sysctl = lambda *a, check=False: self.calls.append(a) or 0
@@ -287,29 +287,29 @@ class OwnFilesTests(unittest.TestCase):
         self.install()
         out = os.path.join(self.tmp, "generated")
         os.makedirs(out)
-        generator = os.path.join(REPO, "system_files", "usr", "lib", "systemd", "system-generators", "quarkos-recipes-generator")
-        subprocess.run(["sh", generator, out], env=dict(os.environ, QUARKOS_RECIPES_ROOT=self.m.ROOT), check=True)
+        generator = os.path.join(REPO, "system_files", "usr", "lib", "systemd", "system-generators", "quarkos-addons-generator")
+        subprocess.run(["sh", generator, out], env=dict(os.environ, QUARKOS_ADDONS_ROOT=self.m.ROOT), check=True)
         self.assertEqual(sorted(os.listdir(out)), ["multi-user.target.wants", "own-helper.service", "own.service", "own.service.d"])
         self.assertEqual(os.listdir(os.path.join(out, "multi-user.target.wants")), ["own.service"])
         self.assertIn("quarkos-wants.conf", os.listdir(os.path.join(out, "own.service.d")))
 
-    def test_a_recipe_that_gains_them_in_an_image_update_gets_them_at_the_next_sync(self):
-        self.put(self.RECIPE.split("[unit.dropins]")[0])
+    def test_a_addon_that_gains_them_in_an_image_update_gets_them_at_the_next_sync(self):
+        self.put(self.ADDON.split("[unit.dropins]")[0])
         self.install()
         self.assertFalse(os.path.exists(self.path("current", "support")))
-        self.put(self.RECIPE)
+        self.put(self.ADDON)
         self.assertEqual(self.m.cmd_sync(Args()), 0)
         self.assertTrue(os.access(self.path("current", "support", "helper"), os.X_OK))
         self.assertTrue(os.path.exists(self.path("units", "own-helper.service")))
         self.assertEqual(self.m.cmd_verify(Args()), 0)
         stamp = os.stat(self.path("current", "support", "helper")).st_mtime_ns
-        self.assertFalse(self.m.refresh_own(self.m.load_recipes()["own"]), "nothing to do the second time")
+        self.assertFalse(self.m.refresh_own(self.m.load_addons()["own"]), "nothing to do the second time")
         self.assertEqual(os.stat(self.path("current", "support", "helper")).st_mtime_ns, stamp)
 
     def test_update_reloads_systemd_once_when_it_brought_them(self):
-        self.put(self.RECIPE.split("[unit.dropins]")[0])
+        self.put(self.ADDON.split("[unit.dropins]")[0])
         self.install()
-        self.put(self.RECIPE)
+        self.put(self.ADDON)
         del self.calls[:]
         self.m.cmd_update(Args())
         self.assertEqual(self.calls.count(("daemon-reload",)), 1)
@@ -318,23 +318,23 @@ class OwnFilesTests(unittest.TestCase):
         for bad in ('[support."../evil"]\ntext = "x"\n', '[support."/etc/evil"]\ntext = "x"\n', '[support."a/../../b"]\ntext = "x"\n',
                     '[support."a b"]\ntext = "x"\n', '[support.x]\nexec = true\n',
                     '[unit.extra."../x.service"]\ntext = "x"\n', '[unit.extra."own.service"]\n',
-                    '[unit.dropins."10-quarkos-recipes"]\n'):
+                    '[unit.dropins."10-quarkos-addons"]\n'):
             with self.subTest(bad=bad):
-                self.put(self.RECIPE.split("[unit.dropins]")[0] + bad)
+                self.put(self.ADDON.split("[unit.dropins]")[0] + bad)
                 with self.assertRaises(RuntimeError):
-                    self.m.check_own_files(self.m.load_recipes()["own"])
-        self.put(self.RECIPE.split("[unit.dropins]")[0] + '[unit.dropins]\n"../x" = "x"\n')
+                    self.m.check_own_files(self.m.load_addons()["own"])
+        self.put(self.ADDON.split("[unit.dropins]")[0] + '[unit.dropins]\n"../x" = "x"\n')
         with self.assertRaises(RuntimeError):
             capture(self.m.cmd_install, Args(name="own"))
         self.assertIsNone(self.m.read_state("own"))
         self.assertFalse(os.path.exists(os.path.join(self.m.ROOT, "x.conf")))
 
     def test_a_unit_of_the_session_is_written_and_generated_for_the_session_target(self):
-        self.put(self.RECIPE + '[user_units]\n"own-notify.service" = "[Service]\\nExecStart={current}/bin/own\\n"\n')
+        self.put(self.ADDON + '[user_units]\n"own-notify.service" = "[Service]\\nExecStart={current}/bin/own\\n"\n')
         self.install()
         with open(self.path("user-units", "own-notify.service")) as fh:
             self.assertEqual(fh.read(), f"[Service]\nExecStart={self.path('current')}/bin/own\n")
-        generator = os.path.join(REPO, "system_files", "usr", "lib", "systemd", "user-generators", "quarkos-recipes-user-generator")
+        generator = os.path.join(REPO, "system_files", "usr", "lib", "systemd", "user-generators", "quarkos-addons-user-generator")
         # also for a service that does not start at boot: it may be connected later
         for enabled in (True, False):
             out = os.path.join(self.tmp, f"user-{enabled}")
@@ -342,15 +342,15 @@ class OwnFilesTests(unittest.TestCase):
             st = self.m.read_state("own")
             st["enabled"] = enabled
             self.m.write_state("own", st)
-            subprocess.run(["sh", generator, out], env=dict(os.environ, QUARKOS_RECIPES_ROOT=self.m.ROOT), check=True)
+            subprocess.run(["sh", generator, out], env=dict(os.environ, QUARKOS_ADDONS_ROOT=self.m.ROOT), check=True)
             self.assertEqual(sorted(os.listdir(out)), ["own-notify.service", "sway-session.target.wants"])
             self.assertEqual(os.listdir(os.path.join(out, "sway-session.target.wants")), ["own-notify.service"])
-        self.put(self.RECIPE)
+        self.put(self.ADDON)
         self.m.cmd_sync(Args())
-        self.assertFalse(os.path.exists(self.path("user-units")), "a recipe that drops it takes it away")
+        self.assertFalse(os.path.exists(self.path("user-units")), "an add-on that drops it takes it away")
         with self.assertRaises(RuntimeError):
-            self.put(self.RECIPE + '[user_units]\n"../x.service" = "x"\n')
-            self.m.check_own_files(self.m.load_recipes()["own"])
+            self.put(self.ADDON + '[user_units]\n"../x.service" = "x"\n')
+            self.m.check_own_files(self.m.load_addons()["own"])
 
     def test_removing_it_stops_the_helper_too(self):
         self.install()
@@ -359,13 +359,13 @@ class OwnFilesTests(unittest.TestCase):
         self.assertIn(("stop", "own-helper.service"), self.calls)
         self.assertFalse(os.path.exists(self.path()))
 
-    def test_a_new_recipe_without_the_extra_unit_stops_and_forgets_it(self):
+    def test_a_new_addon_without_the_extra_unit_stops_and_forgets_it(self):
         self.install()
-        old = self.m.load_recipes()["own"]
-        self.put(self.RECIPE.split("[unit.extra]")[0])
-        new = self.m.load_recipes()["own"]
+        old = self.m.load_addons()["own"]
+        self.put(self.ADDON.split("[unit.extra]")[0])
+        new = self.m.load_addons()["own"]
         del self.calls[:]
-        self.m.apply_recipe(old, new)
+        self.m.apply_addon(old, new)
         self.assertEqual(self.calls, [("stop", "own-helper.service")])
         self.m.write_unit(new)
         self.assertFalse(os.path.exists(self.path("units")))
@@ -377,12 +377,12 @@ class BootTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
-        recipes = os.path.join(self.tmp, "recipes")
-        os.makedirs(recipes)
-        with open(os.path.join(recipes, "vpn.toml"), "w") as fh:
+        addons = os.path.join(self.tmp, "addons")
+        os.makedirs(addons)
+        with open(os.path.join(addons, "vpn.toml"), "w") as fh:
             fh.write('name = "vpn"\n[source]\ntype = "github"\nrepo = "a/b"\n[status]\ndriver = "systemd"\n'
                      '[commands]\nup = ["vpn", "up"]\n[unit]\nname = "vpn.service"\ntext = "[Service]"\n')
-        self.m = load(os.path.join(self.tmp, "state"), recipes)
+        self.m = load(os.path.join(self.tmp, "state"), addons)
         self.vdir = os.path.join(self.m.pdir("vpn"), "current")
         os.makedirs(os.path.join(self.m.pdir("vpn"), "unit"))
         os.makedirs(self.vdir)
@@ -397,8 +397,8 @@ class BootTests(unittest.TestCase):
         out = os.path.join(self.tmp, "generated")
         shutil.rmtree(out, ignore_errors=True)
         os.makedirs(out)
-        generator = os.path.join(REPO, "system_files", "usr", "lib", "systemd", "system-generators", "quarkos-recipes-generator")
-        subprocess.run(["sh", generator, out], env=dict(os.environ, QUARKOS_RECIPES_ROOT=self.m.ROOT), check=True)
+        generator = os.path.join(REPO, "system_files", "usr", "lib", "systemd", "system-generators", "quarkos-addons-generator")
+        subprocess.run(["sh", generator, out], env=dict(os.environ, QUARKOS_ADDONS_ROOT=self.m.ROOT), check=True)
         return os.path.lexists(os.path.join(out, "multi-user.target.wants", "vpn.service"))
 
     def test_boot_off_and_on_decide_what_the_generator_wants(self):
@@ -412,25 +412,25 @@ class BootTests(unittest.TestCase):
         self.assertEqual(self.m.gather()[0]["state"], "stopped")
         self.m.cmd_boot(Args(name="vpn", mode="off"))
         self.assertEqual(self.m.gather()[0]["state"], "disconnected")
-        self.m.recipe_command = lambda argv, path=None: self.calls.append(tuple(argv)) or 0
+        self.m.addon_command = lambda argv, path=None: self.calls.append(tuple(argv)) or 0
         del self.calls[:]
         self.m.cmd_connect(Args(name="vpn", direction="up"))
         self.assertEqual(self.calls, [("start", "vpn.service"), ("vpn", "up")])
 
     def test_connect_starts_the_service_that_disconnect_stopped_also_when_boot_is_on(self):
         self.assertTrue(self.m.read_state("vpn").get("enabled", True))
-        self.m.recipe_command = lambda argv, path=None: self.calls.append(tuple(argv)) or 0
+        self.m.addon_command = lambda argv, path=None: self.calls.append(tuple(argv)) or 0
         del self.calls[:]
         self.m.cmd_connect(Args(name="vpn", direction="up"))
         self.assertEqual(self.calls, [("start", "vpn.service"), ("vpn", "up")])
 
     def test_disconnect_can_stop_the_service_instead_of_running_a_command(self):
-        path = os.path.join(self.tmp, "recipes", "vpn.toml")
+        path = os.path.join(self.tmp, "addons", "vpn.toml")
         with open(path) as fh:
             text = fh.read()
         with open(path, "w") as fh:
             fh.write(text.replace('up = ["vpn", "up"]', 'up = ["vpn", "up"]\ndown = "service"'))
-        self.m.recipe_command = lambda argv, path=None: self.fail(f"ran {argv}")
+        self.m.addon_command = lambda argv, path=None: self.fail(f"ran {argv}")
         self.assertEqual(self.m.cmd_connect(Args(name="vpn", direction="down")), 0)
         self.assertEqual(self.calls, [("stop", "vpn.service")])
         with open(os.path.join(SHIPPED, "twingate.toml")) as fh:
@@ -448,7 +448,7 @@ class BootTests(unittest.TestCase):
         shim = os.path.join(self.tmp, "systemctl")
         with open(shim, "w") as fh:
             fh.write(text.replace("/usr/bin/quarkos", fake).replace("/usr/bin/systemctl", fake))
-        for args, want in ((["enable", "twingate"], "recipes boot twingate on"), (["disable", "twingate"], "recipes boot twingate off"),
+        for args, want in ((["enable", "twingate"], "addons boot twingate on"), (["disable", "twingate"], "addons boot twingate off"),
                            (["start", "twingate"], "start twingate")):
             out = subprocess.run(["sh", shim, *args], capture_output=True, text=True, check=True).stdout
             self.assertEqual(out.strip(), f"{fake} {want}")
@@ -612,17 +612,17 @@ class TailscaleProbeTests(unittest.TestCase):
 
 
 class PinnedPackagesTests(unittest.TestCase):
-    """extra-fonts: the packages are named in the recipe with their SHA-256, and each signature is checked"""
+    """extra-fonts: the packages are named in the add-on with their SHA-256, and each signature is checked"""
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
-        self.recipes = os.path.join(self.tmp, "recipes")
-        os.makedirs(self.recipes)
+        self.addons = os.path.join(self.tmp, "addons")
+        os.makedirs(self.addons)
         self.blobs = {"a.rpm": zip_of({"one": b"1"}), "b.rpm": zip_of({"two": b"2"})}
-        self.m = load(os.path.join(self.tmp, "state"), self.recipes)
+        self.m = load(os.path.join(self.tmp, "state"), self.addons)
         sums = "".join(f'"{n}" = "{self.m.sha256(b)}"\n' for n, b in self.blobs.items())
-        with open(os.path.join(self.recipes, "type.toml"), "w") as fh:
+        with open(os.path.join(self.addons, "type.toml"), "w") as fh:
             fh.write('name = "type"\ntitle = "Type"\nfonts = true\n[source]\ntype = "rpm-pinned"\nbase = "https://example/p"\nversion = "1.1"\n'
                      'gpg_key = "keys/k.asc"\ngpg_fingerprint = "' + "A" * 40 + '"\n[source.packages]\n' + sums +
                      '[files]\n"usr/share/fonts/one.ttf" = "fonts/one.ttf"\n"usr/share/fonts/two.ttf" = "fonts/two.ttf"\n')
@@ -648,14 +648,14 @@ class PinnedPackagesTests(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
-    def recipe(self):
-        return self.m.load_recipes()["type"]
+    def addon(self):
+        return self.m.load_addons()["type"]
 
-    def test_the_key_is_the_file_next_to_the_recipe(self):
-        self.assertEqual(self.recipe()["source"]["gpg_key"], os.path.join(self.recipes, "keys", "k.asc"))
+    def test_the_key_is_the_file_next_to_the_addon(self):
+        self.assertEqual(self.addon()["source"]["gpg_key"], os.path.join(self.addons, "keys", "k.asc"))
 
     def test_every_package_is_hashed_and_its_signature_checked(self):
-        data, kind, _, level = self.m.get_package(self.recipe(), "1.1")
+        data, kind, _, level = self.m.get_package(self.addon(), "1.1")
         self.assertEqual((len(data), kind, level), (2, "rpms", "signed"))
         self.assertEqual(self.fetched, ["https://example/p/a.rpm", "https://example/p/b.rpm"])
         self.assertEqual(self.signed, ["a.rpm", "b.rpm"])
@@ -663,7 +663,7 @@ class PinnedPackagesTests(unittest.TestCase):
     def test_one_package_that_differs_is_refused(self):
         self.blobs["b.rpm"] += b"tampered"
         with self.assertRaises(RuntimeError) as c:
-            self.m.get_package(self.recipe(), "1.1")
+            self.m.get_package(self.addon(), "1.1")
         self.assertIn("mismatch for b.rpm", str(c.exception))
 
     def test_a_bad_signature_is_refused(self):
@@ -672,11 +672,11 @@ class PinnedPackagesTests(unittest.TestCase):
 
         self.m.rpm_checksig = bad
         with self.assertRaises(RuntimeError):
-            self.m.get_package(self.recipe(), "1.1")
+            self.m.get_package(self.addon(), "1.1")
 
-    def test_only_the_version_the_recipe_names_can_be_had(self):
+    def test_only_the_version_the_addon_names_can_be_had(self):
         with self.assertRaises(RuntimeError):
-            self.m.get_package(self.recipe(), "1.0")
+            self.m.get_package(self.addon(), "1.0")
         self.assertEqual(self.fetched, [])
 
     def test_fonts_are_installed_as_files_that_nobody_runs(self):
@@ -694,7 +694,7 @@ class PinnedPackagesTests(unittest.TestCase):
         self.assertIsNone(self.m.read_state("type"))
 
 
-class ShippedRecipesTests(unittest.TestCase):
+class ShippedAddonsTests(unittest.TestCase):
     def test_the_extra_fonts_are_pinned_and_fontconfig_looks_where_they_go(self):
         import tomllib
         with open(os.path.join(SHIPPED, "extra-fonts.toml"), "rb") as fh:
@@ -707,12 +707,12 @@ class ShippedRecipesTests(unittest.TestCase):
         for member, rel in r["files"].items():
             self.assertTrue(member.startswith("usr/share/fonts/") and rel == "fonts/" + os.path.basename(member), member)
         with open(os.path.join(REPO, "system_files", "etc", "fonts", "local.conf")) as fh:
-            self.assertIn("<dir>/var/lib/quarkos/recipes/extra-fonts/current/fonts</dir>", fh.read())
+            self.assertIn("<dir>/var/lib/quarkos/addons/extra-fonts/current/fonts</dir>", fh.read())
 
 
-    def test_every_recipe_that_names_a_key_pins_its_fingerprint(self):
+    def test_every_addon_that_names_a_key_pins_its_fingerprint(self):
         import tomllib
-        d = os.path.join(os.path.dirname(HERE), "system_files", "usr", "share", "quarkos", "recipes")
+        d = os.path.join(os.path.dirname(HERE), "system_files", "usr", "share", "quarkos", "addons")
         names = sorted(f for f in os.listdir(d) if f.endswith(".toml"))
         self.assertEqual(names, ["1password-cli.toml", "1password.toml", "bitwarden-cli.toml", "extra-fonts.toml", "netbird.toml", "proton-pass-cli.toml", "tailscale.toml", "twingate.toml"])
         for f in names:
@@ -733,13 +733,13 @@ class ShippedRecipesTests(unittest.TestCase):
         self.assertEqual(ts["unit"]["from_package"], "lib/systemd/system/tailscaled.service")
 
 
-    def test_the_paths_twingate_looks_at_lead_to_programs_the_recipe_installs(self):
+    def test_the_paths_twingate_looks_at_lead_to_programs_the_addon_installs(self):
         import re
         import tomllib
         with open(os.path.join(SHIPPED, "twingate.toml"), "rb") as fh:
             files = tomllib.load(fh)["files"]
         with open(os.path.join(os.path.dirname(HERE), "build_files", "build.sh")) as fh:
-            links = re.findall(r"ln -s /var/lib/quarkos/recipes/twingate/current/(\S+) /usr/bin/(\S+)", fh.read())
+            links = re.findall(r"ln -s /var/lib/quarkos/addons/twingate/current/(\S+) /usr/bin/(\S+)", fh.read())
         self.assertEqual([name for _, name in links], ["twingate-notifier", "twingated"])
         for target, _ in links:
             self.assertIn(target, files.values())
@@ -897,15 +897,15 @@ class ConnectTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
-        recipes = os.path.join(self.tmp, "recipes")
-        os.makedirs(recipes)
-        with open(os.path.join(recipes, "vpn.toml"), "w") as fh:
+        addons = os.path.join(self.tmp, "addons")
+        os.makedirs(addons)
+        with open(os.path.join(addons, "vpn.toml"), "w") as fh:
             fh.write('name = "vpn"\ntitle = "Vpn"\n[source]\ntype = "fake"\n[files]\n"demo" = "bin/vpn"\n[links]\nvpn = "bin/vpn"\n'
                      '[commands]\nup = ["vpn", "on"]\ndown = ["vpn", "off"]\n[status]\ndriver = "systemd"\n')
-        self.m = load(os.path.join(self.tmp, "state"), recipes)
+        self.m = load(os.path.join(self.tmp, "state"), addons)
         self.m.SOURCES["fake"] = (lambda src: "1.0.0", lambda src, v: (zip_of({"demo": b"#!/bin/sh\necho \"$@\" > " + os.path.join(self.tmp, "ran").encode() + b"\n"}), "zip", "a test source", "checksum"))
 
-    def test_connect_and_disconnect_run_the_command_of_the_recipe(self):
+    def test_connect_and_disconnect_run_the_command_of_the_addon(self):
         self.m.cmd_install(Args(name="vpn"))
         self.assertEqual(self.m.cmd_connect(Args(name="vpn", direction="up")), 0)
         self.assertEqual(open(os.path.join(self.tmp, "ran")).read().strip(), "on")
@@ -916,15 +916,15 @@ class ConnectTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.m.cmd_connect(Args(name="vpn", direction="up"))
 
-    def test_the_shipped_vpn_recipes_name_both_commands(self):
+    def test_the_shipped_vpn_addons_name_both_commands(self):
         import tomllib
-        d = os.path.join(os.path.dirname(HERE), "system_files", "usr", "share", "quarkos", "recipes")
+        d = os.path.join(os.path.dirname(HERE), "system_files", "usr", "share", "quarkos", "addons")
         for n in ("netbird", "tailscale", "twingate"):
             with open(os.path.join(d, n + ".toml"), "rb") as fh:
                 c = tomllib.load(fh)["commands"]
             self.assertTrue(c["up"] and c["down"] and c["login"], n)
 
-    def test_the_shipped_vpn_recipes_name_their_network_link(self):
+    def test_the_shipped_vpn_addons_name_their_network_link(self):
         import tomllib
         for n, link in (("netbird", "wt0"), ("tailscale", "tailscale0"), ("twingate", "sdwan0")):
             with open(os.path.join(SHIPPED, n + ".toml"), "rb") as fh:
@@ -978,15 +978,15 @@ class ExtensionTests(unittest.TestCase):
     """the official Brave extension of a password manager: one policy file that lists the ones the user chose"""
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
-        self.recipes = os.path.join(self.tmp, "recipes")
-        os.makedirs(self.recipes)
+        self.addons = os.path.join(self.tmp, "addons")
+        os.makedirs(self.addons)
         ids = {"pw": "a" * 32, "pw2": "b" * 32}
         for n, i in ids.items():
-            with open(os.path.join(self.recipes, n + ".toml"), "w") as fh:
+            with open(os.path.join(self.addons, n + ".toml"), "w") as fh:
                 fh.write(f'name = "{n}"\ntitle = "{n}"\n[source]\ntype = "fake"\n[files]\n"demo" = "bin/{n}"\n[links]\n{n} = "bin/{n}"\n[extension]\nname = "{n}"\nid = "{i}"\n')
-        with open(os.path.join(self.recipes, "plain.toml"), "w") as fh:
+        with open(os.path.join(self.addons, "plain.toml"), "w") as fh:
             fh.write('name = "plain"\ntitle = "Plain"\n[source]\ntype = "fake"\n[files]\n"demo" = "bin/plain"\n[links]\nplain = "bin/plain"\n')
-        self.m = load(os.path.join(self.tmp, "state"), self.recipes)
+        self.m = load(os.path.join(self.tmp, "state"), self.addons)
         self.m.SOURCES["fake"] = (lambda src: "1.0.0", lambda src, v: (zip_of({"demo": b"#!/bin/sh\n"}), "zip", "a test source", "checksum"))
         self.policy = os.path.join(self.tmp, "state", "etc", self.m.BRAVE_POLICY)
         self.ids = ids
@@ -1014,9 +1014,9 @@ class ExtensionTests(unittest.TestCase):
 
     def test_an_app_and_its_cli_share_one_entry(self):
         same = self.ids["pw"]
-        r = self.m.load_recipes()
+        r = self.m.load_addons()
         r["pw2"]["extension"]["id"] = same
-        self.m.load_recipes = lambda: r
+        self.m.load_addons = lambda: r
         self.m.cmd_extension(Args(name="pw", mode="on"))
         self.m.cmd_extension(Args(name="pw2", mode="on"))
         self.assertEqual(self.lst(), [f"{same};{self.m.WEBSTORE}"])
@@ -1067,22 +1067,22 @@ class ExtensionTests(unittest.TestCase):
         self.m.cmd_remove(Args(name="pw"))
         self.assertEqual(self.lst(), [f"{self.ids['pw']};{self.m.WEBSTORE}"])
 
-    def test_a_recipe_without_an_extension_is_never_asked_and_cannot_have_one(self):
+    def test_a_addon_without_an_extension_is_never_asked_and_cannot_have_one(self):
         self.m.cmd_install(Args(name="plain", extension=True))
         self.assertFalse(os.path.exists(self.policy))
         with self.assertRaises(SystemExit):
             self.m.cmd_extension(Args(name="plain", mode="on"))
 
     def test_a_bad_extension_id_is_ignored(self):
-        with open(os.path.join(self.recipes, "pw.toml"), "a") as fh:
+        with open(os.path.join(self.addons, "pw.toml"), "a") as fh:
             fh.write("")
-        r = self.m.load_recipes()["pw"]
+        r = self.m.load_addons()["pw"]
         r["extension"]["id"] = "../../etc"
         self.assertIsNone(self.m.extension_of(r))
 
     def test_the_shipped_password_managers_have_the_ids_of_the_chrome_web_store(self):
         import tomllib
-        d = os.path.join(os.path.dirname(HERE), "system_files", "usr", "share", "quarkos", "recipes")
+        d = os.path.join(os.path.dirname(HERE), "system_files", "usr", "share", "quarkos", "addons")
         want = {"1password": "aeblfdkhhhdcdjpifhhbdiojplfjncoa", "1password-cli": "aeblfdkhhhdcdjpifhhbdiojplfjncoa", "bitwarden-cli": "nngceckbapebfimnlniiiahkandclblb", "proton-pass-cli": "ghmbeldphafepmbegfdlkpapadhbakde"}
         for n, i in want.items():
             with open(os.path.join(d, n + ".toml"), "rb") as fh:
@@ -1094,7 +1094,7 @@ class ExtensionTests(unittest.TestCase):
 
 class OnePasswordAppTests(unittest.TestCase):
     """the app runs only with the SELinux domain that may create a user namespace (quarkos.te)"""
-    def test_the_policy_labels_the_binary_the_recipe_installs(self):
+    def test_the_policy_labels_the_binary_the_addon_installs(self):
         import tomllib
         with open(os.path.join(SHIPPED, "1password.toml"), "rb") as fh:
             r = tomllib.load(fh)
@@ -1102,7 +1102,7 @@ class OnePasswordAppTests(unittest.TestCase):
             rule = next(ln.split()[0] for ln in fh if "quarkos_onepassword_exec_t" in ln and ln.startswith("/"))
         binary = r["links"]["1password"]
         self.assertIn(binary, r["files"].values())
-        self.assertRegex(f"/var/lib/quarkos/recipes/1password/versions/8.12.50/{binary}", rf"\A{rule}\Z")
+        self.assertRegex(f"/var/lib/quarkos/addons/1password/versions/8.12.50/{binary}", rf"\A{rule}\Z")
         self.assertNotIn("chrome-sandbox", " ".join(r["files"]), "setuid helper: the sandbox is the user namespace")
 
 
@@ -1121,36 +1121,36 @@ class OutputTests(unittest.TestCase):
     def install(self, name, **kw):
         return capture(self.m.cmd_install, Args(name=name, **kw), **{k: v for k, v in kw.items() if k in ("columns", "color")})
 
-    def test_list_is_two_lines_per_recipe_at_64_columns_and_one_row_at_100(self):
+    def test_list_is_two_lines_per_addon_at_64_columns_and_one_row_at_100(self):
         self.m.cmd_install(Args(name="netbird"))
         rc, out = capture(self.m.cmd_list, Args(), columns="64")
         self.assertEqual(rc, 0)
         lines = out.splitlines()
-        self.assertTrue(lines[0].startswith("quarkos recipes") and lines[0].endswith("1 of 8 installed"), lines[0])
+        self.assertTrue(lines[0].startswith("quarkos addons") and lines[0].endswith("1 of 8 installed"), lines[0])
         self.assertEqual(lines[1], "")
         self.assertTrue(all(len(x) <= 64 for x in lines), [x for x in lines if len(x) > 64])
         nb = next(i for i, x in enumerate(lines) if " netbird " in x)
         self.assertIn("installed", lines[nb])
         self.assertIn("1.2.0", lines[nb])
-        self.assertIn("checksum", lines[nb], "how an installed recipe was checked")
+        self.assertIn("checksum", lines[nb], "how an installed add-on was checked")
         self.assertEqual(lines[nb + 1].strip(), "NetBird, VPN client", "the description is the muted second line")
         tw = next(i for i, x in enumerate(lines) if " twingate " in x)
         self.assertIn("not installed", lines[tw])
-        self.assertIn("quarkos recipes info NAME", out, "list points at info")
+        self.assertIn("quarkos addons info NAME", out, "list points at info")
         rc, out = capture(self.m.cmd_list, Args(), columns="100")
         lines = out.splitlines()
         row = next(x for x in lines if " netbird " in x)
         self.assertIn("NetBird, VPN client", row, "from 100 columns up the description is on the row")
         self.assertTrue(all(len(x) <= 100 for x in lines))
-        self.assertEqual(sum(1 for x in lines if x.startswith(" ") and not x.startswith("  ")), 8, "one row per recipe")
+        self.assertEqual(sum(1 for x in lines if x.startswith(" ") and not x.startswith("  ")), 8, "one row per add-on")
 
     def test_a_vpn_client_is_installed_without_starting_at_boot(self):
         self.install("netbird")
         self.assertIs(self.m.read_state("netbird")["enabled"], False)
         out = os.path.join(self.tmp, "generated")
         os.makedirs(out)
-        generator = os.path.join(REPO, "system_files", "usr", "lib", "systemd", "system-generators", "quarkos-recipes-generator")
-        subprocess.run(["sh", generator, out], env=dict(os.environ, QUARKOS_RECIPES_ROOT=self.m.ROOT), check=True)
+        generator = os.path.join(REPO, "system_files", "usr", "lib", "systemd", "system-generators", "quarkos-addons-generator")
+        subprocess.run(["sh", generator, out], env=dict(os.environ, QUARKOS_ADDONS_ROOT=self.m.ROOT), check=True)
         self.assertFalse(os.path.lexists(os.path.join(out, "multi-user.target.wants", "netbird.service")))
         self.assertTrue(os.path.exists(os.path.join(out, "netbird.service")), "the unit is there to be started by hand")
 
@@ -1158,7 +1158,7 @@ class OutputTests(unittest.TestCase):
         rc, out = self.install("netbird", columns="64")
         self.assertIsNone(rc)
         lines = out.splitlines()
-        self.assertTrue(lines[0].startswith("quarkos recipes") and lines[0].endswith("install netbird"))
+        self.assertTrue(lines[0].startswith("quarkos addons") and lines[0].endswith("install netbird"))
         for word in ("downloaded", "checked", "installed"):
             self.assertTrue(any(x.startswith("\u2713 " + word) for x in lines), word)
         self.assertIn("service netbird.service is set up, and does not start at boot", " ".join(out.split()), "no systemctl here: the installer's chroot")
@@ -1167,7 +1167,7 @@ class OutputTests(unittest.TestCase):
         self.m.cmd_remove(Args(name="netbird"))
         rc, out = self.install("netbird")
         self.assertIn("service netbird.service started", out)
-        self.assertEqual(lines[lines.index("next") + 1].split("    ")[0].strip(), "quarkos recipes login netbird")
+        self.assertEqual(lines[lines.index("next") + 1].split("    ")[0].strip(), "quarkos addons login netbird")
         self.assertNotIn("run0", out)
         self.assertTrue(all(len(x) <= 64 for x in lines), [x for x in lines if len(x) > 64])
 
@@ -1177,13 +1177,13 @@ class OutputTests(unittest.TestCase):
         self.assertEqual(out.splitlines()[out.splitlines().index("next") + 1].split()[:2], ["bw", "login"])
         self.assertNotIn("run0", out)
 
-    def test_an_unknown_recipe_is_an_error_with_the_fix_on_stderr(self):
+    def test_an_unknown_addon_is_an_error_with_the_fix_on_stderr(self):
         rc, out = capture(self.m.cmd_install, Args(name="nope"))
         self.assertEqual(rc, 1)
-        self.assertIn("no recipe named 'nope'", out)
-        self.assertIn("fix   quarkos recipes list", out)
+        self.assertIn("no add-on named 'nope'", out)
+        self.assertIn("fix   quarkos addons list", out)
 
-    def test_status_has_one_glyph_line_per_installed_recipe_with_the_words_of_the_bar(self):
+    def test_status_has_one_glyph_line_per_installed_addon_with_the_words_of_the_bar(self):
         self.m.cmd_install(Args(name="netbird"))
         self.m.cmd_install(Args(name="bitwarden-cli"))
         self.m.probe_netbird = lambda binpath: ("attention", "needs login")
@@ -1193,7 +1193,7 @@ class OutputTests(unittest.TestCase):
         nb = next(x for x in lines if x.startswith("! netbird"))
         self.assertIn(self.m.STATE_WORDS["attention"], nb)
         self.assertTrue(any(x.startswith("\u2713 bitwarden-cli") for x in lines))
-        self.assertIn("quarkos recipes login netbird", out)
+        self.assertIn("quarkos addons login netbird", out)
         self.assertTrue(all(len(x) <= 64 for x in lines))
         for state, glyph in (("connected", "\u2713"), ("stopped", "\u2717"), ("disconnected", "\u00b7"), ("attention", "!")):
             self.m.probe_netbird = lambda binpath, s=state: (s, s)
@@ -1204,7 +1204,7 @@ class OutputTests(unittest.TestCase):
 
     def test_status_json_bar_and_waybar_are_machine_output_and_unchanged(self):
         self.m.cmd_install(Args(name="netbird"))
-        self.m.probe_netbird = lambda binpath: ("attention", "needs login (quarkos recipes login netbird)")
+        self.m.probe_netbird = lambda binpath: ("attention", "needs login (quarkos addons login netbird)")
         rc, out = capture(self.m.cmd_status, Args(json=True))
         rows = json.loads(out)
         self.assertEqual(list(rows[0]), ["name", "title", "short", "state", "detail", "version", "auto", "update", "update_error", "bar", "checked", "level", "extension", "up", "login", "boot", "lookups"])
@@ -1215,26 +1215,26 @@ class OutputTests(unittest.TestCase):
         self.assertEqual(bar["tooltip"], "NetBird  needs a login")
         rc, out = capture(self.m.cmd_status, Args(waybar=1))
         self.assertEqual(json.loads(out)["text"], "NB")
-        self.assertIn("quarkos recipes login netbird", json.loads(out)["tooltip"])
+        self.assertIn("quarkos addons login netbird", json.loads(out)["tooltip"])
         self.assertNotIn("run0", json.dumps(rows) + out)
 
     def test_probe_texts_name_the_login_verb_not_run0(self):
         with open(SCRIPT) as fh:
             self.assertNotIn("run0 ", "".join(l for l in fh if "probe" not in l and "ui.need_root" not in l and not l.lstrip().startswith("#") and "--background" not in l).replace("run0 opens", ""))
-        self.assertIn("quarkos recipes login netbird", self.m.probe_netbird.__code__.co_consts.__repr__())
-        self.assertIn("quarkos recipes login twingate", self.m.probe_twingate.__code__.co_consts.__repr__())
-        self.assertIn("quarkos recipes login tailscale", self.m.probe_tailscale.__code__.co_consts.__repr__())
+        self.assertIn("quarkos addons login netbird", self.m.probe_netbird.__code__.co_consts.__repr__())
+        self.assertIn("quarkos addons login twingate", self.m.probe_twingate.__code__.co_consts.__repr__())
+        self.assertIn("quarkos addons login tailscale", self.m.probe_tailscale.__code__.co_consts.__repr__())
 
     def test_info_says_what_it_is_where_it_comes_from_how_it_is_checked_and_the_next_step(self):
         rc, out = capture(self.m.cmd_info, Args(name="tailscale"), columns="64")
-        for label in ("what", "source", "checked", "state", "files", "recipe"):
+        for label in ("what", "source", "checked", "state", "files", "add-on"):
             self.assertTrue(any(x.startswith(" " + label + " ") for x in out.splitlines()), label)
         self.assertIn("signed", out)
         self.assertIn("2596A99EAAB33821893C0A79458CA832957F5868"[-16:], out)
         self.assertIn("not installed", out)
-        self.assertIn("quarkos recipes install tailscale", out)
-        # the path of the recipe cannot wrap, and in the repository it is longer than on a machine
-        self.assertTrue(all(len(x) <= 64 for x in out.splitlines() if not x.startswith(" recipe ")))
+        self.assertIn("quarkos addons install tailscale", out)
+        # the path of the add-on cannot wrap, and in the repository it is longer than on a machine
+        self.assertTrue(all(len(x) <= 64 for x in out.splitlines() if not x.startswith(" add-on ")))
         self.m.cmd_install(Args(name="bitwarden-cli"))
         rc, out = capture(self.m.cmd_info, Args(name="bitwarden-cli"))
         self.assertIn("installed, version 2.8.2", out)
@@ -1247,21 +1247,21 @@ class OutputTests(unittest.TestCase):
         argv = sys.argv
         try:
             for flag in ("--help", "-h", "help"):
-                sys.argv = ["recipes", flag]
+                sys.argv = ["addons", flag]
                 rc, out = capture(self.m.main, columns="64")
                 self.assertEqual(rc, 0)
                 lines = out.splitlines()
-                self.assertTrue(lines[0].startswith("quarkos recipes"))
-                self.assertIn("usage  quarkos recipes VERB", out)
+                self.assertTrue(lines[0].startswith("quarkos addons"))
+                self.assertIn("usage  quarkos addons VERB", out)
                 for verb in ("list", "info", "install", "login", "status", "verify", "update", "auto", "extension", "remove", "connect", "disconnect", "sync"):
                     self.assertTrue(any(x.startswith("  " + verb) for x in lines), verb)
                 self.assertIn("examples", out)
                 self.assertLess(len(lines), 40)
                 self.assertTrue(all(len(x) <= 64 for x in lines))
-            sys.argv = ["recipes", "frobnicate"]
+            sys.argv = ["addons", "frobnicate"]
             rc, out = capture(self.m.main)
             self.assertEqual(rc, 2)
-            self.assertIn("quarkos recipes --help", out)
+            self.assertIn("quarkos addons --help", out)
         finally:
             sys.argv = argv
 
@@ -1271,9 +1271,9 @@ class OutputTests(unittest.TestCase):
         rc, out = capture(self.m.cmd_list, Args())
         self.assertNotIn("\033[", out)
 
-    def test_the_shipped_recipes_point_at_the_login_verb_or_the_vendor_command_of_the_user(self):
+    def test_the_shipped_addons_point_at_the_login_verb_or_the_vendor_command_of_the_user(self):
         import tomllib
-        want = {"netbird": "quarkos recipes login netbird", "tailscale": "quarkos recipes login tailscale", "twingate": "quarkos recipes login twingate",
+        want = {"netbird": "quarkos addons login netbird", "tailscale": "quarkos addons login tailscale", "twingate": "quarkos addons login twingate",
                 "1password": "1password ", "1password-cli": "op account add", "bitwarden-cli": "bw login", "proton-pass-cli": "pass-cli login"}
         for n, cmd in want.items():
             with open(os.path.join(SHIPPED, n + ".toml"), "rb") as fh:
@@ -1286,26 +1286,26 @@ class LoginTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
-        recipes = os.path.join(self.tmp, "recipes")
-        os.makedirs(recipes)
+        addons = os.path.join(self.tmp, "addons")
+        os.makedirs(addons)
         for n, extra in (("vpn", '[commands]\nup = ["vpn", "on"]\ndown = ["vpn", "off"]\nlogin = "vpn up --login"\n'), ("pw", "")):
-            with open(os.path.join(recipes, n + ".toml"), "w") as fh:
+            with open(os.path.join(addons, n + ".toml"), "w") as fh:
                 fh.write(f'name = "{n}"\ntitle = "{n.upper()}"\nafter_install = "{n} login"\n[source]\ntype = "fake"\n[files]\n"demo" = "bin/{n}"\n[links]\n{n} = "bin/{n}"\n{extra}')
-        self.m = load(os.path.join(self.tmp, "state"), recipes)
+        self.m = load(os.path.join(self.tmp, "state"), addons)
         script = b"#!/bin/sh\necho \"$@\" > " + os.path.join(self.tmp, "ran").encode() + b"\nexit ${FAIL:-0}\n"
         self.m.SOURCES["fake"] = (lambda src: "1.0.0", lambda src, v: (zip_of({"demo": script}), "zip", "a test source", "checksum"))
 
-    def test_login_runs_the_login_command_of_the_recipe_with_its_program(self):
+    def test_login_runs_the_login_command_of_the_addon_with_its_program(self):
         self.m.cmd_install(Args(name="vpn"))
         rc, out = capture(self.m.cmd_login, Args(name="vpn"))
         self.assertEqual(rc, 0)
         self.assertEqual(open(os.path.join(self.tmp, "ran")).read().strip(), "up --login")
         self.assertIn("login", out.splitlines()[0])
         self.assertIn("\u2713 login", out)
-        self.assertIn("quarkos recipes status", out)
+        self.assertIn("quarkos addons status", out)
 
-    def test_login_starts_the_session_service_of_the_recipe_first(self):
-        path = os.path.join(self.tmp, "recipes", "vpn.toml")
+    def test_login_starts_the_session_service_of_the_addon_first(self):
+        path = os.path.join(self.tmp, "addons", "vpn.toml")
         with open(path) as fh:
             text = fh.read()
         with open(path, "w") as fh:
@@ -1316,7 +1316,7 @@ class LoginTests(unittest.TestCase):
         with mock.patch.object(self.m.os, "geteuid", return_value=1000):
             rc, out = capture(self.m.cmd_login, Args(name="vpn"))
         self.assertEqual(rc, 0, "a service that does not start does not stop the login")
-        # its unit comes from the recipe, so the session loads it before it starts it
+        # its unit comes from the add-on, so the session loads it before it starts it
         self.assertEqual(calls, [("--user", "daemon-reload"), ("--user", "start", "vpn-notify.service")])
         self.assertIn("vpn-notify.service did not start", out)
 
@@ -1328,10 +1328,10 @@ class LoginTests(unittest.TestCase):
         self.assertEqual(rc, 3)
         self.assertIn("\u2717 login", out)
 
-    def test_login_of_a_recipe_that_is_not_installed_or_has_no_login_is_refused(self):
+    def test_login_of_a_addon_that_is_not_installed_or_has_no_login_is_refused(self):
         rc, out = capture(self.m.cmd_login, Args(name="vpn"))
         self.assertEqual(rc, 1)
-        self.assertIn("fix   quarkos recipes install vpn", out)
+        self.assertIn("fix   quarkos addons install vpn", out)
         self.m.cmd_install(Args(name="pw"))
         rc, out = capture(self.m.cmd_login, Args(name="pw"))
         self.assertEqual(rc, 1)
@@ -1367,7 +1367,7 @@ class ElevationTests(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         self.argv = sys.argv
-        sys.argv = ["/usr/libexec/quarkos/cmd/recipes", "install", "netbird"]
+        sys.argv = ["/usr/libexec/quarkos/cmd/addons", "install", "netbird"]
         self.addCleanup(setattr, sys, "argv", self.argv)
 
     def test_install_execs_run0_with_the_unit_name_and_the_same_arguments(self):
@@ -1376,9 +1376,9 @@ class ElevationTests(unittest.TestCase):
         file, argv = self.calls[0]
         self.assertEqual(file, "run0")
         self.assertEqual(argv[0], "run0")
-        self.assertRegex(argv[1], r"^--unit=quarkos-run-recipes-[0-9a-f]{8}$")
+        self.assertRegex(argv[1], r"^--unit=quarkos-run-addons-[0-9a-f]{8}$")
         self.assertEqual(argv[2], "--background=")
-        self.assertEqual(argv[3:], [os.path.realpath("/usr/libexec/quarkos/cmd/recipes"), "install", "netbird"])
+        self.assertEqual(argv[3:], [os.path.realpath("/usr/libexec/quarkos/cmd/addons"), "install", "netbird"])
 
     def test_it_says_why_in_one_line(self):
         out = io.StringIO()
@@ -1409,7 +1409,7 @@ class ElevationTests(unittest.TestCase):
             self.calls.clear()
             with self.assertRaises(self.Elevated, msg=fn.__name__), contextlib.redirect_stdout(io.StringIO()):
                 fn(a)
-            self.assertRegex(self.calls[0][1][1], r"^--unit=quarkos-run-recipes-[0-9a-f]{8}$", fn.__name__)
+            self.assertRegex(self.calls[0][1][1], r"^--unit=quarkos-run-addons-[0-9a-f]{8}$", fn.__name__)
 
     def test_the_reading_verbs_never_ask(self):
         self.m.installed_names = lambda: []

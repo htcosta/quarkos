@@ -120,7 +120,7 @@ window#waybar {
 #clock.time {
     color: @text;
 }
-/* the one VPN button (quarkos recipes status --bar): a shield and how many of the VPN clients that are
+/* the one VPN button (quarkos addons status --bar): a shield and how many of the VPN clients that are
    installed are connected. It has the same background as every other button; only the shield and the
    count take the colour of the state, and the shield changes shape too. All connected: the accent
    colour; some: the normal text; none: muted; one needs a login: the warning tone; a service that is

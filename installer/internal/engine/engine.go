@@ -94,8 +94,8 @@ type state struct {
 	storeMounted   bool
 	// -c <policy file>, for the labelling of the install log in finish
 	setfilesCheck []string
-	// the optional software that could not be installed (recipe names)
-	recipesFailed    []string
+	// the optional software that could not be installed (add-on names)
+	addonsFailed     []string
 	extensionsFailed []string
 }
 
@@ -105,10 +105,10 @@ type Result struct {
 	Image       string
 	// answers.UnlockPassphrase, UnlockTPM or UnlockTPMPIN: how the disk unlocks at start
 	Unlock string
-	// SoftwareFailed are the chosen recipes that were not installed (no network, or the tool
+	// SoftwareFailed are the chosen add-ons that were not installed (no network, or the tool
 	// failed); the installation itself is complete. See SoftwareMessages.
 	SoftwareFailed []string
-	// ExtensionsFailed are the recipes whose chosen Brave extension could not be turned on.
+	// ExtensionsFailed are the add-ons whose chosen Brave extension could not be turned on.
 	ExtensionsFailed []string
 }
 
@@ -327,7 +327,7 @@ func (e *Engine) Install(ctx context.Context) (res Result, err error) {
 	}
 	res.RecoveryKey = e.st.recovery
 	res.Image = e.st.imageName
-	res.SoftwareFailed = e.st.recipesFailed
+	res.SoftwareFailed = e.st.addonsFailed
 	res.ExtensionsFailed = e.st.extensionsFailed
 	res.Unlock = answers.UnlockPassphrase
 	if e.st.tpm {

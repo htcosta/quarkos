@@ -2,13 +2,13 @@
 
     import sys; sys.path.insert(0, os.environ.get("QUARKOS_SHARE", "/usr/share/quarkos")); import ui
 
-    ui.title("Recipes", "1 of 6 installed")      ui.ok("downloaded", "netbird 0.85.2")
+    ui.title("Add-ons", "1 of 6 installed")      ui.ok("downloaded", "netbird 0.85.2")
     ui.head("quarkos", "status", "needs attention", "warn")   the top of a box: a title and a state
     ui.rule()                                                 a rule to close the box
     ui.warn(...) ui.fail(...) ui.note(...)        ui.kv("disk", "8.0G of 99G")
-    ui.next("quarkos recipes login netbird", "opens the login link")
-    ui.error("netbird is not installed", "quarkos recipes install netbird")
-    ui.ask("Install it?") -> bool                 ui.need_root("recipes")
+    ui.next("quarkos addons login netbird", "opens the login link")
+    ui.error("netbird is not installed", "quarkos addons install netbird")
+    ui.ask("Install it?") -> bool                 ui.need_root("addons")
     ui.muted("a remark", 2)                       a muted line, indented
     ui.usage / ui.section / ui.row / ui.example   the layout of --help
 

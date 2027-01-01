@@ -31,7 +31,7 @@ def py(script, **kw):
 
 
 SAME = [
-    ('ui_title Recipes "1 of 6 installed"', 'ui.title("Recipes", "1 of 6 installed")'),
+    ('ui_title Add-ons "1 of 6 installed"', 'ui.title("Add-ons", "1 of 6 installed")'),
     ('ui_head quarkos status "needs attention" warn', 'ui.head("quarkos", "status", "needs attention", "warn")'),
     ('ui_head quarkos status "all good"', 'ui.head("quarkos", "status", "all good")'),
     ('ui_head quarkos status "needs attention" warn 52; ui_rule 52', 'ui.head("quarkos", "status", "needs attention", "warn", 52); ui.rule(52)'),
@@ -40,8 +40,8 @@ SAME = [
     ('ui_fail "service" "not running"', 'ui.fail("service", "not running")'),
     ('ui_note quiet', 'ui.note("quiet")'),
     ('ui_kv disk "8.0G of 99G"', 'ui.kv("disk", "8.0G of 99G")'),
-    ('ui_next "quarkos recipes login netbird" "opens the login link"; ui_next "quarkos status"',
-     'ui.next("quarkos recipes login netbird", "opens the login link"); ui.next("quarkos status")'),
+    ('ui_next "quarkos addons login netbird" "opens the login link"; ui_next "quarkos status"',
+     'ui.next("quarkos addons login netbird", "opens the login link"); ui.next("quarkos status")'),
     ('ui_usage "quarkos theme VERB"; ui_section verbs; ui_row set "the theme"; ui_example "quarkos theme list"',
      'ui.usage("quarkos theme VERB"); ui.section("verbs"); ui.row("set", "the theme"); ui.example("quarkos theme list")'),
 ]
@@ -76,16 +76,16 @@ class Look(unittest.TestCase):
         self.assertNotIn("✓", out)
 
     def test_the_title_says_what_it_is_about_after_a_hyphen(self):
-        line = sh('ui_title Recipes "1 of 6 installed"').stdout.splitlines()[0]
-        self.assertEqual(line, "Recipes - 1 of 6 installed")
-        self.assertEqual(sh("ui_title Recipes").stdout, "Recipes\n\n")
+        line = sh('ui_title Add-ons "1 of 6 installed"').stdout.splitlines()[0]
+        self.assertEqual(line, "Add-ons - 1 of 6 installed")
+        self.assertEqual(sh("ui_title Add-ons").stdout, "Add-ons\n\n")
 
     def test_an_error_goes_to_stderr_with_its_fix(self):
-        r = sh('ui_error "netbird is not installed" "quarkos recipes install netbird"')
+        r = sh('ui_error "netbird is not installed" "quarkos addons install netbird"')
         self.assertEqual(r.stdout, "")
-        self.assertEqual(r.stderr, "✗ netbird is not installed\n  fix   quarkos recipes install netbird\n")
-        r = py('ui.error("netbird is not installed", "quarkos recipes install netbird")')
-        self.assertEqual(r.stderr, "✗ netbird is not installed\n  fix   quarkos recipes install netbird\n")
+        self.assertEqual(r.stderr, "✗ netbird is not installed\n  fix   quarkos addons install netbird\n")
+        r = py('ui.error("netbird is not installed", "quarkos addons install netbird")')
+        self.assertEqual(r.stderr, "✗ netbird is not installed\n  fix   quarkos addons install netbird\n")
 
     def test_ask_takes_the_default_without_a_terminal(self):
         self.assertEqual(py('print(ui.ask("Install it?"), ui.ask("Install it?", "y"))').stdout, "False True\n")
@@ -118,17 +118,17 @@ class Look(unittest.TestCase):
             self.assertNotIn("root part", r.stdout)
             pyprog = os.path.join(d, "pyprog")
             with open(pyprog, "w") as fh:
-                fh.write(f'#!/usr/bin/python3 -I\nimport os, sys\nos.geteuid = lambda: 1000\nsys.path.insert(0, "{SHARE}")\nimport ui\nui.need_root("recipes")\n')
+                fh.write(f'#!/usr/bin/python3 -I\nimport os, sys\nos.geteuid = lambda: 1000\nsys.path.insert(0, "{SHARE}")\nimport ui\nui.need_root("addons")\n')
             os.chmod(pyprog, 0o755)
             r = subprocess.run([pyprog, "install", "x"], capture_output=True, text=True,
                                env=env(PATH=d + ":" + os.environ["PATH"]))
-            self.assertRegex(r.stdout, rf"run0 --unit=quarkos-run-recipes-[0-9a-f]{{8}} --background= {re.escape(pyprog)} install x")
+            self.assertRegex(r.stdout, rf"run0 --unit=quarkos-run-addons-[0-9a-f]{{8}} --background= {re.escape(pyprog)} install x")
 
 
 class FrontDoor(unittest.TestCase):
     def run_q(self, *args):
         with tempfile.TemporaryDirectory() as d:
-            for n in ("theme", "wallpaper", "recipes", "tools", "status", "audit", "etc", "dns", "disk", "home", "lock",
+            for n in ("theme", "wallpaper", "addons", "tools", "status", "audit", "etc", "dns", "disk", "home", "lock",
                       "screenshot", "view", "workspace"):
                 p = os.path.join(d, n)
                 with open(p, "w") as fh:
@@ -141,7 +141,7 @@ class FrontDoor(unittest.TestCase):
         table = {
             ("theme", "set", "signal"): "theme: set signal",
             ("theme", "wallpaper", "list"): "wallpaper: list",
-            ("recipes", "list"): "recipes: list",
+            ("addons", "list"): "addons: list",
             ("tools", "audit"): "tools: audit",
             ("status",): "status: ",
             ("check", "audit", "--static"): "audit: --static",
@@ -160,7 +160,7 @@ class FrontDoor(unittest.TestCase):
 
     def test_help_lists_the_areas_and_an_unknown_one_is_refused(self):
         r = self.run_q("--help")
-        for area in ("theme", "recipes", "tools", "status", "check", "system", "control", "lock", "screenshot", "view",
+        for area in ("theme", "addons", "tools", "status", "check", "system", "control", "lock", "screenshot", "view",
                      "workspace"):
             self.assertIn(area, r.stdout)
         self.assertEqual(self.run_q().stdout, r.stdout)
@@ -204,12 +204,12 @@ PROGRAMS = {
     "dns": "quarkos system dns", "home": "quarkos system home", "disk": "quarkos system disk",
     "etc": "quarkos check etc", "audit": "quarkos check audit", "status": "quarkos status",
     "screenshot": "quarkos screenshot", "theme": "quarkos theme", "wallpaper": "quarkos theme wallpaper",
-    "recipes": "quarkos recipes", "tools": "quarkos tools", "channel": "quarkos update channel",
+    "addons": "quarkos addons", "tools": "quarkos tools", "channel": "quarkos update channel",
     "lock": "quarkos lock", "view": "quarkos view", "workspace": "quarkos workspace",
 }
 # the word that names what a program is given wrong, for the ones that take words at all
 KIND = {"dns": "mode", "home": "verb", "disk": "verb", "etc": "verb", "audit": "option", "status": "option",
-        "screenshot": "mode", "theme": "verb", "wallpaper": "verb", "recipes": "verb", "tools": "verb",
+        "screenshot": "mode", "theme": "verb", "wallpaper": "verb", "addons": "verb", "tools": "verb",
         "channel": "option"}
 
 

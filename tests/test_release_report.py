@@ -79,10 +79,10 @@ class Pieces(unittest.TestCase):
         self.assertIn("- a window did not open", text)
         self.assertIn("No soak", rr.soak_lines(None)[0])
 
-    def test_the_recipes_line_says_the_result_and_the_date(self):
-        text = rr.recipes_line([{"conclusion": "success", "created_at": "2026-12-19T06:13:00Z", "html_url": "https://x/1"}])
+    def test_the_addons_line_says_the_result_and_the_date(self):
+        text = rr.addons_line([{"conclusion": "success", "created_at": "2026-12-19T06:13:00Z", "html_url": "https://x/1"}])
         self.assertIn("success on 2026-12-19", text)
-        self.assertIn("No run", rr.recipes_line([]))
+        self.assertIn("No run", rr.addons_line([]))
 
 
 class Outcome(unittest.TestCase):
@@ -106,7 +106,7 @@ class Page(unittest.TestCase):
     def collected(self, ok):
         return {"title": "quarkos 20261222.1", "verdict": (ok, ["ok   build: success"] if ok else ["FAIL vmsoak: failure"]),
                 "approve": [("version", "`20261222.1`"), ("image", "`sha256:aa`")], "changes": "3 commits", "gates": "| job |",
-                "image": "0 findings", "machine": "| what | now |", "machine_notes": ["a note"], "soak": ["fine"], "recipes": "ok",
+                "image": "0 findings", "machine": "| what | now |", "machine_notes": ["a note"], "soak": ["fine"], "addons": "ok",
                 "links": ["- run: https://x"]}
 
     def test_a_ready_page_says_ready_and_a_failed_one_names_the_job(self):
@@ -116,7 +116,7 @@ class Page(unittest.TestCase):
         shut = rr.render(self.collected(False))
         self.assertIn("## NOT READY", shut)
         self.assertIn("FAIL vmsoak: failure", shut)
-        for part in ("What you approve", "Changes since", "The jobs", "The soak", "The recipes", "to read: a note"):
+        for part in ("What you approve", "Changes since", "The jobs", "The soak", "The add-ons", "to read: a note"):
             self.assertIn(part, ready)
 
 

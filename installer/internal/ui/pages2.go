@@ -487,7 +487,7 @@ func (p *timePage) view(m *model, w int) string {
 // optional software
 
 const (
-	swPick = iota // which recipes
+	swPick = iota // which add-ons
 	swExt         // which Brave extensions of the password managers
 )
 
@@ -501,10 +501,10 @@ func (*softwarePage) name() string { return "software" }
 func (p *softwarePage) enter(m *model) tea.Cmd {
 	p.stage = swPick
 	var items []Choice
-	for _, r := range answers.Recipes {
+	for _, r := range answers.Addons {
 		items = append(items, Choice{Value: r.Name, Label: r.Title, Desc: r.Desc})
 	}
-	p.pick = newChecklist(items, len(items), m.a.Software.Recipes)
+	p.pick = newChecklist(items, len(items), m.a.Software.Addons)
 	return nil
 }
 func (p *softwarePage) hints() string {
@@ -520,7 +520,7 @@ func (p *softwarePage) startExtensions(m *model) {
 	var items []Choice
 	// an app and its CLI share one extension: offered once
 	offered := map[string]bool{}
-	for _, r := range answers.Recipes {
+	for _, r := range answers.Addons {
 		label := strings.TrimSuffix(r.Title, " CLI")
 		if r.Extension && !offered[label] {
 			offered[label] = true
@@ -551,7 +551,7 @@ func (p *softwarePage) update(m *model, msg tea.Msg) (bool, bool, tea.Cmd) {
 	case "esc":
 		return false, true, nil
 	case "enter":
-		m.a.Software.Recipes = p.pick.values()
+		m.a.Software.Addons = p.pick.values()
 		p.startExtensions(m)
 		p.stage = swExt
 	default:
@@ -568,7 +568,7 @@ func (p *softwarePage) view(m *model, w int) string {
 	lead := leadText(w,
 		"All of this is optional and is not part of the system image. It is downloaded from the vendors and checked at the end of the installation, so it needs a network connection.",
 		"Tick nothing to skip. Anything left out can be installed later:",
-		"quarkos recipes install NAME")
+		"quarkos addons install NAME")
 	return compose(lead, panel("Software", "", p.pick.view(w-6), w, kFocus))
 }
 
@@ -828,12 +828,12 @@ func softwareNote(r engine.Result) string {
 	}
 	var titles []string
 	for _, n := range r.SoftwareFailed {
-		if rc, ok := answers.FindRecipe(n); ok {
+		if rc, ok := answers.FindAddon(n); ok {
 			n = rc.Title
 		}
 		titles = append(titles, n)
 	}
-	note := strings.Join(titles, ", ") + " could not be installed (no network?). Install each one later: quarkos recipes install NAME, where NAME is " + strings.Join(r.SoftwareFailed, ", ") + "."
+	note := strings.Join(titles, ", ") + " could not be installed (no network?). Install each one later: quarkos addons install NAME, where NAME is " + strings.Join(r.SoftwareFailed, ", ") + "."
 	// the messages of the extensions follow those of the programs
 	return strings.Join(append([]string{note}, msgs[len(r.SoftwareFailed):]...), " ")
 }
@@ -843,7 +843,7 @@ func installedSoftware(s answers.Software, r engine.Result) string {
 	without := func(l, failed []string) []string {
 		return slices.DeleteFunc(slices.Clone(l), func(n string) bool { return slices.Contains(failed, n) })
 	}
-	return answers.Software{Recipes: without(s.Recipes, r.SoftwareFailed),
+	return answers.Software{Addons: without(s.Addons, r.SoftwareFailed),
 		BraveExtensions: without(s.BraveExtensions, r.ExtensionsFailed)}.Summary()
 }
 

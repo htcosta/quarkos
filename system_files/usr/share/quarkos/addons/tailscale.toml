@@ -1,21 +1,21 @@
-# Tailscale client (https://tailscale.com), installed by quarkos recipes, not part of the image.
+# Tailscale client (https://tailscale.com), installed by quarkos addons, not part of the image.
 #
 # Where it comes from: Tailscale's own RPM repository (pkgs.tailscale.com/stable/fedora), not
 # Fedora's package, which is several releases behind. Tailscale signs both the repository index
 # (repomd.xml.asc) and every package with the key whose fingerprint is written below ("Tailscale
 # Inc. (Package repository signing key)", the one in the vendor's tailscale.repo: repo_gpgcheck=1
-# and gpgcheck=1). The recipe downloads the key, REFUSES it unless it has that fingerprint, checks
+# and gpgcheck=1). The add-on downloads the key, REFUSES it unless it has that fingerprint, checks
 # the signature of the index, then the hash chain from the index to the package, then the package's
 # own signature.
 # Tailscale can replace its own programs (its admin console can switch that on). The image forbids
-# that in /etc/tailscale/syspolicy.json, so they change only through quarkos recipes.
+# that in /etc/tailscale/syspolicy.json, so they change only through quarkos addons.
 # Taken from the package: the daemon, the command, the vendor's own unit (pointed at the installed
 # copy) and its settings file /etc/default/tailscaled (copied when missing, never overwritten). Not
 # taken: tailscale-wait-online and tailscale-online.target.
 name = "tailscale"
 title = "Tailscale"
 short = "TS"
-after_install = "quarkos recipes login tailscale   (opens the login link)"
+after_install = "quarkos addons login tailscale   (opens the login link)"
 purge = ["/var/lib/tailscale", "/var/cache/tailscale", "/etc/default/tailscaled"]
 
 [source]

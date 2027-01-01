@@ -1,13 +1,13 @@
 #!/bin/sh
-# systemd generator for the units of the user session that a recipe carries (not part of the image),
-# the counterpart of quarkos-recipes-generator. The user manager runs it at the start of every
-# session and at every daemon-reload; it copies what is stored under
-# /var/lib/quarkos/recipes/<name>/user-units into units and wants them from sway-session.target.
+# systemd generator for the units of the user session that an add-on carries (not part of the
+# image), the counterpart of quarkos-addons-generator. The user manager runs it at the start of
+# every session and at every daemon-reload; it copies what is stored under
+# /var/lib/quarkos/addons/<name>/user-units into units and wants them from sway-session.target.
 # "enabled": false does not count here: it is about the system service at boot, and a VPN that is
 # turned on later still needs its notifier in the session. Nothing is written to /etc or to the
 # home folder, so an image rollback cannot take a unit away, and nothing here starts a service.
 out="${1:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/systemd/generator}"
-root="${QUARKOS_RECIPES_ROOT:-/var/lib/quarkos/recipes}"
+root="${QUARKOS_ADDONS_ROOT:-/var/lib/quarkos/addons}"
 [ -d "$root" ] || exit 0
 for d in "$root"/*/; do
     [ -f "${d}state.json" ] || continue

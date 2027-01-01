@@ -248,7 +248,7 @@ func (e *Engine) configure(ctx context.Context) error {
 		return err
 	}
 	// before the relabel, which labels everything the software wrote too
-	e.recipes(ctx)
+	e.addons(ctx)
 	e.grubTheme(ctx)
 	return e.relabel(ctx)
 }

@@ -1,8 +1,8 @@
 #!/usr/bin/python3
-"""Tests of the recipes package of quarkos recipes with a fake skopeo (nothing is downloaded): what a
-package may contain, the serial and format rules, the order of the sources, and that a new recipe that
+"""Tests of the add-ons package of quarkos addons with a fake skopeo (nothing is downloaded): what a
+package may contain, the serial and format rules, the order of the sources, and that a new add-on that
 changes what runs as root waits for a manual update. The signature check itself is skopeo's: here only
-what it is told to check. Run: python3 tests/test_recipes_package.py (also run by test-scripts)."""
+what it is told to check. Run: python3 tests/test_addons_package.py (also run by test-scripts)."""
 import gzip
 import hashlib
 import io
@@ -15,7 +15,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from test_recipes import Args, capture, load, zip_of
+from test_addons import Args, capture, load, zip_of
 
 FAKE_SKOPEO = """#!/usr/bin/env python3
 import json, os, shutil, sys
@@ -24,7 +24,7 @@ args = sys.argv[1:]
 opt = lambda name: args[args.index(name) + 1]
 with open(opt("--policy")) as fh:
     policy = json.load(fh)
-with open(os.path.join(opt("--registries.d"), "recipes.yaml")) as fh:
+with open(os.path.join(opt("--registries.d"), "addons.yaml")) as fh:
     registries = json.load(fh)
 with open(os.path.join(fake, "calls"), "a") as fh:
     fh.write(json.dumps({"args": args, "policy": policy, "registries": registries}) + "\\n")
@@ -34,7 +34,7 @@ shutil.copytree(os.path.join(fake, "image"), args[-1].removeprefix("dir:"))
 """
 
 
-def recipe(name="demo", title="Demo", unit=None, extra=""):
+def addon(name="demo", title="Demo", unit=None, extra=""):
     text = f'name = "{name}"\ntitle = "{title}"\n{extra}[source]\ntype = "fake"\n[files]\n"demo" = "bin/demo"\n[links]\n{name} = "bin/demo"\n'
     if unit:
         text += f'[unit]\nname = "{name}.service"\ntext = "[Service]\\nExecStart={{current}}/bin/demo {unit}\\n"\n'
@@ -62,8 +62,8 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
-        self.image = os.path.join(self.tmp, "image-recipes")
-        self.local = os.path.join(self.tmp, "local-recipes")
+        self.image = os.path.join(self.tmp, "image-addons")
+        self.local = os.path.join(self.tmp, "local-addons")
         self.fake = os.path.join(self.tmp, "registry")
         for d in (self.image, self.local, self.fake):
             os.makedirs(d)
@@ -71,13 +71,13 @@ class Base(unittest.TestCase):
         with open(skopeo, "w") as fh:
             fh.write(FAKE_SKOPEO)
         os.chmod(skopeo, 0o755)
-        keyfile = os.path.join(self.tmp, "recipes.pub")
+        keyfile = os.path.join(self.tmp, "addons.pub")
         with open(keyfile, "w") as fh:
             fh.write("a public key\n")
         old = dict(os.environ)
         self.addCleanup(lambda: (os.environ.clear(), os.environ.update(old)))
-        os.environ.update(FAKE_REGISTRY=self.fake, QUARKOS_SKOPEO=skopeo, QUARKOS_RECIPES_SOURCE="registry.example.com/me/recipes:latest")
-        self.write(self.image, "demo", recipe())
+        os.environ.update(FAKE_REGISTRY=self.fake, QUARKOS_SKOPEO=skopeo, QUARKOS_ADDONS_SOURCE="registry.example.com/me/addons:latest")
+        self.write(self.image, "demo", addon())
         self.m = load(os.path.join(self.tmp, "state"), f"{self.image}:{self.local}", keyfile if self.key else None)
         os.makedirs(self.m.ROOT, exist_ok=True)
         self.latest = "1.0.0"
@@ -88,11 +88,11 @@ class Base(unittest.TestCase):
         with open(os.path.join(folder, name + ".toml"), "w") as fh:
             fh.write(text)
 
-    def publish(self, recipes=None, serial=1, fmt=1, entries=None, layers=1, stamp="", compress=True):
+    def publish(self, addons=None, serial=1, fmt=1, entries=None, layers=1, stamp="", compress=True):
         """what the registry now offers, in the layout of skopeo's dir: transport"""
         if entries is None:
             entries = [("index.toml", f"format = {fmt}\nserial = {serial}\n{stamp}".encode())]
-            entries += [(n + ".toml", t.encode()) for n, t in (recipes if recipes is not None else {"demo": recipe()}).items()]
+            entries += [(n + ".toml", t.encode()) for n, t in (addons if addons is not None else {"demo": addon()}).items()]
         blob = tar_of(entries)
         if compress:
             blob = gzip.compress(blob)
@@ -116,7 +116,7 @@ class Base(unittest.TestCase):
         self.assertIsNone(rc, out)
 
     def serial(self):
-        package = self.m.recipepkg.stored(self.m.ROOT)
+        package = self.m.addonpkg.stored(self.m.ROOT)
         return package[1] if package else None
 
     def calls(self):
@@ -139,15 +139,15 @@ class WithoutAKey(Base):
     key = False
 
     def test_nothing_is_fetched_and_nothing_is_kept(self):
-        self.publish({"demo": recipe(title="From the package")})
+        self.publish({"demo": addon(title="From the package")})
         self.install()
         rc, out = self.update()
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.calls(), [])
         for d in (".package", ".approved"):
             self.assertFalse(os.path.exists(os.path.join(self.m.ROOT, d)))
-        self.write(self.image, "demo", recipe(title="From the next image"))
-        self.assertEqual(self.m.load_recipes()["demo"]["title"], "From the next image", "the image's recipes act as they are")
+        self.write(self.image, "demo", addon(title="From the next image"))
+        self.assertEqual(self.m.load_addons()["demo"]["title"], "From the next image", "the image's add-ons act as they are")
 
 
 class Fetch(Base):
@@ -155,24 +155,24 @@ class Fetch(Base):
         self.publish()
         self.update()
         (call,) = self.calls()
-        repo = "registry.example.com/me/recipes"
+        repo = "registry.example.com/me/addons"
         self.assertEqual(call["policy"]["default"], [{"type": "reject"}])
         (rule,) = call["policy"]["transports"]["docker"][repo]
-        self.assertEqual((rule["type"], rule["keyPath"]), ("sigstoreSigned", os.environ["QUARKOS_RECIPES_KEY"]))
+        self.assertEqual((rule["type"], rule["keyPath"]), ("sigstoreSigned", os.environ["QUARKOS_ADDONS_KEY"]))
         self.assertTrue(call["registries"]["docker"][repo]["use-sigstore-attachments"])
         self.assertIn("--src-no-creds", call["args"])
         self.assertIn(f"docker://{repo}:latest", call["args"])
         self.assertNotIn("--insecure-policy", call["args"])
 
-    def test_the_package_replaces_the_image_recipes_and_yours_replace_both(self):
-        self.write(self.image, "old", recipe("old"))
-        self.publish({"demo": recipe(title="From the package"), "new": recipe("new")}, serial=3)
+    def test_the_package_replaces_the_image_addons_and_yours_replace_both(self):
+        self.write(self.image, "old", addon("old"))
+        self.publish({"demo": addon(title="From the package"), "new": addon("new")}, serial=3)
         self.update()
         self.assertEqual(self.serial(), 3)
-        self.assertEqual(sorted(self.m.load_recipes()), ["demo", "new"])
-        self.assertEqual(self.m.load_recipes()["demo"]["title"], "From the package")
-        self.write(self.local, "demo", recipe(title="Mine"))
-        self.assertEqual(self.m.load_recipes()["demo"]["title"], "Mine")
+        self.assertEqual(sorted(self.m.load_addons()), ["demo", "new"])
+        self.assertEqual(self.m.load_addons()["demo"]["title"], "From the package")
+        self.write(self.local, "demo", addon(title="Mine"))
+        self.assertEqual(self.m.load_addons()["demo"]["title"], "Mine")
         self.install("new")
 
     def test_list_and_check_stay_on_the_machine(self):
@@ -189,25 +189,25 @@ class Fetch(Base):
         self.assertEqual(self.serial(), 2)
 
     def test_a_refused_fetch_changes_nothing_and_list_says_so(self):
-        self.publish({"demo": recipe(title="First")}, serial=1)
+        self.publish({"demo": addon(title="First")}, serial=1)
         self.update()
         open(os.path.join(self.fake, "fail"), "w").close()
         rc, out = self.update()
         self.assertEqual(rc, 0, out)
         self.assertIn("no signature exists", " ".join(out.split()))
-        self.assertEqual(self.m.load_recipes()["demo"]["title"], "First")
-        self.assertIn("last fetch of the recipes failed", " ".join(capture(self.m.cmd_list, Args())[1].split()))
+        self.assertEqual(self.m.load_addons()["demo"]["title"], "First")
+        self.assertIn("last fetch of the add-ons failed", " ".join(capture(self.m.cmd_list, Args())[1].split()))
         os.unlink(os.path.join(self.fake, "fail"))
         self.update()
         self.assertNotIn("failed", capture(self.m.cmd_list, Args())[1])
 
     def test_an_older_package_is_refused(self):
-        self.publish({"demo": recipe(title="Five")}, serial=5)
+        self.publish({"demo": addon(title="Five")}, serial=5)
         self.update()
         for serial, title, word in ((4, "Four", "older than 5"), (5, "Other five", "another package with serial 5")):
-            self.publish({"demo": recipe(title=title)}, serial=serial)
+            self.publish({"demo": addon(title=title)}, serial=serial)
             self.assertIn(word, " ".join(self.update()[1].split()))
-            self.assertEqual((self.serial(), self.m.load_recipes()["demo"]["title"]), (5, "Five"))
+            self.assertEqual((self.serial(), self.m.load_addons()["demo"]["title"]), (5, "Five"))
         shutil.rmtree(os.path.join(self.m.ROOT, ".package", "serial-5"))
         self.publish(serial=4)
         self.update()
@@ -222,11 +222,11 @@ class Fetch(Base):
         self.publish(serial=2, fmt=2)
         self.assertIn("update quarkos", " ".join(self.update()[1].split()))
         self.assertEqual(self.serial(), 1)
-        # a newer system stored one and was rolled back: this one takes the image's recipes
+        # a newer system stored one and was rolled back: this one takes the image's add-ons
         with open(os.path.join(self.m.ROOT, ".package", "current", "index.toml"), "w") as fh:
             fh.write("format = 2\nserial = 2\n")
         self.assertIsNone(self.serial())
-        self.assertEqual(self.m.load_recipes()["demo"]["_file"], os.path.join(self.image, "demo.toml"))
+        self.assertEqual(self.m.load_addons()["demo"]["_file"], os.path.join(self.image, "demo.toml"))
 
     def test_only_the_last_two_packages_stay_on_disk(self):
         for serial in (1, 2, 3):
@@ -255,14 +255,14 @@ class Hostile(Base):
         self.assertFalse(os.path.exists(os.path.join(self.m.ROOT, "evil.toml")))
 
     def test_sizes(self):
-        self.publish(entries=[self.index, ("big.toml", b"#" * (self.m.recipepkg.MAX_FILE + 1))])
+        self.publish(entries=[self.index, ("big.toml", b"#" * (self.m.addonpkg.MAX_FILE + 1))])
         self.refused("too large")
-        self.publish(entries=[self.index] + [(f"r{i}.toml", b"") for i in range(self.m.recipepkg.MAX_MEMBERS)])
+        self.publish(entries=[self.index] + [(f"r{i}.toml", b"") for i in range(self.m.addonpkg.MAX_MEMBERS)])
         self.refused("too many")
         # small on the wire, large unpacked
-        self.publish(entries=[self.index, ("big.toml", b"\0" * (self.m.recipepkg.MAX_TAR + 1))])
+        self.publish(entries=[self.index, ("big.toml", b"\0" * (self.m.addonpkg.MAX_TAR + 1))])
         self.refused("unpacks to more")
-        self.publish(entries=[self.index, ("big.toml", os.urandom(self.m.recipepkg.MAX_LAYER))], compress=False)
+        self.publish(entries=[self.index, ("big.toml", os.urandom(self.m.addonpkg.MAX_LAYER))], compress=False)
         self.refused("larger than")
 
     def test_an_image_that_is_not_a_package(self):
@@ -285,28 +285,28 @@ class Hostile(Base):
 
 class HeldBack(Base):
     def installed_with_auto(self, unit="one"):
-        self.publish({"demo": recipe(unit=unit)}, serial=1)
+        self.publish({"demo": addon(unit=unit)}, serial=1)
         self.update()
         self.install()
         capture(self.m.cmd_auto, Args(name="demo", mode="on"))
 
     def test_the_timer_keeps_the_approved_unit_and_still_updates_the_program(self):
         self.installed_with_auto()
-        self.publish({"demo": recipe(unit="two")}, serial=2)
+        self.publish({"demo": addon(unit="two")}, serial=2)
         self.latest = "1.1.0"
         rc, out = self.update(auto=True)
         self.assertEqual(rc, 0, out)
-        self.assertIn("waits for quarkos recipes update", " ".join(out.split()))
+        self.assertIn("waits for quarkos addons update", " ".join(out.split()))
         self.assertEqual(self.program(), "1.1.0")
         self.assertIn("demo one", self.unit())
         self.assertTrue(self.m.read_updates()["demo"]["changed"])
-        self.assertEqual(self.m.list_data()[0]["state"], "recipe changed")
+        self.assertEqual(self.m.list_data()[0]["state"], "add-on changed")
         capture(self.m.cmd_sync, Args())
-        self.assertIn("one", self.m.load_recipes()["demo"]["unit"]["text"], "every command reads the approved copy")
+        self.assertIn("one", self.m.load_addons()["demo"]["unit"]["text"], "every command reads the approved copy")
 
     def test_a_manual_update_takes_the_new_unit_without_a_new_release(self):
         self.installed_with_auto()
-        self.publish({"demo": recipe(unit="two")}, serial=2)
+        self.publish({"demo": addon(unit="two")}, serial=2)
         self.update(auto=True)
         rc, out = self.update()
         self.assertEqual(rc, 0, out)
@@ -314,28 +314,28 @@ class HeldBack(Base):
         self.assertEqual(self.m.list_data()[0]["state"], "installed")
         self.assertNotIn("changed", self.m.read_updates()["demo"])
 
-    def test_a_unit_and_a_command_that_the_new_recipe_drops_go_away(self):
+    def test_a_unit_and_a_command_that_the_new_addon_drops_go_away(self):
         self.installed_with_auto()
         self.assertTrue(os.path.islink(os.path.join(self.m.ROOT, "bin", "demo")))
-        self.publish({"demo": recipe().replace('demo = "bin/demo"', 'demo2 = "bin/demo"')}, serial=2)
+        self.publish({"demo": addon().replace('demo = "bin/demo"', 'demo2 = "bin/demo"')}, serial=2)
         self.update()
         self.assertFalse(os.path.exists(os.path.join(self.m.ROOT, "demo", "unit")))
         self.assertEqual(os.listdir(os.path.join(self.m.ROOT, "bin")), ["demo2"])
 
     def test_what_was_installed_from_the_image_is_held_at_the_first_fetch(self):
-        self.write(self.image, "demo", recipe(unit="image"))
+        self.write(self.image, "demo", addon(unit="image"))
         self.install()
         capture(self.m.cmd_auto, Args(name="demo", mode="on"))
-        self.publish({"demo": recipe(unit="package")}, serial=1)
+        self.publish({"demo": addon(unit="package")}, serial=1)
         self.update(auto=True)
         self.assertIn("demo image", self.unit())
-        self.assertEqual(self.m.list_data()[0]["state"], "recipe changed")
+        self.assertEqual(self.m.list_data()[0]["state"], "add-on changed")
 
     def test_a_new_title_needs_no_yes(self):
         self.installed_with_auto()
-        self.publish({"demo": recipe(unit="one", title="Renamed", extra='after_install = "demo hello"\n')}, serial=2)
+        self.publish({"demo": addon(unit="one", title="Renamed", extra='after_install = "demo hello"\n')}, serial=2)
         self.update(auto=True)
-        self.assertEqual(self.m.load_recipes()["demo"]["title"], "Renamed")
+        self.assertEqual(self.m.load_addons()["demo"]["title"], "Renamed")
         self.assertEqual(self.m.list_data()[0]["state"], "installed")
 
     def test_what_counts_as_a_part_that_runs(self):
@@ -361,57 +361,57 @@ class HeldBack(Base):
         with_commands = '[commands]\nup = ["x"]\n'
         self.assertNotEqual(parts(fonts("1", "a", with_commands)), parts(fonts("2", "a", with_commands)))
 
-    def test_a_recipe_that_leaves_the_package_keeps_the_program(self):
+    def test_a_addon_that_leaves_the_package_keeps_the_program(self):
         self.installed_with_auto()
-        self.publish({"other": recipe("other")}, serial=2)
+        self.publish({"other": addon("other")}, serial=2)
         self.latest = "1.1.0"
         for kw in ({"auto": True}, {}):
             rc, out = self.update(**kw)
             self.assertEqual(rc, 0, out)
-            self.assertIn("no longer in the recipes package", " ".join(out.split()))
+            self.assertIn("no longer in the add-ons package", " ".join(out.split()))
         self.assertEqual(self.program(), "1.0.0")
         self.assertIn("no longer offered", self.m.list_data()[0]["desc"])
         capture(self.m.cmd_sync, Args())
         capture(self.m.cmd_remove, Args(name="demo", purge=False))
         self.assertIsNone(self.m.read_state("demo"))
-        self.assertNotIn("demo", self.m.load_recipes())
+        self.assertNotIn("demo", self.m.load_addons())
 
-    def test_the_extension_of_a_recipe_waits_too(self):
-        ext = lambda letter: recipe(extra=f'[extension]\nname = "Demo"\nid = "{letter * 32}"\n')
+    def test_the_extension_of_a_addon_waits_too(self):
+        ext = lambda letter: addon(extra=f'[extension]\nname = "Demo"\nid = "{letter * 32}"\n')
         self.publish({"demo": ext("a")}, serial=1)
         self.update()
         capture(self.m.cmd_extension, Args(name="demo", mode="on"))
         policy = os.path.join(self.m.ETC, self.m.BRAVE_POLICY)
         self.publish({"demo": ext("b")}, serial=2)
         self.update(auto=True)
-        self.assertEqual(self.m.load_recipes()["demo"]["extension"]["id"], "a" * 32)
+        self.assertEqual(self.m.load_addons()["demo"]["extension"]["id"], "a" * 32)
         self.update()
         with open(policy) as fh:
             self.assertIn("b" * 32, fh.read())
 
-    def test_your_own_recipe_is_never_held(self):
+    def test_your_own_addon_is_never_held(self):
         self.installed_with_auto()
-        self.write(self.local, "demo", recipe(unit="mine"))
-        self.publish({"demo": recipe(unit="two")}, serial=2)
+        self.write(self.local, "demo", addon(unit="mine"))
+        self.publish({"demo": addon(unit="two")}, serial=2)
         self.update(auto=True)
-        self.assertEqual(self.m.load_recipes()["demo"]["_file"], os.path.join(self.local, "demo.toml"))
+        self.assertEqual(self.m.load_addons()["demo"]["_file"], os.path.join(self.local, "demo.toml"))
         self.assertEqual(self.m.list_data()[0]["state"], "installed")
 
-    def test_the_vendor_key_of_an_approved_recipe_outlives_its_package(self):
-        keyed = recipe(extra="").replace('type = "fake"', 'type = "fake"\ngpg_key = "keys/v.asc"')
+    def test_the_vendor_key_of_an_approved_addon_outlives_its_package(self):
+        keyed = addon(extra="").replace('type = "fake"', 'type = "fake"\ngpg_key = "keys/v.asc"')
         for serial, key in ((1, b"first"), (2, b"second")):
             self.publish(serial=serial, entries=[("index.toml", f"format = 1\nserial = {serial}\n".encode()),
                                                  ("demo.toml", keyed.encode()), ("keys/v.asc", key)])
             self.update(auto=True)
             if serial == 1:
                 self.install()
-        with open(self.m.load_recipes()["demo"]["source"]["gpg_key"], "rb") as fh:
+        with open(self.m.load_addons()["demo"]["source"]["gpg_key"], "rb") as fh:
             self.assertEqual(fh.read(), b"first")
-        self.assertEqual(self.m.list_data()[0]["state"], "recipe changed", "another vendor key waits for you")
+        self.assertEqual(self.m.list_data()[0]["state"], "add-on changed", "another vendor key waits for you")
 
 
 class Upgrade(Base):
-    """an image update that gives an installed recipe files of its own"""
+    """an image update that gives an installed add-on files of its own"""
 
     OWN = '''[unit.dropins]
 extra = "[Unit]\\nWants=demo-helper.service\\n"
@@ -430,9 +430,9 @@ exec = true
         return calls
 
     def upgraded(self):
-        self.write(self.image, "demo", recipe(unit="one"))
+        self.write(self.image, "demo", addon(unit="one"))
         self.install()
-        self.write(self.image, "demo", recipe(unit="one") + self.OWN)
+        self.write(self.image, "demo", addon(unit="one") + self.OWN)
 
     def test_the_boot_sync_writes_the_units_and_has_systemd_load_them(self):
         self.upgraded()
@@ -461,7 +461,7 @@ class Replaced(Base):
 
     def setUp(self):
         super().setUp()
-        self.write(self.image, "demo", recipe(unit="one"))
+        self.write(self.image, "demo", addon(unit="one"))
         self.install()
         self.calls_made = []
         self.active, self.broken = True, set()
@@ -494,7 +494,7 @@ class Replaced(Base):
 
     def test_a_service_that_does_not_start_is_put_back(self):
         self.latest, self.broken = "1.1.0", {"1.1.0"}
-        self.write(self.image, "demo", recipe(unit="one"))
+        self.write(self.image, "demo", addon(unit="one"))
         rc, out = self.update()
         self.assertEqual(rc, 1, out)
         self.assertIn("update undone", out)
@@ -537,16 +537,67 @@ class Replaced(Base):
         self.assertEqual(self.versions(), ["1.0.0"])
 
 
+class MovedFromTheOldName(Base):
+    """what was installed when add-ons had another name moves over at boot"""
+
+    def setUp(self):
+        super().setUp()
+        self.write(self.image, "demo", addon(unit="one"))
+        self.install()
+        self.old = os.path.join(self.tmp, "recipes")
+        os.rename(self.m.ROOT, self.old)
+        os.makedirs(self.m.ROOT)  # tmpfiles.d makes the new folder before the move
+        unit = os.path.join(self.old, "demo", "unit", "demo.service")
+        with open(unit) as fh:
+            text = fh.read().replace(self.m.ROOT + "/", "/var/lib/quarkos/recipes/")
+        with open(unit, "w") as fh:
+            fh.write(text)
+        self.own = os.path.join(self.m.ETC, "quarkos", "recipes.d")
+        os.makedirs(self.own)
+        self.write(self.own, "mine", addon("mine"))
+        self.started = []
+        self.m.sysctl = lambda *args, **kw: self.started.append(args) or 0
+
+    def test_the_boot_sync_moves_the_data_and_writes_the_units_again(self):
+        capture(self.m.cmd_sync, Args(boot=True))
+        self.assertEqual(self.program(), "1.0.0")
+        self.assertIn(self.m.ROOT, self.unit())
+        self.assertNotIn("recipes", self.unit())
+        self.assertIn(("daemon-reload",), self.started)
+        self.assertIn(("start", "--no-block", "demo.service"), self.started)
+        self.assertEqual(self.m.cmd_verify(Args()), 0)
+
+    def test_an_older_image_still_finds_it_at_the_old_place(self):
+        capture(self.m.cmd_sync, Args(boot=True))
+        self.assertEqual(os.readlink(self.old), os.path.basename(self.m.ROOT))
+        self.assertTrue(os.path.isfile(os.path.join(self.old, "demo", "state.json")))
+
+    def test_your_own_files_move_too(self):
+        capture(self.m.cmd_sync, Args(boot=True))
+        self.assertTrue(os.path.isfile(os.path.join(self.m.ETC, "quarkos", "addons.d", "mine.toml")))
+        self.assertFalse(os.path.exists(self.own))
+
+    def test_a_second_boot_changes_nothing(self):
+        capture(self.m.cmd_sync, Args(boot=True))
+        self.started.clear()
+        capture(self.m.cmd_sync, Args(boot=True))
+        self.assertEqual(self.started, [])
+
+    def test_a_service_starting_does_not_move_anything(self):
+        capture(self.m.cmd_sync, Args(boot=False))
+        self.assertFalse(os.path.islink(self.old))
+
+
 class TrustAnchors(Base):
     def test_a_key_that_the_image_has_is_not_taken_from_the_package(self):
         os.makedirs(os.path.join(self.image, "keys"))
         with open(os.path.join(self.image, "keys", "v.asc"), "w") as fh:
             fh.write("the image's key")
-        keyed = recipe().replace('type = "fake"', 'type = "fake"\ngpg_key = "keys/v.asc"')
+        keyed = addon().replace('type = "fake"', 'type = "fake"\ngpg_key = "keys/v.asc"')
         self.publish(entries=[("index.toml", b"format = 1\nserial = 1\n"), ("demo.toml", keyed.encode()),
                               ("keys/v.asc", b"the package's key")])
         self.update()
-        with open(self.m.load_recipes()["demo"]["source"]["gpg_key"]) as fh:
+        with open(self.m.load_addons()["demo"]["source"]["gpg_key"]) as fh:
             self.assertEqual(fh.read(), "the image's key")
 
 

@@ -26,7 +26,7 @@ quarkos is a hardened workstation: a small set of programs, no way to install so
 
 Some protections are not in the image, each for a stated reason:
 
-- **Network sysctls (B1)** such as strict `rp_filter` and ARP filtering: they can break the return path of the VPN clients you can install as [recipes](/use/recipes/) (NetBird, Twingate, Tailscale).
+- **Network sysctls (B1)** such as strict `rp_filter` and ARP filtering: they can break the return path of the VPN clients you can install as [add-ons](/use/addons/) (NetBird, Twingate, Tailscale).
 - **Strict IOMMU mode (A8)**: it has device-specific quirks, so the kernel default stays.
 - **SMT stays on (A4)**: turning off hyperthreading halves the thread count.
 - **hardened_malloc (E1)**: 10 to 30 percent slower on typical workloads. Nothing in the repository builds it.

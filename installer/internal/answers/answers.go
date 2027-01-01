@@ -109,13 +109,13 @@ type Time struct {
 	NTS     bool     `toml:"nts"`     // custom servers: use NTS (default true)
 }
 
-// Software is the optional software that is not part of the image. quarkos recipes installs it
+// Software is the optional software that is not part of the image. quarkos addons installs it
 // into the new system at the end of the installation, over the network.
 type Software struct {
-	// Recipes are names from the Recipes table.
-	Recipes []string `toml:"recipes"`
-	// BraveExtensions are the recipes whose official Brave extension is turned on. It does not
-	// matter whether the recipe is in Recipes: the extension works without the program.
+	// Add-ons are names from the Add-ons table.
+	Addons []string `toml:"addons"`
+	// BraveExtensions are the add-ons whose official Brave extension is turned on. It does not
+	// matter whether the add-on is in Add-ons: the extension works without the program.
 	BraveExtensions []string `toml:"brave_extensions"`
 }
 

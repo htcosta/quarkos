@@ -94,7 +94,7 @@ why_of() {
     "Graphics firmware"*) echo "graphics and microcode firmware is there, and the initramfs stays small" ;;
     "Desktop session"*) echo "no program launcher, run0 stays quiet, and root's shell is zsh" ;;
     "Packages and leftovers"*) echo "packages and services the image decided against are not there" ;;
-    "Software outside"*) echo "software from the recipes is checked and cannot be changed by users" ;;
+    "Software outside"*) echo "software from the add-ons is checked and cannot be changed by users" ;;
     "Backup keys"*) echo "the keys of a backup are never readable in plain text" ;;
     "Wi-Fi"*) echo "Wi-Fi goes through iwd with random MAC addresses" ;;
     "Boot files"*) echo "the boot partition, not encrypted, must hold what the image put there" ;;
@@ -420,79 +420,79 @@ if [ "$STATIC" = 1 ]; then
 else
   [ "$(update-crypto-policies --show 2>/dev/null)" = "FUTURE:RSA2048" ] && ok "crypto policy FUTURE:RSA2048" || fail "crypto policy is not FUTURE:RSA2048"
 fi
-section "Software outside the image (quarkos recipes)"
-# the recipes the image ships, named once: a recipe file, and no package of the same name
-RECIPES="1password 1password-cli bitwarden-cli extra-fonts netbird proton-pass-cli tailscale twingate"
-RECIPE_FILES=""
-for r in $RECIPES; do RECIPE_FILES="$RECIPE_FILES usr/share/quarkos/recipes/$r.toml"; done
+section "Software outside the image (quarkos addons)"
+# the add-ons the image ships, named once: an add-on file, and no package of the same name
+ADDONS="1password 1password-cli bitwarden-cli extra-fonts netbird proton-pass-cli tailscale twingate"
+ADDON_FILES=""
+for r in $ADDONS; do ADDON_FILES="$ADDON_FILES usr/share/quarkos/addons/$r.toml"; done
 # shellcheck disable=SC2086
-for f in usr/libexec/quarkos/cmd/recipes usr/share/quarkos/recipepkg.py $RECIPE_FILES \
-  usr/lib/systemd/system-generators/quarkos-recipes-generator usr/lib/systemd/user-generators/quarkos-recipes-user-generator usr/lib/systemd/system/quarkos-recipes-update.service usr/lib/systemd/system/quarkos-recipes-update.timer usr/lib/systemd/system/quarkos-recipes-boot.service etc/profile.d/quarkos-recipes.sh; do
+for f in usr/libexec/quarkos/cmd/addons usr/share/quarkos/addonpkg.py $ADDON_FILES \
+  usr/lib/systemd/system-generators/quarkos-addons-generator usr/lib/systemd/user-generators/quarkos-addons-user-generator usr/lib/systemd/system/quarkos-addons-update.service usr/lib/systemd/system/quarkos-addons-update.timer usr/lib/systemd/system/quarkos-addons-boot.service etc/profile.d/quarkos-addons.sh; do
   [ -f "$ROOT/$f" ] && ok "/$f" || fail "missing /$f"
 done
-for r in "$ROOT"/usr/share/quarkos/recipes/*.toml; do
-  python3 -I -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); assert r["name"] and r["source"]["type"] in ("github","rpm-repo","github-digest","manifest","rpm-pinned") and r["files"] and ("unit" not in r or r["unit"]["name"])' "$r" 2>/dev/null && ok "recipe $(basename "$r") parses" || fail "recipe $(basename "$r") is broken"
+for r in "$ROOT"/usr/share/quarkos/addons/*.toml; do
+  python3 -I -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); assert r["name"] and r["source"]["type"] in ("github","rpm-repo","github-digest","manifest","rpm-pinned") and r["files"] and ("unit" not in r or r["unit"]["name"])' "$r" 2>/dev/null && ok "add-on $(basename "$r") parses" || fail "add-on $(basename "$r") is broken"
 done
 # the password managers are checked as strongly as their vendors allow: 1Password's key is
-# pinned by fingerprint, and a recipe that names a key must name its fingerprint
+# pinned by fingerprint, and an add-on that names a key must name its fingerprint
 for r in 1password 1password-cli; do
-  python3 -I -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); s=r["source"]; assert s["type"]=="rpm-repo" and s["gpg_key"].startswith("https://") and len(s["gpg_fingerprint"].replace(" ",""))==40' "$ROOT/usr/share/quarkos/recipes/$r.toml" 2>/dev/null && ok "the $r recipe checks the vendor's GPG signatures against a pinned fingerprint" || fail "the $r recipe does not pin the vendor's key"
+  python3 -I -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); s=r["source"]; assert s["type"]=="rpm-repo" and s["gpg_key"].startswith("https://") and len(s["gpg_fingerprint"].replace(" ",""))==40' "$ROOT/usr/share/quarkos/addons/$r.toml" 2>/dev/null && ok "the $r add-on checks the vendor's GPG signatures against a pinned fingerprint" || fail "the $r add-on does not pin the vendor's key"
 done
-for r in "$ROOT"/usr/share/quarkos/recipes/*.toml; do
-  python3 -I -c 'import sys,tomllib; s=tomllib.load(open(sys.argv[1],"rb"))["source"]; assert not s.get("gpg_key") or s.get("gpg_fingerprint")' "$r" 2>/dev/null || fail "recipe $(basename "$r") names a GPG key without a fingerprint"
+for r in "$ROOT"/usr/share/quarkos/addons/*.toml; do
+  python3 -I -c 'import sys,tomllib; s=tomllib.load(open(sys.argv[1],"rb"))["source"]; assert not s.get("gpg_key") or s.get("gpg_fingerprint")' "$r" 2>/dev/null || fail "add-on $(basename "$r") names a GPG key without a fingerprint"
 done
-grep -q 'var/lib/quarkos/recipes' "$ROOT/usr/share/quarkos/selinux/quarkos.fc" 2>/dev/null && ok "SELinux: the recipes folder is executable (bin_t)" || fail "quarkos.fc has no rule for /var/lib/quarkos/recipes"
+grep -q 'var/lib/quarkos/addons' "$ROOT/usr/share/quarkos/selinux/quarkos.fc" 2>/dev/null && ok "SELinux: the add-ons folder is executable (bin_t)" || fail "quarkos.fc has no rule for /var/lib/quarkos/addons"
 # the 1Password app needs a user namespace: its own binary has a domain for that, and the browser
 # has no way into it
-grep -q '^/var/lib/quarkos/recipes/1password/.*:quarkos_onepassword_exec_t,' "$ROOT/usr/share/quarkos/selinux/quarkos.fc" 2>/dev/null && ok "SELinux: the 1Password app's binary has a domain of its own" || fail "quarkos.fc does not label the 1Password app's binary: the app would not start"
+grep -q '^/var/lib/quarkos/addons/1password/.*:quarkos_onepassword_exec_t,' "$ROOT/usr/share/quarkos/selinux/quarkos.fc" 2>/dev/null && ok "SELinux: the 1Password app's binary has a domain of its own" || fail "quarkos.fc does not label the 1Password app's binary: the app would not start"
 grep -q '^(deny quarkos_browser quarkos_onepassword_t (process (transition' "$ROOT/usr/share/quarkos/selinux/quarkos-brave.cil" 2>/dev/null && ok "the browser cannot enter the domain of the 1Password app" || fail "quarkos-brave.cil does not deny the way into quarkos_onepassword_t"
-python3 -I -c 'import hashlib,sys,tomllib; s=tomllib.load(open(sys.argv[1],"rb"))["source"]; assert s["type"]=="rpm-pinned" and len(s["gpg_fingerprint"].replace(" ",""))==40 and all(len(h)==64 for h in s["packages"].values())' "$ROOT/usr/share/quarkos/recipes/extra-fonts.toml" 2>/dev/null && [ -f "$ROOT/usr/share/quarkos/recipes/keys/fedora-45.asc" ] && ok "the extra fonts are checked against Fedora's key and a SHA-256 for every package" || fail "the extra-fonts recipe does not pin its packages and Fedora's key"
-grep -q '<dir>/var/lib/quarkos/recipes/extra-fonts/current/fonts</dir>' "$ROOT/etc/fonts/local.conf" 2>/dev/null && ok "fontconfig looks for the extra fonts" || fail "/etc/fonts/local.conf does not name the folder of the extra-fonts recipe"
-# the recipes are the only way software from a vendor changes here
+python3 -I -c 'import hashlib,sys,tomllib; s=tomllib.load(open(sys.argv[1],"rb"))["source"]; assert s["type"]=="rpm-pinned" and len(s["gpg_fingerprint"].replace(" ",""))==40 and all(len(h)==64 for h in s["packages"].values())' "$ROOT/usr/share/quarkos/addons/extra-fonts.toml" 2>/dev/null && [ -f "$ROOT/usr/share/quarkos/addons/keys/fedora-45.asc" ] && ok "the extra fonts are checked against Fedora's key and a SHA-256 for every package" || fail "the extra-fonts add-on does not pin its packages and Fedora's key"
+grep -q '<dir>/var/lib/quarkos/addons/extra-fonts/current/fonts</dir>' "$ROOT/etc/fonts/local.conf" 2>/dev/null && ok "fontconfig looks for the extra fonts" || fail "/etc/fonts/local.conf does not name the folder of the extra-fonts add-on"
+# the add-ons are the only way software from a vendor changes here
 python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["InstallUpdates"]=="never"' "$ROOT/etc/tailscale/syspolicy.json" 2>/dev/null && ok "Tailscale may not update its own programs" || fail "/etc/tailscale/syspolicy.json does not forbid Tailscale's own updates"
-for p in $RECIPES twingate-latest; do pkg_absent "$p" "it belongs to quarkos recipes"; done
+for p in $ADDONS twingate-latest; do pkg_absent "$p" "it belongs to quarkos addons"; done
 for l in bin/twingate-notifier sbin/twingated; do
-  [ "$(readlink "$ROOT/usr/bin/${l#*/}")" = "/var/lib/quarkos/recipes/twingate/current/$l" ] && ok "/usr/bin/${l#*/} leads to the Twingate recipe" || fail "/usr/bin/${l#*/} does not lead to the Twingate recipe"
+  [ "$(readlink "$ROOT/usr/bin/${l#*/}")" = "/var/lib/quarkos/addons/twingate/current/$l" ] && ok "/usr/bin/${l#*/} leads to the Twingate add-on" || fail "/usr/bin/${l#*/} does not lead to the Twingate add-on"
 done
-python3 -I -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); assert r["session_unit"] in r["user_units"]' "$ROOT/usr/share/quarkos/recipes/twingate.toml" 2>/dev/null && ok "the Twingate recipe carries its sign-in notifier unit" || fail "the Twingate recipe lacks the unit of its sign-in notifier"
-[ ! -e "$ROOT/usr/lib/systemd/user/twingate-desktop-notifier.service" ] && ok "the sign-in notifier unit is not in the image" || fail "/usr/lib/systemd/user/twingate-desktop-notifier.service is in the image: it belongs to the Twingate recipe"
-[ -x "$ROOT/usr/lib/systemd/user-generators/quarkos-recipes-user-generator" ] && ok "the user unit generator of the recipes is executable" || fail "quarkos-recipes-user-generator is not executable"
-# a recipe is self-contained: Twingate's DNS service, drop-ins and scripts travel with its recipe
-python3 -I -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); u=r["unit"]; assert {"quarkos-dns","quarkos-firewall","quarkos-setup"} <= set(u["dropins"]) and "quarkos-twingate-dns.service" in u["extra"] and {"twingate-dns","fwshim/firewall-cmd","login/systemctl"} <= set(r["support"])' "$ROOT/usr/share/quarkos/recipes/twingate.toml" 2>/dev/null && ok "the Twingate recipe carries its DNS service, firewall check and settings" || fail "the Twingate recipe lacks its own DNS service, firewall check or settings"
+python3 -I -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); assert r["session_unit"] in r["user_units"]' "$ROOT/usr/share/quarkos/addons/twingate.toml" 2>/dev/null && ok "the Twingate add-on carries its sign-in notifier unit" || fail "the Twingate add-on lacks the unit of its sign-in notifier"
+[ ! -e "$ROOT/usr/lib/systemd/user/twingate-desktop-notifier.service" ] && ok "the sign-in notifier unit is not in the image" || fail "/usr/lib/systemd/user/twingate-desktop-notifier.service is in the image: it belongs to the Twingate add-on"
+[ -x "$ROOT/usr/lib/systemd/user-generators/quarkos-addons-user-generator" ] && ok "the user unit generator of the add-ons is executable" || fail "quarkos-addons-user-generator is not executable"
+# an add-on is self-contained: Twingate's DNS service, drop-ins and scripts travel with its add-on
+python3 -I -c 'import sys,tomllib; r=tomllib.load(open(sys.argv[1],"rb")); u=r["unit"]; assert {"quarkos-dns","quarkos-firewall","quarkos-setup"} <= set(u["dropins"]) and "quarkos-twingate-dns.service" in u["extra"] and {"twingate-dns","fwshim/firewall-cmd","login/systemctl"} <= set(r["support"])' "$ROOT/usr/share/quarkos/addons/twingate.toml" 2>/dev/null && ok "the Twingate add-on carries its DNS service, firewall check and settings" || fail "the Twingate add-on lacks its own DNS service, firewall check or settings"
 for f in usr/libexec/quarkos/twingate-dns usr/libexec/quarkos/twingate-sbin usr/libexec/quarkos/twingate-login usr/lib/systemd/system/quarkos-twingate-dns.service usr/lib/systemd/system/twingate.service.d; do
-  [ ! -e "$ROOT/$f" ] && ok "/$f is not in the image" || fail "/$f is in the image: it belongs to the Twingate recipe"
+  [ ! -e "$ROOT/$f" ] && ok "/$f is not in the image" || fail "/$f is in the image: it belongs to the Twingate add-on"
 done
 if [ "$STATIC" = 1 ]; then
-  [ -x "$ROOT/usr/lib/systemd/system-generators/quarkos-recipes-generator" ] && ok "the unit generator of the recipes is executable" || fail "quarkos-recipes-generator is not executable"
-  [ -n "$(find "$ROOT/etc/systemd/system" -name quarkos-recipes-update.timer -path '*.wants/*' 2>/dev/null)" ] && ok "quarkos-recipes-update.timer enabled (it only looks; updates need 'quarkos recipes auto NAME on')" || fail "quarkos-recipes-update.timer is not enabled"
-  [ -n "$(find "$ROOT/etc/systemd/system" -name quarkos-recipes-boot.service -path '*.wants/*' 2>/dev/null)" ] && ok "quarkos-recipes-boot.service enabled (recipes' units are current before services start)" || fail "quarkos-recipes-boot.service is not enabled"
+  [ -x "$ROOT/usr/lib/systemd/system-generators/quarkos-addons-generator" ] && ok "the unit generator of the add-ons is executable" || fail "quarkos-addons-generator is not executable"
+  [ -n "$(find "$ROOT/etc/systemd/system" -name quarkos-addons-update.timer -path '*.wants/*' 2>/dev/null)" ] && ok "quarkos-addons-update.timer enabled (it only looks; updates need 'quarkos addons auto NAME on')" || fail "quarkos-addons-update.timer is not enabled"
+  [ -n "$(find "$ROOT/etc/systemd/system" -name quarkos-addons-boot.service -path '*.wants/*' 2>/dev/null)" ] && ok "quarkos-addons-boot.service enabled (addons' units are current before services start)" || fail "quarkos-addons-boot.service is not enabled"
 else
-  [ "$(systemctl is-enabled quarkos-recipes-update.timer 2>/dev/null)" = enabled ] && ok "quarkos-recipes-update.timer enabled" || fail "quarkos-recipes-update.timer is not enabled"
-  [ "$(systemctl is-enabled quarkos-recipes-boot.service 2>/dev/null)" = enabled ] && ok "quarkos-recipes-boot.service enabled" || fail "quarkos-recipes-boot.service is not enabled"
+  [ "$(systemctl is-enabled quarkos-addons-update.timer 2>/dev/null)" = enabled ] && ok "quarkos-addons-update.timer enabled" || fail "quarkos-addons-update.timer is not enabled"
+  [ "$(systemctl is-enabled quarkos-addons-boot.service 2>/dev/null)" = enabled ] && ok "quarkos-addons-boot.service enabled" || fail "quarkos-addons-boot.service is not enabled"
 fi
-grep -q 'var/lib/quarkos/recipes' "$ROOT/usr/lib/tmpfiles.d/quarkos-var.conf" 2>/dev/null && ok "tmpfiles creates /var/lib/quarkos/recipes" || fail "tmpfiles.d has no line for /var/lib/quarkos/recipes"
+grep -q 'var/lib/quarkos/addons' "$ROOT/usr/lib/tmpfiles.d/quarkos-var.conf" 2>/dev/null && ok "tmpfiles creates /var/lib/quarkos/addons" || fail "tmpfiles.d has no line for /var/lib/quarkos/addons"
 if [ "$STATIC" != 1 ]; then
-  RR=/var/lib/quarkos/recipes
+  RR=/var/lib/quarkos/addons
   if [ -d "$RR" ]; then
-    # what the recipes installed runs with the user's privileges and sits in PATH: nobody but root
+    # what the add-ons installed runs with the user's privileges and sits in PATH: nobody but root
     # may be able to change it
     if [ -z "$(find "$RR" -not -type l \( -not -user root -o -perm /022 \) 2>/dev/null | head -1)" ]; then ok "everything under $RR belongs to root and cannot be written by others"; else fail "something under $RR is owned by someone else or writable by others: $(find "$RR" -not -type l \( -not -user root -o -perm /022 \) 2>/dev/null | head -1)"; fi
     if [ -n "$(find "$RR" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | grep -v -e '^updates.json$' -e '^extensions.json$' -e '^bin$' -e '^\.package$' -e '^\.approved$' -e '^\.lock$')" ]; then
-      if out=$(/usr/bin/quarkos recipes verify 2>&1); then ok "installed recipes match the hashes taken when they were installed ($(printf '%s\n' "$out" | grep -c 'are as installed') checked)"; else fail "quarkos recipes verify: $(printf '%s\n' "$out" | grep -m1 -e CHANGED -e NOT)"; fi
+      if out=$(/usr/bin/quarkos addons verify 2>&1); then ok "installed add-ons match the hashes taken when they were installed ($(printf '%s\n' "$out" | grep -c 'are as installed') checked)"; else fail "quarkos addons verify: $(printf '%s\n' "$out" | grep -m1 -e CHANGED -e NOT)"; fi
     else
-      skip "no recipe is installed"
+      skip "no add-on is installed"
     fi
   else
     skip "$RR does not exist yet (nothing was ever installed)"
   fi
 fi
-# the official Brave extensions a password manager recipe can install: the ids are the ones of the
-# Chrome Web Store, in the shape Brave takes, and no recipe of a VPN client has one
+# the official Brave extensions a password manager add-on can install: the ids are the ones of the
+# Chrome Web Store, in the shape Brave takes, and no add-on of a VPN client has one
 python3 -I -c 'import re,sys,tomllib,glob
 for f in glob.glob(sys.argv[1] + "/*.toml"):
     r = tomllib.load(open(f, "rb"))
     e = r.get("extension")
-    assert e is None or re.fullmatch(r"[a-p]{32}", e["id"]), f' "$ROOT/usr/share/quarkos/recipes" 2>/dev/null && ok "the Brave extension ids of the recipes have the shape Brave takes" || fail "a recipe has a Brave extension id that is not 32 letters a to p"
+    assert e is None or re.fullmatch(r"[a-p]{32}", e["id"]), f' "$ROOT/usr/share/quarkos/addons" 2>/dev/null && ok "the Brave extension ids of the add-ons have the shape Brave takes" || fail "an add-on has a Brave extension id that is not 32 letters a to p"
 for f in usr/share/quarkos/rpm-keys/brave.asc usr/share/quarkos/rpm-keys/mise.asc usr/share/quarkos/vendor-packages.txt; do
   [ -e "$ROOT/$f" ] && ok "/$f" || fail "missing /$f"
 done
@@ -717,7 +717,7 @@ else
 fi
 [ -x "$ROOT/usr/bin/restic" ] && ok "restic is in the image (the Backup section)" || fail "restic is not in the image: the Backup section has nothing to run"
 # nine command-line tools are Fedora packages; five come from their developers' releases
-# (build_files/tools); the VPN clients and the password manager CLIs are recipes, checked in the
+# (build_files/tools); the VPN clients and the password manager CLIs are add-ons, checked in the
 # section above
 tools_missing=""
 for t in grype betterleaks restic atuin age age-keygen fzf fd rg eza bat lazygit btop starship hx; do [ -x "$ROOT/usr/bin/$t" ] || tools_missing="$tools_missing $t"; done
@@ -779,7 +779,7 @@ done
 [ -x "$ROOT/usr/libexec/quarkos/sway-lid" ] && grep -q '^bindswitch --reload --locked lid:on exec /usr/libexec/quarkos/sway-lid close$' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "a closed lid turns the panel off when there is an external screen (sway-lid)" || fail "sway-lid is missing or not bound to the lid in the sway config"
 [ -x "$ROOT/usr/libexec/quarkos/sway-focus-fade" ] && grep -q '^exec /usr/libexec/quarkos/sway-focus-fade' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "the focus of a window is its opacity (sway-focus-fade is started by the sway config)" || fail "sway-focus-fade is missing or not started by the sway config"
 # no extension is installed by the image: a password manager's extension is a choice of the user
-# (a recipe offers it), so no policy force-installs one
+# (an add-on offers it), so no policy force-installs one
 if grep -rqs 'ExtensionInstallForcelist' "$ROOT/etc/brave/policies/managed" 2>/dev/null; then fail "a Brave policy of the image force-installs an extension"; else ok "the image force-installs no Brave extension (the theme is installed by its own policy)"; fi
 section "Lock screen, login screen and wallpaper"
 [ -x "$ROOT/usr/libexec/quarkos/quarkos-lock" ] && grep -q 'quarkos-lock --daemonize' "$ROOT/usr/libexec/quarkos/cmd/lock" 2>/dev/null && [ -e "$ROOT/usr/lib64/girepository-1.0/GtkSessionLock-0.1.typelib" ] && ok "the lock screen is quarkos-lock, with the session lock library it needs" || fail "quarkos-lock or the library it locks with (gtk-session-lock) is missing"

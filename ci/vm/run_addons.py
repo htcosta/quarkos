@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Boot an installed quarkos disk twice and check a recipe on it (ci/vm/addon-checks.sh): install it,
+"""Boot an installed quarkos disk twice and check an add-on on it (ci/vm/addon-checks.sh): install it,
 reboot, and look again. Writes addons.md and addons.json to --out; the exit status is 1 on a failure.
 A vendor server that does not answer is a note and not a failure.
     run_addons.py --disk disk.img --out vm-out --code OVMF_CODE --vars OVMF_VARS
@@ -41,9 +41,9 @@ def parse(text):
 def verdict(install, after):
     """(failures, notes)"""
     if install.get("install") == "network":
-        return [], ["the vendor's server did not answer: the recipe was not checked"]
+        return [], ["the vendor's server did not answer: the add-on was not checked"]
     if install.get("install") != "ok":
-        return ["the recipe did not install"], []
+        return ["the add-on did not install"], []
     failures, notes = [], []
     for phase, want, got in (("after the install", INSTALL, install), ("after the reboot", AFTER, after)):
         for key, value in want.items():
@@ -56,7 +56,7 @@ def verdict(install, after):
 
 
 def report(install, after, failures, notes):
-    lines = ["## Recipe check: Twingate", "", "FAILED" if failures else "passed", ""]
+    lines = ["## Add-on check: Twingate", "", "FAILED" if failures else "passed", ""]
     lines += [f"- {f}" for f in failures] + [f"- note: {n}" for n in notes]
     lines += ["", "| check | after the install | after the reboot |", "|---|---|---|"]
     for key in list(install) + [k for k in after if k not in install]:

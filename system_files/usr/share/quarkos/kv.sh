@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Reading the files that quarkos programs write for each other (os-status, /etc drift, the motd
-# state, the health memory and what recipes installed). Source it, then call:
+# state, the health memory and what add-ons installed). Source it, then call:
 #
 #   kv_in FILE KEY    the value of the first KEY=VALUE line of FILE; empty when the file or the key
 #                     is missing
@@ -10,8 +10,8 @@
 #                     succeeds when the checked= time of os-status is after the start of this
 #                     boot: what an earlier boot found out is about another running system
 #                     (QUARKOS_PROC_STAT stands in for /proc/stat in the tests)
-#   recipes_state DIR prints three lines about what quarkos recipes installed under DIR: how many,
-#                     how many have a newer release or a recipe that waits (updates.json, the daily
+#   addons_state DIR prints three lines about what quarkos addons installed under DIR: how many,
+#                     how many have a newer release or an add-on that waits (updates.json, the daily
 #                     check), and which
 kv_in() { sed -n "s/^$2=//p" "$1" 2> /dev/null | head -n1; }
 num() { case "${1:-}" in '' | *[!0-9]*) echo 0 ;; *) echo "$1" ;; esac; }
@@ -23,7 +23,7 @@ check_of_this_boot() {
     boot="$(sed -n 's/^btime \([0-9]*\)$/\1/p' "${QUARKOS_PROC_STAT:-/proc/stat}" 2> /dev/null)"
     [ "${at}" -ge "${boot:-0}" ]
 }
-recipes_state() {
+addons_state() {
     local sj name cur latest installed=0 newer=0 list=""
     for sj in "$1"/*/state.json; do
         [ -f "${sj}" ] || continue
@@ -35,9 +35,9 @@ recipes_state() {
             newer=$((newer + 1))
             list="${list}${list:+, }${name} ${latest}"
         elif [ "$(jq -r --arg n "${name}" '.[$n].changed // empty' "$1/updates.json" 2> /dev/null)" = true ]; then
-            # a new recipe that changes what runs as root waits for the user too
+            # a new add-on that changes what runs as root waits for the user too
             newer=$((newer + 1))
-            list="${list}${list:+, }${name} (new recipe)"
+            list="${list}${list:+, }${name} (new add-on)"
         fi
     done
     printf '%s\n%s\n%s\n' "${installed}" "${newer}" "${list}"

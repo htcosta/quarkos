@@ -36,7 +36,7 @@ The file system options `rootflags=compress=zstd:1,noatime` are in `30-quarkos-s
 
 | ID | Item | Cost or effect |
 |---|---|---|
-| B1 | The part of the network stack set that cannot break a VPN: no ICMP redirects accepted or sent (IPv4 and IPv6; the firewall already drops them, this is the second line), `rp_filter=2` (loose) for all interfaces, `log_martians=1`, `bpf_jit_harden=2`. **Not applied:** strict `rp_filter=1`, source routing, `arp_ignore`, `arp_filter`, `drop_gratuitous_arp`, `net.mptcp.enabled=0`: `rp_filter=1` can break the return path of VPN clients (NetBird, Twingate, Tailscale; recipes, not part of the image) | none |
+| B1 | The part of the network stack set that cannot break a VPN: no ICMP redirects accepted or sent (IPv4 and IPv6; the firewall already drops them, this is the second line), `rp_filter=2` (loose) for all interfaces, `log_martians=1`, `bpf_jit_harden=2`. **Not applied:** strict `rp_filter=1`, source routing, `arp_ignore`, `arp_filter`, `drop_gratuitous_arp`, `net.mptcp.enabled=0`: `rp_filter=1` can break the return path of VPN clients (NetBird, Twingate, Tailscale; add-ons, not part of the image) | none |
 | B2 | `net.ipv4.tcp_timestamps=0`: less fingerprinting, hides uptime | slightly worse TCP under high loss |
 | B3 | Not applied: `icmp_echo_ignore_all`, because the firewall already drops ping | none |
 | B4 | Kernel information leaks closed: `kptr_restrict=2`, `dmesg_restrict=1`, `kernel.printk=3 3 3 3`, `perf_event_paranoid=3`, `unprivileged_bpf_disabled=1`, `kexec_load_disabled=1`, `sysrq=0`, `dev.tty.ldisc_autoload=0`, `vm.unprivileged_userfaultfd=0`, `oops_limit=100`, `warn_limit=100`, `kernel.panic=-1` | unprivileged `perf` stops working. The stock kernel may cap `perf_event_paranoid` at 2, which restricts the same way |
@@ -93,7 +93,7 @@ See [SELinux](/security/selinux/) for what each module does.
 |---|---|---|
 | F1 | `setsebool -P deny_ptrace=on`: nobody can ptrace another process, not even root | `gdb -p` and `strace -p` as root fail; `strace cmd` as the same user works |
 | F2 | `quarkos-sockets.cil`: no AF_ALG, CAN, XDP or MCTP sockets, except AF_ALG for `bluetooth_t` and `iwd_t` | none on a desktop |
-| F3 | `quarkos-userns.cil`: `unconfined_t` and `unconfined_service_t` cannot create user namespaces. Brave, the 1Password app (a recipe), the container runtime and containers can | `bwrap`, `unshare`, headless Chromium and other Electron apps fail with "Permission denied" |
+| F3 | `quarkos-userns.cil`: `unconfined_t` and `unconfined_service_t` cannot create user namespaces. Brave, the 1Password app (an add-on), the container runtime and containers can | `bwrap`, `unshare`, headless Chromium and other Electron apps fail with "Permission denied" |
 | F4 | `quarkos.te`, `quarkos-brave.cil`: Brave runs in `brave_t` and cannot read keys or ordinary files in your home folder, nor plant persistence | files to upload must be in `~/inbox` |
 | F5 | `quarkos-inbox.cil`: no domain can execute, enter or map as code a file labelled `quarkos_inbox_t` (everything in `~/inbox`) | a downloaded program or a script with `chmod +x` does not start from there; copy it out first. `sh file.sh` still works |
 | F6 | `quarkos.te`, `quarkos-viewer.cil`: `quarkos view` runs the browser in `quarkos_viewer_t`: the denials of Brave, no network sockets, `~/inbox` read only, no camera | none: the viewer needs none of it |

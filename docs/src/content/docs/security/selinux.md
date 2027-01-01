@@ -7,7 +7,7 @@ SELinux runs in enforcing mode with Fedora's targeted policy. The image adds six
 
 | Module | What it does |
 |---|---|
-| `quarkos` | The compiled `quarkos.te` and `quarkos.fc`. It holds the domain `brave_t` for the Brave binary (`brave_exec_t`) and the types for its profile (`brave_home_t`) and for `~/inbox` (`quarkos_inbox_t`); the domain `quarkos_onepassword_t` for the [1Password app](/use/recipes/#the-1password-app), which like Brave may create user namespaces and starts Brave in `brave_t`; the domain `iwd_t` for the Wi-Fi daemon; and a few small rules described below. |
+| `quarkos` | The compiled `quarkos.te` and `quarkos.fc`. It holds the domain `brave_t` for the Brave binary (`brave_exec_t`) and the types for its profile (`brave_home_t`) and for `~/inbox` (`quarkos_inbox_t`); the domain `quarkos_onepassword_t` for the [1Password app](/use/addons/#the-1password-app), which like Brave may create user namespaces and starts Brave in `brave_t`; the domain `iwd_t` for the Wi-Fi daemon; and a few small rules described below. |
 | `quarkos-sockets` | No program can create AF_ALG (the kernel crypto API), CAN, XDP or MCTP sockets. The Bluetooth daemon and `iwd` keep AF_ALG, because BlueZ and iwd do their cryptography through it. These families are built into the Fedora kernel, so a module blacklist cannot remove them; this policy is the only lever. |
 | `quarkos-userns` | Programs in the `unconfined_t` and `unconfined_service_t` domains cannot create user namespaces. Brave, the container runtime and containers can. |
 | `quarkos-brave` | What `brave_t` may **not** do. |

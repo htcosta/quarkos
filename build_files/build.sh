@@ -339,15 +339,15 @@ rm -f /etc/cron.daily/brave-*
 ln -sfn /usr/libexec/quarkos/brave-origin /usr/bin/brave-origin-stable
 
 # The VPN clients (NetBird, Twingate, Tailscale) and the password manager CLIs (1Password,
-# Bitwarden, Proton Pass) are NOT in the image: quarkos recipes installs, checks and updates them on
-# the machine (docs/src/content/docs/use/recipes.md), so changing provider or updating a client
+# Bitwarden, Proton Pass) are NOT in the image: quarkos addons installs, checks and updates them on
+# the machine (docs/src/content/docs/use/addons.md), so changing provider or updating a client
 # never needs an image build. Twingate's daemon is linked against these libraries, which the image
-# keeps for it (the recipe refuses to install if one is missing):
+# keeps for it (the add-on refuses to install if one is missing):
 dnf5 install -y --setopt=install_weak_deps=False libnl3 json-c cryptsetup-libs dbus-libs libstdc++
 # Twingate's client looks for its other programs where the vendor's package puts them, which a
-# recipe cannot write: these lead to the recipe's copies, and dangle until it is installed
-ln -s /var/lib/quarkos/recipes/twingate/current/bin/twingate-notifier /usr/bin/twingate-notifier
-ln -s /var/lib/quarkos/recipes/twingate/current/sbin/twingated /usr/bin/twingated
+# add-on cannot write: these lead to the add-on's copies, and dangle until it is installed
+ln -s /var/lib/quarkos/addons/twingate/current/bin/twingate-notifier /usr/bin/twingate-notifier
+ln -s /var/lib/quarkos/addons/twingate/current/sbin/twingated /usr/bin/twingated
 # USBGuard (docs/src/content/docs/security/hardening.md I4): the daemon that blocks every USB
 # device that no rule allows. usbguard-selinux confines the daemon. Not installed: usbguard-notifier
 # and usbguard-dbus, they pull in cairo, gdk-pixbuf, glycin and fonts (about 40 MB) that the image
@@ -724,11 +724,11 @@ systemctl --global enable quarkos-usbguard-notify.service
 # user services of the graphical session: the browser's own Wayland and D-Bus sockets, so that a
 # taken-over browser cannot use the session's to start a program (GitHub #97, F7)
 systemctl --global enable quarkos-brave-wayland.service quarkos-brave-bus-proxy.service
-# Software installed on the machine with quarkos recipes (VPN clients, password manager CLIs): their
+# Software installed on the machine with quarkos addons (VPN clients, password manager CLIs): their
 # units come from a systemd generator (nothing to enable here); the timer looks for new releases
 # daily (updates only for those switched on with `auto`)
-systemctl enable quarkos-recipes-update.timer
-systemctl enable quarkos-recipes-boot.service
+systemctl enable quarkos-addons-update.timer
+systemctl enable quarkos-addons-boot.service
 systemctl enable quarkos-grub-theme.service
 systemctl enable quarkos-os-status.timer quarkos-etc-drift.timer
 # a user timer, started in every user's session (the quarkos status data)
@@ -793,7 +793,7 @@ setsebool -P deny_ptrace=on
 [[ "$(matchpathcon -n /home/someone/.ssh)" == *ssh_home_t* ]]
 [[ "$(matchpathcon -n /var/home/someone/.config/BraveSoftware)" == *brave_home_t* ]]
 [[ "$(matchpathcon -n /var/home/someone/data/x)" == *user_home_t* ]]
-[[ "$(matchpathcon -n /var/lib/quarkos/recipes/1password/versions/1/app/1password)" == *quarkos_onepassword_exec_t* ]]
+[[ "$(matchpathcon -n /var/lib/quarkos/addons/1password/versions/1/app/1password)" == *quarkos_onepassword_exec_t* ]]
 # - J3: firmware metadata (LVFS) is refreshed by a timer; the bootc auto-apply-and-reboot timer is
 #   masked above, updates are applied when you reboot
 systemctl enable fwupd-refresh.timer

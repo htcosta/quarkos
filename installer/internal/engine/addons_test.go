@@ -63,8 +63,8 @@ func count(r *sys.Recorder, prefix string) int {
 	return n
 }
 
-func TestRecipesAreInstalledInTheChroot(t *testing.T) {
-	sw := answers.Software{Recipes: []string{"netbird", "1password-cli", "bitwarden-cli"}, BraveExtensions: []string{"1password-cli"}}
+func TestAddonsAreInstalledInTheChroot(t *testing.T) {
+	sw := answers.Software{Addons: []string{"netbird", "1password-cli", "bitwarden-cli"}, BraveExtensions: []string{"1password-cli"}}
 	var seenResolv string
 	r, res, err, deploy, _ := softwareInstall(t, sw, func(r *sys.Recorder, deploy string) {
 		base := r.Hook
@@ -87,22 +87,22 @@ func TestRecipesAreInstalledInTheChroot(t *testing.T) {
 	if len(res.SoftwareFailed) != 0 || len(res.SoftwareMessages()) != 0 {
 		t.Errorf("everything worked, yet: %v", res.SoftwareFailed)
 	}
-	// after the account, before the end; the recipes come in the order of the table
+	// after the account, before the end; the add-ons come in the order of the table
 	user := indexOf(r, 0, "usermod --root")
 	curl := indexOf(r, user, "curl -fsS --max-time 10 -o /dev/null https://")
-	op := indexOf(r, curl, "chroot "+deploy+" /usr/bin/quarkos recipes install 1password-cli")
-	bw := indexOf(r, op, "chroot "+deploy+" /usr/bin/quarkos recipes install bitwarden-cli")
-	nb := indexOf(r, bw, "chroot "+deploy+" /usr/bin/quarkos recipes install netbird")
+	op := indexOf(r, curl, "chroot "+deploy+" /usr/bin/quarkos addons install 1password-cli")
+	bw := indexOf(r, op, "chroot "+deploy+" /usr/bin/quarkos addons install bitwarden-cli")
+	nb := indexOf(r, bw, "chroot "+deploy+" /usr/bin/quarkos addons install netbird")
 	if user < 0 || curl < 0 || op < 0 || bw < 0 || nb < 0 {
 		t.Fatalf("the commands are missing or out of order (%d %d %d %d %d):\n%s", user, curl, op, bw, nb, strings.Join(r.Lines(), "\n"))
 	}
-	ext := indexOf(r, curl, "chroot "+deploy+" /usr/bin/quarkos recipes extension 1password-cli on")
-	if ext < 0 || ext > op || count(r, "chroot "+deploy+" /usr/bin/quarkos recipes extension") != 1 ||
+	ext := indexOf(r, curl, "chroot "+deploy+" /usr/bin/quarkos addons extension 1password-cli on")
+	if ext < 0 || ext > op || count(r, "chroot "+deploy+" /usr/bin/quarkos addons extension") != 1 ||
 		strings.Contains(strings.Join(r.Lines(), "\n"), "--extension") {
 		t.Errorf("only the chosen extension is turned on, by itself:\n%s", strings.Join(r.Lines(), "\n"))
 	}
 	for _, i := range []int{op, bw, nb} {
-		if env := r.Cmds[i].Env; len(env) != 1 || env[0] != "QUARKOS_RECIPES_NO_SYSTEMCTL=1" {
+		if env := r.Cmds[i].Env; len(env) != 1 || env[0] != "QUARKOS_ADDONS_NO_SYSTEMCTL=1" {
 			t.Errorf("the tool must be told not to touch systemd: %v", env)
 		}
 	}
@@ -110,7 +110,7 @@ func TestRecipesAreInstalledInTheChroot(t *testing.T) {
 	if sf := indexOf(r, nb, "setfiles "); sf < 0 {
 		t.Error("the relabel must run after the software is installed")
 	}
-	// the chroot has what it needs, and every mount is undone, last first, after the last recipe
+	// the chroot has what it needs, and every mount is undone, last first, after the last add-on
 	var mounts, umounts []string
 	for i, c := range r.Cmds {
 		s := c.String()
@@ -162,7 +162,7 @@ func TestNoSoftwareChosenTouchesNothing(t *testing.T) {
 }
 
 func TestNoNetworkDoesNotFailTheInstall(t *testing.T) {
-	sw := answers.Software{Recipes: []string{"tailscale", "proton-pass-cli"}, BraveExtensions: []string{"proton-pass-cli"}}
+	sw := answers.Software{Addons: []string{"tailscale", "proton-pass-cli"}, BraveExtensions: []string{"proton-pass-cli"}}
 	r, res, err, deploy, _ := softwareInstall(t, sw, func(r *sys.Recorder, _ string) {
 		r.Fail = map[string]error{"curl": errors.New("curl: (6) Could not resolve host")}
 	})
@@ -170,7 +170,7 @@ func TestNoNetworkDoesNotFailTheInstall(t *testing.T) {
 		t.Fatalf("a missing network must not fail the installation: %v", err)
 	}
 	// an extension is a policy file: it is turned on without a network, the programs are not tried
-	if count(r, "chroot ") != 1 || count(r, "chroot "+deploy+" /usr/bin/quarkos recipes extension proton-pass-cli on") != 1 {
+	if count(r, "chroot ") != 1 || count(r, "chroot "+deploy+" /usr/bin/quarkos addons extension proton-pass-cli on") != 1 {
 		t.Errorf("without a network only the extension is set: %v", r.Cmds)
 	}
 	if len(res.ExtensionsFailed) != 0 {
@@ -180,7 +180,7 @@ func TestNoNetworkDoesNotFailTheInstall(t *testing.T) {
 		t.Errorf("failed: %s", got)
 	}
 	msgs := res.SoftwareMessages()
-	if len(msgs) != 2 || msgs[0] != "Proton Pass CLI could not be installed (no network?). Install it later: quarkos recipes install proton-pass-cli" ||
+	if len(msgs) != 2 || msgs[0] != "Proton Pass CLI could not be installed (no network?). Install it later: quarkos addons install proton-pass-cli" ||
 		!strings.HasPrefix(msgs[1], "Tailscale could not be installed (no network?)") {
 		t.Errorf("messages: %q", msgs)
 	}
@@ -191,7 +191,7 @@ func TestAnExtensionNeedsNeitherItsProgramNorTheNetwork(t *testing.T) {
 	r, res, err, deploy, _ := softwareInstall(t, sw, func(r *sys.Recorder, _ string) {
 		r.FailFn = func(c sys.Cmd) error {
 			if c.Name == "chroot" && c.Args[len(c.Args)-2] == "bitwarden-cli" {
-				return errors.New("quarkos recipes: no such policy folder")
+				return errors.New("quarkos addons: no such policy folder")
 			}
 			return nil
 		}
@@ -199,15 +199,15 @@ func TestAnExtensionNeedsNeitherItsProgramNorTheNetwork(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a failed extension must not fail the installation: %v", err)
 	}
-	if count(r, "curl ") != 0 || count(r, "recipes install") != 0 {
+	if count(r, "curl ") != 0 || count(r, "add-ons install") != 0 {
 		t.Error("no program was chosen: no network check and nothing to install")
 	}
-	if count(r, "chroot "+deploy+" /usr/bin/quarkos recipes extension") != 2 {
+	if count(r, "chroot "+deploy+" /usr/bin/quarkos addons extension") != 2 {
 		t.Errorf("both extensions must be tried: %v", r.Cmds)
 	}
 	msgs := res.SoftwareMessages()
 	if len(res.SoftwareFailed) != 0 || len(msgs) != 1 ||
-		msgs[0] != "The Bitwarden Brave extension could not be turned on. Turn it on later: quarkos recipes extension bitwarden-cli on" {
+		msgs[0] != "The Bitwarden Brave extension could not be turned on. Turn it on later: quarkos addons extension bitwarden-cli on" {
 		t.Errorf("failed: %v %v %q", res.SoftwareFailed, res.ExtensionsFailed, msgs)
 	}
 	if count(r, "umount -R "+deploy+"/proc") != 1 {
@@ -215,18 +215,18 @@ func TestAnExtensionNeedsNeitherItsProgramNorTheNetwork(t *testing.T) {
 	}
 }
 
-func TestOneFailingRecipeDoesNotStopTheOthers(t *testing.T) {
-	sw := answers.Software{Recipes: []string{"bitwarden-cli", "netbird", "tailscale"}}
+func TestOneFailingAddonDoesNotStopTheOthers(t *testing.T) {
+	sw := answers.Software{Addons: []string{"bitwarden-cli", "netbird", "tailscale"}}
 	r, res, err, deploy, _ := softwareInstall(t, sw, func(r *sys.Recorder, _ string) {
 		r.FailFn = func(c sys.Cmd) error {
 			if c.Name == "chroot" && c.Args[len(c.Args)-1] == "netbird" {
-				return errors.New("quarkos recipes: netbird: download failed")
+				return errors.New("quarkos addons: netbird: download failed")
 			}
 			return nil
 		}
 	})
 	if err != nil {
-		t.Fatalf("a failed recipe must not fail the installation: %v", err)
+		t.Fatalf("a failed add-on must not fail the installation: %v", err)
 	}
 	if count(r, "chroot ") != 3 {
 		t.Errorf("all three must be tried: %d", count(r, "chroot "))
@@ -243,7 +243,7 @@ func TestOneFailingRecipeDoesNotStopTheOthers(t *testing.T) {
 }
 
 func TestMountsAreUndoneWhenPreparingFails(t *testing.T) {
-	sw := answers.Software{Recipes: []string{"netbird"}}
+	sw := answers.Software{Addons: []string{"netbird"}}
 	r, res, err, deploy, _ := softwareInstall(t, sw, func(r *sys.Recorder, _ string) {
 		r.FailFn = func(c sys.Cmd) error {
 			if c.Name == "mount" && len(c.Args) > 0 && c.Args[0] == "--bind" && strings.HasSuffix(c.Args[len(c.Args)-1], "/var") {
@@ -268,15 +268,15 @@ func TestMountsAreUndoneWhenPreparingFails(t *testing.T) {
 func TestSoftwareStepInADryRun(t *testing.T) {
 	var out []string
 	a := good(t)
-	a.Software = answers.Software{Recipes: []string{"1password-cli", "twingate"}, BraveExtensions: []string{"1password-cli"}}
+	a.Software = answers.Software{Addons: []string{"1password-cli", "twingate"}, BraveExtensions: []string{"1password-cli"}}
 	e := New(a, sys.Dry{Out: func(l string) { out = append(out, l) }}, Options{DryRun: true, Log: func(l string) { out = append(out, l) }})
 	e.st.deploy = filepath.Join(t.TempDir(), "never-made")
 	e.st.varDir = e.st.deploy + "-var"
-	e.recipes(context.Background())
+	e.addons(context.Background())
 	all := strings.Join(out, "\n")
-	for _, w := range []string{"would run: curl -fsS --max-time 10", "would run: mount --rbind /proc", "would run: chroot " + e.st.deploy + " /usr/bin/quarkos recipes install 1password-cli",
-		"would run: chroot " + e.st.deploy + " /usr/bin/quarkos recipes extension 1password-cli on",
-		"would run: chroot " + e.st.deploy + " /usr/bin/quarkos recipes install twingate", "would run: umount -R " + e.st.deploy + "/proc"} {
+	for _, w := range []string{"would run: curl -fsS --max-time 10", "would run: mount --rbind /proc", "would run: chroot " + e.st.deploy + " /usr/bin/quarkos addons install 1password-cli",
+		"would run: chroot " + e.st.deploy + " /usr/bin/quarkos addons extension 1password-cli on",
+		"would run: chroot " + e.st.deploy + " /usr/bin/quarkos addons install twingate", "would run: umount -R " + e.st.deploy + "/proc"} {
 		if !strings.Contains(all, w) {
 			t.Errorf("a dry run should say %q:\n%s", w, all)
 		}
@@ -284,16 +284,16 @@ func TestSoftwareStepInADryRun(t *testing.T) {
 	if _, err := os.Stat(e.st.deploy); err == nil {
 		t.Error("a dry run must not create anything")
 	}
-	if len(e.st.recipesFailed) != 0 {
-		t.Errorf("failed in a dry run: %v", e.st.recipesFailed)
+	if len(e.st.addonsFailed) != 0 {
+		t.Errorf("failed in a dry run: %v", e.st.addonsFailed)
 	}
 }
 
 func TestProblemsNameBadSoftware(t *testing.T) {
 	a := good(t)
-	a.Software = answers.Software{Recipes: []string{"nope"}, BraveExtensions: []string{"netbird"}}
+	a.Software = answers.Software{Addons: []string{"nope"}, BraveExtensions: []string{"netbird"}}
 	p := New(a, &sys.Recorder{}, Options{DryRun: true, Zoneinfo: zoneinfo(t), KbdMap: "/nonexistent"}).Problems(context.Background())
-	if len(p) != 2 || !strings.Contains(strings.Join(p, "\n"), `unknown recipe "nope"`) {
+	if len(p) != 2 || !strings.Contains(strings.Join(p, "\n"), `unknown add-on "nope"`) {
 		t.Errorf("problems: %v", p)
 	}
 }

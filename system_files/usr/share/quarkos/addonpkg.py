@@ -1,15 +1,15 @@
-"""The recipes package of quarkos recipes: one signed OCI image that holds all recipes.
+"""The add-ons package of quarkos addons: one signed OCI image that holds all add-ons.
 
 The image of the system keeps only the mechanism and the public key. The package is fetched with skopeo,
 which checks the sigstore signature before it downloads anything, and is stored under
-<recipes root>/.package. What it holds is data only:
+<add-ons root>/.package. What it holds is data only:
 
   index.toml       format = 1 (what this program can read) and serial = N (only ever goes up)
-  <name>.toml      one recipe per file
-  keys/<file>      vendor keys that recipes name
+  <name>.toml      one add-on per file
+  keys/<file>      vendor keys that add-ons name
 
-Without the public key on the machine the whole feature is off and the recipes of the image are used.
-Environment (tests): QUARKOS_RECIPES_SOURCE, QUARKOS_RECIPES_KEY, QUARKOS_SKOPEO.
+Without the public key on the machine the whole feature is off and the add-ons of the image are used.
+Environment (tests): QUARKOS_ADDONS_SOURCE, QUARKOS_ADDONS_KEY, QUARKOS_SKOPEO.
 """
 import gzip
 import hashlib
@@ -25,11 +25,11 @@ import time
 import tomllib
 import zlib
 
-SOURCE = os.environ.get("QUARKOS_RECIPES_SOURCE", "ghcr.io/htcosta/quarkos-recipes:latest")
-KEY = os.environ.get("QUARKOS_RECIPES_KEY", "/etc/pki/containers/quarkos-recipes-cosign.pub")
+SOURCE = os.environ.get("QUARKOS_ADDONS_SOURCE", "ghcr.io/htcosta/quarkos-addons:latest")
+KEY = os.environ.get("QUARKOS_ADDONS_KEY", "/etc/pki/containers/quarkos-addons-cosign.pub")
 SKOPEO = os.environ.get("QUARKOS_SKOPEO", "skopeo")
 FORMAT = 1
-# recipes are a few kilobytes each: these are far above that and far below what could hurt
+# add-ons are a few kilobytes each: these are far above that and far below what could hurt
 MAX_LAYER = 1024 * 1024
 MAX_TAR = 4 * 1024 * 1024
 MAX_FILE = 256 * 1024
@@ -110,7 +110,7 @@ def copy_signed(work):
         {"type": "sigstoreSigned", "keyPath": KEY, "signedIdentity": {"type": "matchRepository"}}]}}}
     settings = os.path.join(work, "registries.d")
     os.makedirs(settings)
-    with open(os.path.join(settings, "recipes.yaml"), "w") as fh:
+    with open(os.path.join(settings, "addons.yaml"), "w") as fh:
         # JSON is YAML: cosign keeps its signatures next to the image, this says to read them
         json.dump({"docker": {repo: {"use-sigstore-attachments": True}}}, fh)
     with open(os.path.join(work, "policy.json"), "w") as fh:
@@ -132,7 +132,7 @@ def read_limited(path, limit):
     with open(path, "rb") as fh:
         data = fh.read(limit + 1)
     if len(data) > limit:
-        raise PackageError(f"{os.path.basename(path)[:20]} is larger than a recipes package may be")
+        raise PackageError(f"{os.path.basename(path)[:20]} is larger than an add-ons package may be")
     return data
 
 
@@ -158,7 +158,7 @@ def layer_of(image):
         except (OSError, EOFError, zlib.error) as e:
             raise PackageError(f"the layer does not unpack: {e}") from None
     if len(blob) > MAX_TAR:
-        raise PackageError("the package unpacks to more than a recipes package may")
+        raise PackageError("the package unpacks to more than an add-ons package may")
     return blob, "sha256:" + hashlib.sha256(raw).hexdigest()
 
 
@@ -175,7 +175,7 @@ def files_of(tar):
                 if member.isdir() and name in ("", ".", "keys"):
                     continue
                 if not member.isreg() or not (name == "index.toml" or MEMBER_RE.fullmatch(name)):
-                    raise PackageError(f"{member.name[:60]!r} does not belong in a recipes package")
+                    raise PackageError(f"{member.name[:60]!r} does not belong in an add-ons package")
                 if member.size > MAX_FILE or name in files:
                     raise PackageError(f"{name} is too large or there twice")
                 files[name] = t.extractfile(member).read()
@@ -212,7 +212,7 @@ def download(root):
 
 def is_newer(root, serial, digest):
     """whether a checked package replaces the one in use; an older one is an error (the caller holds the
-    lock of quarkos recipes)"""
+    lock of quarkos addons)"""
     state = read_state(root)
     now = stored(root)
     seen = max(state.get("serial") or 0, now[1] if now else 0)
@@ -224,7 +224,7 @@ def is_newer(root, serial, digest):
 
 
 def switch(root, files, serial, digest):
-    """make a checked package the one in use (the caller holds the lock of quarkos recipes)"""
+    """make a checked package the one in use (the caller holds the lock of quarkos addons)"""
     top = base(root)
     name = f"serial-{serial}"
     new = tempfile.mkdtemp(prefix=".new-", dir=top)

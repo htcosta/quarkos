@@ -1,5 +1,5 @@
 [Unit]
-Description=Look for new releases of the recipes shortly after boot and daily
+Description=Look for new releases of the add-ons shortly after boot and daily
 
 [Timer]
 OnBootSec=5min
