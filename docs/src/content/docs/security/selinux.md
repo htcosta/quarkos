@@ -11,6 +11,7 @@ SELinux runs in enforcing mode with Fedora's targeted policy. The image adds six
 | `quarkos-sockets` | No program can create AF_ALG (the kernel crypto API), CAN, XDP or MCTP sockets. The Bluetooth daemon and `iwd` keep AF_ALG, because BlueZ and iwd do their cryptography through it. These families are built into the Fedora kernel, so a module blacklist cannot remove them; this policy is the only lever. |
 | `quarkos-userns` | Programs in the `unconfined_t` and `unconfined_service_t` domains cannot create user namespaces. Brave, the container runtime and containers can. |
 | `quarkos-brave` | What `brave_t` may **not** do. |
+| `quarkos-permissive` | Only systemd can start a program in a permissive domain. Fedora marks some domains permissive while their rules are new, and in those no rule is enforced. The image build writes this module from the list in the policy it ships (`permissive-deny.py`). |
 | `quarkos-inbox` | No program can execute a file in `~/inbox`, run it or load it as code. See below. |
 | `quarkos-viewer` | What the viewer domain `quarkos_viewer_t` may **not** do: no network, no writes to `~/inbox`, no camera. See below. |
 

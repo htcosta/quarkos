@@ -787,6 +787,12 @@ done
 # - F1: nothing may ptrace another process, not even root (container processes included); the
 #   SELinux boolean is stored in the policy store
 setsebool -P deny_ptrace=on
+
+# No program may switch into a permissive domain, where nothing is enforced. Written from the
+# policy as it is now, after every package that brings policy modules.
+permissive_cil=/usr/share/quarkos/selinux/quarkos-permissive.cil
+python3 -I /usr/share/quarkos/selinux/permissive-deny.py /etc/selinux/targeted/active > "${permissive_cil}"
+semodule -i "${permissive_cil}"
 # the labels a home folder gets, either spelling of the path, after the LAST change of the policy
 # store: the build stops when they are wrong
 [[ "$(matchpathcon -n /var/home/someone/inbox)" == *quarkos_inbox_t* ]]
