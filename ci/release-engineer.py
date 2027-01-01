@@ -32,7 +32,7 @@ MIN_HOURS = 48
 # the jobs of a candidate's pipeline run that have to have succeeded
 REQUIRED_JOBS = ("gate", "candidate", "candidate-iso", "vmsoak")
 # the scheduled workflows, and how many hours without a run is too long (None: it runs on events)
-WATCHES = {"addons-watch": 8 * 24, "posture": 30, "tools-watch": 8 * 24, "base-watch": 30, "pages": None}
+WATCHES = {"addons-watch": 8 * 24, "posture": 30, "tools-watch": 8 * 24, "base-watch": 30, "brave-watch": 13, "pages": None}
 IN_FLIGHT = ("queued", "in_progress", "waiting", "requested", "pending")
 ACCEPT = ("application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, "
           "application/vnd.docker.distribution.manifest.v2+json")

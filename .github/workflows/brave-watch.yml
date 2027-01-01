@@ -1,0 +1,49 @@
+# Is the Brave in the image behind? Every six hours this compares the version in the SBOM of the
+# image on "stable" with Brave's repository (ci/stages/brave-watch.sh). When Brave is newer, one
+# issue says so, which GitHub mails to you, and the first run that finds the image up to date closes
+# it. It starts no build and no release: those stay with a person.
+name: brave-watch
+
+on:
+  schedule:
+    - cron: '37 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    name: brave-watch
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+      packages: read
+    container: cgr.dev/chainguard/wolfi-base@sha256:349d1adbd25aa286f696c7b98fecf82e61949dffb6bc10f408958125ef678464
+    steps:
+      - run: apk add --no-cache bash git ca-certificates-bundle libstdc++ libatomic
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - id: watch
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+        uses: ./.github/actions/stage
+        with:
+          stage: brave-watch
+      - name: One issue while the image is behind
+        if: ${{ github.ref == 'refs/heads/main' }}
+        env:
+          MISE_DATA_DIR: /opt/mise
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          . ci-out/brave-watch.env
+          title="Brave is behind on stable"
+          n=$(mise exec github:cli/cli -- gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -z "${NEW_VERSION:-}" ]; then
+            [ -z "$n" ] || mise exec github:cli/cli -- gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "The image on stable has the newest Brave."
+            exit 0
+          fi
+          body="Brave's repository has brave-origin ${NEW_VERSION}, the image on stable has ${IMAGE_VERSION}. To ship it, cut a release (mise run release). A fix that cannot wait two days in testing is promoted with skip_wait and a reason."
+          if [ -n "$n" ]; then mise exec github:cli/cli -- gh issue edit "$n" --repo "$GITHUB_REPOSITORY" --body "$body"; else mise exec github:cli/cli -- gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"; fi
