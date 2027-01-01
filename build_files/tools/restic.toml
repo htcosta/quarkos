@@ -7,6 +7,7 @@
 # The binary is a bzip2 file with the version in its name.
 name = "restic"
 repo = "restic/restic"
+osv = "Go:github.com/restic/restic"
 asset = "restic_{version}_linux_amd64.bz2"
 check = "pgp"
 checksums = "SHA256SUMS"

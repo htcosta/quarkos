@@ -6,6 +6,7 @@
 # default (Fedora has 1.3.2).
 name = "age"
 repo = "FiloSottile/age"
+osv = "Go:filippo.io/age"
 asset = "age-{tag}-linux-amd64.tar.gz"
 check = "sigsum"
 key = "age-sigsum.pub"

@@ -1,0 +1,4 @@
+# Advisories that do not stop a promotion (ci/advisories.py). Each one with the reason: why it does
+# not apply here, or why the candidate is still better than what is on stable.
+#   "GHSA-xxxx-xxxx-xxxx" = "the flaw is in the Windows build only"
+[accepted]

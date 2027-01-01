@@ -119,6 +119,14 @@ promote() {
       || { echo "the candidate (${mine:0:7}) is not newer than the image on stable (${current:0:7}): a release never goes back"; return 1; }
   fi
 
+  echo "==> advisories for the fetched programs of the candidate"
+  # the lock as the candidate's commit had it: what the candidate was built with
+  if git show "$mine:build_files/tools.lock.toml" > "$CI_OUT/candidate-tools.lock.toml" 2> /dev/null; then
+    python3 -I ci/advisories.py --lock "$CI_OUT/candidate-tools.lock.toml" || return 1
+  else
+    echo "the commit of the candidate has no lock of fetched programs: not checked"
+  fi
+
   echo "==> sign with the stable key, the image, its SBOM and the installer"
   export COSIGN_PASSWORD
   sign_once "$IMAGE@$DIGEST"
