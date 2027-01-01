@@ -1,5 +1,5 @@
 # NetBird client (https://netbird.io), installed by quarkos addons, not part of the image.
-# To add another provider, copy this file to /etc/quarkos/addons.d/<name>.toml and change it: same
+# To add another provider, copy its folder to /etc/quarkos/addons.d/<name> and change it: same
 # name = yours replaces the image's.
 name = "netbird"
 title = "NetBird"

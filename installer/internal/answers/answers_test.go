@@ -102,7 +102,7 @@ func TestSoftwareSummaryOfAnExtensionWithoutItsProgram(t *testing.T) {
 // would offer something quarkos addons does not know, or show another name than the tool does.
 func TestAddonTableMatchesTheAddonFiles(t *testing.T) {
 	dir := filepath.Join("..", "..", "..", "system_files", "usr", "share", "quarkos", "addons")
-	files, _ := filepath.Glob(filepath.Join(dir, "*.toml"))
+	files, _ := filepath.Glob(filepath.Join(dir, "*", "addon.toml"))
 	if len(files) == 0 {
 		t.Skipf("no add-on files in %s (the test runs from a checkout of the whole repository)", dir)
 	}
@@ -112,7 +112,7 @@ func TestAddonTableMatchesTheAddonFiles(t *testing.T) {
 		if _, err := toml.DecodeFile(f, &m); err != nil {
 			t.Fatalf("%s: %v", f, err)
 		}
-		onDisk[strings.TrimSuffix(filepath.Base(f), ".toml")] = m
+		onDisk[filepath.Base(filepath.Dir(f))] = m
 	}
 	for _, r := range Addons {
 		m, ok := onDisk[r.Name]

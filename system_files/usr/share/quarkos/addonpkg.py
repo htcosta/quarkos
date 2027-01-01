@@ -5,8 +5,9 @@ which checks the sigstore signature before it downloads anything, and is stored 
 <add-ons root>/.package. What it holds is data only:
 
   index.toml       format = 1 (what this program can read) and serial = N (only ever goes up)
-  <name>.toml      one add-on per file
-  keys/<file>      vendor keys that add-ons name
+  <name>/          one add-on per folder: addon.toml, and next to it what the add-on brings as files
+                   (units/, user-units/, support/, keys/), see read_addon
+  <name>.toml      or one add-on in a single file, with those as text (your own in addons.d, too)
 
 Without the public key on the machine the whole feature is off and the add-ons of the image are used.
 Environment (tests): QUARKOS_ADDONS_SOURCE, QUARKOS_ADDONS_KEY, QUARKOS_SKOPEO.
@@ -33,13 +34,62 @@ FORMAT = 1
 MAX_LAYER = 1024 * 1024
 MAX_TAR = 4 * 1024 * 1024
 MAX_FILE = 256 * 1024
-MAX_MEMBERS = 200
-MEMBER_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,30}\.toml|keys/[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+MAX_MEMBERS = 500
+# no part of a path starts with a dot, so none leads upwards
+NAME = r"[a-z0-9][a-z0-9-]{0,30}"
+PART = r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}"
+FOLDERS = r"(?:support|units|user-units|keys)"
+MEMBER_RE = re.compile(rf"{NAME}\.toml|keys/{PART}|{NAME}/addon\.toml|{NAME}/{FOLDERS}/{PART}(?:/{PART})?")
+FOLDER_RE = re.compile(rf"keys|{NAME}(?:/{FOLDERS}(?:/{PART})?)?")
 DIGEST_RE = re.compile(r"sha256:([0-9a-f]{64})")
 
 
 class PackageError(Exception):
     """why a package was not taken; what is on the machine stays as it is"""
+
+
+def texts_of(folder):
+    """(path below folder, text) of every file in it, in a stable order"""
+    for dp, dirs, files in os.walk(folder):
+        dirs.sort()
+        for f in sorted(files):
+            path = os.path.join(dp, f)
+            with open(path, encoding="utf-8") as fh:
+                yield os.path.relpath(path, folder), fh.read()
+
+
+def read_addon(path):
+    """an add-on as one dict, from a folder or a single .toml file. In a folder, addon.toml says what
+    the add-on is, and what it brings are files:
+      units/<unit>.service      the service that [unit] names (or it comes from the vendor's package)
+      units/<unit>.service.d/   drop-ins of that service
+      units/<other>.service     more units, started by it
+      user-units/               units of the user session
+      support/                  scripts and other files; those that start with #! are executable
+    A ValueError when a file has no place there."""
+    if not os.path.isdir(path):
+        with open(path, "rb") as fh:
+            return tomllib.load(fh)
+    with open(os.path.join(path, "addon.toml"), "rb") as fh:
+        addon = tomllib.load(fh)
+    for rel, text in texts_of(os.path.join(path, "support")):
+        addon.setdefault("support", {})[rel] = {"exec": text.startswith("#!"), "text": text}
+    for rel, text in texts_of(os.path.join(path, "user-units")):
+        addon.setdefault("user_units", {})[rel] = text
+    unit = addon.get("unit")
+    for rel, text in texts_of(os.path.join(path, "units")):
+        if not unit or "name" not in unit:
+            raise ValueError("units/ needs a [unit] with a name")
+        parent, _, leaf = rel.rpartition("/")
+        if parent == unit["name"] + ".d" and leaf.endswith(".conf"):
+            unit.setdefault("dropins", {})[leaf[:-5]] = text
+        elif not parent and leaf == unit["name"]:
+            unit["text"] = text
+        elif not parent and leaf.endswith(".service"):
+            unit.setdefault("extra", {})[leaf] = text
+        else:
+            raise ValueError(f"units/{rel} is not the unit, a drop-in of it or another service")
+    return addon
 
 
 def configured():
@@ -172,7 +222,7 @@ def files_of(tar):
                 if count > MAX_MEMBERS:
                     raise PackageError("the package has too many files")
                 name = member.name.removeprefix("./").rstrip("/")
-                if member.isdir() and name in ("", ".", "keys"):
+                if member.isdir() and (name in ("", ".") or FOLDER_RE.fullmatch(name)):
                     continue
                 if not member.isreg() or not (name == "index.toml" or MEMBER_RE.fullmatch(name)):
                     raise PackageError(f"{member.name[:60]!r} does not belong in an add-ons package")
@@ -191,8 +241,11 @@ def check(files):
     try:
         serial = read_index(files["index.toml"].decode())
         for name, data in files.items():
-            if name.endswith(".toml") and not name.startswith("keys/"):
+            parts = name.split("/")
+            if (len(parts) == 1 and name.endswith(".toml")) or parts[1:] == ["addon.toml"]:
                 tomllib.loads(data.decode())
+            elif len(parts) > 2 and parts[1] != "keys":
+                data.decode()
     except (UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
         raise PackageError(f"a file of the package does not parse: {e}") from None
     return serial
@@ -230,10 +283,11 @@ def switch(root, files, serial, digest):
     new = tempfile.mkdtemp(prefix=".new-", dir=top)
     os.makedirs(os.path.join(new, "keys"))
     for path, data in files.items():
+        os.makedirs(os.path.dirname(os.path.join(new, path)), exist_ok=True)
         with open(os.path.join(new, path), "wb") as fh:
             fh.write(data)
         os.chmod(os.path.join(new, path), 0o644)
-    for folder in (top, new, os.path.join(new, "keys")):
+    for folder in [top] + [dp for dp, _, _ in os.walk(new)]:
         os.chmod(folder, 0o755)
     shutil.rmtree(os.path.join(top, name), ignore_errors=True)
     os.rename(new, os.path.join(top, name))

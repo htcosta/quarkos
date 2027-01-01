@@ -1,0 +1,20 @@
+# Started with twingate.service (its drop-in quarkos-dns.conf), stopped and restarted with it.
+# To let Twingate resolve every name again, for example for its DNS filtering:
+# run0 systemctl mask --now quarkos-twingate-dns.service
+# PartOf and not BindsTo: BindsTo also requires twingate.service, so each time Twingate failed,
+# systemd started it again at once for this unit's sake and its RestartSec= never applied (more than
+# a thousand restarts in eight seconds).
+[Unit]
+Description=Twingate resolves only the names of its resources (quarkos)
+PartOf=twingate.service
+After=twingate.service
+
+[Service]
+Environment=HOME=/root
+ExecStart={current}/support/twingate-dns
+Restart=on-failure
+RestartSec=10s
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=read-only
+PrivateTmp=yes

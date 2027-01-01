@@ -12,39 +12,12 @@ mapfile -t SHELLS < <(git ls-files -z | xargs -0 grep -l -I -E -m1 '^#!.*[/ ](ba
 
 # the programs and libraries that ship (system_files): the ones with a shell shebang and the ones
 # that are only sourced and say so with a `# shellcheck shell=` line
-# (not the add-ons: an add-on holds its scripts as text, checked below as the scripts they are)
-mapfile -t SHIPPED < <(git ls-files -z system_files | xargs -0 grep -l -I -E -m1 '^#!.*[/ ](ba)?sh( |$)|^# shellcheck shell=' | grep -v '^system_files/usr/share/quarkos/addons/.*\.toml$' | sort -u)
+mapfile -t SHIPPED < <(git ls-files -z system_files | xargs -0 grep -l -I -E -m1 '^#!.*[/ ](ba)?sh( |$)|^# shellcheck shell=' | sort -u)
 
 step "gates: a failure stops the release"
 gate hadolint hadolint --config ci/policy/hadolint.yaml Containerfile
 gate shellcheck shellcheck -x -S warning --source-path=SCRIPTDIR build_files/*.sh ci/*.sh ci/stages/*.sh tests/*.sh
 gate shellcheck-shipped shellcheck -x -S warning --source-path=SCRIPTDIR "${SHIPPED[@]}"
-# the shell scripts that an add-on carries as text (its [support] files), written out and checked
-addon_scripts() {
-  dir=$(mktemp -d)
-  python3 -I - "$dir" system_files/usr/share/quarkos/addons/*.toml << 'PY'
-import os
-import re
-import sys
-import tomllib
-
-out = sys.argv[1]
-for path in sys.argv[2:]:
-    with open(path, "rb") as fh:
-        addon = tomllib.load(fh)
-    for name, item in addon.get("support", {}).items():
-        text = item.get("text", "")
-        if re.match(r"#!.*[/ ](ba)?sh( |$)", text.split("\n", 1)[0]):
-            target = os.path.join(out, os.path.basename(path)[:-5] + "-" + name.replace("/", "-"))
-            with open(target, "w", encoding="utf-8") as dst:
-                dst.write(text)
-PY
-  files=$(ls "$dir")
-  [ -n "$files" ] || { echo "no shell script in an add-on"; return 0; }
-  echo "$files"
-  (cd "$dir" && shellcheck -x -S warning ./*)
-}
-gate shellcheck-addons addon_scripts
 gate actionlint actionlint
 # a vulnerability a workflow could have, at "high" or worse; the lower ones are reported below
 gate zizmor zizmor --no-progress --min-severity high .github
