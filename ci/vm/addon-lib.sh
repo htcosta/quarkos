@@ -25,7 +25,8 @@ equals() { # equals NAME wanted got
 }
 # questions are not asked: stdin is not a terminal
 q() { quarkos addons "$@" < /dev/null; }
-offline() { grep -qiE 'urlopen|timed out|timeout|temporary failure|name resolution|unreachable|connection|HTTP Error 5'; }
+# also GitHub's limit for callers without a token, which the shared addresses of CI machines reach
+offline() { grep -qiE 'urlopen|timed out|timeout|temporary failure|name resolution|unreachable|connection|HTTP Error 5|rate limit'; }
 state_of() { # state_of NAME KEY: a value of state.json, empty when there is none
   python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get(sys.argv[2], ""))' "${ROOT}/$1/state.json" "$2" 2> /dev/null
 }
@@ -64,8 +65,13 @@ runs() { # runs PREFIX NAME: its command answers for an ordinary user
   [ -z "${cmd}" ] || check "$1 $2 command runs" as_user "timeout 60 ${cmd}"
 }
 no_denials() { # no_denials NAME [SINCE]: nothing was refused by SELinux in this boot
-  local denied
-  denied=$(journalctl -b --no-pager ${2:+--since "$2"} 2> /dev/null | grep 'avc:  *denied' | grep 'permissive=0')
+  local all denied known
+  # Fedora's policy refuses systemd-hostnamed its own default-hostname file, now and then: not an
+  # add-on's doing, so it is only logged
+  known='denied  *{ unlink } .*comm="systemd-hostnam" name="default-hostname"'
+  all=$(journalctl -b --no-pager ${2:+--since "$2"} 2> /dev/null | grep 'avc:  *denied' | grep 'permissive=0')
+  denied=$(printf '%s' "${all}" | grep -v "${known}")
+  printf '%s' "${all}" | grep -q "${known}" && echo "log: known denial: systemd-hostnamed, default-hostname"
   if [ -z "${denied}" ]; then ok "$1"; else
     bad "$1" "$(printf '%s\n' "${denied}" | grep -c .) denials"
     printf '%s\n' "${denied}" | sed 's/.*avc: */avc: /; s/ pid=[0-9]*//; s/ ino=[0-9]*//' | sort -u | head -20 | log
