@@ -55,6 +55,9 @@ look() { # look PREFIX: what holds for installed add-ons, after the install and 
 if [ "${phase}" = install ]; then
   id "${TESTUSER}" > /dev/null 2>&1 || useradd -m -G wheel "${TESTUSER}"
   echo "${TESTUSER}:Vm-test-pass-42" | chpasswd
+  # what the add-ons are refused, not the making of the test user (chpasswd maps huge pages)
+  sleep 2
+  since="@$(date +%s)"
   for n in ${NAMES}; do
     flag=--no-extension
     has_extension "${n}" && flag=--extension
@@ -79,7 +82,7 @@ if [ "${phase}" = install ]; then
   for n in ${NAMES}; do installed "${n}" && echo "${n} $(state_of "${n}" version)"; done > "${saved}"
   log < "${saved}"
   look install
-  no_denials "install no SELinux denials"
+  no_denials "install no SELinux denials" "${since}"
   audit_passes "install audit"
 
 elif [ "${phase}" = after ]; then

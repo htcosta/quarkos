@@ -14,12 +14,23 @@ old() { quarkos "${cmd}" "$@" < /dev/null; }
 data=/var/lib/quarkos/${cmd}
 mark() { cat /usr/share/quarkos/vmtest-mark; }
 
+# how Twingate, without an account, behaves: whether it restarts in a loop, and has a DNS helper.
+# An older release has its own ways, and a rollback must only give those back
+twingate_behaviour() {
+  local n loop=calm
+  systemctl reset-failed twingate.service > /dev/null 2>&1
+  systemctl restart --no-block twingate.service > /dev/null 2>&1
+  sleep 10
+  n=$(systemctl show twingate.service -p NRestarts --value)
+  [ "${n:-0}" -gt 3 ] && loop=loops
+  echo "${loop}, DNS helper $(systemctl show quarkos-twingate-dns.service -p LoadState --value)"
+}
+
 services() { # services PREFIX: each VPN as it was left: netbird and twingate on at boot
   if grep -q '^netbird ' "${saved}"; then check "$1 netbird service runs" active netbird.service; fi
   if grep -q '^tailscale ' "${saved}" && grep -q '"enabled": false' "${data}/tailscale/state.json"; then
     check "$1 tailscale stays off" sh -c '! systemctl is-active --quiet tailscaled.service'
   fi
-  if grep -q '^twingate ' "${saved}"; then twingate_checks "$1"; fi
 }
 
 if [ "${phase}" = old ]; then
@@ -46,6 +57,8 @@ if [ "${phase}" = old ]; then
   [ -d /etc/twingate ] && echo '{"network":"quarkos-vmtest"}' > /etc/twingate/network.conf
   old auto bitwarden-cli on 2>&1 | log
   systemctl restart netbird.service 2>&1 | log
+  [ -d /etc/twingate ] && twingate_behaviour > /var/tmp/twingate-behaviour
+  log < /var/tmp/twingate-behaviour
   for d in "${data}"/*/; do
     n=$(basename "${d}")
     [ -f "${d}state.json" ] && echo "${n} $(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "${d}state.json")"
@@ -83,6 +96,7 @@ elif [ "${phase}" = new ]; then
   if [ -f /var/tmp/old-policy.json ]; then check "upgrade: Brave extensions kept" cmp "${POLICY}" /var/tmp/old-policy.json; fi
   if grep -q '^bitwarden-cli ' "${saved}"; then equals "upgrade: auto-update kept" True "$(state_of bitwarden-cli auto)"; fi
   services upgrade
+  if grep -q '^twingate ' "${saved}"; then twingate_checks upgrade; fi
   no_denials "upgrade no SELinux denials"
   audit_passes "upgrade audit"
   check "upgrade: update runs" timeout 900 quarkos addons update
@@ -97,6 +111,9 @@ else
   done < "${saved}"
   check "rollback: your own add-on runs" as_user "timeout 60 my-tool --version"
   services rollback
+  if grep -q '^twingate ' "${saved}"; then
+    equals "rollback twingate behaves as on the release" "$(cat /var/tmp/twingate-behaviour)" "$(twingate_behaviour)"
+  fi
   no_denials "rollback no SELinux denials"
 fi
 echo "done: ${phase}"

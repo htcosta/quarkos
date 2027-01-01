@@ -44,8 +44,12 @@ if [ "${phase}" = trust ]; then
 
 elif [ "${phase}" = refused ]; then
   out=$(q update 2>&1)
-  echo "${out}" | grep -i package | log
+  echo "${out}" | head -8 | log
   equals "$2 package is not taken" 10 "$(serial)"
+  # refused for its own reason, not because the registry could not be reached
+  why=signature
+  [ "$2" = older ] && why='older than'
+  if echo "${out}" | tr '\n' ' ' | tr -s ' ' | grep -qi "${why}"; then ok "$2 package: refused for its ${why}"; else bad "$2 package: refused for its ${why}" "another reason"; fi
   check "$2 package: the refusal is said" sh -c 'quarkos addons list < /dev/null | grep -q "last fetch of the add-ons failed"'
   check "$2 package: add-ons still listed" listed vmtest-tool
 
