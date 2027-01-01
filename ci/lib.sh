@@ -47,6 +47,16 @@ image_version() {
   echo "dev-$(git rev-parse --short=8 HEAD)"
 }
 
+# install_sigsum: sigsum-verify, for the fetched tools that publish a Sigsum proof. Built by Go,
+# which checks the module against the Go checksum database. Needs "# tools: go".
+SIGSUM_VERSION=v0.13.1
+install_sigsum() {
+  local bin
+  bin=$(mktemp -d)
+  GOBIN="$bin" go install "sigsum.org/sigsum-go/cmd/sigsum-verify@$SIGSUM_VERSION" || return 1
+  PATH="$bin:$PATH"
+}
+
 _run() {
   local mode=$1 name=$2 rc=0
   shift 2

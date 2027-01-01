@@ -12,6 +12,7 @@ For a tool that is not locked, the newest release of each project that is old en
 ci/policy/release-age.toml), so a release that is pulled or replaced within days never reaches an image. Nothing is trusted that cannot be checked:
   sigstore        the release's checksum list is signed (cosign, keyless): the signature must verify AND come from the project's own release workflow
   pgp             the release's checksum list (or the file itself) has a detached PGP signature: it must verify with the project's key, which is kept in build_files/tools/keys, and the key's fingerprint must be the one written in the manifest
+  sigsum          the file has a Sigsum proof: a signature of the project that is in a public transparency log; it must verify (sigsum-verify) with the project's keys, kept in build_files/tools/keys
   checksums       the release publishes a checksum list (or one .sha256 file per release file); the download must match it
   github-digest   the project publishes nothing: the download must match the SHA-256 that GitHub recorded when the file was uploaded
 For the last two, the GitHub digest is also compared when GitHub has one. A failed check stops everything: no partial result is used.
@@ -287,6 +288,13 @@ def pgp_verify(name, target, sig, keyfile, fingerprint, work):
     return True
 
 
+def key_file(t):
+    """the key of a tool: a file of build_files/tools/keys, named without a path"""
+    if t["key"] != os.path.basename(t["key"]) or t["key"].startswith("."):
+        die(f"{t['name']}: the key '{t['key']}' must be a file name in build_files/tools/keys")
+    return os.path.join(KEYS, t["key"])
+
+
 def verify(t, base, tag, version, asset, data, work, digests):
     """returns a sentence for the lock file naming what was checked"""
     method = t["check"]
@@ -297,11 +305,9 @@ def verify(t, base, tag, version, asset, data, work, digests):
     if method == "pgp":
         # the signature covers the checksum list when the manifest names one, else the file itself
         # the key is a file of build_files/tools/keys, named without a path
-        if t["key"] != os.path.basename(t["key"]) or t["key"].startswith("."):
-            die(f"{t['name']}: the key '{t['key']}' must be a file name in build_files/tools/keys")
+        keyfile = key_file(t)
         sig_name = fmt(t["signature"])
         sig = fetch(base + sig_name)
-        keyfile = os.path.join(KEYS, t["key"])
         if "checksums" in t:
             sums_name = fmt(t["checksums"])
             sums = fetch(base + sums_name)
@@ -317,6 +323,20 @@ def verify(t, base, tag, version, asset, data, work, digests):
             what = f"PGP signature of the file itself ({sig_name})"
         extra = "; GitHub's recorded SHA-256 matches too" if check_digest(data, asset, digests) else ""
         return f"{what}, key {re.sub(chr(32), '', t['fingerprint']).upper()}{extra}"
+    if method == "sigsum":
+        keyfile = key_file(t)
+        proof = fetch(base + asset + ".proof")
+        pp = os.path.join(work, "proof")
+        with open(pp, "wb") as fh:
+            fh.write(proof)
+        try:
+            r = subprocess.run(["sigsum-verify", "-k", keyfile, "-P", t["policy"], pp], input=data, capture_output=True, check=False, timeout=300)
+        except FileNotFoundError:
+            die(f"{t['name']}: sigsum-verify is not installed, so the Sigsum proof cannot be checked")
+        if r.returncode != 0:
+            die(f"{t['name']}: the Sigsum proof of {asset} does not verify: " + r.stderr.decode(errors="replace")[-300:])
+        extra = "; GitHub's recorded SHA-256 matches too" if check_digest(data, asset, digests) else ""
+        return f"Sigsum proof ({asset}.proof), the project's key, policy {t['policy']}{extra}"
     if method == "sigstore":
         sums_name, bundle_name = fmt(t["checksums"]), fmt(t["bundle"])
         sums, bundle = fetch(base + sums_name), fetch(base + bundle_name)

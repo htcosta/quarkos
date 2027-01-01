@@ -4,7 +4,7 @@
 # in tools-out/ (the Containerfile copies it into the image) with tools.lock.json, the list of what
 # was taken and how it was checked.
 # A failed check stops the stage, and so the build: nothing unverified is used.
-# tools: github:sigstore/cosign github:jqlang/jq
+# tools: github:sigstore/cosign github:jqlang/jq go
 # apk: python-3.14 gpg
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
@@ -15,7 +15,8 @@ fetch() { python3 build_files/fetch-tools.py --out "$OUT"; }
 summary_table() {
   jq -r '.tools[] | "| \(.name) | \(.version) | \(.checked | split(",")[0] | split(";")[0]) |"' "$OUT/tools.lock.json"
 }
-gate fetch-and-verify fetch
+fetch_verified() { install_sigsum && fetch; }
+gate fetch-and-verify fetch_verified
 if [ -f "$OUT/tools.lock.json" ]; then
   cp "$OUT/tools.lock.json" "$CI_OUT/tools.lock.json"
   # the build job gets the tree as one tar file (an artifact upload would lose the permissions of
