@@ -149,7 +149,7 @@ A part that cannot be made says so, and never fails the job: the report must not
 
 Then the `release` stage:
 
-1. refuses a commit that is not on `main`, or that is not newer than every other release, before the signing key is used;
+1. refuses a commit that is not on `main`, or that is behind another release, before the signing key is used. The commit of the last release may be released again under a higher version, to take up newer packages;
 2. signs the candidate with cosign and verifies the signature the way a machine does;
 3. attaches the SBOM as a signed CycloneDX attestation, and stops if there is no SBOM;
 4. writes the release notes;
@@ -185,7 +185,7 @@ Two shelves hold the system image: `stable`, which machines follow, and `testing
 1. the images `<version>` (the system and the installer) exist, and both are signed with the testing key, on exactly these digests;
 2. the `gate`, `candidate` and `candidate-iso` jobs of the pipeline run of that tag succeeded;
 3. the page of the version is still a pre-release, and two days have passed since it was published (the weekend: the last candidate is cut on Friday and promoted on Monday);
-4. the candidate is newer than the image on `stable`: a release never goes back;
+4. the candidate is newer than the image on `stable`: a release never goes back. Of two builds of one commit the higher version is the newer;
 5. only then the key is used: the digest is signed with the stable key, the SBOM that the candidate attested is attested again with the stable key, and so is the installer;
 6. the tag `stable` of the system image and of the installer moves to those digests, each checked with the stable key, and last the page becomes a release, with notes that name what changed since the previous *release* and not since the previous candidate.
 

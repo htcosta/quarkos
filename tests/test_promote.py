@@ -42,6 +42,7 @@ case "$1" in
   inspect)
     for a; do last=$a; done
     case "$*" in
+      *image.version*) echo "$FAKE_STABLE_VERSION" ;;
       *Labels*) case "$last" in *:stable) echo "$FAKE_STABLE_REV" ;; *) echo "$FAKE_CAND_REV" ;; esac ;;
       *) case "$last" in
            *installer:*) [ -z "$FAKE_NO_INSTALLER" ] || exit 1; echo "$FAKE_INSTALLER_DIGEST" ;;
@@ -256,6 +257,16 @@ class Promote(unittest.TestCase):
 
     def test_the_same_image_as_stable_is_not_going_back(self):
         rc, calls, out = self.run_stage(stable_rev=self.candidate, cand_rev=self.candidate)
+        self.assertEqual(rc, 0, out)
+
+    def test_an_older_candidate_of_the_commit_on_stable_is_refused(self):
+        rc, calls, out = self.run_stage(stable_rev=self.candidate, cand_rev=self.candidate, stable_version="20260102.2")
+        self.assertNotEqual(rc, 0)
+        self.assertIn("a release never goes back", out)
+        self.assert_nothing_changed(calls)
+
+    def test_a_newer_candidate_of_the_commit_on_stable_is_promoted(self):
+        rc, calls, out = self.run_stage(stable_rev=self.candidate, cand_rev=self.candidate, stable_version="20260102.0")
         self.assertEqual(rc, 0, out)
 
     def test_a_candidate_without_its_installer_image_is_refused_before_any_signature(self):
