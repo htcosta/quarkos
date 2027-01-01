@@ -95,6 +95,9 @@ elif [ "${phase}" = new ]; then
   check "upgrade: no unit names the old place" sh -c "! grep -rE 'quarkos recipes |quarkos-recipes |/quarkos/recipes/' /run/systemd/generator* /run/user/*/systemd/generator* 2>/dev/null"
   if [ -f /var/tmp/old-policy.json ]; then check "upgrade: Brave extensions kept" cmp "${POLICY}" /var/tmp/old-policy.json; fi
   if grep -q '^bitwarden-cli ' "${saved}"; then equals "upgrade: auto-update kept" True "$(state_of bitwarden-cli auto)"; fi
+  # what the image used to bring for these two, their add-ons or the tool bring now
+  if grep -q '^extra-fonts ' "${saved}"; then check "upgrade: extra fonts are seen" fonts_seen "${ROOT}/.fonts/"; fi
+  if grep -q '^tailscale ' "${saved}"; then check "upgrade: Tailscale may not update itself" tailscale_kept; fi
   services upgrade
   if grep -q '^twingate ' "${saved}"; then twingate_checks upgrade; fi
   no_denials "upgrade no SELinux denials"
@@ -110,6 +113,8 @@ else
     runs rollback "${n}"
   done < "${saved}"
   check "rollback: your own add-on runs" as_user "timeout 60 my-tool --version"
+  if grep -q '^extra-fonts ' "${saved}"; then check "rollback: extra fonts are seen" fonts_seen; fi
+  if grep -q '^tailscale ' "${saved}"; then check "rollback: Tailscale may not update itself" tailscale_kept; fi
   services rollback
   if grep -q '^twingate ' "${saved}"; then
     equals "rollback twingate behaves as on the release" "$(cat /var/tmp/twingate-behaviour)" "$(twingate_behaviour)"

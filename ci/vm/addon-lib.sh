@@ -100,3 +100,6 @@ twingate_checks() { # twingate_checks PREFIX: the add-on that asks most of the s
   n=$(systemctl show twingate.service -p NRestarts --value)
   if [ "${n:-0}" -le 3 ]; then ok "$1 twingate no restart loop"; else bad "$1 twingate no restart loop" "${n} restarts"; fi
 }
+# fonts_seen [PATH]: fontconfig lists the CJK font of extra-fonts, from below a folder named PATH
+fonts_seen() { as_user "fc-list : family file" | grep -q "${1:-}extra-fonts/.*NotoSansCJK"; }
+tailscale_kept() { grep -q '"InstallUpdates": "never"' /etc/tailscale/syspolicy.json; }
