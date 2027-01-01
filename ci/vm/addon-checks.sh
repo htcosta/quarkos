@@ -17,6 +17,12 @@ systemctl stop quarkos-addons-update.timer quarkos-addons-update.service > /dev/
 installed() { [ -f "${ROOT}/$1/state.json" ]; }
 has_extension() { grep -q '^\[extension\]' "/usr/share/quarkos/addons/$1/addon.toml"; }
 policy_ids() { python3 -I -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["ExtensionInstallForcelist"]))' "${POLICY}" 2> /dev/null || echo 0; }
+extension_ids() { # extension_ids [NAME-TO-LEAVE-OUT]: how many the installed add-ons ask for
+  local n
+  for n in ${NAMES}; do
+    [ "${n}" != "${1:-}" ] && installed "${n}" && sed -n '/^\[extension\]/,$s/^id = //p' "/usr/share/quarkos/addons/${n}/addon.toml"
+  done | sort -u | grep -c .
+}
 fonts_seen() { as_user "fc-list : family file" | grep -q "${ROOT}/extra-fonts/.*NotoSansCJK"; }
 labels_right() {
   local wrong
@@ -37,7 +43,7 @@ look() { # look PREFIX: what holds for installed add-ons, after the install and 
   fi
   installed extra-fonts && check "$1 extra fonts are seen" fonts_seen
   check "$1 SELinux labels" labels_right
-  equals "$1 extensions in the Brave policy" 3 "$(policy_ids)"
+  equals "$1 extensions in the Brave policy" "$(extension_ids)" "$(policy_ids)"
   for n in netbird tailscale; do
     installed "${n}" || continue
     u=$(unit_of "${n}")
@@ -108,7 +114,15 @@ elif [ "${phase}" = lifecycle ]; then
     older "${n}"
     u=$(unit_of "${n}")
     [ -n "${u}" ] && systemctl restart --no-block "${u}" && sleep 3
-    check "update ${n}" timeout 900 quarkos addons update "${n}"
+    if out=$(timeout 900 quarkos addons update "${n}" < /dev/null 2>&1); then
+      ok "update ${n}"
+    elif echo "${out}" | offline; then
+      echo "net: ${n}"
+      continue
+    else
+      bad "update ${n}" "failed"
+      echo "${out}" | tail -8 | log
+    fi
     now=$(state_of "${n}" version)
     if [ "${now}" != 0.0.1 ]; then ok "update ${n} to the newest"; else bad "update ${n} to the newest" "still 0.0.1"; fi
     equals "update ${n} keeps only the new version" "${now}" "$(kept "${n}")"
@@ -149,6 +163,7 @@ elif [ "${phase}" = lifecycle ]; then
   no_denials "lifecycle no SELinux denials"
 
 else
+  kept_ids=$(extension_ids bitwarden-cli)
   installed bitwarden-cli && check "remove one extension" q extension bitwarden-cli off
   for n in ${NAMES}; do
     installed "${n}" && check "remove ${n}" q remove "${n}" --purge
@@ -164,7 +179,7 @@ else
   done
   check "remove: fonts gone" sh -c "! fc-list : file | grep -q ${ROOT}/"
   # a chosen extension stays when its program goes
-  equals "remove: extensions kept" 2 "$(policy_ids)"
+  equals "remove: extensions kept" "${kept_ids}" "$(policy_ids)"
   for n in 1password 1password-cli proton-pass-cli; do check "remove: extension ${n} off" q extension "${n}" off; done
   check "remove: Brave policy gone" test ! -e "${POLICY}"
   equals "remove: no failed units" "" "$(systemctl --failed --no-legend --plain | awk '{print $1}' | tr '\n' ' ')"
