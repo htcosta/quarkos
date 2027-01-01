@@ -1132,12 +1132,15 @@ def restore_approval(files):
 
 
 def switch_version(r, old_addon, version, how, level):
-    """make a staged version the one in use and start its service again. When that fails, the
-    version and add-on from before are put back and started: the machine is left as it was."""
+    """make a staged version the one in use and start its service again. When a service that ran
+    before does not start, the version and add-on from before are put back and started."""
     name = r["name"]
     before = read_state(name)
     approval = saved_approval(name)
     again = has_unit(old_addon) and in_service(unit_name(old_addon))
+    # a release is only blamed for a service that ran before it: one that had failed already
+    # would block every later release, also the one that fixes it
+    ran = again and sysctl("is-active", "--quiet", unit_name(old_addon)) == 0
     try:
         apply_addon(old_addon, r)
         approve(r)
@@ -1145,7 +1148,9 @@ def switch_version(r, old_addon, version, how, level):
         if has_unit(r):
             sysctl("daemon-reload")
             if again and not restarts(unit_name(r)):
-                raise RuntimeError(f"{unit_name(r)} did not start with {version}")
+                if ran:
+                    raise RuntimeError(f"{unit_name(r)} did not start with {version}")
+                result("warn", name, f"{unit_name(r)} had failed before and still does not start with {version}")
     except (OSError, RuntimeError, KeyError):
         restore_approval(approval)
         apply_addon(r, old_addon)
