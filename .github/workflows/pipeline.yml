@@ -365,6 +365,45 @@ jobs:
           if-no-files-found: ignore
           retention-days: 90
 
+  # the add-ons on booted machines (ci/stages/vmaddons.sh): every one installed and used, the signed
+  # package, and the upgrade from the releases with add-ons installed, one run for each
+  vmaddons:
+    name: vmaddons (${{ matrix.plan }})
+    needs: [build]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        plan: [all, package, upgrade-stable, upgrade-testing]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Room for the images, the virtual machine tools, and KVM for this user
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf skopeo
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: The add-on checks
+        env:
+          IMAGE_REF: ${{ env.IMAGE }}@${{ needs.build.outputs.digest }}
+          ADDONS_PLAN: ${{ matrix.plan }}
+        run: bash ci/stages/vmaddons.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: vmaddons-out-${{ matrix.plan }}
+          path: vm-out-addons/
+          if-no-files-found: ignore
+          retention-days: 90
+
   # the image installed the way a person installs it (ci/stages/vminstall.sh): an installer ISO is
   # built from the candidate and booted, quarkos-install installs from an answers file, and the
   # installed disk is booted and measured. One run for each way of unlocking the disk, and the ones
@@ -503,7 +542,7 @@ jobs:
   # part says so in the page and never fails the job: it must not be what stops a release.
   release-report:
     name: release-report
-    needs: [changes, lint, secrets, sast, deps, test-go, test-scripts, docs, tools, build, scan, audit, vmtest, vminstall, vmsoak, vmupdate]
+    needs: [changes, lint, secrets, sast, deps, test-go, test-scripts, docs, tools, build, scan, audit, vmtest, vmaddons, vminstall, vmsoak, vmupdate]
     if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) }}
     runs-on: ubuntu-24.04
     permissions:
@@ -550,7 +589,7 @@ jobs:
 
   release:
     name: release
-    needs: [lint, secrets, sast, deps, test-go, test-scripts, docs, tools, build, scan, audit, vmtest, vminstall, vmsoak, vmupdate, release-report]
+    needs: [lint, secrets, sast, deps, test-go, test-scripts, docs, tools, build, scan, audit, vmtest, vmaddons, vminstall, vmsoak, vmupdate, release-report]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && vars.CHANNELS != 'true'
     runs-on: ubuntu-24.04
     # the signing key is a secret of this environment, which only a release tag can reach
@@ -647,7 +686,7 @@ jobs:
   # jobs `release` and `iso`).
   candidate:
     name: candidate
-    needs: [lint, secrets, sast, deps, test-go, test-scripts, docs, tools, build, scan, audit, vmtest, vminstall, vmsoak, vmupdate, release-report]
+    needs: [lint, secrets, sast, deps, test-go, test-scripts, docs, tools, build, scan, audit, vmtest, vmaddons, vminstall, vmsoak, vmupdate, release-report]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && vars.CHANNELS == 'true'
     runs-on: ubuntu-24.04
     # the testing key is a secret of this environment, which only a version tag can reach and
@@ -749,7 +788,7 @@ jobs:
   gate:
     name: gate
     if: ${{ !cancelled() }}
-    needs: [changes, lint, secrets, sast, deps, test-go, test-scripts, docs, tools, build, scan, audit, vmtest, vminstall, vmsoak, vmupdate]
+    needs: [changes, lint, secrets, sast, deps, test-go, test-scripts, docs, tools, build, scan, audit, vmtest, vmaddons, vminstall, vmsoak, vmupdate]
     runs-on: ubuntu-24.04
     permissions:
       contents: read

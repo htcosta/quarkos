@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gate  # noqa: E402
 
 GATE_JOBS = ("lint", "secrets", "sast", "deps", "test-go", "test-scripts", "docs", "tools", "build", "scan", "audit",
-             "vmtest", "vminstall", "vmupdate", "vmsoak")
+             "vmtest", "vmaddons", "vminstall", "vmupdate", "vmsoak")
 AREAS = (("system_files/", "the image's files"), ("installer/", "the installer"), ("control/", "quarkos control"),
          ("ci/", "the pipeline"), (".github/", "the pipeline"), ("tests/", "tests"), ("docs/", "the documentation"),
          ("design/", "the design"), ("build_files/", "the image build"), ("Containerfile", "the image build"))

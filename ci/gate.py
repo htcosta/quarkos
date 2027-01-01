@@ -15,7 +15,7 @@ cancelled or was skipped.
 What has to succeed:
   always        changes, lint, secrets, docs
   an image      sast, deps, test-go, test-scripts, tools, build
-  not a pull    scan, audit, vmtest, vminstall, vmupdate (they run on the image that was built)
+  not a pull    scan, audit, vmtest, vmaddons, vminstall, vmupdate (they run on the image that was built)
   request
   the soak      vmsoak, on a tag, the weekly run and a manual run
 What is left out on purpose: release and iso (they need these jobs themselves, and release waits
@@ -26,7 +26,7 @@ import sys
 
 ALWAYS = ("changes", "lint", "secrets", "docs")
 IMAGE = ("sast", "deps", "test-go", "test-scripts", "tools", "build")
-ON_THE_IMAGE = ("scan", "audit", "vmtest", "vminstall", "vmupdate")
+ON_THE_IMAGE = ("scan", "audit", "vmtest", "vmaddons", "vminstall", "vmupdate")
 SOAK = "vmsoak"
 KNOWN = ALWAYS + IMAGE + ON_THE_IMAGE + (SOAK,)
 
