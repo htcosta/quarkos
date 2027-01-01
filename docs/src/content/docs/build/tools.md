@@ -9,7 +9,8 @@ The image carries command-line tools from three sources, chosen by one rule: a t
 |---|---|---|
 | Fedora packages | atuin, bat, btop, eza, fd, fzf, Helix (with `helix-parsers`, cut to the grammars in `build_files/helix-grammars.txt`), lazygit, ripgrep | with the image, like any package; installed by `build_files/build.sh` |
 | Their developers' GitHub releases | grype, betterleaks, age, starship, restic | on every build, to the newest release that is at least 5 days old |
-| Their vendors' RPM repositories | mise (and Brave, the browser) | with the image |
+| Their vendors' RPM repositories | Brave, the browser | with the image |
+| mise's RPM, fetched by its address | mise | on every build, to the newest release that is at least 5 days old |
 
 grype and betterleaks are security scanners, where a stale copy means stale detection. Developer tools you install yourself come from mise ([Developer tools](/security/developer-tools/)).
 
@@ -67,6 +68,8 @@ The repository files are in `system_files/etc/yum.repos.d`. The image has two, b
 |---|---|---|
 | `brave-origin` | Brave's | the signature of the package, with Brave's three release keys (the index is not signed) |
 | `mise` | mise's | the signature of the package, with mise's key |
+
+mise's repository lists only its newest version, so dnf cannot pick an older one. The `tools` stage chooses the version from the GitHub releases of mise by the [minimum age](#minimum-age) and fetches that RPM by its address (`build_files/tools/mise.toml`). `build.sh` installs it only with a signature of mise's key. For a fix that cannot wait, add `"mise@VERSION" = "reason"` to `[exceptions]` in `ci/policy/release-age.toml`: the entry is reviewed like any change and ends with the next version.
 
 The signing keys are files of the image (`/usr/share/quarkos/rpm-keys`), each committed with its fingerprints written in the repository file that names it: mise `24853EC9F655CE80B48E6C3A8B81C9D17413A06D` (the one that mise documents), and Brave's three release keys `DBF1A116C220B8C7164F98230686B78420038257`, `47D32A74E9A9E013A4B4926C68D513D36A73CD96` and `B2A3DCA350E67256740DF904DE4EC67BE4B0DCA0`. Brave publishes no fingerprints to check against, so its file was reviewed once, as Brave served it on 2026-12-19. The repository files name those files, so a key that a vendor changes makes the build fail instead of being trusted silently. `tests/test_vendor_repos.py` keeps this true: every repository checks signatures with a key that is a file of the image, and the fingerprints in each repository file are the keys of its file. No repository of the image is unsigned.
 
