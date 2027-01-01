@@ -456,6 +456,87 @@ exec = true
         self.assertEqual(self.sync(boot=False), [])
 
 
+class Replaced(Base):
+    """an update leaves one version on disk, and undoes itself when the service does not start"""
+
+    def setUp(self):
+        super().setUp()
+        self.write(self.image, "demo", recipe(unit="one"))
+        self.install()
+        self.calls_made = []
+        self.active, self.broken = True, set()
+        self.m.SETTLE = 0
+        self.m.NO_SYSTEMCTL = False
+        self.m.sysctl = self.systemctl
+        self.substate = "running"
+        self.m.sysctl_value = lambda unit, prop: "auto-restart" if self.program() in self.looping else self.substate
+        self.looping = set()
+
+    def systemctl(self, *args, **kw):
+        self.calls_made.append(args)
+        if args[0] == "is-active":
+            return 0 if self.active else 3
+        if args[0] == "is-failed":
+            return 1
+        if args[0] == "restart" and self.program() in self.broken:
+            return 1
+        return 0
+
+    def versions(self):
+        return sorted(os.listdir(os.path.join(self.m.ROOT, "demo", "versions")))
+
+    def test_a_service_that_starts_leaves_only_the_new_version(self):
+        self.latest = "1.1.0"
+        rc, out = self.update()
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.versions(), ["1.1.0"])
+        self.assertIn(("restart", "demo.service"), self.calls_made)
+
+    def test_a_service_that_does_not_start_is_put_back(self):
+        self.latest, self.broken = "1.1.0", {"1.1.0"}
+        self.write(self.image, "demo", recipe(unit="one"))
+        rc, out = self.update()
+        self.assertEqual(rc, 1, out)
+        self.assertIn("update undone", out)
+        self.assertEqual(self.program(), "1.0.0")
+        self.assertEqual(self.versions(), ["1.0.0"])
+        self.assertEqual(self.m.read_state("demo")["version"], "1.0.0")
+        self.assertEqual(self.m.read_updates()["demo"]["bad"], "1.1.0")
+        self.assertEqual([c for c in self.calls_made if c[0] == "restart"], [("restart", "demo.service")] * 2)
+
+    def test_a_service_that_systemd_keeps_restarting_is_put_back(self):
+        self.latest, self.looping = "1.1.0", {"1.1.0"}
+        rc, out = self.update()
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(self.versions(), ["1.0.0"])
+
+    def test_the_timer_does_not_try_that_release_again_and_you_can(self):
+        capture(self.m.cmd_auto, Args(name="demo", mode="on"))
+        self.latest, self.broken = "1.1.0", {"1.1.0"}
+        self.update(auto=True)
+        self.calls_made.clear()
+        rc, out = self.update(auto=True)
+        self.assertIn("not tried again", " ".join(out.split()))
+        self.assertNotIn(("restart", "demo.service"), self.calls_made)
+        self.broken = set()
+        self.update()
+        self.assertEqual(self.program(), "1.1.0")
+        self.assertNotIn("bad", self.m.read_updates()["demo"])
+
+    def test_a_service_that_is_off_is_not_started_by_an_update(self):
+        self.active, self.latest = False, "1.1.0"
+        self.update()
+        self.assertEqual(self.versions(), ["1.1.0"])
+        self.assertNotIn(("restart", "demo.service"), self.calls_made)
+
+    def test_the_boot_sync_removes_a_version_that_an_older_quarkos_kept(self):
+        os.makedirs(os.path.join(self.m.ROOT, "demo", "versions", "0.9.0"))
+        capture(self.m.cmd_sync, Args(boot=False))
+        self.assertEqual(self.versions(), ["0.9.0", "1.0.0"], "not inside a start job")
+        capture(self.m.cmd_sync, Args(boot=True))
+        self.assertEqual(self.versions(), ["1.0.0"])
+
+
 class TrustAnchors(Base):
     def test_a_key_that_the_image_has_is_not_taken_from_the_package(self):
         os.makedirs(os.path.join(self.image, "keys"))

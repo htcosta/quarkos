@@ -59,6 +59,8 @@ WEBSTORE = "https://clients2.google.com/service/update2/crx"
 TESTING = bool(os.environ.get("QUARKOS_RECIPES_ROOT"))
 UA = "quarkos-recipes"
 TIMEOUT = 60
+# how long a restarted service has to stay up before the version from before is removed
+SETTLE = float(os.environ.get("QUARKOS_RECIPES_SETTLE", "5"))
 CLASSES = ("connected", "connecting", "attention", "disconnected", "stopped")
 # what a recipe name and a version may look like: both become part of a path that this program, as
 # root, creates and removes, and the version also comes from the network. A vendor's manifest that
@@ -1036,19 +1038,11 @@ def activate(r, version, how, level="", st=None):
     os.symlink(os.path.join("versions", version), tmp)
     os.replace(tmp, cur)
     st = st or {"name": name, "auto": False, "versions": []}
-    if st.get("version") and st["version"] != version:
-        st["previous"] = st["version"]
     st["version"] = version
     st["verified"] = how
     st["level"] = level
     st["updated"] = int(time.time())
     st["versions"] = sorted(set(st.get("versions", [])) | {version}, key=vkey)
-    # keep the running version and the previous one, drop the rest
-    keep = {st["version"], st.get("previous")}
-    for v in list(st["versions"]):
-        if v not in keep:
-            shutil.rmtree(os.path.join(pdir(name), "versions", v), ignore_errors=True)
-            st["versions"].remove(v)
     write_state(name, st)
     link_commands(r)
     seed_etc(r)
@@ -1058,6 +1052,94 @@ def activate(r, version, how, level="", st=None):
     restorecon(pdir(name))
     refresh_fonts(r)
     return st
+
+
+def drop_old(name):
+    """remove every version but the one in use: an old release may have a known hole, so none is kept"""
+    st = read_state(name)
+    vdir = os.path.join(pdir(name), "versions")
+    if not st or not os.path.isdir(vdir):
+        return
+    for entry in os.listdir(vdir):
+        if entry != st["version"]:
+            shutil.rmtree(os.path.join(vdir, entry), ignore_errors=True)
+    if st.get("versions") != [st["version"]] or "previous" in st:
+        st["versions"] = [st["version"]]
+        st.pop("previous", None)
+        write_state(name, st)
+
+
+def in_service(unit):
+    """whether a service runs or tried to and failed: the one an update has to start again"""
+    return sysctl("is-active", "--quiet", unit) == 0 or sysctl("is-failed", "--quiet", unit) == 0
+
+
+def restarts(unit):
+    """restart a service and say whether it stays up for a moment"""
+    if sysctl("restart", unit) != 0:
+        return False
+    if NO_SYSTEMCTL:  # no systemd to ask (the installer's chroot)
+        return True
+    time.sleep(SETTLE)
+    # a service that its own condition skips (not set up yet) is not a failure of the new release
+    return sysctl("is-failed", "--quiet", unit) != 0 and sysctl_value(unit, "SubState") != "auto-restart"
+
+
+def sysctl_value(unit, prop):
+    p = subprocess.run(["systemctl", "show", "-p", prop, "--value", unit], capture_output=True, text=True)
+    return p.stdout.strip()
+
+
+def saved_approval(name):
+    """the approved copy of a recipe and its key as they are now, to put back if an update fails"""
+    files = {}
+    for path in (approved_path(name), approved_path(name)[:-5] + ".key"):
+        try:
+            with open(path, "rb") as fh:
+                files[path] = fh.read()
+        except OSError:
+            files[path] = None
+    return files
+
+
+def restore_approval(files):
+    for path, data in files.items():
+        if data is None:
+            if os.path.exists(path):
+                os.unlink(path)
+        else:
+            with open(path, "wb") as fh:
+                fh.write(data)
+
+
+def switch_version(r, old_recipe, version, how, level):
+    """make a staged version the one in use and start its service again. When that fails, the
+    version and recipe from before are put back and started: the machine is left as it was."""
+    name = r["name"]
+    before = read_state(name)
+    approval = saved_approval(name)
+    again = has_unit(old_recipe) and in_service(unit_name(old_recipe))
+    try:
+        apply_recipe(old_recipe, r)
+        approve(r)
+        activate(r, version, how, level, read_state(name))
+        if has_unit(r):
+            sysctl("daemon-reload")
+            if again and not restarts(unit_name(r)):
+                raise RuntimeError(f"{unit_name(r)} did not start with {version}")
+    except (OSError, RuntimeError, KeyError):
+        restore_approval(approval)
+        apply_recipe(r, old_recipe)
+        activate(old_recipe, before["version"], before.get("verified", ""), before.get("level", ""), dict(before))
+        refresh_own(old_recipe)
+        if version != before["version"]:
+            shutil.rmtree(os.path.join(pdir(name), "versions", version), ignore_errors=True)
+        if has_unit(old_recipe):
+            sysctl("daemon-reload")
+            if again:
+                sysctl("restart", unit_name(old_recipe))
+        raise
+    drop_old(name)
 
 
 # the Brave extension of a password manager: a choice of its own, with or without the program
@@ -1425,6 +1507,10 @@ def cmd_update(a):
             code = 1
             continue
         updates[n] = {"checked": int(time.time()), "latest": latest}
+        # a release whose service did not start is not tried again by the timer
+        bad = read_updates().get(n, {}).get("bad")
+        if bad == latest:
+            updates[n]["bad"] = bad
         if changed:
             updates[n]["changed"] = True
             result("warn", n, "its recipe changed what runs as root: that waits for quarkos recipes update")
@@ -1435,6 +1521,10 @@ def cmd_update(a):
             continue
         if a.check or (a.auto and not st.get("auto")):
             ui.warn(n, f"{latest} is available, this is {st['version']}")
+            waiting = True
+            continue
+        if a.auto and bad == latest:
+            result("warn", n, f"{latest} did not start last time and is not tried again by itself; this is {st['version']}")
             waiting = True
             continue
         with Lock():
@@ -1448,14 +1538,18 @@ def cmd_update(a):
                 code = 1
                 continue
             old = st["version"]
-            apply_recipe(old_recipe, r)
-            approve(r)
-            st = activate(r, latest, how, level, read_state(n))
+            try:
+                switch_version(r, old_recipe, latest, how, level)
+            except (OSError, RuntimeError, KeyError) as e:
+                updates[n].update(bad=latest, error=str(e)[:200])
+                if apply:
+                    updates[n]["changed"] = True
+                result("fail", n, f"update undone, {old} is in use as before: {e}")
+                code = 1
+                continue
+            updates[n].pop("bad", None)
             if extension_of(old_recipe) != extension_of(r):
                 write_extension_policy()
-            if has_unit(r):
-                sysctl("daemon-reload")
-                sysctl("restart", unit_name(r))
         ui.ok(n, f"updated {old} to {latest}" if old != latest else f"{latest}, with the new recipe")
         more(f"checked: {how}")
     if os.path.isdir(ROOT) and os.access(ROOT, os.W_OK):
@@ -1463,37 +1557,6 @@ def cmd_update(a):
     if waiting:
         ui.next("quarkos recipes update" + (f" {a.name}" if a.name else ""), "install the newest release" if a.name else "install the newest releases")
     return code
-
-
-def cmd_rollback(a):
-    r = recipe_for(a.name)
-    st = read_state(a.name)
-    if not st or not st.get("previous"):
-        die(f"{a.name} has no previous version to go back to" if st else f"{a.name} is not installed")
-    need_root()
-    head("rollback", a.name)
-    with Lock():
-        st = read_state(a.name)
-        if not st or not st.get("previous"):
-            die(f"{a.name} has no previous version to go back to")
-        prev, cur = st["previous"], st["version"]
-        if not os.path.isdir(os.path.join(pdir(a.name), "versions", prev)):
-            die(f"version {prev} is no longer on disk")
-        st["version"], st["previous"] = prev, cur
-        st["versions"] = sorted(set(st["versions"]) | {prev, cur}, key=vkey)
-        cp = os.path.join(pdir(a.name), "current")
-        os.symlink(os.path.join("versions", prev), cp + ".new")
-        os.replace(cp + ".new", cp)
-        # a rollback means the newest release was not good: do not walk straight back into it
-        st["auto"] = False
-        write_state(a.name, st)
-        refresh_fonts(r)
-        if has_unit(r):
-            write_unit(r)
-            sysctl("daemon-reload")
-            sysctl("restart", unit_name(r))
-    ui.ok("rolled back", f"{a.name} {cur} to {prev}")
-    ui.note("auto-update", "switched off for it, so the bad release is not installed again")
 
 
 def cmd_auto(a):
@@ -1555,7 +1618,7 @@ def cmd_remove(a):
 
 
 def cmd_sync(a):
-    """default settings in /etc (per image deployment, so a rollback can take them away), the commands on PATH and the recipes' own files.
+    """default settings in /etc (per image deployment, so going back an image takes them away), the commands on PATH and the recipes' own files.
     Silent. A service runs it before it starts, where it may not call systemctl; with --boot it runs once before the services and has systemd
     load the units it changed, so a system update does not leave the first boot with the units of the recipe as it was."""
     need_root()
@@ -1567,6 +1630,9 @@ def cmd_sync(a):
         if r and st:
             link_commands(r)
             seed_etc(r)
+            # only at boot: inside a start job an update may still need the version from before
+            if a.boot:
+                drop_old(n)
             if refresh_own(r) and has_unit(r):
                 changed.append((r, st))
     if a.boot and changed:
@@ -1985,7 +2051,6 @@ HELP_VERBS = [
     ("status", "what is installed, and its state"),
     ("verify [NAME]", "are the files as they were installed?"),
     ("update [NAME]", "install the newest (--check: look)"),
-    ("rollback NAME", "back to the previous version"),
     ("auto NAME on|off", "let the daily timer update it"),
     ("extension NAME on|off", "the Brave extension (password managers)"),
     ("remove NAME", "remove it (--purge: its settings too)"),
@@ -2041,7 +2106,6 @@ def main():
     p = sub.add_parser("extension"); p.add_argument("name"); p.add_argument("mode", choices=["on", "off"]); p.set_defaults(fn=cmd_extension)
     p = sub.add_parser("verify"); p.add_argument("name", nargs="?"); p.set_defaults(fn=cmd_verify)
     p = sub.add_parser("update"); p.add_argument("name", nargs="?"); p.add_argument("--check", action="store_true"); p.add_argument("--auto", action="store_true"); p.set_defaults(fn=cmd_update)
-    p = sub.add_parser("rollback"); p.add_argument("name"); p.set_defaults(fn=cmd_rollback)
     p = sub.add_parser("auto"); p.add_argument("name"); p.add_argument("mode", choices=["on", "off"]); p.set_defaults(fn=cmd_auto)
     p = sub.add_parser("remove"); p.add_argument("name"); p.add_argument("--purge", action="store_true"); p.set_defaults(fn=cmd_remove)
     p = sub.add_parser("status"); p.add_argument("--json", action="store_true"); p.add_argument("--waybar", type=int); p.add_argument("--bar", action="store_true"); p.set_defaults(fn=cmd_status)
