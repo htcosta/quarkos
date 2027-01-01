@@ -82,3 +82,5 @@
 ;    into its domain, which has none of the rules above.
 (deny quarkos_browser quarkos_onepassword_t (unix_stream_socket (connectto)))
 (deny quarkos_browser quarkos_onepassword_t (process (transition dyntransition)))
+(deny quarkos_browser quarkos_addonapp_t (unix_stream_socket (connectto)))
+(deny quarkos_browser quarkos_addonapp_t (process (transition dyntransition)))

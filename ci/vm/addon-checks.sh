@@ -37,7 +37,7 @@ look() { # look PREFIX: what holds for installed add-ons, after the install and 
     runs "$1" "${n}"
   done
   if installed 1password; then
-    check "$1 1password SELinux type" sh -c "ls -Z ${ROOT}/1password/current/app/1password | grep -q quarkos_onepassword_exec_t"
+    check "$1 1password SELinux type" app_labelled
     check "$1 op-ssh-sign is a command" test -x "${ROOT}/bin/op-ssh-sign"
   fi
   installed extra-fonts && check "$1 extra fonts are seen" fonts_seen "${ROOT}/.fonts/"

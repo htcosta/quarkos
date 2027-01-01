@@ -179,6 +179,10 @@ dnf5 install -y --setopt=install_weak_deps=False \
 dnf5 install -y --setopt=install_weak_deps=False \
     bind-utils
 
+# quarkos addons points an app that may make a user namespace at its own libraries with it
+dnf5 install -y --setopt=install_weak_deps=False \
+    patchelf
+
 # Graphics and laptop power. Mesa's gallium drivers are all in mesa-dri-drivers (checked on Fedora
 # 45, Mesa 26.3): iris and crocus for Intel, radeonsi for AMD, nouveau for NVIDIA, with the VA-API
 # video decoders of each (radeonsi_drv_video.so, nouveau_drv_video.so; Fedora 45 has no separate
@@ -793,7 +797,9 @@ setsebool -P deny_ptrace=on
 [[ "$(matchpathcon -n /home/someone/.ssh)" == *ssh_home_t* ]]
 [[ "$(matchpathcon -n /var/home/someone/.config/BraveSoftware)" == *brave_home_t* ]]
 [[ "$(matchpathcon -n /var/home/someone/data/x)" == *user_home_t* ]]
-[[ "$(matchpathcon -n /var/lib/quarkos/addons/1password/versions/1/app/1password)" == *quarkos_onepassword_exec_t* ]]
+# quarkos addons labels the apps that may make a user namespace (quarkos.te): a restorecon that is
+# not forced leaves such a label alone
+printf '%s\n' quarkos_onepassword_exec_t quarkos_addonapp_exec_t >> /etc/selinux/targeted/contexts/customizable_types
 [[ "$(matchpathcon -n /var/lib/quarkos/addons/extra-fonts/versions/1/fonts/a.ttf)" == *fonts_t* ]]
 # - J3: firmware metadata (LVFS) is refreshed by a timer; the bootc auto-apply-and-reboot timer is
 #   masked above, updates are applied when you reboot
