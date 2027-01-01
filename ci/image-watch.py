@@ -251,18 +251,21 @@ def main(argv, get=fetch, choose=build_takes):
     parser.add_argument("--testing")
     parser.add_argument("--out", required=True)
     args = parser.parse_args(argv[1:])
-    with open(args.stable, encoding="utf-8") as f:
+    # the path is the argument of the stage that runs this, not of a person or a download
+    with open(args.stable, encoding="utf-8") as f:  # nosemgrep: python-path-traversal
         have = image_packages(f)
     testing = {}
     if args.testing:
-        with open(args.testing, encoding="utf-8") as f:
+        # the path is the argument of the stage that runs this, not of a person or a download
+        with open(args.testing, encoding="utf-8") as f:  # nosemgrep: python-path-traversal
             testing = image_packages(f)
     newest, advisories = repository(args.release, have, get)
     newest.update(releases(have, choose))
     rows = behind(have, newest, advisories, testing)
     print(f"{len(have)} packages in the image, {len(rows)} behind", file=sys.stderr)
     if rows:
-        with open(args.out, "w", encoding="utf-8") as f:
+        # the path is the argument of the stage that runs this, not of a person or a download
+        with open(args.out, "w", encoding="utf-8") as f:  # nosemgrep: python-path-traversal
             f.write(report(rows))
         print(f"BEHIND={len(rows)}")
 
