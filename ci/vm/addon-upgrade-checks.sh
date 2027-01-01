@@ -59,6 +59,8 @@ if [ "${phase}" = old ]; then
   systemctl restart netbird.service 2>&1 | log
   [ -d /etc/twingate ] && twingate_behaviour > /var/tmp/twingate-behaviour
   log < /var/tmp/twingate-behaviour
+  # older releases never had the setting: a rollback only has to give back what there was
+  if tailscale_kept; then echo kept; else echo none; fi > /var/tmp/tailscale-setting
   for d in "${data}"/*/; do
     n=$(basename "${d}")
     [ -f "${d}state.json" ] && echo "${n} $(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "${d}state.json")"
@@ -114,7 +116,9 @@ else
   done < "${saved}"
   check "rollback: your own add-on runs" as_user "timeout 60 my-tool --version"
   if grep -q '^extra-fonts ' "${saved}"; then check "rollback: extra fonts are seen" fonts_seen; fi
-  if grep -q '^tailscale ' "${saved}"; then check "rollback: Tailscale may not update itself" tailscale_kept; fi
+  if grep -q '^tailscale ' "${saved}"; then
+    equals "rollback: Tailscale's setting is the release's" "$(cat /var/tmp/tailscale-setting)" "$(if tailscale_kept; then echo kept; else echo none; fi)"
+  fi
   services rollback
   if grep -q '^twingate ' "${saved}"; then
     equals "rollback twingate behaves as on the release" "$(cat /var/tmp/twingate-behaviour)" "$(twingate_behaviour)"

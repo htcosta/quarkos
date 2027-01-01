@@ -102,4 +102,4 @@ twingate_checks() { # twingate_checks PREFIX: the add-on that asks most of the s
 }
 # fonts_seen [PATH]: fontconfig lists the CJK font of extra-fonts, from below a folder named PATH
 fonts_seen() { as_user "fc-list : family file" | grep -q "${1:-}extra-fonts/.*NotoSansCJK"; }
-tailscale_kept() { grep -q '"InstallUpdates": "never"' /etc/tailscale/syspolicy.json; }
+tailscale_kept() { grep -q '"InstallUpdates": "never"' /etc/tailscale/syspolicy.json 2> /dev/null; }
