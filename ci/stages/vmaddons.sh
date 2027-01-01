@@ -42,7 +42,7 @@ disk() { # disk IMAGE
   sudo podman run --rm --privileged --pid=host --security-opt label=disable \
     -v /dev:/dev -v /var/lib/containers:/var/lib/containers -v "$BIG":/data \
     "$1" bootc install to-disk --via-loopback --generic-image --filesystem btrfs /data/disk.img || return 1
-  sudo chmod 0666 "$BIG/disk.img"
+  sudo chown "$(id -u):$(id -g)" "$BIG/disk.img"
 }
 # the packages: see ci/vm/make_addon_packages.py. All are signed with the good key, except u11
 # (not signed) and w12 (signed with a key that the machine does not hold)
