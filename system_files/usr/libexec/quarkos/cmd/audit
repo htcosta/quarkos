@@ -443,6 +443,7 @@ done
 for r in "$ROOT"/usr/share/quarkos/addons/*/; do
   addon_is "$r" 's=r["source"]; assert not s.get("gpg_key") or s.get("gpg_fingerprint")' || fail "add-on $(basename "$r") names a GPG key without a fingerprint"
 done
+[ -x "$ROOT/usr/bin/skopeo" ] && ok "skopeo is there to check and fetch the add-ons package" || fail "no /usr/bin/skopeo: the signed add-ons package cannot be fetched"
 grep -q 'var/lib/quarkos/addons' "$ROOT/usr/share/quarkos/selinux/quarkos.fc" 2>/dev/null && ok "SELinux: the add-ons folder is executable (bin_t)" || fail "quarkos.fc has no rule for /var/lib/quarkos/addons"
 # the 1Password app needs a user namespace: its own binary has a domain for that, and the browser
 # has no way into it

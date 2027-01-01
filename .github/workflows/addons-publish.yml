@@ -1,0 +1,47 @@
+# Publish the add-ons of main as the signed package that quarkos addons fetches
+# (ci/stages/addons-publish.sh), so that add-ons change without a release of the system. A person
+# starts it, and the environment "addons" holds the signing key.
+#
+# What it needs once, in the repository settings: an environment "addons" that only main can reach,
+# with a required reviewer, and in it the secrets COSIGN_ADDONS_PRIVATE_KEY and
+# COSIGN_ADDONS_PASSWORD (cosign 2.5.3). The public half is
+# system_files/etc/pki/containers/quarkos-addons-cosign.pub; without it nothing is published.
+name: addons-publish
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: addons-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: addons-publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: addons
+    permissions:
+      contents: read
+      packages: write
+    env:
+      REGISTRY: ghcr.io
+      REGISTRY_USER: ${{ github.actor }}
+      REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      ADDONS_IMAGE: ghcr.io/${{ github.repository_owner }}/quarkos-addons
+      COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_ADDONS_PRIVATE_KEY }}
+      COSIGN_PASSWORD: ${{ secrets.COSIGN_ADDONS_PASSWORD }}
+    container: cgr.dev/chainguard/wolfi-base@sha256:349d1adbd25aa286f696c7b98fecf82e61949dffb6bc10f408958125ef678464
+    steps:
+      - run: apk add --no-cache bash git ca-certificates-bundle libstdc++ libatomic
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          # the serial of the package is the number of commits
+          fetch-depth: 0
+      - uses: ./.github/actions/stage
+        with:
+          stage: addons-publish

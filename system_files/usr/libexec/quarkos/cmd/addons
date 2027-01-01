@@ -132,6 +132,23 @@ def next_step(cmd, why=""):
         ui.muted(line, 4)
 
 
+def system_version():
+    """the version of the running image (YYYYMMDD.N), "" for a build that has none"""
+    try:
+        with open(os.environ.get("QUARKOS_OS_RELEASE", "/usr/lib/os-release")) as fh:
+            found = re.search(r'^IMAGE_VERSION="?(\d{8}\.\d+)"?$', fh.read(), re.M)
+    except OSError:
+        return ""
+    return found.group(1) if found else ""
+
+
+def needs_newer(r):
+    """the quarkos release that an add-on needs and this system is older than, else "". The add-ons
+    package is published apart from the image, so an add-on can ask for more than a system has."""
+    need, have = str(r.get("needs_quarkos", "")), system_version()
+    return need if need and have and vkey(have) < vkey(need) else ""
+
+
 def offered_addons():
     """the add-ons as the sources say today: the fetched package instead of the image's folder when there
     is one, and the local folders over either"""
@@ -1301,6 +1318,8 @@ def cmd_install(a):
     old = read_state(a.name)
     if old:
         die(f"{a.name} is already installed (version {old['version']})", f"quarkos addons update {a.name}")
+    if needs_newer(r):
+        die(f"{a.name} needs quarkos {needs_newer(r)} or newer, this system is {system_version()}", "quarkos status")
     need_root()
     title = r.get("title", a.name)
     head("install", a.name)
@@ -1499,6 +1518,9 @@ def cmd_update(a):
             continue
         # asking for the update is the yes to the new add-on; the timer keeps the one in use
         old_addon, apply = r, bool(changed) and not a.check and not a.auto
+        if apply and needs_newer(offered[n]):
+            result("warn", n, f"its new add-on needs quarkos {needs_newer(offered[n])}: update the system first; the one in use stays")
+            apply, waiting = False, True
         if apply:
             r, changed = offered[n], ""
         try:
@@ -1899,6 +1921,8 @@ def cmd_info(a):
     ext_on = bool(ext) and a.name in chosen_extensions()
     if ext:
         kvw("Brave", f"{ext[0]} extension available, " + ("on" if ext_on else "off") + f" (id {ext[1]})")
+    if r.get("needs_quarkos"):
+        kvw("needs", f"quarkos {r['needs_quarkos']} or newer" + (f" (this system is {system_version()})" if needs_newer(r) else ""))
     kvw("add-on", r["_file"])
     changed = package_state(a.name, load_addons(), offered_addons()) if st else ""
     if changed == "gone":
