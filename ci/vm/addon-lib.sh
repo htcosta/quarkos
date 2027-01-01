@@ -32,7 +32,8 @@ state_of() { # state_of NAME KEY: a value of state.json, empty when there is non
 status_of() { # status_of NAME KEY: what quarkos addons status says
   q status --json | python3 -I -c 'import json,sys; r=[x for x in json.load(sys.stdin) if x["name"]==sys.argv[1]]; print(r[0][sys.argv[2]] if r else "")' "$1" "$2"
 }
-as_user() { runuser -l "${TESTUSER}" -s /bin/bash -c "$1" < /dev/null; }
+# the command is a string that a check writes itself: nothing from outside reaches it
+as_user() { runuser -l "${TESTUSER}" -s /bin/bash -c "$1" < /dev/null; } # nosemgrep: bash-untrusted-command-execution
 active() { # waits: a service that was just started may still be starting
   for _ in $(seq 1 20); do
     systemctl is-active --quiet "$1" && return 0
