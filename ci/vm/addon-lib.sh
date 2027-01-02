@@ -20,6 +20,21 @@ check() { # check NAME command...: passes when the command does
     printf '%s\n' "${out}" | tail -8 | log
   fi
 }
+# a check that asks a server outside: no answer, or GitHub's limit, is a note and not a failure
+reaching() { # reaching NAME command...
+  local name=$1 out rc
+  shift
+  out=$("$@" < /dev/null 2>&1)
+  rc=$?
+  if [ "${rc}" = 0 ]; then
+    ok "${name}"
+  elif printf '%s\n' "${out}" | offline; then
+    echo "net: ${name}"
+  else
+    bad "${name}" "exit ${rc}"
+    printf '%s\n' "${out}" | tail -8 | log
+  fi
+}
 equals() { # equals NAME wanted got
   if [ "$2" = "$3" ]; then ok "$1"; else bad "$1" "is '$3', not '$2'"; fi
 }

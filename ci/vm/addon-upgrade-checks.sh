@@ -104,7 +104,7 @@ elif [ "${phase}" = new ]; then
   if grep -q '^twingate ' "${saved}"; then twingate_checks upgrade; fi
   no_denials "upgrade no SELinux denials"
   audit_passes "upgrade audit"
-  check "upgrade: update runs" timeout 900 quarkos addons update
+  reaching "upgrade: update runs" timeout 900 quarkos addons update
   equals "upgrade: no failed units" "" "$(systemctl --failed --no-legend --plain | grep -E 'netbird|tailscale|twingate|quarkos' | awk '{print $1}' | tr '\n' ' ')"
   check "bootc rollback" timeout 600 bootc rollback
 

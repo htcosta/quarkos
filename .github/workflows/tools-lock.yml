@@ -45,6 +45,8 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git diff --quiet -- build_files/tools.lock.toml && exit 0
           branch=auto/tools-lock
+          # the branch is left alone when it has this lock already: a push would drop its checks
+          if git fetch -q --depth=1 origin "$branch" 2> /dev/null && git diff --quiet FETCH_HEAD -- build_files/tools.lock.toml; then exit 0; fi
           git checkout -q -b "$branch"
           git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "build: update the locked releases of the fetched tools" build_files/tools.lock.toml
           git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$branch"
