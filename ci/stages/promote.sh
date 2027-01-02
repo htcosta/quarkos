@@ -136,6 +136,16 @@ promote() {
     echo "the commit of the candidate has no lock of fetched programs: not checked"
   fi
 
+  echo "==> blocked versions"
+  # a version can be blocked after the candidate was built
+  if grep -q '^"' build_files/blocked.toml; then
+    cosign verify-attestation --key "$TESTING_PUB" --insecure-ignore-tlog=true --type cyclonedx "$IMAGE@$DIGEST" > "$CI_OUT/blocked-attestation.jsonl"
+    lock=()
+    [ ! -s "$CI_OUT/candidate-tools.lock.toml" ] || lock=(--lock "$CI_OUT/candidate-tools.lock.toml")
+    python3 -I ci/blocked.py --sbom "$CI_OUT/blocked-attestation.jsonl" ${lock[@]+"${lock[@]}"} || return 1
+    rm -f "$CI_OUT/blocked-attestation.jsonl"
+  fi
+
   echo "==> sign with the stable key, the image, its SBOM and the installer"
   export COSIGN_PASSWORD
   sign_once "$IMAGE@$DIGEST"

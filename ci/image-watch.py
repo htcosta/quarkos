@@ -18,6 +18,7 @@ import json
 import os
 import re
 import sys
+import tomllib
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -141,14 +142,14 @@ def open_metadata(path, data):
     return io.BytesIO(data)
 
 
-def repo_packages(stream, wanted):
+def repo_packages(stream, wanted, blocked=frozenset()):
     """{(name, arch): evr} of the newest of each wanted package"""
     found = {}
     for _, element in ET.iterparse(stream):
         if element.tag != f"{COMMON}package":
             continue
         key = (element.findtext(f"{COMMON}name"), element.findtext(f"{COMMON}arch"))
-        if key in wanted:
+        if key in wanted and f"{key[0]}@{element.find(f'{COMMON}version').get('ver')}" not in blocked:
             version = element.find(f"{COMMON}version")
             newest_of(found, key, evr(version.get("epoch"), version.get("ver"), version.get("rel")))
         element.clear()
@@ -176,6 +177,13 @@ def fetch(url):
         return answer.read()
 
 
+def blocked_list():
+    """NAME@VERSION that a build does not take: they are nothing to be behind on"""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build_files", "blocked.toml")
+    with open(path, "rb") as fh:
+        return frozenset(tomllib.load(fh).get("blocked", {}))
+
+
 def repository(release, have, get):
     """the newest version of each package of the image, and the security advisories it lacks"""
     newest, advisories = {}, {}
@@ -186,7 +194,7 @@ def repository(release, have, get):
         if not wanted:
             continue
         paths = metadata_paths(get(f"{base}/repodata/repomd.xml"))
-        found = repo_packages(open_metadata(paths["primary"], get(f"{base}/{paths['primary']}")), wanted)
+        found = repo_packages(open_metadata(paths["primary"], get(f"{base}/{paths['primary']}")), wanted, blocked_list())
         # a vendor's repository has all its versions: a package it does not list means that the
         # address or the name changed. Fedora's updates hold only what changed since the release
         if names and wanted - set(found):
@@ -204,7 +212,10 @@ def build_takes(repo, name):
     tools = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tools)
     entry = tools.read_lock().get(name)
-    tag = entry["tag"] if entry else tools.newest_release(repo, name)[0]
+    if entry and entry["tag"].removeprefix("v") not in tools.blocked_versions(name):
+        tag = entry["tag"]
+    else:
+        tag = tools.newest_release(repo, name)[0]
     return tag.removeprefix("v")
 
 

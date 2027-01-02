@@ -1,0 +1,53 @@
+# Move "stable" back to an earlier release (ci/stages/rollback.sh), for a release that is bad.
+# Nothing is built or signed. By hand, with a reason, after the approval of the environment release.
+name: rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The release to go back to: YYYYMMDD.N'
+        required: true
+        type: string
+      reason:
+        description: 'Why stable goes back'
+        required: true
+        type: string
+
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  rollback:
+    name: rollback
+    runs-on: ubuntu-24.04
+    # your approval, as for a promotion; no signing key is used
+    environment: release
+    permissions:
+      contents: write  # the release page
+      packages: write  # the tag stable of the system image and the installer
+    env:
+      VERSION: ${{ inputs.version }}
+      REASON: ${{ inputs.reason }}
+      REGISTRY: ghcr.io
+      REGISTRY_USER: ${{ github.actor }}
+      REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    container: cgr.dev/chainguard/wolfi-base@sha256:349d1adbd25aa286f696c7b98fecf82e61949dffb6bc10f408958125ef678464
+    steps:
+      - run: apk add --no-cache bash git ca-certificates-bundle libstdc++ libatomic
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/stage
+        with:
+          stage: rollback
+          upload-sarif: 'false'
