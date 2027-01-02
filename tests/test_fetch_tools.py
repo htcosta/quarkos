@@ -339,7 +339,10 @@ class Layout(unittest.TestCase):
         tools = [t for t in every if t["check"] != "rpm-signature"]
         self.assertEqual(len(tools), 6)
         for t in tools:
-            self.assertIn(t["check"], ("sigstore", "pgp", "checksums", "sha256-file", "github-digest"), t["name"])
+            self.assertIn(t["check"], ("sigstore", "pgp", "checksums", "sha256-file", "github-digest", "sigsum"), t["name"])
+            if t["check"] == "sigsum":
+                self.assertIn("policy", t)
+                self.assertTrue(os.path.isfile(os.path.join(ft.KEYS, t["key"])), t["name"] + ": key file missing")
             where = "usr/share/fonts/" if t["name"] == "nerd-font" else ("usr/bin/", "usr/lib64/")
             self.assertTrue(any(i.get("to", "").startswith(where) for i in t["install"]), t["name"] + " installs nothing")
             if t["check"] == "sigstore":
@@ -455,6 +458,28 @@ class Locked(unittest.TestCase):
     def test_the_font_is_locked(self):
         entry = ft.read_lock()["nerd-font"]
         self.assertRegex(entry["sha256"]["JetBrainsMono.tar.xz"], "^[0-9a-f]{64}$")
+
+
+class Sigsum(unittest.TestCase):
+    """the call of sigsum-verify, with a stand-in that accepts one content"""
+
+    def verify(self, data, with_tool=True):
+        t = {"name": "age", "check": "sigsum", "key": "age-sigsum.pub", "policy": "p"}
+        with tempfile.TemporaryDirectory() as tmp:
+            if with_tool:
+                tool = os.path.join(tmp, "sigsum-verify")
+                with open(tool, "w") as fh:
+                    fh.write('#!/bin/sh\n[ "$1 $3 $4" = "-k -P p" ] && [ "$(cat "$5")" = proof ] && [ "$(cat)" = good ]\n')
+                os.chmod(tool, 0o755)
+            path = tmp + os.pathsep + "/usr/bin:/bin" if with_tool else tmp
+            with unittest.mock.patch.dict(os.environ, {"PATH": path}), unittest.mock.patch.object(ft, "fetch", return_value=b"proof"):
+                return ft.verify(t, "https://x/", "v1", "1", "a.tar.gz", data, tmp, {})
+
+    def test_a_good_proof_passes_and_anything_else_is_refused(self):
+        self.assertIn("Sigsum proof", self.verify(b"good"))
+        for data, with_tool in ((b"bad", True), (b"good", False)):
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                self.verify(data, with_tool)
 
 
 if __name__ == "__main__":
