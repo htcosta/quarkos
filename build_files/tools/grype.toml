@@ -4,6 +4,7 @@
 # workflow.
 name = "grype"
 repo = "anchore/grype"
+osv = "Go:github.com/anchore/grype"
 asset = "grype_{version}_linux_amd64.tar.gz"
 check = "sigstore"
 checksums = "grype_{version}_checksums.txt"

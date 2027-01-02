@@ -3,6 +3,7 @@
 # Checked: the .sha256 file of the same release, and GitHub's recorded SHA-256. Not signed.
 name = "starship"
 repo = "starship/starship"
+osv = "crates.io:starship"
 asset = "starship-x86_64-unknown-linux-musl.tar.gz"
 check = "sha256-file"
 

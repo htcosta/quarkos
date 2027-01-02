@@ -5,6 +5,7 @@
 # Checked: the signature of the RPM, by build_files/build.sh, with rpm-keys/mise.asc.
 name = "mise"
 repo = "jdx/mise"
+osv = "crates.io:mise"
 asset = "mise-{version}-1.x86_64.rpm"
 base = "https://mise.jdx.dev/rpm/packages/"
 check = "rpm-signature"

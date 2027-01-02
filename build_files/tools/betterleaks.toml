@@ -3,6 +3,7 @@
 # workflow.
 name = "betterleaks"
 repo = "betterleaks/betterleaks"
+osv = "Go:github.com/betterleaks/betterleaks"
 asset = "betterleaks_{version}_linux_x64.tar.gz"
 check = "sigstore"
 checksums = "checksums.txt"

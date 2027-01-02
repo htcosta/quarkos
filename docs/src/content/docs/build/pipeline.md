@@ -191,6 +191,8 @@ Two shelves hold the system image: `stable`, which machines follow, and `testing
 
 A promotion that stopped after the signatures can be run again: a signature that is there is not made twice.
 
+*Advisories.* Two days is also time for an advisory to appear. Before the key is used, `promote` asks about the programs that are fetched from their projects (the tools and mise), at the releases that the candidate's `build_files/tools.lock.toml` names: OSV for that version, and the advisories that the project published on GitHub (`ci/advisories.py`). A finding stops the promotion, as does a list that cannot be read; **skip_wait** does not skip this. Take a newer release, or name the advisory with a reason in `ci/policy/advisories-accepted.toml`. A program without a lock entry is not checked, and the log says so. Fedora's packages and Brave are not asked about here: the `scan` stage and `image-watch` are for those.
+
 *An urgent fix* cannot wait two days, so `promote` has one switch, **skip_wait**, which needs a **reason**, and the reason is printed in the release notes. Nothing else can be skipped: not the approval, not the testing signature on that exact image, and not the gates, the soak included. There is no way to stable that does not go through a candidate, so the stable key only signs what was tried; an urgent candidate takes the same time as any other (the soak is three hours), and only the two days are skipped.
 
 **One setting to change when it is first used.** The environment `release` only accepts version tags, and `promote` runs on `main`: before the first promotion, the environment must also allow the branch `main` (Settings, Environments, `release`, Deployment branches and tags). The approval stays.
