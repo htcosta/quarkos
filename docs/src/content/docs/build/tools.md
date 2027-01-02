@@ -10,7 +10,7 @@ The image carries command-line tools from three sources, chosen by one rule: a t
 | Fedora packages | atuin, bat, btop, eza, fd, fzf, Helix (with `helix-parsers`, cut to the grammars in `build_files/helix-grammars.txt`), lazygit, ripgrep | with the image, like any package; installed by `build_files/build.sh` |
 | Their developers' GitHub releases | grype, betterleaks, age, starship, restic | when a pull request of the [lock](#the-lock) is merged, to a release that is at least 5 days old |
 | Their vendors' RPM repositories | Brave, the browser | with the image |
-| mise's RPM, fetched by its address | mise | on every build, to the newest release that is at least 5 days old |
+| mise's RPM, fetched by its address | mise | as the tools above: the release of the [lock](#the-lock), and until it has an entry the newest that is at least 5 days old |
 
 grype and betterleaks are security scanners, where a stale copy means stale detection. Developer tools you install yourself come from mise ([Developer tools](/security/developer-tools/)).
 
