@@ -132,7 +132,7 @@ def onepassword_app(machine):
     time.sleep(10)
     desktop.shot("1password")
     _, labels = guest.run("ps -eo label=,comm= | grep -i ' 1password' | head -3", 30)
-    report.add(where, "the app runs in its SELinux domain", "quarkos_onepassword_t" in labels, labels.strip()[:160] or "no process")
+    report.add(where, "the app runs in its SELinux domain", "quarkos_addonapp_t" in labels, labels.strip()[:160] or "no process")
     _, text = guest.run(f"bash -c '. /tmp/addon-lib.sh; no_denials \"the app: no SELinux denials\" @{since.split()[-1]}'", 60)
     report.take(where, text + "\ndone: desktop")
 

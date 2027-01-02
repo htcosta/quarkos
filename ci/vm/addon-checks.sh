@@ -26,7 +26,7 @@ extension_ids() { # extension_ids [NAME-TO-LEAVE-OUT]: how many the installed ad
 labels_right() {
   local wrong
   # it also says that it leaves the label of an app that may make a user namespace (quarkos.te)
-  wrong=$(restorecon -n -v -R "${ROOT}" 2>&1 | grep -vE 'not reset as customized by admin to [^ ]*:quarkos_(onepassword|addonapp)_exec_t:')
+  wrong=$(restorecon -n -v -R "${ROOT}" 2>&1 | grep -vE 'not reset as customized by admin to [^ ]*:quarkos_addonapp_exec_t:')
   [ -z "${wrong}" ] || { echo "${wrong}" | head -8; return 1; }
 }
 

@@ -797,7 +797,7 @@ semodule -i "${permissive_cil}"
 [[ "$(matchpathcon -n /var/home/someone/data/x)" == *user_home_t* ]]
 # quarkos addons labels the apps that may make a user namespace (quarkos.te): a restorecon that is
 # not forced leaves such a label alone
-printf '%s\n' quarkos_onepassword_exec_t quarkos_addonapp_exec_t >> /etc/selinux/targeted/contexts/customizable_types
+echo quarkos_addonapp_exec_t >> /etc/selinux/targeted/contexts/customizable_types
 [[ "$(matchpathcon -n /var/lib/quarkos/addons/extra-fonts/versions/1/fonts/a.ttf)" == *fonts_t* ]]
 # - J3: firmware metadata (LVFS) is refreshed by a timer; the bootc auto-apply-and-reboot timer is
 #   masked above, updates are applied when you reboot

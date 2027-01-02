@@ -82,29 +82,8 @@ filetrans_pattern(unconfined_t, user_tmp_t, quarkos_browser_ipc_t, sock_file, "q
 # program of yours that runs such a binary with arguments of its own may get a user namespace
 # through it.
 #
-# 1Password, the first such app, keeps a domain of its own: its libraries are found next to it
-# ($ORIGIN), which the loader ignores after a domain change unless noatsecure is allowed, and an
-# image that you go back to must know the label that is on the file.
-type quarkos_onepassword_t;
-type quarkos_onepassword_exec_t;
-application_domain(quarkos_onepassword_t, quarkos_onepassword_exec_t)
-unconfined_domain(quarkos_onepassword_t)
-role unconfined_r types quarkos_onepassword_t;
-typeattribute quarkos_onepassword_t nsswitch_domain, syslog_client_type, userdom_home_reader_type, netlabel_peer_type;
-domain_auto_trans(unconfined_t, quarkos_onepassword_exec_t, quarkos_onepassword_t)
-# the program loads libffmpeg.so from its own folder ($ORIGIN), which the loader ignores after a
-# domain change unless this is allowed
-allow unconfined_t quarkos_onepassword_t:process noatsecure;
-# ssh and git talk to the app's SSH agent
-allow unconfined_t quarkos_onepassword_t:unix_stream_socket connectto;
-# a link opened from the app starts Brave in Brave's own domain, not in the app's
-domain_auto_trans(quarkos_onepassword_t, brave_exec_t, brave_t)
-# what the app makes in the home folder (~/.1password, the agent's socket) is an ordinary file of
-# yours, which Brave cannot touch (quarkos-brave.cil)
-userdom_user_home_dir_filetrans_user_home_content(quarkos_onepassword_t, { dir file sock_file })
-
-# The strict domain, for every other app: it starts with a clean loader (no preload), and it runs no
-# program but itself in it (quarkos-userns.cil)
+# The domain is strict: such an app starts with a clean loader (no preload), and it runs no program
+# but itself in it (quarkos-userns.cil). The 1Password app is one of them.
 type quarkos_addonapp_t;
 type quarkos_addonapp_exec_t;
 application_domain(quarkos_addonapp_t, quarkos_addonapp_exec_t)
@@ -112,8 +91,12 @@ unconfined_domain(quarkos_addonapp_t)
 role unconfined_r types quarkos_addonapp_t;
 typeattribute quarkos_addonapp_t nsswitch_domain, syslog_client_type, userdom_home_reader_type, netlabel_peer_type;
 domain_auto_trans(unconfined_t, quarkos_addonapp_exec_t, quarkos_addonapp_t)
+# your programs talk to such an app, as ssh and git do to the SSH agent of 1Password
 allow unconfined_t quarkos_addonapp_t:unix_stream_socket connectto;
+# a link opened from the app starts Brave in Brave's own domain, not in the app's
 domain_auto_trans(quarkos_addonapp_t, brave_exec_t, brave_t)
+# what the app makes in the home folder (~/.1password, the agent's socket) is an ordinary file of
+# yours, which Brave cannot touch (quarkos-brave.cil)
 userdom_user_home_dir_filetrans_user_home_content(quarkos_addonapp_t, { dir file sock_file })
 
 # quarkos-addons-label.service (quarkos addons): sets those labels. Only systemd enters it.

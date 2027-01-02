@@ -78,9 +78,7 @@
 (deny quarkos_browser container_runtime_t (process (transition dyntransition)))
 (deny quarkos_browser container_domain (process (transition dyntransition)))
 ;
-; 5. The password manager (quarkos.te): no connection to a socket of the 1Password app, and no way
-;    into its domain, which has none of the rules above.
-(deny quarkos_browser quarkos_onepassword_t (unix_stream_socket (connectto)))
-(deny quarkos_browser quarkos_onepassword_t (process (transition dyntransition)))
+; 5. The apps of add-ons (quarkos.te), the password manager among them: no connection to a socket of
+;    theirs, and no way into their domain, which has none of the rules above.
 (deny quarkos_browser quarkos_addonapp_t (unix_stream_socket (connectto)))
 (deny quarkos_browser quarkos_addonapp_t (process (transition dyntransition)))

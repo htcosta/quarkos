@@ -27,6 +27,6 @@
 (typeattribute quarkos_not_labeller)
 (typeattributeset quarkos_not_labeller (and (domain) (not (quarkos_addonlabel_t))))
 (typeattribute quarkos_sandbox_exec)
-(typeattributeset quarkos_sandbox_exec (quarkos_addonapp_exec_t quarkos_onepassword_exec_t))
+(typeattributeset quarkos_sandbox_exec (quarkos_addonapp_exec_t))
 (deny quarkos_not_labeller quarkos_sandbox_exec (file (create relabelto)))
 (deny unconfined_t quarkos_addonlabel_t (process (transition dyntransition)))

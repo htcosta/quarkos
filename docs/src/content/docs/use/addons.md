@@ -195,7 +195,7 @@ The programs live in `/var/lib/quarkos/addons/<name>/versions/<version>`, owned 
 
 Not set up, because they need a setgid group and the image has no setgid file: the connection between the app and the Brave extension (sign in to the extension by itself), and the app's connection to the `op` command line.
 
-**Sandbox.** The app is built like a browser and needs a user namespace for its sandbox, which your other programs [may not create](/security/selinux/). The add-on asks for that for its one program (`sandbox`), and `quarkos addons` labels it for an SELinux domain of the image that may. Brave cannot connect to the app or its agent socket. A program of yours that runs that binary with arguments of its own can get a user namespace through it, as with Brave.
+**Sandbox.** The app is built like a browser and needs a user namespace for its sandbox, which your other programs [may not create](/security/selinux/). The add-on asks for that for its one program (`sandbox`), and `quarkos addons` labels it for the SELinux domain of [such apps](#apps-that-need-a-user-namespace). Brave cannot connect to the app or its agent socket. A program of yours that runs that binary with arguments of its own can get a user namespace through it, as with Brave.
 
 ## Apps that need a user namespace
 
@@ -206,7 +206,7 @@ Some desktop apps protect their own parts with a user namespace, which your othe
 - It runs no other program inside its domain: what it starts is an ordinary program again.
 - Brave cannot connect to it.
 
-1Password keeps a domain of its own with an ordinary loader, as before.
+A 1Password that an older release installed is not prepared for this domain and does not start: run `quarkos addons remove 1password` and then `quarkos addons install 1password` once (your settings stay). The same applies after going back to such a release.
 
 ## The Brave extension of a password manager
 
