@@ -1790,6 +1790,9 @@ def cmd_remove(a):
                     shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else (os.path.exists(p) and os.unlink(p))
         if has_unit(r):
             sysctl("daemon-reload")  # the generator no longer finds the unit
+            # a stop that ended badly stays listed as failed, also once the unit is gone
+            for n in (unit_name(r), *extra_units(r)):
+                sysctl("reset-failed", n)
     ui.ok("removed", a.name)
     if kept_extension:
         result("note", "kept", f"its Brave extension; quarkos addons extension {a.name} off removes it")

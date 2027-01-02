@@ -329,6 +329,14 @@ class OwnFilesTests(unittest.TestCase):
     def install(self):
         capture(self.m.cmd_install, Args(name="own"))
 
+    def test_remove_clears_a_failed_state_that_the_stop_left(self):
+        self.install()
+        del self.calls[:]
+        capture(self.m.cmd_remove, Args(name="own"))
+        after = self.calls[self.calls.index(("daemon-reload",)):]
+        self.assertIn(("reset-failed", "own.service"), after)
+        self.assertIn(("reset-failed", "own-helper.service"), after)
+
     def test_install_writes_them_where_the_generator_and_the_version_folder_expect(self):
         self.install()
         helper = self.path("current", "support", "helper")
