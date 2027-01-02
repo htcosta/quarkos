@@ -18,10 +18,10 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=tmpfs,dst=/tmp \
     /ctx/build-sway.sh /out
 
-# The Fedora release is chosen here. It is not pinned by digest on purpose: every build takes the
-# current image of this tag, and base-watch (ci/stages/base-watch.sh) opens an issue when a newer
-# Fedora release is out. To move to it, change the number and run `mise run verify:image`.
-# quay.io removes an image soon after a newer one has its tag, so a digest here stops working.
+# The Fedora release is chosen here, the same in both FROM lines. base-watch
+# (ci/stages/base-watch.sh) copies a newer image of the release to our registry and proposes the pin
+# of the copy (a digest of quay.io stops working within a day). It opens an issue when a newer
+# release is out: to move, change the number, run base-watch, then `mise run verify:image`.
 FROM quay.io/fedora/fedora-bootc:45
 
 # The version of this build: YYYYMMDD.N for a release, dev-<commit> otherwise (ci/stages/build.sh).

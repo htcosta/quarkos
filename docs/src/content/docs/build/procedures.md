@@ -98,7 +98,7 @@ A change is checked in three steps:
 
 ## Update the base
 
-The image builds on `quay.io/fedora/fedora-bootc:45`. A newer Fedora release is announced by an issue from the `base-watch` workflow. To move: change the number in the `FROM` line of the `Containerfile`, run `mise run verify:image`, read the build log for removed or renamed packages, check that the initramfs checks of `build.sh` still pass, and install the result in a virtual machine.
+The image builds on `quay.io/fedora/fedora-bootc:45`. A newer Fedora release is announced by an issue from the `base-watch` workflow. A newer image of the same release comes as the pull request `build: update the copy of the base image`: close and reopen it so that the checks run, then merge it. To move: change the number in both `FROM` lines of the `Containerfile` to `quay.io/fedora/fedora-bootc:N`, run `base-watch` once it is on `main`, run `mise run verify:image`, read the build log for removed or renamed packages, check that the initramfs checks of `build.sh` still pass, and install the result in a virtual machine.
 
 ## Cut a release
 
