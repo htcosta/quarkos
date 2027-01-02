@@ -100,13 +100,11 @@ elif [ "${phase}" = new ]; then
   # what the image used to bring for these two, their add-ons or the tool bring now
   if grep -q '^extra-fonts ' "${saved}"; then check "upgrade: extra fonts are seen" fonts_seen "${ROOT}/.fonts/"; fi
   if grep -q '^tailscale ' "${saved}"; then check "upgrade: Tailscale may not update itself" tailscale_kept; fi
-  if [ -e "${ROOT}/1password/current/app/1password" ]; then check "upgrade: 1password SELinux type" app_labelled; fi
   services upgrade
   if grep -q '^twingate ' "${saved}"; then twingate_checks upgrade; fi
   no_denials "upgrade no SELinux denials"
   audit_passes "upgrade audit"
   check "upgrade: update runs" timeout 900 quarkos addons update
-  if [ -e "${ROOT}/1password/current/app/1password" ]; then check "upgrade: 1password SELinux type after the update" app_labelled; fi
   equals "upgrade: no failed units" "" "$(systemctl --failed --no-legend --plain | grep -E 'netbird|tailscale|twingate|quarkos' | awk '{print $1}' | tr '\n' ' ')"
   check "bootc rollback" timeout 600 bootc rollback
 
@@ -121,7 +119,6 @@ else
   if grep -q '^tailscale ' "${saved}"; then
     equals "rollback: Tailscale's setting is the release's" "$(cat /var/tmp/tailscale-setting)" "$(if tailscale_kept; then echo kept; else echo none; fi)"
   fi
-  if [ -e "${ROOT}/1password/current/app/1password" ]; then check "rollback: 1password SELinux type" app_labelled; fi
   services rollback
   if grep -q '^twingate ' "${saved}"; then
     equals "rollback twingate behaves as on the release" "$(cat /var/tmp/twingate-behaviour)" "$(twingate_behaviour)"

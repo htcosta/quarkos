@@ -1290,14 +1290,6 @@ class SandboxTests(unittest.TestCase):
         self.assertEqual(self.labels, [])
         self.assertNotIn(("start", "quarkos-addons-label.service"), self.calls)
 
-    def test_1password_accepted_before_the_key_existed_keeps_its_label(self):
-        r = {"name": "1password", "files": {"1password": "app/1password"}}
-        app = os.path.join(self.m.pdir("1password"), "current", "app")
-        os.makedirs(app)
-        open(os.path.join(app, "1password"), "w").close()
-        self.m.set_label(r)
-        self.assertEqual([t for t, _ in self.labels], ["quarkos_onepassword_exec_t"])
-
     def test_anything_but_an_installed_file_is_refused(self):
         for value in ('"app"', '"app/other"', '"../demo"', '"/usr/bin/unshare"', "1", '["app/demo"]', '""'):
             self.put(f"sandbox = {value}\n")
@@ -1323,7 +1315,7 @@ class SandboxTests(unittest.TestCase):
         self.assertIn("was not installed", out)
         self.assertFalse(os.path.exists(self.m.pdir("demo")))
 
-    def test_the_strict_apps_are_pointed_at_their_own_folder(self):
+    def test_the_programs_are_pointed_at_their_own_folder(self):
         tree = os.path.join(self.tmp, "tree")
         os.makedirs(os.path.join(tree, "app", "lib"))
         for f in ("app/demo", "app/lib/x.so", "app/plain"):
@@ -1334,9 +1326,6 @@ class SandboxTests(unittest.TestCase):
         self.m.patch_rpath = lambda path, rpath: done.__setitem__(os.path.relpath(path, tree), rpath)
         self.m.point_at_own_folder(self.addon(), tree, "/final")
         self.assertEqual(done, {"app/demo": "/final/app:/final/app/lib", "app/lib/x.so": "/final/app/lib/.."})
-        done.clear()
-        self.m.point_at_own_folder(dict(self.addon(), name="1password"), tree, "/final")
-        self.assertEqual(done, {}, "1Password keeps the loader it always had")
 
 
 class OutputTests(unittest.TestCase):

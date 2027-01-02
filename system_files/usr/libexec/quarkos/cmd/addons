@@ -782,14 +782,9 @@ def restorecon(path):
         subprocess.run(["restorecon", "-RF", path], capture_output=True)
 
 
-# The SELinux labels that let an add-on's desktop app make a user namespace for its own sandbox
-# (quarkos.te). 1Password keeps the domain it had before `sandbox` existed: an image that you
-# go back to knows it, and the app is not changed on disk. Every other app gets the strict one.
+# The SELinux label that lets an add-on's desktop app make a user namespace for its own sandbox
+# (quarkos.te)
 SANDBOX_TYPE = "quarkos_addonapp_exec_t"
-SANDBOX_TYPES = {"1password": "quarkos_onepassword_exec_t"}
-# a 1Password add-on that you accepted before `sandbox` existed: the image gave it this then
-# the name of an add-on and a path, not a password
-SANDBOX_BEFORE = {"1password": "app/1password"}  # nosemgrep: python-password-literal
 LABEL_DOMAIN = "quarkos_addonlabel_t"
 LABEL_SERVICE = "quarkos-addons-label.service"
 PATCHELF = "patchelf"
@@ -804,7 +799,7 @@ def check_sandbox(r):
 
 def sandbox_path(r):
     """the program to label in the version in use, or None: a plain file, reached through no link"""
-    rel = r.get("sandbox") or SANDBOX_BEFORE.get(r["name"])
+    rel = r.get("sandbox")
     if rel is None:
         return None
     try:
@@ -835,7 +830,7 @@ def chcon(context_type, path):
 def set_label(r):
     path = sandbox_path(r)
     if path:
-        chcon(SANDBOX_TYPES.get(r["name"], SANDBOX_TYPE), path)
+        chcon(SANDBOX_TYPE, path)
 
 
 def label_sandbox(r):
@@ -866,9 +861,9 @@ def patch_rpath(path, rpath):
 
 
 def point_at_own_folder(r, tree, final):
-    """The strict domain starts its program with a clean loader, which ignores $ORIGIN ("next to me"):
+    """The app's domain starts its program with a clean loader, which ignores $ORIGIN ("next to me"):
     every program and library of the app's folder is given that folder by its name"""
-    if r.get("sandbox") is None or r["name"] in SANDBOX_TYPES:
+    if r.get("sandbox") is None:
         return
     for dp, _, files in os.walk(os.path.dirname(os.path.join(tree, r["sandbox"]))):
         for f in files:
