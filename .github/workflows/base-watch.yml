@@ -1,11 +1,9 @@
-# Did Fedora release a new version? Every day this asks Fedora's release system (Bodhi, see
-# ci/stages/base-watch.sh) whether a release newer than the one in the Containerfile is out (not a
-# tag such as fedora-bootc:46, which exists long before, built from the development branch). If so
-# an issue is opened, which GitHub mails to you: moving to a new release is a decision (the
-# Containerfile says how), not something that happens by itself.
-# A new build of the base image does not start anything: releases are tags that a person cuts.
-# Dependabot cannot do this for us: it does not know the "FROM" of a bootc image that follows a
-# rolling tag.
+# Is the base image behind? Every day (ci/stages/base-watch.sh):
+#   a newer image of the same Fedora release  -> a pull request that moves the digest in the
+#                                                Containerfile; nothing is merged by itself
+#   a newer Fedora release, by Bodhi (not a tag such as fedora-bootc:46, which exists long before,
+#   built from the development branch)       -> an issue: moving is a decision
+# Dependabot cannot do this for us: it does not read a file called Containerfile.
 name: base-watch
 
 on:
@@ -21,7 +19,8 @@ jobs:
     name: base-watch
     runs-on: ubuntu-24.04
     permissions:
-      contents: read
+      contents: write
+      pull-requests: write
       issues: write
     container: cgr.dev/chainguard/wolfi-base@sha256:349d1adbd25aa286f696c7b98fecf82e61949dffb6bc10f408958125ef678464
     steps:
@@ -32,6 +31,22 @@ jobs:
       - uses: ./.github/actions/stage
         with:
           stage: base-watch
+      - name: A pull request when there is a newer image of the release
+        if: ${{ github.ref == 'refs/heads/main' }}
+        env:
+          MISE_DATA_DIR: /opt/mise
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git diff --quiet -- Containerfile && exit 0
+          branch=auto/base-digest
+          # the branch is left alone when it has this image already: a push would drop its checks
+          if git fetch -q --depth=1 origin "$branch" 2> /dev/null && git diff --quiet FETCH_HEAD -- Containerfile; then exit 0; fi
+          git checkout -q -b "$branch"
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "build: update the digest of the base image" Containerfile
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$branch"
+          n=$(mise exec github:cli/cli -- gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" --state open --json number --jq '.[0].number // empty')
+          [ -n "$n" ] || mise exec github:cli/cli -- gh pr create --repo "$GITHUB_REPOSITORY" --head "$branch" --base main --title "build: update the digest of the base image" --body "Fedora published a newer image of the release in the Containerfile. Close and reopen this pull request so that the checks run, and merge it when they are green."
       - name: Open an issue when a newer Fedora release exists
         env:
           MISE_DATA_DIR: /opt/mise
@@ -43,5 +58,5 @@ jobs:
           open=$(mise exec github:cli/cli -- gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq 'length')
           if [ "$open" = 0 ]; then
             mise exec github:cli/cli -- gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
-              --body "The Containerfile builds on Fedora bootc $(sed -n 's/^FROM quay.io\/fedora\/fedora-bootc:\([0-9]*\).*/\1/p' Containerfile). Release ${NEW_RELEASE} is released. Moving is a decision: read the note above the FROM line of the Containerfile, change the number, run \`mise run verify:image\`, then push."
+              --body "The Containerfile builds on Fedora bootc $(sed -n 's/^FROM quay.io\/fedora\/fedora-bootc:\([0-9]*\).*/\1/p' Containerfile | head -1). Release ${NEW_RELEASE} is released. Moving is a decision: read the note above the FROM line of the Containerfile, change number and digest, run \`mise run verify:image\`, then push."
           fi

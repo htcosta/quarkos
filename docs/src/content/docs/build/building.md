@@ -3,9 +3,9 @@ title: "Building the image"
 description: "What the image build does, in what order, and which inputs it needs."
 ---
 
-The whole system is one container image made from this repository. `Containerfile` starts from `quay.io/fedora/fedora-bootc:45` and runs `build_files/build.sh` once, in a single step. The repository's `system_files/`, `control/` and `build_files/` and the tool tree `tools-out/` are bind-mounted from a build stage, so none of them is a layer of its own. The last line of the `Containerfile` is `bootc container lint`. The commands are in [Procedures](/build/procedures/).
+The whole system is one container image made from this repository. `Containerfile` starts from `quay.io/fedora/fedora-bootc:45`, pinned by digest, and runs `build_files/build.sh` once, in a single step. The repository's `system_files/`, `control/` and `build_files/` and the tool tree `tools-out/` are bind-mounted from a build stage, so none of them is a layer of its own. The last line of the `Containerfile` is `bootc container lint`. The commands are in [Procedures](/build/procedures/).
 
-The Fedora release is chosen in the `FROM` line. It is not pinned by digest: the `base-watch` workflow opens an issue when Fedora releases a newer version ([Pipeline](/build/pipeline/)), and moving is a change of that number.
+The Fedora release is chosen in the `FROM` lines, which pin the image by digest. The `base-watch` workflow opens a pull request when Fedora publishes a newer image of that release, and an issue when it releases a newer version ([Pipeline](/build/pipeline/)).
 
 ## Inputs
 
