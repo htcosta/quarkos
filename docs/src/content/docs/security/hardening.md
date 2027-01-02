@@ -75,7 +75,7 @@ A few modules are compiled into Fedora's kernel and cannot be blocked this way (
 
 | ID | Item | Cost or effect |
 |---|---|---|
-| D1 | The build removes the setuid and setgid bit from every file under `/usr` and gives file capabilities where a helper still needs privilege: `fusermount3` gets `cap_sys_admin`, `unix_chkpwd` gets `cap_dac_read_search` and `cap_audit_write` (the lock screen and the login screen need it to check your password). Nothing else keeps one: the build removes the capabilities of `gst-ptp-helper` (GStreamer's PTP clock), `arping` and `clockdiff`, and the audit lists every file under `/usr` that has one, so the five that are left (`fusermount3`, `newuidmap`, `newgidmap`, `sway` for its scheduling priority, and `unix_chkpwd`) are the whole set. `polkit-agent-helper-1` is started by the socket-activated `polkit-agent-helper.socket` instead of being setuid | users cannot `mount` or `umount` (udisks2 handles removable media); `passwd` runs through `run0 passwd <user>`; `arping` and `clockdiff` work for root only (`run0 arping`), `ping` is not affected |
+| D1 | The build removes the setuid and setgid bit from every file under `/usr` and gives file capabilities where a helper still needs privilege: `fusermount3` gets `cap_sys_admin`, `unix_chkpwd` gets `cap_dac_read_search` and `cap_audit_write` (the lock screen and the login screen need it to check your password). Nothing else keeps one: the build removes the capabilities of `gst-ptp-helper` (GStreamer's PTP clock), `arping` and `clockdiff`, and the audit lists every file under `/usr` that has one, so the four that are left (`fusermount3`, `newuidmap`, `newgidmap` and `unix_chkpwd`) are the whole set. `polkit-agent-helper-1` is started by the socket-activated `polkit-agent-helper.socket` instead of being setuid | users cannot `mount` or `umount` (udisks2 handles removable media); `passwd` runs through `run0 passwd <user>`; `arping` and `clockdiff` work for root only (`run0 arping`), `ping` is not affected |
 | D2 | `sudo`, `su`, `pkexec`, `chsh` and `chfn` do not exist; administration is `run0`. In interactive bash and zsh, `sudo` is an alias for `run0`, and `run0` is set to leave the terminal background alone. `run0 --user=name cmd` replaces `sudo -u name cmd` | scripts that call `sudo` as a program fail |
 | D3 | `qemu-bridge-helper` keeps its setuid bit, because bridged networking for virtual machines needs it. It only attaches tap devices to bridges listed in `/etc/qemu/bridge.conf`. It is the one exception that `quarkos check audit` accepts | none |
 
@@ -97,7 +97,7 @@ See [SELinux](/security/selinux/) for what each module does.
 | F4 | `quarkos.te`, `quarkos-brave.cil`: Brave runs in `brave_t` and cannot read keys or ordinary files in your home folder, nor plant persistence | files to upload must be in `~/inbox` |
 | F5 | `quarkos-inbox.cil`: no domain can execute, enter or map as code a file labelled `quarkos_inbox_t` (everything in `~/inbox`) | a downloaded program or a script with `chmod +x` does not start from there; copy it out first. `sh file.sh` still works |
 | F6 | `quarkos.te`, `quarkos-viewer.cil`: `quarkos view` runs the browser in `quarkos_viewer_t`: the denials of Brave, no network sockets, `~/inbox` read only, no camera | none: the viewer needs none of it |
-| F7 | `quarkos.te`, `quarkos-brave.cil`: the browser domains may use four sockets of the desktop session (`quarkos_browser_ipc_t`) and no others, so not sway's IPC, `systemd --user`, the session bus or the agents. The browser has a Wayland socket without a virtual keyboard or screenshots (`quarkos-brave-wayland.service`) and a filtered bus (`quarkos-brave-bus-proxy.service`), and cannot start podman. See [Browser confinement](/security/browser-confinement/) | the browser keeps its window, sound, the camera and the portals; the viewer gets no bus |
+| F7 | `quarkos.te`, `quarkos-brave.cil`: the browser domains may use four sockets of the desktop session (`quarkos_browser_ipc_t`) and no others, so not niri's IPC, `systemd --user`, the session bus or the agents. The browser has a Wayland socket without a virtual keyboard or screenshots (`quarkos-brave-wayland.service`) and a filtered bus (`quarkos-brave-bus-proxy.service`), and cannot start podman. See [Browser confinement](/security/browser-confinement/) | the browser keeps its window, sound, the camera and the portals; the viewer gets no bus |
 
 ## G. Services and attack surface
 
@@ -119,7 +119,7 @@ The units that the image masks are listed in `/usr/share/quarkos/hardening/maske
 | G13 | `rpmdb-rebuild.service` is masked: it runs only for a one-time database migration, and the rpm database is sqlite already |
 | G14 | Nine root-owned control sockets of unused systemd features are masked: `sysupdate`, `sysinstall`, `factory-reset`, `cryptenroll`, `bootctl`, `sysext`, `storage-block`, `storage-fs`, `mute-console`. `systemd-repart.socket` stays (bootc's first-start disk growth may use it) |
 | G15 | The package `passim` is not installed: it shares firmware metadata with other machines on the local network, and `fwupd` works without it |
-| G16 | The user units `xdg-document-portal` and `at-spi-dbus-bus` are masked, and the session and the login screen set `NO_AT_BRIDGE=1` and `GTK_A11Y=none` (the sway config hands both to the user services too). The document portal exists for Flatpak sandboxes and the accessibility bus for screen readers; neither is in the image. `xdg-permission-store` stays, because the portals keep their permission decisions there |
+| G16 | The user units `xdg-document-portal` and `at-spi-dbus-bus` are masked, and the session and the login screen set `NO_AT_BRIDGE=1` and `GTK_A11Y=none` (`niri-startup` hands both to the user services too). The document portal exists for Flatpak sandboxes and the accessibility bus for screen readers; neither is in the image. `xdg-permission-store` stays, because the portals keep their permission decisions there |
 | G17 | `quarkos status` runs its slow scans (`grype`) at most once in 11 hours, and its unit has `MemoryHigh=400M` |
 | G18 | `fprintd`, `fprintd-pam` and `libfprint` are not installed, and no PAM stack names `pam_fprintd`: there is no fingerprint login |
 | G19 | Wi-Fi goes through `iwd`; `wpa_supplicant` is not installed and `ead.service` (iwd's wired 802.1X daemon) is masked. `iwd` runs in its own SELinux domain `iwd_t`, the one exception to the AF_ALG rule besides Bluetooth. See [Network](/security/network/) |
@@ -165,7 +165,7 @@ Details of H1, H3, H6 and H7 are in [Network, DNS and time](/security/network/).
 
 | ID | Item |
 |---|---|
-| K1 | No X server: the Xwayland package is not installed and sway has `xwayland disable`. Every program of the image speaks Wayland |
+| K1 | No X server: the Xwayland package is not installed our niri is built without X11 support, and its config switches off the helper that would start an X server. Every program of the image speaks Wayland |
 | K2 | No thumbnailers: the user unit `tumblerd.service` is masked and no PDF or video thumbnailer is installed |
 
 ## L. Display wires

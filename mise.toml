@@ -103,7 +103,7 @@ description = "Build quarkos-control into control/quarkos-control"
 run = "cd control && CGO_ENABLED=0 go build -trimpath -o quarkos-control ."
 
 [tasks.control-walk]
-description = "Drive quarkos-control in tmux against fake nmcli/bluetoothctl/swaymsg/powerprofilesctl/wpctl (control/testdata/steps.sh)"
+description = "Drive quarkos-control in tmux against fake nmcli/bluetoothctl/niri/powerprofilesctl/wpctl (control/testdata/steps.sh)"
 run = "cd control && CGO_ENABLED=0 go build -o /tmp/quarkos-control . && testdata/walk.sh /tmp/quarkos-control"
 
 [tasks.installer-test]

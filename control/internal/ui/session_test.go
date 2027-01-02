@@ -60,7 +60,7 @@ func TestSessionLogOutNeedsASecondPress(t *testing.T) {
 		t.Fatalf("the question is missing:\n%s", v)
 	}
 	press(m, "enter")
-	if len(*ran) != 1 || strings.Join((*ran)[0], " ") != "swaymsg exit" {
+	if len(*ran) != 1 || strings.Join((*ran)[0], " ") != "niri msg action quit --skip-confirmation" {
 		t.Fatalf("log out should run on the second press: %v", *ran)
 	}
 }

@@ -12,8 +12,8 @@ Everything you configure or check is one command with areas, so help, errors, co
 | Command | What it does |
 |---|---|
 | [`quarkos-control`](/use/control/) `[section]` (short: `qctl`; also `quarkos control`) | the terminal interface for the whole machine. `quarkos-control session` opens the session menu. `quarkos-control headset toggle` switches a Bluetooth headset between music and call mode (<kbd>Super</kbd> <kbd>m</kbd>). `quarkos-control apply` puts back the power profile and sound devices it remembers (run at login). `quarkos-control backup run JOB` runs a backup job (the timer runs the same). `quarkos-control dump wifi\|bluetooth\|screens\|vpn\|power\|sound\|state\|logs` prints what the backend sees as JSON, for debugging |
-| [`quarkos theme`](/use/look/) | the theme of the machine and its variant: `list`, `current`, `set NAME [--variant dark\|light]` (iris, signal or one you added; asks for the administrator password), `--variant dark\|light\|toggle` (dark or light for GTK, sway, waybar, mako, the lock screen, Alacritty, Helix, btop, Atuin, sofka, the prompt, fzf, eza and the wallpaper; Super+Shift+t toggles it; it asks for the administrator password to switch the login screen and Brave's theme), `sync` (the login screen and Brave follow the variant, asks again), `check FILE`, `add FILE`, `remove NAME` and `path [NAME]` for a theme of your own ([Your own theme](/use/your-own-theme/)). `init` makes the links of your home match the current scheme and theme (run at login). Each command prints a line for every step, and asks for the administrator password itself (once, after one muted line) only when it changes the system. `quarkos theme --help` lists the verbs |
-| [`quarkos workspace`](/use/windows/#naming-a-workspace) `[NAME]` | names the focused sway workspace (`3: mail`; **Super+Shift+r** runs it). With no name it asks, in a small floating window when started from a key; `""` takes the name away. The number stays in front, so the number keys still find the workspace |
+| [`quarkos theme`](/use/look/) | the theme of the machine and its variant: `list`, `current`, `set NAME [--variant dark\|light]` (iris, signal or one you added; asks for the administrator password), `--variant dark\|light\|toggle` (dark or light for GTK, niri, waybar, mako, the lock screen, Alacritty, Helix, btop, Atuin, sofka, the prompt, fzf, eza and the wallpaper; Super+Shift+t toggles it; it asks for the administrator password to switch the login screen and Brave's theme), `sync` (the login screen and Brave follow the variant, asks again), `check FILE`, `add FILE`, `remove NAME` and `path [NAME]` for a theme of your own ([Your own theme](/use/your-own-theme/)). `init` makes the links of your home match the current scheme and theme (run at login). Each command prints a line for every step, and asks for the administrator password itself (once, after one muted line) only when it changes the system. `quarkos theme --help` lists the verbs |
+| [`quarkos workspace`](/use/windows/#naming-a-workspace) `[NAME]` | names the focused workspace (`3 mail`; **Super+Shift+r** runs it). With no name it asks, in a small floating window when started from a key; `""` takes the name away. The number keys still find the workspace |
 | [`quarkos theme wallpaper`](/use/look/) | `list`, `current`, `set NAME`: the one wallpaper of the desktop, the lock screen and the login screen, drawn in the colours of the theme in use (`set` asks for the administrator password itself). It is a verb of `quarkos theme` |
 | `quarkos screenshot [area\|screen\|window]` | saves a PNG to `~/inbox/screenshots`, copies it to the clipboard and notifies: `area` lets you drag a rectangle (Print), `screen` is the whole screen (Shift+Print), `window` is the focused window (Super+Print) |
 | [`quarkos view`](/use/files/#viewing-images-videos-and-pdfs) `[FILE...]` (short: `view`) | shows images, videos, audio and PDFs in a small window with the arrow keys to go from one file to the next; nothing given shows `~/inbox` |
@@ -39,15 +39,15 @@ Every `quarkos` program takes its command line the same way:
 
 ## Programs the session starts
 
-These are not commands to type: sway, greetd and the key bindings start them, and they live in `/usr/libexec/quarkos`, out of your path.
+These are not commands to type: niri, greetd and the key bindings start them, and they live in `/usr/libexec/quarkos`, out of your path.
 
 | Program | What it does |
 |---|---|
-| `sway-session` | the session command greetd starts after login: sets the environment, points the theme links at the current look, runs sway |
+| `niri-session` | the session command greetd starts after login: sets the environment, points the theme links at the current look, runs niri |
+| `niri-startup` | started by niri: hands the environment to the user services, starts the portals, the wallpaper, the bar, the notifications and `idle` |
+| `wallpaper-show` | shows the wallpaper in use (`swaybg`), at the start and after a change |
 | `idle` | the session's idle handling: dim after 30 seconds on battery, lock after 5 minutes and before suspend, display off after 10 minutes, suspend after 15 minutes on battery. The times are set in the Power section of quarkos-control |
 | `osd` | the volume, microphone and brightness keys, with a notification that shows the result: `volume up\|down\|mute`, `mic mute`, `brightness up\|down` |
-| `sway-lid` | with an external screen, turns the laptop panel off when the lid closes and on when it opens |
-| `sway-scale` | picks a starting scale for the panel at login from its pixel width (2 for 2800 px or more, 1.5 for 2000 px or more) |
 
 ## Shell aliases
 

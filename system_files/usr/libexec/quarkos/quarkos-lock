@@ -72,7 +72,7 @@ CRASH_FRESH = 60
 def _theme_file(name, override):
     """A file of the theme in use and its dark or light mode: ~/.config/quarkos/theme is a link that
     quarkos theme points at its folder. Without it, the one of the shipped iris dark. Unlike the
-    greeter (which runs in cage and scales by hand), the lock runs under the session's own sway, so
+    greeter (which runs in cage and scales by hand), the lock runs under the session's own niri, so
     the compositor scales it and the stylesheet needs no size substitution."""
     if os.environ.get(override):
         return os.environ[override]
@@ -231,7 +231,7 @@ class LockApp:
     keyboard: the field is always where the typing goes, and what was typed moves with it.
 
     The screen counts as locked only once gtk-session-lock emits "locked". "finished" before that is
-    the compositor saying no, and sway does that for one reason: the screen is locked already."""
+    the compositor saying no, and niri does that for one reason: the screen is locked already."""
 
     def __init__(self, username, locked_fd=None):
         self.username = username
@@ -634,7 +634,7 @@ def _run_locker(username, locked_fd):
 def supervise(start, pause=time.sleep, clock=time.monotonic):
     """Runs start() (it returns the exit status of one locker) and starts another locker when that
     one crashed. A crash does not unlock the screen: the compositor keeps it locked, but with nothing
-    to type the password in, and sway accepts a new locker for it. Returns the last status."""
+    to type the password in, and niri accepts a new locker for it. Returns the last status."""
     crashes = 0
     while True:
         began = clock()

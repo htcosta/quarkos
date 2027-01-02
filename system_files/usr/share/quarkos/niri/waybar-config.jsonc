@@ -5,8 +5,8 @@
 // has no background (the wallpaper shows through) and the workspace numbers and the control center
 // button are square buttons. Text labels, except the one gear glyph of the control center button
 // (the Nerd Font in the font stack draws it).
-// A workspace is its number, or "3: mail" once quarkos workspace named it: {value} is the whole
-// name ({name} would drop the number).
+// A workspace is its number, or "3 mail" once quarkos workspace named it. niri always has one empty
+// workspace at the end, which the bar leaves out.
 // Right side: one VPN button when a VPN client is installed with quarkos addons: a shield and how
 // many of the clients are connected, in the colour of the state (its tooltip names each client); a
 // click opens the VPN section of quarkos-control. Volume, network and Bluetooth widgets are left
@@ -19,16 +19,14 @@
     "height": 30,
     "margin-top": 6,
     "spacing": 0,
-    "modules-left": ["sway/workspaces", "sway/mode"],
+    "modules-left": ["niri/workspaces"],
     "modules-center": [],
     "group/clockbox": {"orientation": "horizontal", "modules": ["clock#date", "clock#time"]},
     "modules-right": ["custom/headset", "custom/vpn", "group/clockbox", "battery", "custom/control"],
-    "sway/workspaces": {
-        "disable-scroll": true,
-        "format": "{value}"
-    },
-    "sway/mode": {
-        "format": "{}"
+    "niri/workspaces": {
+        "format": "{index} {name}",
+        "disable-markup": true,
+        "display-condition": "only-populated"
     },
     "clock#date": {
         "format": "{:%a %d %b}",

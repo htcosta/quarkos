@@ -13,20 +13,21 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode"
 )
 
-// Mode is one resolution/refresh combination a screen offers. Refresh is in millihertz, as sway
+// Mode is one resolution/refresh combination a screen offers. Refresh is in millihertz, as niri
 // reports it.
 type Mode struct {
 	Width   int `json:"width"`
 	Height  int `json:"height"`
-	Refresh int `json:"refresh"`
+	Refresh int `json:"refresh_rate"`
 }
 
 func (m Mode) Hz() float64 { return float64(m.Refresh) / 1000 }
 
-// String is the form sway's `mode` command takes.
-func (m Mode) String() string { return fmt.Sprintf("%dx%d@%.3fHz", m.Width, m.Height, m.Hz()) }
+// String is the form niri takes a mode in.
+func (m Mode) String() string { return fmt.Sprintf("%dx%d@%.3f", m.Width, m.Height, m.Hz()) }
 
 // Label is the form the list shows.
 func (m Mode) Label() string { return fmt.Sprintf("%d x %d  %.0f Hz", m.Width, m.Height, m.Hz()) }
@@ -38,25 +39,28 @@ type Rect struct {
 	Height int `json:"height"`
 }
 
-// Output is one screen, from `swaymsg -t get_outputs`.
+// Output is one screen, from `niri msg outputs`.
 type Output struct {
-	Name        string  `json:"name"`
-	Make        string  `json:"make"`
-	Model       string  `json:"model"`
-	Serial      string  `json:"serial"`
-	Active      bool    `json:"active"`
-	Scale       float64 `json:"scale"`
-	Transform   string  `json:"transform"`
-	Rect        Rect    `json:"rect"`
-	CurrentMode *Mode   `json:"current_mode"`
-	Modes       []Mode  `json:"modes"`
-	Focused     bool    `json:"focused"`
+	Name        string
+	Make        string
+	Model       string
+	Serial      string
+	Active      bool
+	Scale       float64
+	Transform   string // as niri takes it: "normal", "90", "flipped-90"
+	Rect        Rect
+	CurrentMode *Mode
+	Modes       []Mode
 }
 
-// ID is what quarkos-control remembers a screen by, and what sway accepts instead of a connector
-// name: "Make Model Serial".
+// ID is what quarkos-control remembers a screen by, and what niri accepts instead of a connector
+// name: "Make Model Serial". A screen that tells nothing about itself goes by its connector.
 func (o Output) ID() string {
-	return strings.NewReplacer(`"`, "", "\n", " ").Replace(strings.Join([]string{o.Make, o.Model, o.Serial}, " "))
+	id := strings.NewReplacer(`"`, "", "\n", " ").Replace(strings.Join([]string{o.Make, o.Model, o.Serial}, " "))
+	if id == "Unknown Unknown Unknown" {
+		return o.Name
+	}
+	return id
 }
 
 // Label is the screen's name for people.
@@ -88,24 +92,47 @@ func (o Output) LogicalSize() (int, int) {
 	return int(math.Round(float64(w) / s)), int(math.Round(float64(h) / s))
 }
 
+// ParseOutputs reads `niri msg --json outputs`: an object with a screen for each connector. The
+// panel of a laptop comes first, the others follow by name.
 func ParseOutputs(js string) ([]Output, error) {
-	var outs []Output
-	if err := json.Unmarshal([]byte(js), &outs); err != nil {
+	var found map[string]struct {
+		Make    string  `json:"make"`
+		Model   string  `json:"model"`
+		Serial  *string `json:"serial"`
+		Modes   []Mode  `json:"modes"`
+		Current *int    `json:"current_mode"`
+		Logical *struct {
+			Rect
+			Scale     float64 `json:"scale"`
+			Transform string  `json:"transform"`
+		} `json:"logical"`
+	}
+	if err := json.Unmarshal([]byte(js), &found); err != nil {
 		return nil, err
 	}
-	for i := range outs {
-		if outs[i].Scale == 0 {
-			outs[i].Scale = 1
+	var outs []Output
+	for name, f := range found {
+		o := Output{Name: name, Make: f.Make, Model: f.Model, Serial: "Unknown", Scale: 1, Transform: "normal"}
+		if f.Serial != nil {
+			o.Serial = *f.Serial
+		}
+		if f.Current != nil && *f.Current >= 0 && *f.Current < len(f.Modes) {
+			m := f.Modes[*f.Current]
+			o.CurrentMode = &m
+		}
+		if f.Logical != nil {
+			o.Active, o.Rect, o.Scale = true, f.Logical.Rect, f.Logical.Scale
+			o.Transform = transformName(f.Logical.Transform)
 		}
 		// the same mode can be listed with several aspect ratios; keep one
 		seen := map[Mode]bool{}
-		var modes []Mode
-		for _, m := range outs[i].Modes {
+		for _, m := range f.Modes {
 			if !seen[m] {
 				seen[m] = true
-				modes = append(modes, m)
+				o.Modes = append(o.Modes, m)
 			}
 		}
+		modes := o.Modes
 		sort.Slice(modes, func(a, b int) bool {
 			if modes[a].Width != modes[b].Width {
 				return modes[a].Width > modes[b].Width
@@ -115,55 +142,62 @@ func ParseOutputs(js string) ([]Output, error) {
 			}
 			return modes[a].Refresh > modes[b].Refresh
 		})
-		outs[i].Modes = modes
+		outs = append(outs, o)
 	}
+	sort.Slice(outs, func(a, b int) bool {
+		if pa, pb := isPanel(outs[a].Name), isPanel(outs[b].Name); pa != pb {
+			return pa
+		}
+		return outs[a].Name < outs[b].Name
+	})
 	return outs, nil
 }
 
+// transformName turns the word of niri's JSON ("Normal", "90", "Flipped90") into the one its
+// commands and its configuration take.
+func transformName(s string) string {
+	s = strings.ToLower(s)
+	if rest, ok := strings.CutPrefix(s, "flipped"); ok && rest != "" {
+		return "flipped-" + rest
+	}
+	return s
+}
+
+// isPanel tells whether a connector is the built-in panel of a laptop (the same names as in niri).
+func isPanel(connector string) bool {
+	return strings.HasPrefix(connector, "eDP-") || strings.HasPrefix(connector, "LVDS") || strings.HasPrefix(connector, "DSI-")
+}
+
 func ListOutputs() ([]Output, error) {
-	out, err := run("swaymsg", "-t", "get_outputs", "-r")
+	out, err := run("niri", "msg", "--json", "outputs")
 	if err != nil {
 		return nil, err
 	}
 	return ParseOutputs(out)
 }
 
-func swayOutput(name string, args ...string) error {
-	// "--": swaymsg would read a negative position as one of its own options
-	all := append([]string{"--", "output", name}, args...)
-	out, err := run("swaymsg", all...)
-	if err != nil {
-		return err
-	}
-	// swaymsg exits 0 even when sway refuses a command; the refusal is in the JSON reply
-	var res []struct {
-		Success bool   `json:"success"`
-		Error   string `json:"error"`
-	}
-	if json.Unmarshal([]byte(out), &res) == nil {
-		for _, r := range res {
-			if !r.Success {
-				return errors.New(r.Error)
-			}
-		}
-	}
-	return nil
+// niriOutput changes a screen until niri reads its configuration again; RememberDisplays writes
+// what has to stay.
+func niriOutput(name string, args ...string) error {
+	_, err := run("niri", append([]string{"msg", "output", name}, args...)...)
+	return err
 }
 
 func SetOutputEnabled(name string, on bool) error {
 	if on {
-		return swayOutput(name, "enable")
+		return niriOutput(name, "on")
 	}
-	return swayOutput(name, "disable")
+	return niriOutput(name, "off")
 }
 
-func SetOutputMode(name string, m Mode) error { return swayOutput(name, "mode", m.String()) }
+func SetOutputMode(name string, m Mode) error { return niriOutput(name, "mode", m.String()) }
 func SetOutputScale(name string, s float64) error {
-	return swayOutput(name, "scale", fmt.Sprintf("%g", s))
+	return niriOutput(name, "scale", fmt.Sprintf("%g", s))
 }
-func SetOutputTransform(name, t string) error { return swayOutput(name, "transform", t) }
+func SetOutputTransform(name, t string) error { return niriOutput(name, "transform", t) }
 func SetOutputPos(name string, x, y int) error {
-	return swayOutput(name, "pos", fmt.Sprint(x), fmt.Sprint(y))
+	// "--": a negative position would be read as an option
+	return niriOutput(name, "position", "set", "--", fmt.Sprint(x), fmt.Sprint(y))
 }
 
 // Transforms in the order the rotate key cycles through them.
@@ -319,9 +353,8 @@ func push(rects map[string]Rect, from string, side Side) {
 
 // settle keeps the screen anchor where it is and every screen that hangs on to it without covering
 // another. The rest (cut off by a gap, or on top of one) moves, all by the same step so it keeps
-// its shape, the shortest way that puts one of them against a free edge. No position is negative,
-// because X11 programs get no clicks there, and every screen gets one, because sway moves a screen
-// that has none by itself.
+// its shape, the shortest way that puts one of them against a free edge. The desktop starts at 0,0,
+// and every screen gets a position, because niri places a screen that has none by itself.
 func settle(rects map[string]Rect, anchor string) map[string]Pos {
 	names := slices.Sorted(maps.Keys(rects))
 	placed := map[string]bool{anchor: true}
@@ -478,33 +511,50 @@ func SettingOf(o Output) DisplaySetting {
 	return s
 }
 
-// OutputConfigLine renders one remembered screen as the sway config line that restores it.
-func OutputConfigLine(id string, s DisplaySetting) string {
-	if !s.Enabled {
-		return fmt.Sprintf("output \"%s\" disable", id)
-	}
-	parts := []string{fmt.Sprintf("output \"%s\"", id)}
-	if s.Mode != "" {
-		parts = append(parts, "mode "+s.Mode)
-	}
-	if s.Scale > 0 {
-		parts = append(parts, fmt.Sprintf("scale %g", s.Scale))
-	}
-	if s.Transform != "" {
-		parts = append(parts, "transform "+s.Transform)
-	}
-	parts = append(parts, fmt.Sprintf("pos %d %d", s.X, s.Y), "enable")
-	return strings.Join(parts, " ")
+// kdlString quotes a text for niri's configuration.
+func kdlString(s string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(oneLine(s)) + `"`
 }
 
-// ConfigPath is the file sway includes (from ~/.config/sway/config.d/*.conf) to apply the
-// remembered screens whenever one appears.
+// oneLine drops what could end a line or a comment of the configuration.
+func oneLine(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
+			return ' '
+		}
+		return r
+	}, s)
+}
+
+// OutputConfig renders one remembered screen as the part of niri's configuration that restores it.
+func OutputConfig(id string, s DisplaySetting) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "output %s {\n", kdlString(id))
+	if !s.Enabled {
+		b.WriteString("    off\n}\n")
+		return b.String()
+	}
+	if s.Mode != "" {
+		fmt.Fprintf(&b, "    mode %s\n", kdlString(s.Mode))
+	}
+	if s.Scale > 0 {
+		fmt.Fprintf(&b, "    scale %g\n", s.Scale)
+	}
+	if s.Transform != "" {
+		fmt.Fprintf(&b, "    transform %s\n", kdlString(s.Transform))
+	}
+	fmt.Fprintf(&b, "    position x=%d y=%d\n}\n", s.X, s.Y)
+	return b.String()
+}
+
+// ConfigPath is the file that the niri configuration includes to apply the remembered screens
+// whenever one appears.
 var ConfigPath = func() string {
 	base := os.Getenv("XDG_CONFIG_HOME")
 	if base == "" {
 		base = filepath.Join(os.Getenv("HOME"), ".config")
 	}
-	return filepath.Join(base, "sway", "config.d", "50-quarkos-outputs.conf")
+	return filepath.Join(base, "niri", "outputs.kdl")
 }
 
 // RenderOutputsConfig is the whole file for the remembered screens.
@@ -515,36 +565,43 @@ func RenderOutputsConfig(displays map[string]DisplaySetting) string {
 	}
 	sort.Strings(ids)
 	var b strings.Builder
-	b.WriteString("# Written by quarkos-control (Screens tab): one line per screen it has seen, applied by sway whenever that screen is connected.\n")
-	b.WriteString("# Change screens in quarkos-control; edits made here are overwritten the next time something is changed there.\n")
+	b.WriteString("// Written by quarkos-control (Screens tab): every screen it has seen, applied by niri whenever that screen is connected.\n")
+	b.WriteString("// Change screens in quarkos-control; edits made here are overwritten the next time something is changed there.\n")
 	for _, id := range ids {
 		s := displays[id]
 		if s.Label != "" {
-			b.WriteString("# " + strings.ReplaceAll(s.Label, "\n", " ") + "\n")
+			b.WriteString("// " + oneLine(s.Label) + "\n")
 		}
-		b.WriteString(OutputConfigLine(id, s) + "\n")
+		b.WriteString(OutputConfig(id, s))
 	}
 	return b.String()
 }
 
-// lidOffPanel is the connector sway-lid turned off because the lid is closed, or "".
-func lidOffPanel() string {
-	b, err := os.ReadFile(filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), "quarkos-lid-off"))
-	if err != nil {
-		return ""
+// LidStateFiles is where the kernel tells the state of the lid (a variable for the tests).
+var LidStateFiles = "/proc/acpi/button/lid/*/state"
+
+// lidClosed tells whether the lid of the laptop is closed; niri turns the panel off then, when
+// another screen is on.
+func lidClosed() bool {
+	files, _ := filepath.Glob(LidStateFiles)
+	for _, f := range files {
+		if b, err := os.ReadFile(f); err == nil && strings.Contains(string(b), "closed") {
+			return true
+		}
 	}
-	return strings.TrimSpace(string(b))
+	return false
 }
 
 // RememberDisplays stores the current settings of the given outputs (merged with what is already
-// remembered, so screens that are not connected now keep theirs) and rewrites the sway include.
+// remembered, so screens that are not connected now keep theirs) and rewrites
+// the file niri includes.
 func RememberDisplays(outs []Output) error {
 	var all map[string]DisplaySetting
-	closed := lidOffPanel()
+	closed := lidClosed()
 	err := UpdateState(func(s *State) {
 		for _, o := range outs {
 			// off because the lid is closed is not a setting: the panel keeps what it had
-			if strings.TrimSpace(o.ID()) == "" || (!o.Active && o.Name == closed) {
+			if strings.TrimSpace(o.ID()) == "" || (!o.Active && closed && isPanel(o.Name)) {
 				continue
 			}
 			s.Displays[o.ID()] = SettingOf(o)
@@ -597,7 +654,7 @@ func ScaleChoices(o Output) []ScaleChoice {
 	return out
 }
 
-// Mirroring. sway cannot show one screen on another by itself; wl-mirror does: it copies an output
+// Mirroring. niri cannot show one screen on another by itself; wl-mirror does: it copies an output
 // into a full screen window on another output.
 
 var outputNameRe = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
@@ -643,22 +700,9 @@ func StartMirror(src, dst string) error {
 		return errors.New("two different screens are needed to mirror")
 	}
 	_ = StopMirror()
-	out, err := run("swaymsg", "exec", "wl-mirror -F --fullscreen-output "+dst+" "+src)
-	if err != nil {
-		return err
-	}
-	var res []struct {
-		Success bool   `json:"success"`
-		Error   string `json:"error"`
-	}
-	if json.Unmarshal([]byte(out), &res) == nil {
-		for _, r := range res {
-			if !r.Success {
-				return errors.New(r.Error)
-			}
-		}
-	}
-	return nil
+	// started by niri, so it stays when quarkos-control closes
+	_, err := run("niri", "msg", "action", "spawn", "--", "wl-mirror", "-F", "--fullscreen-output", dst, src)
+	return err
 }
 
 // StopMirror ends the mirror (nothing happens when there is none).

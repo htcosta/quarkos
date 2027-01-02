@@ -166,7 +166,7 @@ func ToggleMute(id int) error {
 
 // Apply puts back what quarkos-control remembers if the system does not have it: the power profile,
 // and the sound devices by name when they are present. It returns what it changed, one line each.
-// Screens are not here: sway applies them from the include file itself.
+// Screens are not here: niri applies them from the file it includes.
 func Apply() ([]string, error) {
 	st := LoadState()
 	var done []string

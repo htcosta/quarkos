@@ -12,3 +12,6 @@ default_days = 5
 # A pinned pipeline tool that is younger than the minimum, with the reason (a fix for a flaw that
 # cannot wait). The key is NAME@VERSION, so the exception ends with the next version.
 [exceptions]
+# 26.04 lets another lock client unlock a locked session, and a sandboxed client crash the desktop
+# (GHSA-x5m6-j679-3q88)
+"niri@26.12" = "fixes a way past the lock screen and a crash that the browser can cause; old enough on 2027-01-03"

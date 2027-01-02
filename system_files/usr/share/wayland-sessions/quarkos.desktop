@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=quarkos
+Comment=The quarkos niri session
+Exec=/usr/libexec/quarkos/niri-session
+Type=Application
+DesktopNames=niri

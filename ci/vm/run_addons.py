@@ -123,7 +123,7 @@ def onepassword_app(machine):
         report.add(where, "log in at the greeter", False, "the session did not start")
         return
     _, since = guest.run("date +%s", 20)
-    desktop.sway("exec 1password")
+    desktop.niri("action spawn -- 1password")
     window, deadline = None, time.monotonic() + 120
     while window is None and time.monotonic() < deadline:
         time.sleep(3)

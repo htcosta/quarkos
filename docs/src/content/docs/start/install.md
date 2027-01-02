@@ -127,7 +127,7 @@ An unattended install prints a `warning:` line for every add-on that could not b
 ## After the install
 
 1. The disk unlock screen on the quarkos boot screen: the passphrase or the PIN, typed on the layout you chose. With the TPM alone it does not appear.
-2. The quarkos greeter, then the sway session, on the same layout.
+2. The quarkos greeter, then the niri session, on the same layout.
 3. `systemctl --failed` is empty and SELinux is enforcing. `quarkos check audit` confirms the rest.
 4. The installed system follows `ghcr.io/htcosta/quarkos:stable` for updates, the tag of the newest signed release. `run0 bootc upgrade` and the daily staging pick up new releases, see [Updates](/use/updates/).
 

@@ -14,7 +14,7 @@ import (
 
 // The dashboard: one tile per area with the one thing worth a glance. The fast numbers (processor,
 // memory, network rates, battery) are read from /proc and /sys every second while the dashboard is
-// the visible section; the slow ones (they ask nmcli, bluetoothctl, wpctl, sway and
+// the visible section; the slow ones (they ask nmcli, bluetoothctl, wpctl, niri and
 // power-profiles-daemon) every ten seconds.
 
 type (

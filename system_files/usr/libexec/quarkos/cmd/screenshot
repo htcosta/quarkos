@@ -27,6 +27,8 @@ base="${dir}/$(date +%F_%H-%M-%S)"
 file="${base}.png"
 n=1
 while [ -e "${file}" ]; do n=$((n + 1)); file="${base}-${n}.png"; done
+# a PNG that is there to its last part
+saved() { [ -s "$1" ] && tail -c 12 "$1" | grep -qa IEND; }
 case "${1:-area}" in
     area)
         # Esc at slurp is a refusal, not an error: nothing is taken, nothing is said
@@ -34,9 +36,13 @@ case "${1:-area}" in
         grim -g "${geometry}" "${file}"
         ;;
     window)
-        geometry="$(swaymsg -t get_tree | jq -r '.. | select(.focused? == true) | .rect | "\(.x),\(.y) \(.width)x\(.height)"')"
-        [ -n "${geometry}" ] || { ui_error "no window has the focus" "quarkos screenshot screen"; exit 1; }
-        grim -g "${geometry}" "${file}"
+        # niri draws the window itself: a part outside the screen is not there for grim
+        window="$(niri msg --json focused-window | jq -r '.id // empty')"
+        [ -n "${window}" ] || { ui_error "no window has the focus" "quarkos screenshot screen"; exit 1; }
+        niri msg action screenshot-window --id "${window}" --send-notification false --path "${file}"
+        # the command returns before the file is written
+        for _ in {1..50}; do saved "${file}" && break; sleep 0.1; done
+        saved "${file}" || { ui_error "the window was not saved" "journalctl -b -t quarkos-session"; exit 1; }
         ;;
     screen) grim "${file}" ;;
 esac

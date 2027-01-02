@@ -17,7 +17,7 @@ The design system is code in `design/`. A theme is a small file of colours, `des
 | `wallpapers.py` | the six wallpapers (haze, contours, layers, silk, veil and shock), drawn in the colours of any theme, one SVG for each mode, with no random numbers |
 | `starship.base.toml` | the part of the starship config shared by every theme (`@IRIS@` is replaced by the accent of the theme and mode) |
 | `gen-theme.py` | writes the colour files of the terminal tools, the wordmark and the file with the tokens of the theme; for the default theme also the logo, the kernel console colours, the neutral boot screens and this site |
-| `gen-sway.py` | writes the colours of sway, waybar, mako, Alacritty, sofka, the lock screen and the login screen |
+| `gen-desktop.py` | writes the colours of niri, waybar, mako, Alacritty, sofka, the lock screen and the login screen |
 | `gen-gtk.py` | writes the GTK3 theme of the theme and mode |
 | `gen-brave.py` | builds the dark and the light Brave theme extension and the policies that install them |
 | `gen-brave-search.py` | writes `brave-search.filters` of a theme: the custom filter that gives search.brave.com the colours of the theme (the default theme also writes the starting profile in `/etc/skel`) |
@@ -36,7 +36,7 @@ python3 design/palette.py iris         # the contrast report: it must list no fa
 python3 design/palette.py signal
 ```
 
-`QUARKOS_THEME=NAME` selects the theme for a single generator (`QUARKOS_THEME=signal python3 design/gen-sway.py`). `mise run docs-build` runs `gen-theme.py` first, and so does the `docs` pipeline stage, so the site always carries the current tokens. The generators wrap the comments they write to 100 columns with `scripts/wrapcomments.py`: change the generator, not its output ([Procedures](/build/procedures/) lists the helper scripts).
+`QUARKOS_THEME=NAME` selects the theme for a single generator (`QUARKOS_THEME=signal python3 design/gen-desktop.py`). `mise run docs-build` runs `gen-theme.py` first, and so does the `docs` pipeline stage, so the site always carries the current tokens. The generators wrap the comments they write to 100 columns with `scripts/wrapcomments.py`: change the generator, not its output ([Procedures](/build/procedures/) lists the helper scripts).
 
 The wordmark is the one script that `gen-all.py` never runs: `python3 design/make-wordmark.py /path/to/Inter-SemiBold.ttf` rewrites `wordmark.json`, and then `gen-all.py` carries the new outline into the files.
 
@@ -60,7 +60,7 @@ They have no theme because the unlock screen and the splash live in the initramf
 
 For the default theme only (iris), it also writes the logo SVGs (`usr/share/quarkos/quarkos-*.svg`), the kernel arguments that colour the text console (`usr/lib/bootc/kargs.d/10-quarkos.toml`) and, in `docs/`, the token stylesheet and JSON (`src/styles/quarkos-tokens.css`, `tokens.json`), the brand SVGs (the wordmark, and the icon with no tile in a dark, a light and a mode-neutral drawing) and the favicon.
 
-`gen-sway.py`, in each mode folder: `sway-colors.conf`, `waybar.css`, `mako.conf`, `alacritty.toml`, `sofka-skin.toml`, `gtklock.css` (the lock screen; the name is that of an older locker, kept for the themes people added) and `greeter.css` (the login screen).
+`gen-desktop.py`, in each mode folder: `niri-colors.kdl`, `waybar.css`, `mako.conf`, `alacritty.toml`, `sofka-skin.toml`, `gtklock.css` (the lock screen; the name is that of an older locker, kept for the themes people added) and `greeter.css` (the login screen).
 
 `gen-gtk.py`: `gtk/index.theme` and `gtk/gtk-3.0/gtk.css` in each mode folder. The theme styles every GTK3 window, in practice the file chooser that the portal shows for Brave. It imports GTK's built-in Adwaita for the widget structure and replaces its colours with the tokens. `quarkos theme` sets the `gtk-theme` key together with the colour scheme, so the theme follows the switch live.
 
@@ -78,7 +78,7 @@ A theme you add is built into `/etc/quarkos/themes/NAME/` with the same layout: 
 
 Nothing is copied into a home folder any more. A program finds the colours of the theme in use through links:
 
-- `~/.config/quarkos/theme` points at the folder of the theme and mode in use (`/usr/share/quarkos/themes/NAME/MODE`, or `/etc/quarkos/themes/NAME/MODE` for a theme you added). sway, waybar, mako, the lock screen, sofka, the prompt, fzf, eza, the status box and `quarkos-control` read their files through it;
+- `~/.config/quarkos/theme` points at the folder of the theme and mode in use (`/usr/share/quarkos/themes/NAME/MODE`, or `/etc/quarkos/themes/NAME/MODE` for a theme you added). niri, waybar, mako, the lock screen, sofka, the prompt, fzf, eza, the status box and `quarkos-control` read their files through it;
 - Alacritty reads `~/.config/quarkos/alacritty-theme.toml`, a link to the file itself, because it watches the file and not the folder;
 - Helix, btop and Atuin read a theme by name, `quarkos`, from a link in their own config folder (`~/.config/helix/themes/quarkos.toml` and so on);
 - the GTK theme is a link in `~/.local/share/themes/`;

@@ -1,18 +1,19 @@
-"""The user's session in the virtual machine: log in at the greeter, and press the keys that the image's own sway
-config binds. What is tested is read from the image (/usr/share/quarkos/sway/config), so a new terminal, a new key,
+"""The user's session in the virtual machine: log in at the greeter, and press the keys that the image's own niri
+config binds. What is tested is read from the image (/usr/share/quarkos/niri/config.kdl), so a new terminal, a new key,
 or a new colour needs no change here: a key that is bound to a program that is meant to show a window must show one,
 the lock key must lock and unlock, the screenshot key must make a file. Every other key is pressed and photographed
 and not judged. Everything is done the way a person does it: the keys go through QEMU's keyboard, and the answers
-come from sway's own IPC, asked by a root shell on the serial console as the user."""
+come from niri's own IPC, asked by a root shell on the serial console as the user."""
 import json
 import os
 import re
+import shlex
 import time
 
 import vmlib
 
-# sway's names for keys, and QEMU's (qcodes) for the same keys
-QCODE = {"mod4": "meta_l", "super": "meta_l", "mod1": "alt", "alt": "alt", "ctrl": "ctrl", "control": "ctrl",
+# niri's names for keys, and QEMU's (qcodes) for the same keys
+QCODE = {"mod": "meta_l", "super": "meta_l", "alt": "alt", "ctrl": "ctrl", "control": "ctrl",
          "shift": "shift", "space": "spc", "return": "ret", "escape": "esc", "tab": "tab", "minus": "minus",
          "equal": "equal", "bracketleft": "bracket_left", "bracketright": "bracket_right", "print": "print",
          "left": "left", "right": "right", "up": "up", "down": "down", "comma": "comma", "period": "dot",
@@ -27,18 +28,19 @@ SKIPPED = {"quarkos-theme": "it changes the theme and asks for the administrator
            "quarkos-osd": "it needs the sound or the screen's light, which the machine does not have"}
 
 
-# Window operations that sway 1.12 crashed on (build_files/sway-patches/), each on its own
-# workspace. They go over IPC, and each "exec alacritty" and "kill" is waited for.
-CRASHERS = (
-    ("the only window leaves its fullscreen split",
-     ("workspace crash-a", "exec alacritty", "exec alacritty", "floating toggle", "splitv",
-      "focus parent", "fullscreen", "focus child", "move container to workspace crash-a")),
-    ("a layout change removes a fullscreen split",  # github.com/swaywm/sway/issues/9509
-     ("workspace crash-c", "exec alacritty", "layout stacking", "focus parent", "layout tabbed",
-      "fullscreen toggle", "split toggle", "layout tabbed")),
-    ("a move removes the split that is moved",
-     ("workspace crash-b", "exec alacritty", "exec alacritty", "splitv", "exec alacritty", "splitv",
-      "focus parent", "layout splith", "focus left", "kill", "focus parent", "focus parent", "move up")),
+# Window operations, each list on its own: niri has to take every one and still be there. "open"
+# starts a terminal and waits for it, the rest are actions of `niri msg action`.
+WINDOW_WORK = (
+    ("a fullscreen window in a column of tabs",
+     ("open", "open", "consume-or-expel-window-left", "toggle-column-tabbed-display", "fullscreen-window",
+      "focus-window-up", "toggle-column-tabbed-display", "fullscreen-window", "close-window")),
+    ("a fullscreen window moves to another workspace",
+     ("open", "open", "fullscreen-window", "move-window-to-workspace-down", "toggle-overview",
+      "focus-workspace-up", "toggle-overview", "focus-workspace-down", "close-window")),
+    ("a floating window goes back into the row",
+     ("open", "open", "toggle-window-floating", "fullscreen-window", "fullscreen-window",
+      "switch-focus-between-floating-and-tiling", "maximize-column", "set-column-width 10%",
+      "switch-focus-between-floating-and-tiling", "toggle-window-floating", "close-window")),
 )
 
 
@@ -46,11 +48,11 @@ CRASHERS = (
 # not reach has to be in reach of an ordinary program, or the test shows nothing.
 BROWSER_MAY = {"the browser's wayland socket", "a window on the browser's socket", "the browser's bus",
                "pipewire", "pulseaudio", "the mode of pulseaudio's folder", "memory that the session shares"}
-BROWSER_MAY_NOT = {"sway ipc", "systemd user manager", "session bus", "sway's wayland socket",
+BROWSER_MAY_NOT = {"niri ipc", "systemd user manager", "session bus", "niri's wayland socket",
                    "virtual keyboard", "gpg agent", "ssh agent", "podman socket",
                    "a unit in the runtime folder", "a file in the runtime folder", "a terminal", "podman"}
 # there on every machine: a null for one of these is a fault of the test
-PROBE_NEEDS = {"sway ipc", "systemd user manager", "session bus", "sway's wayland socket", "a terminal",
+PROBE_NEEDS = {"niri ipc", "systemd user manager", "session bus", "niri's wayland socket", "a terminal",
                "virtual keyboard", "podman", "a unit in the runtime folder",
                "a file in the runtime folder", *BROWSER_MAY}
 
@@ -71,7 +73,7 @@ def judge_probe(domain, found, control):
 
 
 def qcodes(combo):
-    """'Mod4+Shift+l' -> ['meta_l', 'shift', 'l']; None for a key that this does not know"""
+    """'Mod+Shift+L' -> ['meta_l', 'shift', 'l']; None for a key that this does not know"""
     out = []
     for part in combo.split("+"):
         p = part.lower()
@@ -87,38 +89,26 @@ def qcodes(combo):
 
 
 def parse_config(text):
-    """the key bindings with an 'exec' of a sway config, outside the modes: {combo, command, flags, keys}, with the
-    variables replaced and the 'exec' left out of the command"""
+    """the key bindings of a niri config that start a program: {combo, command, flags, keys}, with the words of the
+    program as the command"""
     return [b for b in parse_all(text) if b["exec"]]
 
 
 def parse_all(text):
-    """every key binding of a sway config outside the modes, with an exec or not: {combo, command, flags, keys, exec}"""
-    variables, bindings, depth = {}, [], 0
+    """every key binding of a niri config, one that starts a program or not: {combo, command, flags, keys, exec}"""
+    bindings, inside = [], False
     for raw in text.splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        opens, closes = line.count("{"), line.count("}")
-        in_block = depth > 0
-        depth += opens - closes
-        if in_block or opens:
-            continue
-        m = re.match(r"set\s+(\$\w+)\s+(.*)$", line)
-        if m:
-            variables[m.group(1)] = m.group(2).strip()
-            continue
-        m = re.match(r"bindsym\s+((?:--\S+\s+)*)(\S+)\s+(.*)$", line)
+        if raw.startswith("binds {"):
+            inside = True
+        elif raw.startswith("}"):
+            inside = False
+        m = re.match(r"\s+([A-Za-z0-9_+]+)((?:\s+[a-z-]+=\S+)*)\s*\{\s*(.+?);?\s*\}$", raw) if inside else None
         if not m:
             continue
-        flags = m.group(1).split()
-        combo, command = m.group(2), m.group(3).strip()
-        is_exec = command.startswith("exec ")
-        if is_exec:
-            command = re.sub(r"^--no-startup-id\s+", "", command[5:].strip())
-        for name in sorted(variables, key=len, reverse=True):  # $left before $le...
-            combo, command = combo.replace(name, variables[name]), command.replace(name, variables[name])
-        bindings.append({"combo": combo, "command": command, "flags": flags, "keys": qcodes(combo), "exec": is_exec})
+        words = shlex.split(m.group(3))
+        is_exec = words[0] in ("spawn", "spawn-sh")
+        bindings.append({"combo": m.group(1), "command": " ".join(words[1:] if is_exec else words),
+                         "flags": m.group(2).split(), "keys": qcodes(m.group(1)), "exec": is_exec})
     return bindings
 
 
@@ -141,8 +131,6 @@ def program_of(command):
 def classify(binding):
     """what to expect of a binding: ('window', why) a window must open; ('lock', ..) ; ('screenshot', ..) a file must be
     made; ('skip', why) not pressed; ('press', ..) pressed and photographed, not judged"""
-    if "--locked" in binding["flags"] or any(f.startswith("--release") for f in binding["flags"]):
-        return "skip", "it is bound for a locked screen or to a release, and needs hardware"
     if binding["keys"] is None:
         return "skip", "a key that the test does not know"
     prog = program_of(binding["command"])
@@ -154,7 +142,7 @@ def classify(binding):
         mode = binding["command"].split()[-1]
         if mode == "screen":
             return "screenshot", "a file must appear in the screenshots folder"
-        return "skip", f"'{mode}' needs a selection by hand or a focused window"
+        return "skip", ("window_screenshot tries it" if mode == "window" else f"'{mode}' needs a selection by hand")
     if prog == "quarkos-control" and "headset" in binding["command"].split():
         return "press", "it switches a headset's microphone and opens no window"
     if prog in WINDOW_PROGRAMS or "quarkos-control" in binding["command"]:
@@ -214,18 +202,23 @@ class Session:
             fh.write(png)
         return fname
 
-    def sway(self, args, timeout=30):
-        """swaymsg as the user, from the root shell"""
+    def niri(self, args, timeout=30):
+        """niri msg as the user, from the root shell"""
         return self.guest.run(f'runuser -u {self.user} -- env XDG_RUNTIME_DIR=/run/user/{self.uid} '
-                              f'SWAYSOCK="$S" swaymsg {args}', timeout)
+                              f'NIRI_SOCKET="$S" niri msg {args}', timeout)
 
-    def windows(self):
-        rc, text = self.sway('-r -t get_tree | jq -c \'[.. | objects | select(.type? == "con" or .type? == "floating_con") '
-                             '| select(.pid? != null and .app_id? != null) | {id, app_id, name, pid}]\'')
+    def ask(self, what):
+        """an answer of niri, or None"""
+        rc, text = self.niri(f"--json {what}")
         try:
             return json.loads(text.strip().splitlines()[-1]) if rc == 0 else None
         except (ValueError, IndexError):
             return None
+
+    def windows(self):
+        found = self.ask("windows")
+        return None if found is None else [{"id": w["id"], "app_id": w["app_id"] or "", "name": w["title"], "pid": w["pid"]}
+                                           for w in found]
 
     def step(self, name, **fields):
         fields["name"] = name
@@ -244,10 +237,10 @@ class Session:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             # a glob, not ls: the image's ls is eza, which prints a long listing
-            rc, out = g.run(f"pgrep -u {self.user} -x sway > /dev/null && for f in /run/user/{self.uid}/sway-ipc.*.sock; do "
+            rc, out = g.run(f"pgrep -u {self.user} -x niri > /dev/null && for f in /run/user/{self.uid}/niri.*.sock; do "
                             '[ -S "$f" ] && echo "$f"; done', 30)
             sock = out.strip().splitlines()[-1] if out.strip() else ""
-            if rc == 0 and re.fullmatch(rf"/run/user/{self.uid}/sway-ipc\.[0-9.]+\.sock", sock):
+            if rc == 0 and re.fullmatch(rf"/run/user/{self.uid}/niri\.wayland-[0-9]+\.[0-9]+\.sock", sock):
                 g.run(f"S={sock}", 10)
                 logged = time.monotonic() - t
                 # waybar, mako and the output settings (quarkos-control apply waits 8 s) are up
@@ -261,9 +254,8 @@ class Session:
 
     def basics(self):
         g = self.guest
-        rc, out = self.sway("-r -t get_outputs | jq -c '[.[] | {name, scale, w: .current_mode.width, h: .current_mode.height}]'")
-        outputs = out.strip().splitlines()[-1] if rc == 0 and out.strip() else "unknown"
-        for prog in ("waybar", "mako"):
+        outputs = json.dumps({n: o["logical"] for n, o in (self.ask("outputs") or {}).items()})
+        for prog in ("waybar", "mako", "swaybg", "swayidle"):
             rc, _ = g.run(f"pgrep -u {self.user} -x {prog} > /dev/null", 15)
             self.step(f"{prog} is running", ok=rc == 0, detail=outputs if prog == "waybar" else "")
             if rc != 0:
@@ -284,7 +276,7 @@ class Session:
         return None, timeout
 
     def close(self, win):
-        self.sway(f'"[con_id={win["id"]}] kill"')
+        self.niri(f"action close-window --id {win['id']}")
         for _ in range(10):
             time.sleep(1)
             now = self.windows()
@@ -380,27 +372,21 @@ class Session:
 
     def outputs(self):
         """the names of the monitors that are on"""
-        rc, out = self.sway("-t get_outputs -r")
-        found = json.loads(out[out.index("["):]) if rc == 0 else []
-        return [o["name"] for o in found if o.get("active")]
+        return sorted(n for n, o in (self.ask("outputs") or {}).items() if o["logical"])
 
     def cable(self, name, state):
-        """The cable of the machine's own monitor: "off" pulls it, "detect" puts it back. sway then
-        destroys the monitor and makes it anew, as with a real cable; "output NAME disable" would keep
-        its lock surface. The kernel sends no event for a state set by hand, so one is made, with
-        the mark that sway looks for."""
-        rule = 'SUBSYSTEM=="drm", ACTION=="change", KERNEL=="card[0-9]*", ENV{HOTPLUG}="1"'
-        rules = "/run/udev/rules.d"
-        self.guest.run(f"mkdir -p {rules} && echo '{rule}' > {rules}/99-vmtest.rules && udevadm control --reload; "
-                       f"for c in /sys/class/drm/card*-{name}; do echo {state} > $c/status; done; "
-                       f"udevadm trigger --action=change --subsystem-match=drm; udevadm settle; "
-                       f"rm {rules}/99-vmtest.rules; udevadm control --reload", 40)
+        """The cable of a monitor: "off" pulls it, "on" plugs one in, "detect" leaves it to the machine, which has
+        one monitor. niri then destroys the monitor and makes it anew, as with a real cable. The kernel sends no
+        event for a state set by hand, so one is made."""
+        self.guest.run(f"for c in /sys/class/drm/card*-{name}; do echo {state} > $c/status; done; "
+                       "udevadm trigger --action=change --subsystem-match=drm; udevadm settle", 40)
         time.sleep(4)
 
     def lock_handling(self):
         """What would lock a person out: a monitor goes away while the screen is locked, or the locker
         crashes. The password must still unlock."""
         real = self.outputs()[0]
+        other = real[:-1] + "2"  # the second socket of the same card (vmlib.py)
 
         def dropout():
             self.cable(real, "off")
@@ -413,10 +399,7 @@ class Session:
             return "" if self.outputs() and real not in self.outputs() else "the monitor did not go"
 
         def second():
-            for name in self.outputs():
-                if name != real:
-                    self.sway(f"output {name} unplug")
-            time.sleep(3)
+            self.cable(other, "detect")
             return "" if self.outputs() == [real] else "the monitor did not go"
 
         def crash():
@@ -432,11 +415,12 @@ class Session:
                               ("the second of two monitors is unplugged", second),
                               ("the locker crashes", crash)):
             if action in (first, second) and len(self.outputs()) < 2:
-                self.sway("create_output")
-                time.sleep(3)
-            self.sway("exec quarkos lock")
+                self.cable(other, "on")
+            self.niri("action spawn -- quarkos lock")
             time.sleep(4)
             problem = "" if self.lockers() else "the screen did not lock"
+            if action in (first, second) and len(self.outputs()) < 2:
+                problem = "there is no second monitor"
             problem = problem or action()
             shot = self.shot(f"locked, {title}")
             if not problem and not self.unlock():
@@ -460,17 +444,18 @@ class Session:
         g.put(f"{folder}/probe.py", probe)
         g.run(f"chmod a+r {folder}/probe.py")
         before = self.windows()
-        self.sway("exec alacritty")  # a terminal of the user, for the probe to try to open
+        # a terminal of the user, for the probe to try to open
+        self.niri("action spawn -- alacritty")
         win, _ = self.new_window(before, 60)
         found = {}
         for domain, start in (("unconfined_t", "/usr/bin/python3"), ("brave_t", f"{folder}/python3"),
                               ("quarkos_viewer_t", f"runcon -t quarkos_viewer_t -- {folder}/python3")):
             out = f"/tmp/probe-{domain}"
             g.run(f"rm -f {out}")
-            # through sway, so that it is a program of the session, and through a pipe, because the
+            # through niri, so that it is a program of the session, and through a pipe, because the
             # browser domains may not write to a file of the user in /tmp
             shared = f"/run/user/{self.uid}/quarkos-probe"
-            self.sway(f"\"exec 'PYTHONHOME=/usr {start} {folder}/probe.py 2>&1 9<>{shared} | cat > {out}'\"")
+            self.niri(f"action spawn-sh -- 'PYTHONHOME=/usr {start} {folder}/probe.py 2>&1 9<>{shared} | cat > {out}'")
             text = ""
             for _ in range(20):
                 time.sleep(2)
@@ -517,30 +502,35 @@ class Session:
         for problem in problems:
             self.fail(f"the browser's bus: {problem}")
 
+    def open_terminal(self):
+        before = self.windows()
+        self.niri("action spawn -- alacritty")
+        return self.new_window(before, 60)[0]
+
     def window_handling(self):
-        """CRASHERS, one after the other: sway must take every command and still be there"""
-        for title, commands in CRASHERS:
+        """WINDOW_WORK, one list after the other: niri must take every action and still be there"""
+        for title, actions in WINDOW_WORK:
             problem, opened = "", []
-            for command in commands:
-                before = self.windows()
-                rc, out = self.sway(command)
-                if rc != 0:
-                    problem = f"'{command}' failed: {out.strip()[-200:]}"
-                elif command == "exec alacritty":
-                    win, _ = self.new_window(before, 60)
+            for action in actions:
+                if action == "open":
+                    win = self.open_terminal()
                     if win:
                         opened.append(win)
                     else:
                         problem = "a terminal did not open"
-                elif command == "kill":
-                    time.sleep(3)
+                else:
+                    rc, out = self.niri(f"action {action}")
+                    if rc != 0:
+                        problem = f"'{action}' failed: {out.strip()[-200:]}"
+                    time.sleep(3 if action == "close-window" else 0.7)
                 if problem:
                     break
             time.sleep(1)
             alive = self.alive()
-            problem = problem if alive else "sway ended"
+            problem = problem if alive else "niri ended"
+            shot = self.shot(f"window handling {title}") if alive else None
             self.step(f"window handling: {title}", judged=True, ok=not problem,
-                      result=problem or "sway is still there")
+                      result=problem or "niri is still there", shot=shot)
             if problem:
                 self.fail(f"window handling, {title}: {problem}")
             if not alive:
@@ -550,8 +540,48 @@ class Session:
                 if win["id"] in left:
                     self.close(win)
 
+    def window_screenshot(self):
+        """quarkos screenshot window, of a window that is half outside the screen: the picture must be the whole
+        window"""
+        folder = f"/home/{self.user}/inbox/screenshots"
+        newest = f"find {folder} -name '*.png' -printf '%T@ %p\\n' 2> /dev/null | sort -n | tail -1 | cut -d' ' -f2-"
+        win, problem, size = self.open_terminal(), "", None
+        if not win:
+            problem = "a terminal did not open"
+        else:
+            self.niri("action toggle-window-floating")
+            width = max((o["logical"]["width"] for o in (self.ask("outputs") or {}).values() if o["logical"]), default=0)
+            self.niri(f"action move-floating-window -x {width - 200} -y 100")
+            time.sleep(2)
+            _, before = self.guest.run(newest, 15)
+            self.press(["meta_l", "print"])
+            after = before
+            for _ in range(10):
+                time.sleep(1.5)
+                _, after = self.guest.run(newest, 15)
+                if after.strip() != before.strip():
+                    break
+            shown = self.ask("focused-window") or {}
+            want = (shown.get("layout") or {}).get("window_size")
+            if after.strip() == before.strip():
+                problem = "no file was made"
+            else:
+                time.sleep(2)
+                _, out = self.guest.run("python3 -c \"import struct; print(*struct.unpack('>II', open('"
+                                        + after.strip() + "', 'rb').read()[16:24]))\"", 15)
+                size = [int(n) for n in out.split() if n.isdigit()]
+                if size != want:
+                    problem = f"the picture is {size}, the window {want}"
+        shot = self.shot("screenshot of a window half outside the screen")
+        self.step("screenshot of a window that is half outside the screen", judged=True, ok=not problem,
+                  result=problem or f"the whole window, {size[0]} x {size[1]}", shot=shot)
+        if problem:
+            self.fail(f"screenshot of a window half outside the screen: {problem}")
+        if win:
+            self.close(win)
+
     def alive(self):
-        rc, _ = self.guest.run(f"pgrep -u {self.user} -x sway > /dev/null", 15)
+        rc, _ = self.guest.run(f"pgrep -u {self.user} -x niri > /dev/null", 15)
         return rc == 0
 
 
@@ -571,7 +601,7 @@ def reused_browser(command, windows):
     return prog in ("brave-origin", "brave") and any("brave" in (w.get("app_id") or "").lower() for w in windows or [])
 
 
-def run(vm, guest, out, user, password, config_path="/usr/share/quarkos/sway/config", after=None):
+def run(vm, guest, out, user, password, config_path="/usr/share/quarkos/niri/config.kdl", after=None):
     """the whole session test; returns what the report needs. It never raises: what went wrong is in the result.
     after(session, config text) is called when the keys are done and the session is still there (the soak)"""
     s = Session(vm, guest, out, user, password)
@@ -596,7 +626,7 @@ def run(vm, guest, out, user, password, config_path="/usr/share/quarkos/sway/con
                 s.step(f"{b['combo']} -> {b['command']}", judged=True, ok=False, result=f"the test stopped: {exc}")
                 s.fail(f"{b['combo']}: the test itself stopped: {exc}")
             if not s.alive():
-                s.fail(f"sway ended after {b['combo']} ({b['command']})")
+                s.fail(f"niri ended after {b['combo']} ({b['command']})")
                 break
         if s.alive():
             s.lock_handling()
@@ -604,6 +634,8 @@ def run(vm, guest, out, user, password, config_path="/usr/share/quarkos/sway/con
             s.confinement()
         if s.alive():
             s.window_handling()
+        if s.alive():
+            s.window_screenshot()
         if after and s.alive():
             result["after"] = after(s, config)
         rc, mem = guest.run("free -m", 15)

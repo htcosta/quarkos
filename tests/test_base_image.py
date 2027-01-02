@@ -22,7 +22,7 @@ case "$*" in
   login*) cat > /dev/null ;;
 esac
 """
-OLD = "FROM quay.io/fedora/fedora-bootc:45 AS sway\nRUN true\nFROM quay.io/fedora/fedora-bootc:45\n"
+OLD = "FROM quay.io/fedora/fedora-bootc:45 AS niri\nRUN true\nFROM quay.io/fedora/fedora-bootc:45\n"
 PINNED = f"FROM ghcr.io/me/os-base:45-{'a' * 12}@{NEW}"
 
 
@@ -49,7 +49,7 @@ class Copy(unittest.TestCase):
 
     def test_the_amd64_image_is_copied_and_both_stages_pin_the_copy(self):
         text, calls = self.watch(OLD)
-        self.assertEqual(text, f"{PINNED} AS sway\nRUN true\n{PINNED}\n")
+        self.assertEqual(text, f"{PINNED} AS niri\nRUN true\n{PINNED}\n")
         self.assertIn(f"docker://quay.io/fedora/fedora-bootc@{NEW} docker://ghcr.io/me/os-base:45-{'a' * 12}", calls)
 
     def test_nothing_is_copied_when_the_pin_is_the_newest_or_without_push(self):

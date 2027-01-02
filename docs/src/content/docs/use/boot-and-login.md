@@ -1,9 +1,9 @@
 ---
 title: "Boot and login"
-description: "What happens from power on to a sway session: the disk unlock, the greeter, the session, and the services that run at boot."
+description: "What happens from power on to a niri session: the disk unlock, the greeter, the session, and the services that run at boot."
 ---
 
-quarkos boots one way: signed shim and GRUB, the disk unlock, `greetd` with a login screen of its own, then sway. There is no display manager to pick.
+quarkos boots one way: signed shim and GRUB, the disk unlock, `greetd` with a login screen of its own, then niri. There is no display manager to pick.
 
 ## From power on to the passphrase
 
@@ -20,7 +20,7 @@ The installer asks for the layout once and applies it in all three places where 
 |---|---|
 | the passphrase prompt | the kernel argument `vconsole.keymap=<layout>` (the initramfs carries all console keymaps) |
 | the text consoles | `/etc/vconsole.conf` |
-| the greeter and the sway session | `/etc/quarkos/keyboard.conf` with `XKB_DEFAULT_LAYOUT`, `XKB_DEFAULT_VARIANT` and `XKB_DEFAULT_OPTIONS`, read by `quarkos-greeter-session` and `/usr/libexec/quarkos/sway-session` |
+| the greeter and the niri session | `/etc/quarkos/keyboard.conf` with `XKB_DEFAULT_LAYOUT`, `XKB_DEFAULT_VARIANT` and `XKB_DEFAULT_OPTIONS`, read by `quarkos-greeter-session` and `/usr/libexec/quarkos/niri-session` |
 
 To change it later, edit the two files and change the kernel argument, because the passphrase prompt only follows the argument:
 
@@ -32,7 +32,7 @@ The command stages a new deployment and takes effect at the next boot. `--append
 
 ## The greeter
 
-greetd starts on the first virtual terminal as the unprivileged `greetd` user and runs `quarkos-greeter` inside **cage**, a Wayland compositor that shows one program and nothing else. The greeter is a small GTK program: one square box with the time and the date at the top, a user name field and a password field (each an underlined line, not a box) and a line kept free for the message, which is centred. The wordmark is not in the box: it floats over the bottom of the screen. It wears the theme you chose, dark or light like your last change of variant ([Look](/use/look/#the-login-screen-and-the-lock-screen)), and it shows the wallpaper chosen with [`quarkos theme wallpaper`](/use/look/), the dark or the light picture to match. It talks to greetd over its socket and, when the login succeeds, asks greetd to start `/usr/libexec/quarkos/sway-session`.
+greetd starts on the first virtual terminal as the unprivileged `greetd` user and runs `quarkos-greeter` inside **cage**, a Wayland compositor that shows one program and nothing else. The greeter is a small GTK program: one square box with the time and the date at the top, a user name field and a password field (each an underlined line, not a box) and a line kept free for the message, which is centred. The wordmark is not in the box: it floats over the bottom of the screen. It wears the theme you chose, dark or light like your last change of variant ([Look](/use/look/#the-login-screen-and-the-lock-screen)), and it shows the wallpaper chosen with [`quarkos theme wallpaper`](/use/look/), the dark or the light picture to match. It talks to greetd over its socket and, when the login succeeds, asks greetd to start `/usr/libexec/quarkos/niri-session`.
 
 - With a [security key](/use/security-key/) plugged in and set up for the user name in the box, the field asks for the key's PIN: the PIN, Enter and a touch log in, and the link **Use password** (or Esc) changes to the password. A key that is set up for exactly one user fills in that name by itself, so the PIN can be typed at once; unplug the key and the box goes back to an empty name, unless you typed it. With keys for several users, or none, you type the name as before.
 - With a second screen attached, the login box is on one screen only, the one connected last (usually the external one), and the other stays dark until you are logged in. Unplug it and the box moves back.
@@ -43,16 +43,15 @@ greetd starts on the first virtual terminal as the unprivileged `greetd` user an
 
 ## The session
 
-`/usr/libexec/quarkos/sway-session` is a short script. It clears the screen so nothing from the greeter shows between the two compositors, and sends everything that follows to the journal (`journalctl -t quarkos-session`). Then it:
+`/usr/libexec/quarkos/niri-session` is a short script. It clears the screen so nothing from the greeter shows between the two compositors, and sends everything that follows to the journal (`journalctl -t quarkos-session`). Then it:
 
 1. exports the Wayland environment (`XDG_SESSION_TYPE=wayland`, `MOZ_ENABLE_WAYLAND`, `QT_QPA_PLATFORM`, `ELECTRON_OZONE_PLATFORM_HINT` and so on) and the keyboard layout;
-2. makes sure `~/.config/sway/config.d/` has a file, because sway counts an include glob with no match as a config error;
-3. runs `quarkos theme init`, which points the per-user theme links at the folder of the theme of the machine and the mode that matches the current colour scheme;
-4. starts sway with `/etc/sway/config`.
+2. runs `quarkos theme init`, which points the per-user theme links at the folder of the theme of the machine and the mode that matches the current colour scheme;
+3. starts niri with `/etc/niri/config.kdl`. When your own settings have a mistake, niri would fall back to settings of its own, without our lock key. So the script checks them first, starts the session without them if it has to, and a notification says so.
 
-sway then starts the `sway-session.target` user target, which brings up the desktop portals (file chooser, screen sharing), then waybar, mako, `/usr/libexec/quarkos/sway-scale` (the starting scale for the panel) and `/usr/libexec/quarkos/idle`. Eight seconds later `quarkos-control apply` puts back the power profile and sound devices you chose.
+niri then runs `/usr/libexec/quarkos/niri-startup`, which starts the `quarkos-session.target` user target, which brings up the desktop portals (file chooser, screen sharing), then the wallpaper, waybar, mako and `/usr/libexec/quarkos/idle`. Eight seconds later `quarkos-control apply` puts back the power profile and sound devices you chose.
 
-A `~/.config/sway/config` of your own replaces the system configuration entirely. To add to it instead, put files in `~/.config/sway/config.d/`, which the system configuration reads last.
+A `~/.config/niri/config.kdl` of your own replaces the system configuration entirely. To add to it instead, write `~/.config/niri/local.kdl`, which the system configuration reads last.
 
 ## Services that run at boot
 

@@ -6,14 +6,14 @@
 # NAME-dark.png and NAME-light.png, drawn in the colours of that theme (made from
 # design/wallpapers.py when the image is built, or when a theme is added). The choice is two links
 # in /etc/quarkos/background and the line wallpaper= in /etc/quarkos/theme.conf:
-#   dark.png   the picture of sway and the lock screen in the dark theme, and of the login screen
-#              when it is dark
-#   light.png  the picture of sway and the lock screen in the light theme, and of the login screen
-#              when it is light
-# Nothing else names a wallpaper file: sway (sway-colors.conf), the lock screen (gtklock.css) and
-# the greeter (greeter.css) all read those two links, so they cannot drift apart. /etc is kept over
-# image updates, so the choice stays. The running desktop is told to show the new picture at once;
-# the lock and login screens read it the next time they appear.
+#   dark.png   the picture of the desktop and the lock screen in the dark theme, and of the login
+#              screen when it is dark
+#   light.png  the picture of the desktop and the lock screen in the light theme, and of the login
+#              screen when it is light
+# Nothing else names a wallpaper file: the desktop (wallpaper-show), the lock screen (gtklock.css)
+# and the greeter (greeter.css) all read those two links, so they cannot drift apart. /etc is kept
+# over image updates, so the choice stays. The running desktop is told to show the new picture at
+# once; the lock and login screens read it the next time they appear.
 #
 # list, current and set print what scripts may read: list marks the current one with *, current is
 # only the name. Only the link step of set runs as root (ui_run_root), the rest runs as you.
@@ -81,16 +81,15 @@ case "${1:-list}" in
             ui_error "the wallpaper was not changed" "quarkos theme wallpaper set $name"
             exit 1
         }
-        # The running desktop: sway only reads the link when it loads its configuration, so tell it
-        # to show the new picture.
-        if [ -n "${SWAYSOCK:-}" ] && command -v swaymsg > /dev/null 2>&1; then
+        # The running desktop: the picture is read once, so show the new one.
+        if [ -n "${NIRI_SOCKET:-}" ]; then
             # the same rule as quarkos theme: only 'prefer-dark' is the dark theme (the light
             # theme is the scheme 'default', which has no "light" in it)
             case "$(gsettings get org.gnome.desktop.interface color-scheme 2> /dev/null)" in
                 *prefer-dark*) mode=dark ;;
                 *) mode=light ;;
             esac
-            swaymsg output '*' bg "$QUARKOS_ETC/background/$mode.png" fill > /dev/null 2>&1 || true
+            /usr/libexec/quarkos/wallpaper-show "$mode" || true
         fi
         ui_ok wallpaper "$name"
         ui_note "the desktop, the lock screen and the login screen show it"

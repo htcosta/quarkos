@@ -119,25 +119,23 @@ func TestClassifyPairLine(t *testing.T) {
 	}
 }
 
-const swayOutputs = `[
- {"name":"eDP-1","make":"Lenovo Group Limited","model":"0x40BD","serial":"Unknown","active":true,"scale":1.5,"transform":"normal",
-  "rect":{"x":0,"y":0,"width":1920,"height":1200},"focused":true,
-  "current_mode":{"width":2880,"height":1800,"refresh":120000},
-  "modes":[{"width":2880,"height":1800,"refresh":120000},{"width":2880,"height":1800,"refresh":60001},{"width":2880,"height":1800,"refresh":120000},{"width":1920,"height":1200,"refresh":60000}]},
- {"name":"DP-3","make":"Dell Inc.","model":"U2720Q","serial":"ABC123","active":false,"scale":1,"transform":"normal",
-  "rect":{"x":0,"y":0,"width":0,"height":0},"current_mode":null,
-  "modes":[{"width":3840,"height":2160,"refresh":60000}]}
-]`
+const niriOutputs = `{
+ "DP-3":{"name":"DP-3","make":"Dell Inc.","model":"U2720Q","serial":"ABC123","current_mode":null,"logical":null,
+  "modes":[{"width":3840,"height":2160,"refresh_rate":60000,"is_preferred":true}]},
+ "eDP-1":{"name":"eDP-1","make":"Lenovo Group Limited","model":"0x40BD","serial":null,"current_mode":0,
+  "logical":{"x":0,"y":0,"width":1920,"height":1200,"scale":1.5,"transform":"Normal"},
+  "modes":[{"width":2880,"height":1800,"refresh_rate":120000,"is_preferred":true},{"width":2880,"height":1800,"refresh_rate":60001,"is_preferred":false},{"width":2880,"height":1800,"refresh_rate":120000,"is_preferred":false},{"width":1920,"height":1200,"refresh_rate":60000,"is_preferred":false}]}
+}`
 
 func TestParseOutputs(t *testing.T) {
-	outs, err := ParseOutputs(swayOutputs)
+	outs, err := ParseOutputs(niriOutputs)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(outs) != 2 || len(outs[0].Modes) != 3 {
 		t.Fatalf("modes should be de-duplicated: %d outputs, %d modes", len(outs), len(outs[0].Modes))
 	}
-	if outs[0].Modes[0].String() != "2880x1800@120.000Hz" || outs[0].Modes[1].Label() != "2880 x 1800  60 Hz" {
+	if outs[0].Modes[0].String() != "2880x1800@120.000" || outs[0].Modes[1].Label() != "2880 x 1800  60 Hz" {
 		t.Errorf("mode format: %s / %s", outs[0].Modes[0], outs[0].Modes[1].Label())
 	}
 	if outs[0].ID() != "Lenovo Group Limited 0x40BD Unknown" {
@@ -149,7 +147,7 @@ func TestParseOutputs(t *testing.T) {
 }
 
 func TestLogicalSizeAndPlace(t *testing.T) {
-	outs, _ := ParseOutputs(swayOutputs)
+	outs, _ := ParseOutputs(niriOutputs)
 	laptop, dell := outs[0], outs[1]
 	dell.Active, dell.Scale = true, 1.5
 	dell.CurrentMode = &dell.Modes[0]
@@ -204,7 +202,7 @@ func TestShiftKeepsNeighboursTouching(t *testing.T) {
 	}
 }
 
-func TestSetPositionsEndsSwaymsgOptions(t *testing.T) {
+func TestANegativePositionIsNoOption(t *testing.T) {
 	var ran []string
 	old := Run
 	t.Cleanup(func() { Run = old })
@@ -215,7 +213,7 @@ func TestSetPositionsEndsSwaymsgOptions(t *testing.T) {
 	if err := SetOutputPos("DP-1", -1920, 0); err != nil {
 		t.Fatal(err)
 	}
-	if len(ran) != 1 || ran[0] != "swaymsg -- output DP-1 pos -1920 0" {
+	if len(ran) != 1 || ran[0] != "niri msg output DP-1 position set -- -1920 0" {
 		t.Errorf("ran: %q", ran)
 	}
 }
@@ -232,14 +230,16 @@ func TestCycles(t *testing.T) {
 func TestRememberSkipsThePanelTheLidTurnedOff(t *testing.T) {
 	dir := t.TempDir()
 	StatePath = func() string { return filepath.Join(dir, "state.json") }
-	ConfigPath = func() string { return filepath.Join(dir, "sway", "config.d", "50-quarkos-outputs.conf") }
-	t.Setenv("XDG_RUNTIME_DIR", dir)
+	ConfigPath = func() string { return filepath.Join(dir, "niri", "outputs.kdl") }
+	old := LidStateFiles
+	t.Cleanup(func() { LidStateFiles = old })
+	LidStateFiles = filepath.Join(dir, "lid*")
 	panel := Output{Name: "eDP-1", Make: "Maker", Model: "Panel", Serial: "1", Active: true, Scale: 2}
 	external := Output{Name: "DP-1", Make: "Maker", Model: "Monitor", Serial: "2", Active: true, Scale: 1}
 	if err := RememberDisplays([]Output{panel, external}); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "quarkos-lid-off"), []byte("eDP-1\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "lid0"), []byte("state:      closed\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	panel.Active = false
@@ -249,13 +249,20 @@ func TestRememberSkipsThePanelTheLidTurnedOff(t *testing.T) {
 	if !LoadState().Displays[panel.ID()].Enabled {
 		t.Error("the panel was remembered as off while the lid was closed")
 	}
+	external.Active = false
+	if err := RememberDisplays([]Output{panel, external}); err != nil {
+		t.Fatal(err)
+	}
+	if LoadState().Displays[external.ID()].Enabled {
+		t.Error("a monitor that was switched off is not the panel: it has to be remembered as off")
+	}
 }
 
 func TestOutputsConfigAndRemember(t *testing.T) {
 	dir := t.TempDir()
 	StatePath = func() string { return filepath.Join(dir, "state.json") }
-	ConfigPath = func() string { return filepath.Join(dir, "sway", "config.d", "50-quarkos-outputs.conf") }
-	outs, _ := ParseOutputs(swayOutputs)
+	ConfigPath = func() string { return filepath.Join(dir, "niri", "outputs.kdl") }
+	outs, _ := ParseOutputs(niriOutputs)
 	if err := RememberDisplays(outs); err != nil {
 		t.Fatal(err)
 	}
@@ -265,8 +272,8 @@ func TestOutputsConfigAndRemember(t *testing.T) {
 	}
 	conf := string(b)
 	for _, want := range []string{
-		`output "Lenovo Group Limited 0x40BD Unknown" mode 2880x1800@120.000Hz scale 1.5 transform normal pos 0 0 enable`,
-		`output "Dell Inc. U2720Q ABC123" disable`,
+		"output \"Lenovo Group Limited 0x40BD Unknown\" {\n    mode \"2880x1800@120.000\"\n    scale 1.5\n    transform \"normal\"\n    position x=0 y=0\n}\n",
+		"output \"Dell Inc. U2720Q ABC123\" {\n    off\n}\n",
 	} {
 		if !strings.Contains(conf, want) {
 			t.Errorf("config lacks %q:\n%s", want, conf)
@@ -288,6 +295,27 @@ func TestOutputsConfigAndRemember(t *testing.T) {
 	}
 	if fi, _ := os.Stat(StatePath()); fi.Mode().Perm() != 0o600 {
 		t.Errorf("state file mode %v", fi.Mode().Perm())
+	}
+}
+
+func TestTheNameOfAScreenCannotLeaveItsPlaceInTheConfig(t *testing.T) {
+	got := RenderOutputsConfig(map[string]DisplaySetting{"A\\ \"B\" {\n}": {Label: "x\nspawn-at-startup \"y\"", Enabled: false}})
+	if !strings.Contains(got, "output \"A\\\\ \\\"B\\\" { }\" {\n    off\n}\n") || strings.Contains(got, "\nspawn") {
+		t.Errorf("config:\n%s", got)
+	}
+}
+
+func TestTransformNames(t *testing.T) {
+	for in, want := range map[string]string{"Normal": "normal", "90": "90", "Flipped": "flipped", "Flipped180": "flipped-180"} {
+		if got := transformName(in); got != want {
+			t.Errorf("%s: %s", in, got)
+		}
+	}
+}
+
+func TestAScreenWithoutDataGoesByItsConnector(t *testing.T) {
+	if id := (Output{Name: "HDMI-A-1", Make: "Unknown", Model: "Unknown", Serial: "Unknown"}).ID(); id != "HDMI-A-1" {
+		t.Errorf("id: %q", id)
 	}
 }
 

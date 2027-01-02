@@ -62,7 +62,7 @@ typeattribute quarkos_viewer_t nsswitch_domain, syslog_client_type, userdom_home
 domain_trans(unconfined_t, brave_exec_t, quarkos_viewer_t)
 
 # The sockets of the desktop session that the browser may use (GitHub #97, F7). Every socket in the
-# runtime folder has the label user_tmp_t: sway's IPC, systemd --user, the session bus, the SSH and
+# runtime folder has the label user_tmp_t: niri's IPC, systemd --user, the session bus, the SSH and
 # GPG agents, and also the sound the browser needs. quarkos-brave.cil refuses the browser that
 # label, so a socket is out of its reach unless it is named here. The label is given when the
 # socket is made, by its name, so there is no moment without it. pulse is the folder of PipeWire's

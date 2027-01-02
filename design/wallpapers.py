@@ -4,7 +4,7 @@ the theme on its ground, with the one accent in one line or one glow, so the sam
 the signal theme. The dark pictures sit on the canvas, the light ones on a ground a step darker than the windows, so a window
 never merges with the wallpaper.
 
-    wallpaper(name, theme_mode) -> SVG text (viewBox 1600 x 1000, 16:10, fill-scaled by sway)
+    wallpaper(name, theme_mode) -> SVG text (viewBox 1600 x 1000, 16:10, scaled to fill the screen)
 
     python3 design/wallpapers.py OUTDIR [THEME]    writes NAME-dark.svg and NAME-light.svg of every wallpaper
 

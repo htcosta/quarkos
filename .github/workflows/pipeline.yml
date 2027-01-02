@@ -457,7 +457,7 @@ jobs:
           retention-days: 90
 
   # the session used at random for hours (ci/stages/vminstall.sh with SOAK_MINUTES, ci/vm/soak.py):
-  # the image installed with the TPM, logged in, and every key of the sway config pressed in a
+  # the image installed with the TPM, logged in, and every key of the niri config pressed in a
   # random order that a seed makes, with a sample of the health of the machine every minute. It
   # runs on a release tag, on the Monday build and when it is started by hand, and not on every
   # push. No secret is in it.

@@ -27,7 +27,7 @@ the audit and a test before it is released.
 
 ## What you get
 
-- **A tiling desktop without a desktop environment.** [sway](https://swaywm.org) with waybar, mako
+- **A tiling desktop without a desktop environment.** [niri](https://github.com/niri-wm/niri) with waybar, mako
   and a lock screen, started through a login screen of its own. Wayland only, no Xwayland.
 - **One look.** One palette, carried through the login, the desktop, the terminal and the editor, in
   a dark and a light variant with one switch.

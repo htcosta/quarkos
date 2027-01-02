@@ -35,7 +35,7 @@ done
 # the kernel can leave a few cells of the text on the
 # screen stale (seen in a VM: "pass  rase"); a switch to another console and back repaints them.
 #   Never done on the installed system: it would pull the
-# screen away from a running sway.
+# screen away from a running desktop.
 if [ "${1:-}" = redraw ]; then
     cur="$(fgconsole 2> /dev/null)"
     case "$cur" in

@@ -1,7 +1,7 @@
 #!/bin/bash
-# Tests of the shipped programs that test_scripts.sh does not run: the console font, the scale of
-# the laptop panel, the first USBGuard rules, the Brave theme helper, the theme pictures, the login
-# and the sway session, the traffic collector, the generator of the add-ons' units and the
+# Tests of the shipped programs that test_scripts.sh does not run: the console font, the
+# wallpaper, the first USBGuard rules, the Brave theme helper, the theme pictures, the login
+# and the niri session, the traffic collector, the generator of the add-ons' units and the
 # collector of the status. Each runs against fake programs and a scratch folder, and a program that
 # has a path of the machine written in it is run from a copy with that path changed (sed), so
 # nothing real is touched. A failed check prints FAIL and the exit status is 1.
@@ -59,64 +59,28 @@ rm -rf "${CS}/class/drm/card0-HDMI-A-1"
 check "console-font: a disconnected connector is not asked, and nothing is said" [ -z "$(QUARKOS_SYS="${CS}" cf)" ]
 check "console-font: no screen information at all is no error" bash -c 'QUARKOS_SYS="$1/none" QUARKOS_FONT_DRY_RUN=1 sh "$2"' _ "${T}" "${CF}"
 
-# sway-lid: with an external screen on, a closed lid turns the panel off and opening turns it on
-SL="${LIBX}/sway-lid"
-LD="${T}/sl"
-real_jq "${LD}/bin"
-fake "${LD}/bin" swaymsg 'if [ "$1" = -t ]; then cat "${QUARKOS_TEST_OUTPUTS}"; else echo "$*" >> "${QUARKOS_TEST_LOG}"; fi'
-fake "${LD}/bin" pgrep 'exit "${QUARKOS_TEST_MIRROR:-1}"'
-lid() { # lid close|open: what the program asks sway for, one line
-    : > "${LD}/log"
-    XDG_RUNTIME_DIR="${LD}" PATH="${LD}/bin:${PATH}" QUARKOS_TEST_OUTPUTS="${LD}/outputs.json" QUARKOS_TEST_LOG="${LD}/log" bash "${SL}" "$1" > /dev/null 2>&1
-    tr '\n' ';' < "${LD}/log"
+# wallpaper-show: a new swaybg with the picture of the variant, and the old one goes
+WS="${T}/ws"
+fake "${WS}/bin" setsid 'shift; exec "$@"'
+fake "${WS}/bin" swaybg 'echo "swaybg $*" >> "${QUARKOS_TEST_LOG}"'
+fake "${WS}/bin" pgrep 'cat "${QUARKOS_TEST_OLD}" 2> /dev/null'
+wallpaper() { # wallpaper [VARIANT]: the command line of swaybg
+    : > "${WS}/log"
+    env -u XDG_CONFIG_HOME HOME="${WS}/home" PATH="${WS}/bin:${PATH}" QUARKOS_ETC=/etc/quarkos QUARKOS_TEST_LOG="${WS}/log" \
+        QUARKOS_TEST_OLD="${WS}/old" bash "${LIBX}/wallpaper-show" "$@" > /dev/null 2>&1
+    cat "${WS}/log"
 }
-screens() { # screens PANEL_ACTIVE [EXTERNAL_ACTIVE]; without the second there is no external screen
-    printf '[{"name":"eDP-1","active":%s}%s]\n' "$1" "${2:+,{\"name\":\"DP-1\",\"active\":$2\}}" > "${LD}/outputs.json"
-}
-screens true
-check "sway-lid: with no external screen the panel is left alone" [ -z "$(lid close)" ]
-screens true false
-check "sway-lid: an external screen that is off does not count" [ -z "$(lid close)" ]
-screens true true
-check "sway-lid: a mirror keeps both screens" [ -z "$(QUARKOS_TEST_MIRROR=0 lid close)" ]
-check "sway-lid: closing with an external screen turns the panel off" [ "$(lid close)" = "output eDP-1 disable;" ]
-check "sway-lid: opening turns it on again" [ "$(lid open)" = "output eDP-1 enable;" ]
-check "sway-lid: a panel the lid did not turn off stays as it is" [ -z "$(lid open)" ]
-screens false true
-check "sway-lid: a panel you switched off yourself is not noted" [ -z "$(lid close)$(lid open)" ]
-
-# sway-scale: a starting scale for the laptop panel
-SS="${LIBX}/sway-scale"
-SW="${T}/ss"
-real_jq "${SW}/bin"
-fake "${SW}/bin" swaymsg 'if [ "$1" = -t ]; then cat "${QUARKOS_TEST_OUTPUTS}"; else echo "$*" >> "${QUARKOS_TEST_LOG}"; fi'
-scale() { # scale WIDTH [NAME] [ACTIVE]: what the program asks sway for, one line
-    local home="${SW}/home-$$-$RANDOM"
-    mkdir -p "${home}"
-    printf '[{"name":"%s","active":%s,"current_mode":{"width":%s}},{"name":"HDMI-A-1","active":true,"current_mode":{"width":3840}}]\n' \
-        "${2:-eDP-1}" "${3:-true}" "$1" > "${SW}/outputs.json"
-    : > "${SW}/log"
-    HOME="${home}" PATH="${SW}/bin:${PATH}" QUARKOS_TEST_OUTPUTS="${SW}/outputs.json" QUARKOS_TEST_LOG="${SW}/log" bash "${SS}" > /dev/null 2>&1
-    echo "${home}" > "${SW}/lasthome"
-    tr '\n' ';' < "${SW}/log"
-}
-check "sway-scale: 2880 px gets scale 2" [ "$(scale 2880)" = "output eDP-1 scale 2;" ]
-check "sway-scale: 2800 px gets scale 2" [ "$(scale 2800)" = "output eDP-1 scale 2;" ]
-check "sway-scale: 2560 px gets scale 1.5" [ "$(scale 2560)" = "output eDP-1 scale 1.5;" ]
-check "sway-scale: 2000 px gets scale 1.5" [ "$(scale 2000)" = "output eDP-1 scale 1.5;" ]
-check "sway-scale: 1920 px is left alone" [ -z "$(scale 1920)" ]
-check "sway-scale: an external monitor is never touched, whatever its width" [ -z "$(scale 3840 DP-3)" ]
-check "sway-scale: a panel that is off is left alone" [ -z "$(scale 2880 eDP-1 false)" ]
-home="${SW}/home-set"
-mkdir -p "${home}/.config/sway/config.d"
-printf 'output eDP-1 scale 1.75\n' > "${home}/.config/sway/config.d/outputs.conf"
-printf '[{"name":"eDP-1","active":true,"current_mode":{"width":2880}}]\n' > "${SW}/outputs.json"
-: > "${SW}/log"
-HOME="${home}" PATH="${SW}/bin:${PATH}" QUARKOS_TEST_OUTPUTS="${SW}/outputs.json" QUARKOS_TEST_LOG="${SW}/log" bash "${SS}" > /dev/null 2>&1
-check "sway-scale: an output line of the person's own settings is respected" [ ! -s "${SW}/log" ]
-printf '# my own\nfloating_modifier Mod4\n' > "${home}/.config/sway/config.d/outputs.conf"
-HOME="${home}" PATH="${SW}/bin:${PATH}" QUARKOS_TEST_OUTPUTS="${SW}/outputs.json" QUARKOS_TEST_LOG="${SW}/log" bash "${SS}" > /dev/null 2>&1
-check "sway-scale: a settings file with no output line does not stop it" [ "$(tr '\n' ';' < "${SW}/log")" = "output eDP-1 scale 2;" ]
+mkdir -p "${WS}/home/.config/quarkos"
+check "wallpaper-show: with no theme link it is the dark one" has "$(wallpaper)" "--image /etc/quarkos/background/dark.png"
+ln -s /usr/share/quarkos/themes/iris/light "${WS}/home/.config/quarkos/theme"
+check "wallpaper-show: the theme link decides" has "$(wallpaper)" "--image /etc/quarkos/background/light.png"
+check "wallpaper-show: a variant that is given goes first" has "$(wallpaper dark)" "background/dark.png"
+check "wallpaper-show: another word is not a file name" has "$(wallpaper ../../x)" "background/dark.png"
+sleep 60 &
+old=$!
+echo "${old}" > "${WS}/old"
+wallpaper > /dev/null
+check "wallpaper-show: the one before is ended" wait_for 3 bash -c "! kill -0 ${old}"
 
 # usbguard-init: the first rules are the devices present
 UG="${T}/ug"
@@ -233,33 +197,35 @@ check "greeter-session: a look without a style sheet leaves the greeter its own 
 rm -rf "${GS}/share/themes"
 check "greeter-session: no theme at all still starts the login screen" has "$(greeter)" "args --identifier=quarkos-greeter"
 
-# sway-session: the environment of the session
+# niri-session: the environment of the session
 SE="${T}/se"
-mkdir -p "${SE}/bin" "${SE}/etc" "${SE}/home"
-sed -e "s|/etc/quarkos/keyboard.conf|${SE}/etc/keyboard.conf|g" -e "s|/usr/bin/quarkos |${SE}/bin/quarkos |" "${LIBX}/sway-session" > "${SE}/session"
+mkdir -p "${SE}/bin" "${SE}/etc" "${SE}/home" "${SE}/run"
+sed -e "s|/etc/quarkos/keyboard.conf|${SE}/etc/keyboard.conf|g" -e "s|/usr/bin/quarkos |${SE}/bin/quarkos |" \
+    -e "s|/usr/share/quarkos|${QUARKOS_SHARE}|" "${LIBX}/niri-session" > "${SE}/session"
 fake "${SE}/bin" systemd-cat 'echo "systemd-cat $*" >> "${QUARKOS_TEST_LOG}"'
 fake "${SE}/bin" quarkos 'echo "quarkos $*" >> "${QUARKOS_TEST_LOG}"; [ -z "${QUARKOS_TEST_THEME_FAILS:-}" ]'
-fake "${SE}/bin" sway 'echo "sway $*" >> "${QUARKOS_TEST_LOG}"; env | grep -E "^(XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|XDG_SESSION_DESKTOP|NO_AT_BRIDGE|GTK_A11Y|XKB_|MOZ_ENABLE_WAYLAND|QT_QPA_PLATFORM)" | sort >> "${QUARKOS_TEST_LOG}"'
+fake "${SE}/bin" niri 'if [ "$1" = validate ]; then [ -z "${QUARKOS_TEST_BAD_CONFIG:-}" ]; exit; fi
+echo "niri $*" >> "${QUARKOS_TEST_LOG}"; env | grep -E "^(XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|XDG_SESSION_DESKTOP|NO_AT_BRIDGE|GTK_A11Y|XKB_|MOZ_ENABLE_WAYLAND|QT_QPA_PLATFORM|QUARKOS_NIRI_SAFE)" | sort >> "${QUARKOS_TEST_LOG}"'
 session() { # session [VAR=value ...]: the second stage (the one that runs under systemd-cat)
     rm -f "${SE}/log"
-    env -u XKB_DEFAULT_LAYOUT HOME="${SE}/home" PATH="${SE}/bin:${PATH}" QUARKOS_TEST_LOG="${SE}/log" QUARKOS_SESSION_LOGGED=1 "$@" bash "${SE}/session" -V --unsupported-gpu > /dev/null 2>&1
+    env -u XKB_DEFAULT_LAYOUT HOME="${SE}/home" XDG_RUNTIME_DIR="${SE}/run" PATH="${SE}/bin:${PATH}" QUARKOS_TEST_LOG="${SE}/log" QUARKOS_SESSION_LOGGED=1 "$@" bash "${SE}/session" -V > /dev/null 2>&1
     cat "${SE}/log"
 }
 out="$(session)"
-check "sway-session: sway gets the arguments of the session" has "${out}" "sway -V --unsupported-gpu"
-check "sway-session: it is a sway session on Wayland" bash -c 'echo "$1" | grep -q "XDG_CURRENT_DESKTOP=sway" && echo "$1" | grep -q "XDG_SESSION_TYPE=wayland" && echo "$1" | grep -q "QT_QPA_PLATFORM=wayland"' _ "${out}"
-check "sway-session: the accessibility bus is switched off" has "${out}" "GTK_A11Y=none"
-check "sway-session: the per-user theme links are made before sway starts" bash -c '[ "$(grep -n "^quarkos theme init" "$1" | cut -d: -f1)" -lt "$(grep -n "^sway " "$1" | cut -d: -f1)" ]' _ "${SE}/log"
-check "sway-session: the local settings folder has a file, or sway reads an empty include as an error" [ -s "${SE}/home/.config/sway/config.d/00-local.conf" ]
-printf '# mine\n' > "${SE}/home/.config/sway/config.d/00-local.conf"
-session > /dev/null
-check "sway-session: a settings file of the person's own is not written over" [ "$(cat "${SE}/home/.config/sway/config.d/00-local.conf")" = "# mine" ]
+check "niri-session: niri gets the arguments of the session, and no --session" bash -c 'echo "$1" | grep -qx "niri -V"' _ "${out}"
+check "niri-session: it is a niri session on Wayland" bash -c 'echo "$1" | grep -q "XDG_CURRENT_DESKTOP=niri" && echo "$1" | grep -q "XDG_SESSION_TYPE=wayland" && echo "$1" | grep -q "QT_QPA_PLATFORM=wayland"' _ "${out}"
+check "niri-session: the accessibility bus is switched off" has "${out}" "GTK_A11Y=none"
+check "niri-session: the per-user theme links are made before niri starts" bash -c '[ "$(grep -n "^quarkos theme init" "$1" | cut -d: -f1)" -lt "$(grep -n "^niri " "$1" | cut -d: -f1)" ]' _ "${SE}/log"
 printf 'XKB_DEFAULT_LAYOUT=de\n' > "${SE}/etc/keyboard.conf"
-check "sway-session: the layout chosen at installation reaches sway" has "$(session)" "XKB_DEFAULT_LAYOUT=de"
-check "sway-session: a theme that cannot be set does not stop the session" has "$(session QUARKOS_TEST_THEME_FAILS=1)" "sway -V"
+check "niri-session: the layout chosen at installation reaches niri" has "$(session)" "XKB_DEFAULT_LAYOUT=de"
+check "niri-session: a theme that cannot be set does not stop the session" has "$(session QUARKOS_TEST_THEME_FAILS=1)" "niri -V"
+out="$(session QUARKOS_TEST_BAD_CONFIG=1)"
+check "niri-session: a mistake in the person's settings starts niri without them" has "${out}" "niri --config ${SE}/run/quarkos-niri.kdl -V"
+check "niri-session: and tells the session so" has "${out}" "QUARKOS_NIRI_SAFE=1"
+check "niri-session: what is left is our config with the colours, the lock key and no file of the person" bash -c 'grep -q "theme/niri-colors.kdl" "$1" && grep -q "\"quarkos\" \"lock\"" "$1" && ! grep -q "^include.*config/niri" "$1"' _ "${SE}/run/quarkos-niri.kdl"
 rm -f "${SE}/log"
 env HOME="${SE}/home" PATH="${SE}/bin:${PATH}" QUARKOS_TEST_LOG="${SE}/log" bash "${SE}/session" -V > /dev/null 2>&1
-check "sway-session: the first stage restarts itself under systemd-cat, so nothing is printed on the console" has "$(cat "${SE}/log")" "systemd-cat --identifier=quarkos-session ${SE}/session -V"
+check "niri-session: the first stage restarts itself under systemd-cat, so nothing is printed on the console" has "$(cat "${SE}/log")" "systemd-cat --identifier=quarkos-session ${SE}/session -V"
 
 # quarkos-traffic: two files in memory that quarkos-control reads
 QT="${T}/qt"
@@ -312,8 +278,8 @@ mkdir -p "${RG}/root/foo/user-units" "${RG}/root/off/user-units" "${RG}/uout"
 printf '[Service]\nExecStart=/usr/bin/notify\n' > "${RG}/root/foo/user-units/foo-notify.service"
 printf '[Service]\nExecStart=/usr/bin/notify\n' > "${RG}/root/off/user-units/off-notify.service"
 QUARKOS_ADDONS_ROOT="${RG}/root" sh "${UG}" "${RG}/uout"
-check "addons-user-generator: the session unit of an add-on is copied and wanted by sway-session.target" [ "$(readlink "${RG}/uout/sway-session.target.wants/foo-notify.service")" = ../foo-notify.service ]
-check "addons-user-generator: a service that does not start at boot still has its session unit wanted" [ "$(readlink "${RG}/uout/sway-session.target.wants/off-notify.service")" = ../off-notify.service ]
+check "addons-user-generator: the session unit of an add-on is copied and wanted by quarkos-session.target" [ "$(readlink "${RG}/uout/quarkos-session.target.wants/foo-notify.service")" = ../foo-notify.service ]
+check "addons-user-generator: a service that does not start at boot still has its session unit wanted" [ "$(readlink "${RG}/uout/quarkos-session.target.wants/off-notify.service")" = ../off-notify.service ]
 check "addons-user-generator: it ends with status 0 when there is nothing" bash -c 'QUARKOS_ADDONS_ROOT="$1/none" sh "$2" "$1/uout"' _ "${RG}" "${UG}"
 check "addons-generator: the unit is a copy, not a link into /var" [ ! -L "${RG}/out/foo.service" ]
 check "addons-generator: it always ends with status 0, so it cannot hold up the boot" bash -c 'QUARKOS_ADDONS_ROOT="$1/none" sh "$2" "$1/out"' _ "${RG}" "${GEN}"

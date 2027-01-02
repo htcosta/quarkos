@@ -633,7 +633,7 @@ func (t *screensTab) View(w, h int) string {
 		return panel("Displays", "", styBad.Render(glyphBad+" "+clip(t.err, w-6)), w, 4, true)
 	}
 	if len(t.rows) == 0 {
-		return panel("Displays", "", styMuted.Render("No screens reported by sway (is this a sway session?)"), w, 4, true)
+		return panel("Displays", "", styMuted.Render("No screens reported by niri (is this a desktop session?)"), w, 4, true)
 	}
 	sel, _ := t.selected()
 	selName := ""

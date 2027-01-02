@@ -28,7 +28,7 @@ class Generated(unittest.TestCase):
         for theme in ("iris", "signal"):
             with tempfile.TemporaryDirectory() as out:
                 env = dict(os.environ, QUARKOS_THEME=theme, QUARKOS_OUT=out)
-                subprocess.run([sys.executable, "-I", os.path.join(REPO, "design", "gen-sway.py")], env=env,
+                subprocess.run([sys.executable, "-I", os.path.join(REPO, "design", "gen-desktop.py")], env=env,
                                check=True, capture_output=True, cwd=REPO)
                 for mode in ("dark", "light"):
                     for name in FILES:

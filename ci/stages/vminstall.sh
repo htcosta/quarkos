@@ -8,7 +8,7 @@
 #   SOAK_MINUTES  use the session at random this long after the session test (default 0: no soak)
 #   SOAK_SEED   the seed of the random actions (default: the run's number, so it can be replayed)
 #   INTERACTIVE any value: install through the pages of the interface, typed on the keyboard
-#   SESSION     any value: after the boot, log in at the greeter and press the sway config's keys
+#   SESSION     any value: after the boot, log in at the greeter and press the niri config's keys
 #   SECURE_BOOT on (default) or off: a machine without Secure Boot. A TPM way must then be refused
 #   VM_WORK     where the big files go (default /mnt/vmwork, the big volume of a runner)
 #   VM_OUT      the results, default ./vm-out-install

@@ -12,4 +12,4 @@ sleep 2
 . "$HERE/steps.sh"
 $T kill-server 2>/dev/null
 echo "--- FAKE_DIR=$FAKE_DIR HOME=$HOME"; echo "--- calls:"; cat $FAKE_DIR/calls.log | grep -v " list\| status\|get_outputs" | head -40
-echo "--- state:"; cat $HOME/.local/state/quarkos/control/state.json 2>/dev/null; echo "--- sway include:"; cat $HOME/.config/sway/config.d/50-quarkos-outputs.conf 2>/dev/null
+echo "--- state:"; cat $HOME/.local/state/quarkos/control/state.json 2>/dev/null; echo "--- niri include:"; cat $HOME/.config/niri/outputs.kdl 2>/dev/null

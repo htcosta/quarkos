@@ -1,14 +1,14 @@
 #!/usr/bin/python3 -I
-"""A Wayland socket for the browser, whose clients sway treats as sandboxed.
+"""A Wayland socket for the browser, whose clients niri treats as sandboxed.
 
-sway offers every ordinary client a virtual keyboard, screenshots, the clipboard manager and more. A
+niri offers every ordinary client a virtual keyboard, screenshots, the clipboard manager and more. A
 browser that is taken over could use the first one to press Super+space and type a command into the
 terminal that opens. A client that comes in through a security context (wp_security_context_v1, the
 protocol Flatpak uses for this) is not offered any of them, only what a normal window needs.
 
 This makes such a socket, $XDG_RUNTIME_DIR/quarkos-brave-wayland, tells systemd when it is ready, and
 keeps it open until the compositor goes away. The browser is started with WAYLAND_DISPLAY set to it
-(brave-origin, quarkos view), and SELinux keeps it away from sway's own socket
+(brave-origin, quarkos view), and SELinux keeps it away from niri's own socket
 (quarkos-brave.cil). It speaks the few messages it needs itself, so no Wayland library is needed.
 """
 import os

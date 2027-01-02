@@ -180,7 +180,8 @@ class FrontDoor(unittest.TestCase):
 class ControlToggle(unittest.TestCase):
     def toggle(self, window_open, *args):
         with tempfile.TemporaryDirectory() as d:
-            for name, body in (("swaymsg", f"#!/bin/sh\necho swaymsg \"$@\" >> {d}/log\nexit {0 if window_open else 2}\n"),
+            windows = '[{"id":7,"app_id":"Alacritty"},{"id":9,"app_id":"quarkos-control"}]' if window_open else '[{"id":7,"app_id":null}]'
+            for name, body in (("niri", f"#!/bin/sh\necho niri \"$@\" >> {d}/log\n[ \"$2\" != --json ] || echo '{windows}'\n"),
                                ("alacritty", f"#!/bin/sh\necho alacritty \"$@\" >> {d}/log\n")):
                 with open(os.path.join(d, name), "w") as fh:
                     fh.write(body)
@@ -191,7 +192,7 @@ class ControlToggle(unittest.TestCase):
 
     def test_a_second_press_closes_the_window(self):
         log = self.toggle(True)
-        self.assertIn('[app_id="quarkos-control"] kill', log)
+        self.assertIn("niri msg action close-window --id 9", log)
         self.assertNotIn("alacritty", log)
 
     def test_without_a_window_it_opens_one_on_the_section(self):

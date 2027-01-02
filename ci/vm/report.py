@@ -192,11 +192,11 @@ def _f(value, unit="s"):
 
 
 def session_section(session):
-    """the user's session: the login at the greeter and each key of the sway config that was pressed"""
+    """the user's session: the login at the greeter and each key of the niri config that was pressed"""
     if not session:
         return []
     lines = ["### The session", "",
-             f"Logged in as `{session['user']}` at the greeter, then every key of the image's sway config that starts a "
+             f"Logged in as `{session['user']}` at the greeter, then every key of the image's niri config that starts a "
              "program was pressed on the virtual keyboard (read from the config, so it follows the image). "
              "Only what must work is judged: a window from a launcher, the lock and the screenshot.", "",
              "| step | result | seconds | screen |", "|---|---|---|---|"]
@@ -223,14 +223,14 @@ def soak_section(soak):
     mb = lambda kb: "?" if kb is None else f"{kb / 1024:.0f}"
     lines = ["### The soak", "",
              f"The session, used at random for **{soak['minutes']} of {soak['wanted_minutes']} minutes** (seed `{soak['seed']}`: the same "
-             "seed gives the same actions). The keys are those of the image's sway config, in the order that a random generator picks; "
+             "seed gives the same actions). The keys are those of the image's niri config, in the order that a random generator picks; "
              "every minute the health of the machine was sampled, every five a screenshot was taken.", "",
              "| what | value |", "|---|---|",
              f"| actions | {', '.join(f'{k} {v}' for k, v in sorted((soak.get('actions') or {}).items())) or 'none'} (errors of the test: {soak.get('action_errors', 0)}) |",
              f"| samples / locks and unlocks / most windows at once | {soak.get('samples', 0)} / {soak.get('locks', 0)} / {soak.get('windows_max', 0)} |",
              f"| memory available at the start / at the end / the lowest | {mb(f.get('mem_avail_kb'))} MB / {mb(l.get('mem_avail_kb'))} MB / {mb(soak.get('mem_avail_min_kb'))} MB |",
-             f"| sway memory at the start / at the end | {mb(f.get('rss_sway_kb'))} MB / {mb(l.get('rss_sway_kb'))} MB |",
-             f"| open files of sway | {f.get('fds_sway', '?')} / {l.get('fds_sway', '?')} |",
+             f"| niri memory at the start / at the end | {mb(f.get('rss_niri_kb'))} MB / {mb(l.get('rss_niri_kb'))} MB |",
+             f"| open files of niri | {f.get('fds_niri', '?')} / {l.get('fds_niri', '?')} |",
              f"| processes | {f.get('procs', '?')} / {l.get('procs', '?')} |",
              f"| errors in the journal | {f.get('journal_errors', '?')} / {l.get('journal_errors', '?')} |", ""]
     if soak.get("failures"):
@@ -238,9 +238,9 @@ def soak_section(soak):
     if soak.get("notes"):
         lines += ["**To look at:**", ""] + [f"- {x}" for x in soak["notes"]] + [""]
     if soak.get("series"):
-        lines += ["<details><summary>the machine every 15 minutes</summary>", "", "| minute | memory free MB | sway MB | browser MB | terminals MB | windows | load |", "|---|---|---|---|---|---|---|"]
+        lines += ["<details><summary>the machine every 15 minutes</summary>", "", "| minute | memory free MB | niri MB | browser MB | terminals MB | windows | load |", "|---|---|---|---|---|---|---|"]
         for x in soak["series"]:
-            lines.append(f"| {int((x.get('t') or 0) // 60)} | {mb(x.get('mem_avail_kb'))} | {mb(x.get('rss_sway_kb'))} | "
+            lines.append(f"| {int((x.get('t') or 0) // 60)} | {mb(x.get('mem_avail_kb'))} | {mb(x.get('rss_niri_kb'))} | "
                          f"{mb(x.get('rss_brave_kb'))} | {mb(x.get('rss_terminals_kb'))} | {x.get('windows')} | {x.get('load1')} |")
         lines += ["", "</details>", ""]
     if soak.get("journal_errors_text", "").strip():

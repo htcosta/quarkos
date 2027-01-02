@@ -413,8 +413,8 @@ class OwnFilesTests(unittest.TestCase):
             st["enabled"] = enabled
             self.m.write_state("own", st)
             subprocess.run(["sh", generator, out], env=dict(os.environ, QUARKOS_ADDONS_ROOT=self.m.ROOT), check=True)
-            self.assertEqual(sorted(os.listdir(out)), ["own-notify.service", "sway-session.target.wants"])
-            self.assertEqual(os.listdir(os.path.join(out, "sway-session.target.wants")), ["own-notify.service"])
+            self.assertEqual(sorted(os.listdir(out)), ["own-notify.service", "quarkos-session.target.wants"])
+            self.assertEqual(os.listdir(os.path.join(out, "quarkos-session.target.wants")), ["own-notify.service"])
         self.put(self.ADDON)
         self.m.cmd_sync(Args())
         self.assertFalse(os.path.exists(self.path("user-units")), "an add-on that drops it takes it away")

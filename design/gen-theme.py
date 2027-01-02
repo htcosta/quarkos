@@ -204,7 +204,7 @@ for t in ("dark", "light"):
 
 # starship: the palette entry `iris` of the shared base is the accent of the theme (the name is kept
 # so the base file does not change): colour 16 of the 256 table, which Alacritty sets to the accent
-# (see gen-sway.py), so what is already printed follows a change of theme; one file per mode
+# (see gen-desktop.py), so what is already printed follows a change of theme; one file per mode
 base = open(os.path.join(HERE, "starship.base.toml")).read()
 assert "@IRIS@" in base
 for t in ("dark", "light"):
@@ -426,7 +426,7 @@ for t in ("dark", "light"):
 # already on the screen again when the theme changes (a 24-bit colour keeps what it had when
 # printed). The 16 colours are the ANSI ones of the theme; those that are not ANSI colours are
 # slots of the 256 table that the Alacritty file of the theme sets: 16 the accent, 17 the second
-# accent, 18 the strong line (see gen-sway.py).
+# accent, 18 the strong line (see gen-desktop.py).
 SGR = {"accent": "38;5;16", "accent-2": "38;5;17", "line-strong": "38;5;18", "text": "39", "text-muted": "90",
        "success": "32", "warning": "33", "error": "31", "ansi-cyan": "36"}
 for t in ("dark", "light"):
@@ -453,7 +453,7 @@ for t in ("dark", "light"):
 
 # bat (the cat of the shell). Colour numbers like eza, so what is already printed follows the theme.
 # bat reads a number from a theme as #NN000000 (alpha 00), and #00000001 is the terminal's own
-# colour. The syntax roles are those of Helix; 19 is the colour of numbers (see gen-sway.py).
+# colour. The syntax roles are those of Helix; 19 is the colour of numbers (see gen-desktop.py).
 BAT = {"text": "#00000001", "text-muted": "#08000000", "accent": "#10000000", "accent-2": "#11000000",
        "line-strong": "#12000000", "syntax-number": "#13000000", "ansi-red": "#01000000",
        "ansi-green": "#02000000", "ansi-yellow": "#03000000", "ansi-blue": "#04000000",

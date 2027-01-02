@@ -1,0 +1,48 @@
+diff --git a/src/backend/tty.rs b/src/backend/tty.rs
+index efaf3c9..24f7a27 100644
+--- a/src/backend/tty.rs
++++ b/src/backend/tty.rs
+@@ -814,8 +814,10 @@ impl Tty {
+             // Software EGL devices (e.g., llvmpipe/softpipe) are rejected for now. They have some
+             // problems (segfault on importing dmabufs from other renderers) and need to be
+             // excluded from some places like DRM leasing.
++            // quarkos: with one card in the machine there is no other renderer to import from, and
++            // without this a virtual machine without 3D has no desktop at all.
+             ensure!(
+-                !egl_device.is_software(),
++                !egl_device.is_software() || only_one_card(),
+                 "software EGL renderers are skipped"
+             );
+ 
+@@ -823,6 +825,8 @@ impl Tty {
+                 .try_get_render_node()
+                 .ok()
+                 .flatten()
++                // quarkos: a software device names no node, so it gets the render node of the card
++                .or_else(|| node.node_with_type(NodeType::Render).and_then(Result::ok))
+                 .unwrap_or(node);
+             self.gpu_manager
+                 .as_mut()
+@@ -2925,6 +2929,22 @@ impl GammaProps {
+     }
+ }
+ 
++/// Whether the machine has exactly one graphics card (quarkos).
++fn only_one_card() -> bool {
++    let Ok(entries) = std::fs::read_dir("/sys/class/drm") else {
++        return false;
++    };
++    let cards = entries
++        .flatten()
++        .filter(|entry| {
++            let name = entry.file_name();
++            let number = name.to_str().and_then(|name| name.strip_prefix("card"));
++            number.is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
++        })
++        .count();
++    cards == 1
++}
++
+ fn primary_node_from_render_node(path: &Path) -> Option<(DrmNode, DrmNode)> {
+     match DrmNode::from_path(path) {
+         Ok(node) => {

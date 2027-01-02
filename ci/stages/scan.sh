@@ -6,6 +6,7 @@
 # What fails: a Critical vulnerability with a fix anywhere in the image, and a High one with a fix
 # in a Fedora (rpm) package, and an accepted Go finding in a program that comes from its developer
 # whose vulnerable function govulncheck finds in that very binary (ci/policy/grype-evidence.py).
+# Also a High or Critical one with a fix in a library that niri is compiled with.
 # What does not fail: a vulnerability with no fix, and the findings listed (with the reason) in
 # ci/policy/grype.yaml.
 # tools: github:anchore/syft github:anchore/grype github:anchore/grant go:golang.org/x/vuln/cmd/govulncheck go github:jqlang/jq
@@ -47,6 +48,24 @@ evidence() {
   python3 ci/policy/grype-evidence.py ci/policy/grype.yaml "$dir"
 }
 gate grype-evidence evidence
+# niri is compiled here and its program names none of the libraries in it, so the SBOM has only the
+# package. They are read from the Cargo.lock of the source that the tools stage fetched. Also those
+# that our build leaves out are in it (X11, D-Bus, PipeWire).
+niri_libraries() {
+  local tarball="${TOOLS_TAR:-tools-in/tools-out.tar}" dir
+  if [ ! -f "$tarball" ]; then
+    echo "no $tarball: the libraries of niri are not checked"
+    if on_github; then return 1; fi
+    return 0
+  fi
+  dir="$(mktemp -d)"
+  tar -C "$dir" -xf "$tarball" ./src/niri.tar.gz || return 1
+  mkdir "$dir/lock"
+  tar -C "$dir/lock" --strip-components 1 --wildcards -xzf "$dir/src/niri.tar.gz" 'niri-*/Cargo.lock' || return 1
+  echo "crates in the Cargo.lock: $(grep -c '^name = ' "$dir/lock/Cargo.lock")"
+  grype "dir:$dir/lock" -c ci/policy/grype.yaml --only-fixed --fail-on high -o table -q
+}
+gate niri-libraries niri_libraries
 # the list of packages with a licence the default policy denies is long: it goes to
 # ci-out/grant-image.txt, the log gets the end of it
 licences() { grant check "$CI_OUT/image.cdx.json" > "$CI_OUT/grant-image.txt" 2>&1 || true; tail -n 12 "$CI_OUT/grant-image.txt"; }

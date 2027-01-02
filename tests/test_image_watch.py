@@ -80,7 +80,7 @@ class Order(unittest.TestCase):
 
 class ImageWatch(unittest.TestCase):
     def test_up_to_date_says_nothing(self):
-        self.assertEqual(run({"sway": "1.12", "brave-origin": "1.9.0"}, fedora=[("sway", "1.12")]), ("", ""))
+        self.assertEqual(run({"niri": "1.12", "brave-origin": "1.9.0"}, fedora=[("niri", "1.12")]), ("", ""))
 
     def test_mise_is_compared_with_the_release_a_build_would_take(self):
         self.assertEqual(run({"mise": "2026.1.0"}), ("", ""))

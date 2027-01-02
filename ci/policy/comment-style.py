@@ -26,7 +26,7 @@ WIDTH = 100
 HASH_EXT = {".sh", ".py", ".toml", ".conf", ".service", ".timer", ".target", ".socket", ".repo",
             ".rules", ".nft", ".zsh", ".te", ".fc", ".yml", ".yaml"}
 HASH_FILES = {
-    "system_files/etc/quarkos/zshrc", "system_files/usr/share/quarkos/sway/config",
+    "system_files/etc/quarkos/zshrc",
     "system_files/usr/share/quarkos/hardening/masked-units",
     "system_files/usr/share/quarkos/motd/secrets-exclude.txt",
     "system_files/usr/share/plymouth/themes/quarkos/quarkos.script",
@@ -42,6 +42,7 @@ KEEP = re.compile(r"^(tools:|apk:|nosemgrep\b|nogrep\b|shellcheck\s+(disable|sou
 SYNTAX_EXT = {
     ".cil": [("line", ";")],
     ".jsonc": [("line", "//"), ("block", "/*", "*/")],
+    ".kdl": [("line", "//"), ("block", "/*", "*/")],
     ".mjs": [("line", "//"), ("block", "/*", "*/")],
     ".astro": [("line", "//"), ("block", "/*", "*/")],
     ".css": [("block", "/*", "*/")],

@@ -8,7 +8,7 @@ The terminal is [Alacritty](https://alacritty.org). **Super+Space** opens one, a
 <img class="shot on-dark" src="/shots/alacritty-dark.png" width="1280" height="800" alt="An Alacritty window in the dark theme, floating on the wallpaper: a file listing, a git log and the colour palette" loading="lazy" />
 <img class="shot on-light" src="/shots/alacritty-light.png" width="1280" height="800" alt="An Alacritty window in the light theme" loading="lazy" />
 
-Alacritty draws one terminal per window and nothing else: no tabs, no panes, no menus. Tiles, stacks and tabs are sway's job and work for every program, not only for terminals: see [Windows and workspaces](/use/windows/).
+Alacritty draws one terminal per window and nothing else: no tabs, no panes, no menus. Columns and tabs are niri's job and work for every program, not only for terminals: see [Windows and workspaces](/use/windows/).
 
 ## What is set
 
@@ -16,13 +16,13 @@ The settings are in `/etc/alacritty/alacritty.toml`.
 
 | Setting | Value |
 |---|---|
-| Window | no title bar or frame (sway draws a 1 px border), 10 px of padding, 110 by 30 characters when it floats |
+| Window | no title bar or frame (niri draws a 1 px border), 10 px of padding, 110 by 30 characters when it floats |
 | Opacity | 0.96: the wallpaper shows through very slightly |
 | Font | JetBrainsMono Nerd Font Mono, 10 pt, SemiBold for bold text |
 | Scrollback | 100,000 lines |
 | Cursor | a block that does not blink, hollow while the window has no focus |
 | Shell | `/usr/bin/zsh -l` |
-| Bell | zsh does not ring it for the errors of its own line editor (`unsetopt BEEP`), so a bell means that a program asked for you: in sway it turns the tab of a window that is not in focus red ([Windows](/use/windows/)) |
+| Bell | zsh does not ring it for the errors of its own line editor (`unsetopt BEEP`), so a bell means that a program asked for you: it turns the line around a window that is not in focus red ([Windows](/use/windows/)) |
 | `TERM` | `xterm-256color`: the package has no terminfo of its own, and the name Alacritty would use is missing on most hosts you connect to |
 
 The keys are Alacritty's own defaults ([Key bindings](/use/keys/#alacritty)).

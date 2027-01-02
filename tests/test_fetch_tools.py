@@ -309,6 +309,15 @@ class Pgp(unittest.TestCase):
 
 
 class Layout(unittest.TestCase):
+    def test_a_program_that_is_compiled_is_handed_over_unopened(self):
+        with tempfile.TemporaryDirectory() as out:
+            t = {"name": "n", "source": True, "install": [{"to": "src/vendor.tar.xz"}, {"archive": True, "to": "src/n.tar.gz"}]}
+            done = ft.install(t, {"n-1-vendor.tar.xz": (b"libraries", 0o644)}, out, None, lambda: b"source")
+            self.assertEqual(done, ["/src/vendor.tar.xz", "/src/n.tar.gz"])
+            for name, want in (("vendor.tar.xz", b"libraries"), ("n.tar.gz", b"source")):
+                with open(f"{out}/src/{name}", "rb") as fh:
+                    self.assertEqual(fh.read(), want)
+
     def test_install_places_binary_licence_dir_and_link(self):
         arc = tar_gz({"pkg-1/bin/tool": (b"#!tool", 0o755), "pkg-1/LICENSE": (b"MIT", 0o644), "pkg-1/runtime/g/a.so": (b"so", 0o755), "pkg-1/runtime/t.toml": (b"t", 0o644)})
         files = ft.members(arc, "t.tar.gz")
@@ -337,13 +346,13 @@ class Layout(unittest.TestCase):
         # mise is the one RPM: its signature is checked in the image build, not here
         self.assertEqual([t["name"] for t in every if t["check"] == "rpm-signature"], ["mise"])
         tools = [t for t in every if t["check"] != "rpm-signature"]
-        self.assertEqual(len(tools), 6)
+        self.assertEqual(len(tools), 7)
         for t in tools:
             self.assertIn(t["check"], ("sigstore", "pgp", "checksums", "sha256-file", "github-digest", "sigsum"), t["name"])
             if t["check"] == "sigsum":
                 self.assertIn("policy", t)
                 self.assertTrue(os.path.isfile(os.path.join(ft.KEYS, t["key"])), t["name"] + ": key file missing")
-            where = "usr/share/fonts/" if t["name"] == "nerd-font" else ("usr/bin/", "usr/lib64/")
+            where = {"nerd-font": "usr/share/fonts/", "niri": "src/"}.get(t["name"], ("usr/bin/", "usr/lib64/"))
             self.assertTrue(any(i.get("to", "").startswith(where) for i in t["install"]), t["name"] + " installs nothing")
             if t["check"] == "sigstore":
                 self.assertIn("checksums", t)
@@ -454,6 +463,11 @@ class Locked(unittest.TestCase):
         for asset, data in (("x", b"bad"), ("y", b"good")):
             with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
                 ft.check_locked("t", entry, asset, data)
+
+    def test_niri_is_locked_with_the_source_that_github_has_no_sum_for(self):
+        entry = ft.read_lock()["niri"]
+        self.assertIn(entry["tag"] + ".tar.gz", entry["sha256"])
+        self.assertEqual(len(entry["sha256"]), 2)
 
     def test_the_font_is_locked(self):
         entry = ft.read_lock()["nerd-font"]

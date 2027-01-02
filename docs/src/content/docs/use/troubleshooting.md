@@ -65,7 +65,7 @@ quarkos keeps headsets in the stereo mode (`/etc/wireplumber/wireplumber.conf.d/
 
 ## Everything on the screen is too small or too big
 
-At login `/usr/libexec/quarkos/sway-scale` picks the scale from the panel's pixel width: 2 for 2800 px or more, 1.5 for 2000 px or more, otherwise it is left alone. External monitors are never touched. Change the scale of a screen in the Displays section of [quarkos-control](/use/control/) (<kbd>s</kbd>). To make a setting of your own stick, put an `output` line in a file in `~/.config/sway/config.d/`, for example `output eDP-1 scale 1.75`; the automatic scale then stays out of the way.
+niri picks a scale for each screen from its size and its number of pixels. Change the scale of a screen in the Displays section of [quarkos-control](/use/control/) (<kbd>s</kbd>). The control center remembers it. By hand it is `output "eDP-1" { scale 1.75; }` in `~/.config/niri/local.kdl`.
 
 ## `sudo: command not found`
 
@@ -125,7 +125,7 @@ About 740 kernel modules are blocked on purpose (`/usr/lib/modprobe.d/quarkos-bl
 
 ## The screen went black after a display change
 
-Use `quarkos-control` for display changes: it reverts a setting that you do not confirm within 10 seconds. If you changed it by hand, switch to another terminal (`Ctrl+Alt+F3`) and run `swaymsg output <name> enable`.
+Use `quarkos-control` for display changes: it reverts a setting that you do not confirm within 10 seconds. If you changed it by hand, switch to another terminal (`Ctrl+Alt+F3`) and run `NIRI_SOCKET=$(echo /run/user/$UID/niri.*.sock) niri msg output <name> on`.
 
 ## The lock screen will not unlock
 
@@ -149,7 +149,7 @@ The clients are not part of the image: they are updated by `quarkos addons`, whi
 quarkos check audit                         # is the hardening really in effect?
 systemctl --failed                    # failed units
 journalctl -b -p warning              # warnings and worse since boot
-journalctl -t quarkos-session         # the sway session's output
+journalctl -t quarkos-session         # the session's output
 journalctl -b -t quarkos-greeter      # the greeter's
 run0 bootc status                     # booted, staged and rollback images
 ```

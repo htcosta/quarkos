@@ -34,8 +34,8 @@ The switch keeps one link, `~/.config/quarkos/theme`, pointing at the folder of 
 | What | How it follows |
 |---|---|
 | GTK apps and the file chooser | the colour scheme and the `quarkos-dark` or `quarkos-light` GTK theme (links in `~/.local/share/themes`), set through `gsettings` |
-| sway, waybar, mako, the lock screen | read their files through `~/.config/quarkos/theme`; sway, waybar and mako are reloaded |
-| the wallpaper | sway shows `/etc/quarkos/background/dark.png` or `light.png`, the dark and the light picture of the same wallpaper, so the picture changes with the mode |
+| niri, waybar, mako, the lock screen | read their files through `~/.config/quarkos/theme`; niri, waybar and mako are reloaded |
+| the wallpaper | the desktop shows `/etc/quarkos/background/dark.png` or `light.png`, the dark and the light picture of the same wallpaper, so the picture changes with the mode |
 | Alacritty | `~/.config/quarkos/alacritty-theme.toml` is a link to the colour file, and every open Alacritty window reads it again by itself, live |
 | Helix, btop, Atuin | their theme is named `quarkos` and is a link in their own config folder; a running `hx` and btop are told to reload |
 | sofka (the Kubernetes interface) | `~/.config/sofka/conf.d/10-quarkos-skin.toml` is a link to the skin of the theme; a running sofka reads it with `:reload`. Your own `config.toml` wins over the skin |
@@ -142,10 +142,10 @@ The choice is two links in `/etc/quarkos/background`, and they name the dark and
 
 | Link | Read by |
 |---|---|
-| `dark.png` | sway and the lock screen in the dark theme, and the login screen in the dark look |
-| `light.png` | sway and the lock screen in the light theme, and the login screen in the light variant |
+| `dark.png` | the desktop and the lock screen in the dark theme, and the login screen in the dark look |
+| `light.png` | the desktop and the lock screen in the light theme, and the login screen in the light variant |
 
-Nothing else names a wallpaper file: sway, the lock screen and the login screen all read those two links, so they cannot drift apart, and the theme switch needs no wallpaper step of its own. `quarkos theme set` points the links at the same wallpaper of the new theme, or at the new theme's own default if it has no wallpaper of that name. `/etc` is kept when the image updates, so your choice stays. `quarkos check audit` fails if any file names a wallpaper directly, or if the two links do not name the two pictures of one wallpaper. `set` changes the links as root (it asks for the administrator password itself, in the unit `quarkos-run-wallpaper`) and then tells the running sway to show the new picture at once; the lock and login screens read the link the next time they appear.
+Nothing else names a wallpaper file: the desktop, the lock screen and the login screen all read those two links, so they cannot drift apart, and the theme switch needs no wallpaper step of its own. `quarkos theme set` points the links at the same wallpaper of the new theme, or at the new theme's own default if it has no wallpaper of that name. `/etc` is kept when the image updates, so your choice stays. `quarkos check audit` fails if any file names a wallpaper directly, or if the two links do not name the two pictures of one wallpaper. `set` changes the links as root (it asks for the administrator password itself, in the unit `quarkos-run-wallpaper`) and then shows the new picture on the running desktop at once; the lock and login screens read the link the next time they appear.
 
 To add a wallpaper to the image, add a function to `design/wallpapers.py` (it returns SVG, dark and light, from the design tokens), add its name to `NAMES` and `DESCRIPTIONS`, and rebuild; the image build renders every SVG into the two PNGs for every theme. See [Generators](/design/generators/) for the rest of the generated files.
 

@@ -8,7 +8,7 @@ the screen the way it already logs you in. It locks with a real `ext-session-loc
 runs PAM in-process as the user. With a key plugged in it asks for the PIN from the start, with the
 password one link away.
 
-It is the only locker in the image. sway, the only desktop, always supports
+It is the only locker in the image. niri, the only desktop, always supports
 `ext-session-lock-v1`. If the screen could not be locked all the same, `quarkos lock` fails and shows
 a notification that stays, so nobody walks away from a screen that is still open.
 
@@ -83,8 +83,8 @@ The difference between the two screens is the transport:
 ## The lock surface: ext-session-lock-v1 through gtk-session-lock
 
 A real lock must be a session-lock surface, so the compositor guarantees nothing shows behind it and
-all input is captured, even if the locker process dies. The protocol for that on wlroots compositors
-(sway) is `ext-session-lock-v1`. A plain GTK window is not a lock. A `gtk-layer-shell` overlay is not
+all input is captured, even if the locker process dies. The protocol for that on Wayland compositors
+such as niri is `ext-session-lock-v1`. A plain GTK window is not a lock. A `gtk-layer-shell` overlay is not
 a lock either: layer shell is for panels and backgrounds, it does not give the session-lock
 guarantee, and a lock built on it can be bypassed. So the surface must speak `ext-session-lock-v1`.
 
@@ -113,7 +113,7 @@ in `quarkos-lock` uses it like this:
   One of them has the card with the field, the others are a blank covering surface, so nothing shows
   behind the lock on any output.
 - The screen counts as locked only once the `locked` signal fires. If `finished` comes first the
-  compositor refused the lock. sway does that only when the screen is locked already (the idle
+  compositor refused the lock. niri does that only when the screen is locked already (the idle
   timeout locked it, and then the computer goes to sleep), so `quarkos lock` reports success and
   adds no second locker.
 - On a correct password or key, `Lock.unlock_and_destroy()` ends the lock and the process exits.
@@ -122,7 +122,7 @@ in `quarkos-lock` uses it like this:
 
 A monitor can be plugged in or go away while the screen is locked: a dock, a cable, a display that
 drops out while it is off. `LockApp` follows the display's `monitor-added` and `monitor-removed`
-signals: a new monitor gets its surface, and the window of one that went away is destroyed. sway gives
+signals: a new monitor gets its surface, and the window of one that went away is destroyed. niri gives
 the keyboard to one of the lock windows, and to another one when that window goes away, so there is one
 card and it **moves to the window that has the keyboard**. What was typed moves with it. With no
 monitor left, the card waits for the next one. Without this, taking away the monitor with the field
@@ -132,8 +132,9 @@ would leave a locked screen with nowhere to type.
 
 A crash does not unlock the screen: the compositor keeps it locked, with a red background and nothing
 to type into. So the locker runs in a process of its own, and `supervise()` starts another one when it
-ends in any other way than an unlock. sway accepts a new locker for a lock whose locker is gone. After
+ends in any other way than an unlock. niri accepts a new locker for a lock whose locker is gone. After
 five crashes in a row, each within a minute of its start, it gives up and the screen stays locked.
+**Super+Ctrl+l** works on the locked screen and starts a new one.
 
 GTK and `gtk-session-lock` are imported only in the process that actually locks the screen, after the
 `--daemonize` fork, so the parent never opens a Wayland connection and the unit tests import the file
@@ -222,8 +223,8 @@ All are run by the `test-scripts` stage (`ci/stages/test-scripts.sh`).
 
 ## Validation on a real compositor
 
-The surface, the `--daemonize` fork and the `libpam` glue need a real sway session. Confirmed on a
-sway session from the image (headless wlroots):
+The surface, the `--daemonize` fork and the `libpam` glue need a real session. Confirmed on niri, and
+the session test of the pipeline locks and unlocks on every release:
 
 - `GtkSessionLock.is_supported()` is true, and the GI method and signal names (`locked`, `finished`)
   match the installed `GtkSessionLock-0.1` typelib;
@@ -234,7 +235,7 @@ sway session from the image (headless wlroots):
   user name and the password field, and the wordmark floating over the bottom of each screen (a
   `Gtk.Overlay` in every lock window, the card moves between their main children). The hardware key
   of the PIN field is the theme's `key.svg`, and the one of the touch step its `key-touch.svg`, both
-  drawn by `design/gen-sway.py` in the accent colour;
+  drawn by `design/gen-desktop.py` in the accent colour;
 - with a virtual keyboard and the real `libpam`: the password unlocks, a wrong or an empty one does not;
 - the password still unlocks after a monitor went away half way through typing it, after a new one
   came, after all of them went and one came back, and after the locker was killed;

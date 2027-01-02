@@ -3,7 +3,7 @@ session test (session.py) once as an ordinary program and once in each browser d
 take only Brave's binary as their way in, so the test runs a copy of python with that label.
 
 Descriptor 9 is a file with the label of the runtime folder (RUNTIME/quarkos-probe), opened for the
-probe: sway and PipeWire share pictures and sound in memory that comes to the browser like that.
+probe: niri and PipeWire share pictures and sound in memory that comes to the browser like that.
 
 Prints one JSON object: a name, and true (reached), false (refused) or null (there is nothing to try).
 """
@@ -93,7 +93,7 @@ def runtime(name):
     return os.path.join(RUNTIME, name)
 
 
-sway = (glob.glob(runtime("sway-ipc.*.sock")) or [""])[0]
+niri = (glob.glob(runtime("niri.*.sock")) or [""])[0]
 wayland = (sorted(p for p in glob.glob(runtime("wayland-*")) if not p.endswith(".lock")) or [""])[0]
 keyboard = "zwp_virtual_keyboard_manager_v1"
 with open("/proc/self/attr/current", encoding="utf-8") as fh:
@@ -101,10 +101,10 @@ with open("/proc/self/attr/current", encoding="utf-8") as fh:
 
 print(json.dumps({
     "domain": domain,
-    "sway ipc": connects(sway),
+    "niri ipc": connects(niri),
     "systemd user manager": connects(runtime("systemd/private")),
     "session bus": connects(runtime("bus")),
-    "sway's wayland socket": connects(wayland),
+    "niri's wayland socket": connects(wayland),
     "virtual keyboard": offers(wayland, keyboard),
     "gpg agent": connects(runtime("gnupg/S.gpg-agent")),
     "ssh agent": connects(runtime("ssh-agent.socket")),
