@@ -75,10 +75,16 @@ filetrans_pattern(unconfined_t, user_tmp_t, quarkos_browser_ipc_t, dir, "pulse")
 filetrans_pattern(unconfined_t, user_tmp_t, quarkos_browser_ipc_t, sock_file, "quarkos-brave-wayland")
 filetrans_pattern(unconfined_t, user_tmp_t, quarkos_browser_ipc_t, sock_file, "quarkos-brave-bus")
 
-# The 1Password desktop app (quarkos addons, "1password"): an Electron program, so like Brave it
-# needs a user namespace for its sandbox, which the user's other programs may not create. The domain
-# is as unconfined as those programs; only the app's own binary enters it. As with Brave, a program
-# of yours that runs that binary with its own arguments can get a user namespace through it.
+# The desktop apps of add-ons that need a user namespace for their own sandbox, which the user's
+# other programs may not create (quarkos-userns.cil). An add-on names the one program (`sandbox` in
+# addon.toml) and quarkos addons labels that file, so a new app needs no new image. Only the domain
+# of quarkos-addons-label.service may set these labels (quarkos-userns.cil). As with Brave, a
+# program of yours that runs such a binary with arguments of its own may get a user namespace
+# through it.
+#
+# 1Password, the first such app, keeps a domain of its own: its libraries are found next to it
+# ($ORIGIN), which the loader ignores after a domain change unless noatsecure is allowed, and an
+# image that you go back to must know the label that is on the file.
 type quarkos_onepassword_t;
 type quarkos_onepassword_exec_t;
 application_domain(quarkos_onepassword_t, quarkos_onepassword_exec_t)
@@ -96,6 +102,25 @@ domain_auto_trans(quarkos_onepassword_t, brave_exec_t, brave_t)
 # what the app makes in the home folder (~/.1password, the agent's socket) is an ordinary file of
 # yours, which Brave cannot touch (quarkos-brave.cil)
 userdom_user_home_dir_filetrans_user_home_content(quarkos_onepassword_t, { dir file sock_file })
+
+# The strict domain, for every other app: it starts with a clean loader (no preload), and it runs no
+# program but itself in it (quarkos-userns.cil)
+type quarkos_addonapp_t;
+type quarkos_addonapp_exec_t;
+application_domain(quarkos_addonapp_t, quarkos_addonapp_exec_t)
+unconfined_domain(quarkos_addonapp_t)
+role unconfined_r types quarkos_addonapp_t;
+typeattribute quarkos_addonapp_t nsswitch_domain, syslog_client_type, userdom_home_reader_type, netlabel_peer_type;
+domain_auto_trans(unconfined_t, quarkos_addonapp_exec_t, quarkos_addonapp_t)
+allow unconfined_t quarkos_addonapp_t:unix_stream_socket connectto;
+domain_auto_trans(quarkos_addonapp_t, brave_exec_t, brave_t)
+userdom_user_home_dir_filetrans_user_home_content(quarkos_addonapp_t, { dir file sock_file })
+
+# quarkos-addons-label.service (quarkos addons): sets those labels. Only systemd enters it.
+type quarkos_addonlabel_t;
+type quarkos_addonlabel_exec_t;
+init_daemon_domain(quarkos_addonlabel_t, quarkos_addonlabel_exec_t)
+unconfined_domain(quarkos_addonlabel_t)
 
 # iwd: the Wi-Fi daemon NetworkManager drives (docs/src/content/docs/security/network.md).
 # Fedora's policy has no domain for it, so without

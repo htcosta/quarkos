@@ -1,0 +1,4 @@
+#!/bin/sh
+# What quarkos-addons-label.service runs. The file has an SELinux type of its own: only from it does
+# a process get into the domain that may label the add-on apps that make user namespaces.
+exec /usr/bin/python3 -I /usr/libexec/quarkos/cmd/addons label

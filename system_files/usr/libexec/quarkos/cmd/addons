@@ -782,6 +782,111 @@ def restorecon(path):
         subprocess.run(["restorecon", "-RF", path], capture_output=True)
 
 
+# The SELinux labels that let an add-on's desktop app make a user namespace for its own sandbox
+# (quarkos.te). 1Password keeps the domain it had before `sandbox` existed: an image that you
+# go back to knows it, and the app is not changed on disk. Every other app gets the strict one.
+SANDBOX_TYPE = "quarkos_addonapp_exec_t"
+SANDBOX_TYPES = {"1password": "quarkos_onepassword_exec_t"}
+# a 1Password add-on that you accepted before `sandbox` existed: the image gave it this then
+# the name of an add-on and a path, not a password
+SANDBOX_BEFORE = {"1password": "app/1password"}  # nosemgrep: python-password-literal
+LABEL_DOMAIN = "quarkos_addonlabel_t"
+LABEL_SERVICE = "quarkos-addons-label.service"
+PATCHELF = "patchelf"
+
+
+def check_sandbox(r):
+    """`sandbox` names the one program of the add-on that gets such a label: a file it installs"""
+    rel = r.get("sandbox")
+    if rel is not None and not (isinstance(rel, str) and plain(rel) and rel in r.get("files", {}).values()):
+        raise RuntimeError("the add-on's `sandbox` is not one of the files that [files] installs")
+
+
+def sandbox_path(r):
+    """the program to label in the version in use, or None: a plain file, reached through no link"""
+    rel = r.get("sandbox") or SANDBOX_BEFORE.get(r["name"])
+    if rel is None:
+        return None
+    try:
+        check_sandbox(r)
+    except RuntimeError as e:
+        print(f"quarkos addons: {r['name']}: {e}", file=sys.stderr)
+        return None
+    path = os.path.join(os.path.realpath(os.path.join(pdir(r["name"]), "current")), rel)
+    return path if os.path.realpath(path) == path and os.path.isfile(path) else None
+
+
+def own_domain():
+    """the SELinux domain of this process, "" without SELinux"""
+    try:
+        with open("/proc/self/attr/current") as fh:
+            return fh.read().split(":")[2]
+    except (OSError, IndexError):
+        return ""
+
+
+def chcon(context_type, path):
+    if shutil.which("chcon") and not TESTING:
+        p = subprocess.run(["chcon", "-h", "-t", context_type, path], capture_output=True, text=True)
+        if p.returncode:
+            print(f"quarkos addons: could not label {path}: {p.stderr.strip()}", file=sys.stderr)
+
+
+def set_label(r):
+    path = sandbox_path(r)
+    if path:
+        chcon(SANDBOX_TYPES.get(r["name"], SANDBOX_TYPE), path)
+
+
+def label_sandbox(r):
+    """after every restorecon of ours, which takes the label away. The policy lets one domain set it,
+    which only systemd can start: so this asks for that service, unless this is that service"""
+    if not sandbox_path(r):
+        return
+    if own_domain() == LABEL_DOMAIN:
+        set_label(r)
+    elif sysctl("start", LABEL_SERVICE) != 0:
+        print(f"quarkos addons: {r['name']}: not labelled, it will not start until the next boot: "
+              f"systemctl status {LABEL_SERVICE}", file=sys.stderr)
+
+
+def elf_rpath(path):
+    """where a program or library looks for its libraries; "" for other files and static programs"""
+    with open(path, "rb") as fh:
+        if fh.read(4) != b"\x7fELF":
+            return ""
+    rc, out = run_out([PATCHELF, "--print-rpath", path], timeout=60)
+    return out.strip() if rc == 0 else ""
+
+
+def patch_rpath(path, rpath):
+    p = subprocess.run([PATCHELF, "--set-rpath", rpath, path], capture_output=True, text=True)
+    if p.returncode:
+        raise RuntimeError(f"could not set where {os.path.basename(path)} finds its libraries: {p.stderr.strip()[:200]}")
+
+
+def point_at_own_folder(r, tree, final):
+    """The strict domain starts its program with a clean loader, which ignores $ORIGIN ("next to me"):
+    every program and library of the app's folder is given that folder by its name"""
+    if r.get("sandbox") is None or r["name"] in SANDBOX_TYPES:
+        return
+    for dp, _, files in os.walk(os.path.dirname(os.path.join(tree, r["sandbox"]))):
+        for f in files:
+            path = os.path.join(dp, f)
+            rpath = elf_rpath(path)
+            if "ORIGIN" in rpath:
+                here = os.path.normpath(os.path.join(final, os.path.relpath(dp, tree)))
+                patch_rpath(path, rpath.replace("${ORIGIN}", here).replace("$ORIGIN", here))
+
+
+def ask_sandbox(r):
+    """your yes to an app that may then make user namespaces; asked where there is someone to ask"""
+    if not r.get("sandbox") or not sys.stdin.isatty():
+        return True
+    result("note", "sandbox", f"{os.path.basename(r['sandbox'])} may make user namespaces, which your other programs may not")
+    return ui.ask(f"Let {r.get('title', r['name'])} do that?")
+
+
 def refresh_fonts(r):
     """rebuild the system's font cache: a confined program cannot be counted on to build its own"""
     if r.get("fonts") and shutil.which("fc-cache") and not TESTING:
@@ -827,6 +932,7 @@ def plain(rel):
 
 def check_own_files(r):
     """refuse an add-on whose own files (support, drop-ins, extra units) could land outside its folder"""
+    check_sandbox(r)
     for rel, text in r.get("etc", {}).items():
         if not plain(rel) or not isinstance(text, str):
             raise RuntimeError(f"the add-on's settings file {rel[:40]!r} is not a plain relative path with a text")
@@ -918,6 +1024,7 @@ def refresh_own(r):
         return False
     if changed:
         restorecon(pdir(name))
+        label_sandbox(r)
     return changed
 
 
@@ -1047,9 +1154,13 @@ def stage(r, version, report=None):
             os.makedirs(os.path.dirname(to), exist_ok=True)
             shutil.copy2(src, to)
             os.chmod(to, 0o644 if r.get("fonts") else 0o755)
+        # looked for once every file is there: a program may need a library that is listed after it
+        for rel in r["files"].values():
+            to = os.path.join(dst, rel)
             lacking = missing_libraries(to)
             if lacking:
                 raise RuntimeError(f"{os.path.basename(to)} needs libraries that this system does not have: {', '.join(lacking)}")
+        point_at_own_folder(r, dst, vdir)
         for member, rel in r.get("seed", {}).items():
             src = os.path.join(out, member)
             if os.path.isfile(src):
@@ -1101,6 +1212,7 @@ def activate(r, version, how, level="", st=None):
         write_unit(r)
     write_user_units(r)
     restorecon(pdir(name))
+    label_sandbox(r)
     link_fonts(r)
     refresh_fonts(r)
     return st
@@ -1361,6 +1473,8 @@ def cmd_install(a):
     need_root()
     title = r.get("title", a.name)
     head("install", a.name)
+    if not ask_sandbox(r):
+        die(f"{a.name} was not installed")
     with Lock():
         if read_state(a.name):
             die(f"{a.name} is already installed", f"quarkos addons update {a.name}")
@@ -1404,6 +1518,8 @@ def cmd_install(a):
             result("ok", "installed", f"{title} for every program; restart the ones that are open")
         else:
             result("ok", "installed", f"{', '.join(r.get('links', {})) or title} on your PATH")
+        if r.get("sandbox"):
+            result("ok", "sandbox", f"{os.path.basename(r['sandbox'])} may make user namespaces, which its own sandbox needs")
         if extension_of(r):
             have = a.name in chosen_extensions()
             want = a.extension if a.extension is not None else (ask_extension(r) if not have and sys.stdin.isatty() else False)
@@ -1558,6 +1674,9 @@ def cmd_update(a):
         old_addon, apply = r, bool(changed) and not a.check and not a.auto
         if apply and needs_newer(offered[n]):
             result("warn", n, f"its new add-on needs quarkos {needs_newer(offered[n])}: update the system first; the one in use stays")
+            apply, waiting = False, True
+        if apply and offered[n].get("sandbox") != r.get("sandbox") and not ask_sandbox(offered[n]):
+            result("note", n, "its new add-on was not taken; the one in use stays")
             apply, waiting = False, True
         if apply:
             r, changed = offered[n], ""
@@ -1723,6 +1842,16 @@ def names_the_old_place(name):
     return False
 
 
+def cmd_label(a):
+    """what quarkos-addons-label.service runs, in the one domain that may set the labels"""
+    need_root()
+    addons = load_addons()
+    for n in installed_names():
+        if n in addons:
+            set_label(addons[n])
+    return 0
+
+
 def cmd_sync(a):
     """default settings in /etc (per image deployment, so going back an image takes them away), the commands and fonts links and the add-ons' own files.
     Silent. A service runs it before it starts, where it may not call systemctl; with --boot it runs once before the services and has systemd
@@ -1750,6 +1879,7 @@ def cmd_sync(a):
                 write_user_units(r)
             if (refresh_own(r) or stale) and has_unit(r):
                 changed.append((r, st))
+            label_sandbox(r)
     if a.boot and changed:
         sysctl("daemon-reload")
         # a start job that was queued before the reload does not have the dependencies the new
@@ -1957,6 +2087,8 @@ def cmd_info(a):
     if r.get("links"):
         kvw("commands", ", ".join(r["links"]) + ("" if st else " (on your PATH once installed)"))
     kvw("files", os.path.join(ROOT, a.name))
+    if r.get("sandbox"):
+        kvw("sandbox", f"{r['sandbox']} may make user namespaces")
     if r.get("purge"):
         kvw("settings", ", ".join(r["purge"]) + " (kept by remove, taken by remove --purge)")
     ext = extension_of(r)
@@ -2200,6 +2332,7 @@ def main():
     p = sub.add_parser("disconnect"); p.add_argument("name"); p.set_defaults(fn=cmd_connect, direction="down")
     p = sub.add_parser("boot"); p.add_argument("name"); p.add_argument("mode", choices=["on", "off"]); p.set_defaults(fn=cmd_boot)
     p = sub.add_parser("sync"); p.add_argument("--boot", action="store_true"); p.set_defaults(fn=cmd_sync)
+    p = sub.add_parser("label"); p.set_defaults(fn=cmd_label)
     a = ap.parse_args(args)
     try:
         sys.exit(a.fn(a) or 0)

@@ -1217,15 +1217,126 @@ class ExtensionTests(unittest.TestCase):
 
 class OnePasswordAppTests(unittest.TestCase):
     """the app runs only with the SELinux domain that may create a user namespace (quarkos.te)"""
-    def test_the_policy_labels_the_binary_the_addon_installs(self):
-        import tomllib
+    def test_the_addon_asks_for_the_binary_it_installs(self):
         r = shipped("1password")
-        with open(os.path.join(REPO, "system_files", "usr", "share", "quarkos", "selinux", "quarkos.fc")) as fh:
-            rule = next(ln.split()[0] for ln in fh if "quarkos_onepassword_exec_t" in ln and ln.startswith("/"))
-        binary = r["links"]["1password"]
-        self.assertIn(binary, r["files"].values())
-        self.assertRegex(f"/var/lib/quarkos/addons/1password/versions/8.12.50/{binary}", rf"\A{rule}\Z")
+        self.assertEqual(r["sandbox"], r["links"]["1password"])
+        self.assertIn(r["sandbox"], r["files"].values())
         self.assertNotIn("chrome-sandbox", " ".join(r["files"]), "setuid helper: the sandbox is the user namespace")
+
+    def test_the_image_labels_no_addon_app_by_its_path(self):
+        with open(os.path.join(SHARE, "selinux", "quarkos.fc")) as fh:
+            self.assertNotIn("/app/", "".join(ln for ln in fh if not ln.startswith("#")))
+
+
+class SandboxTests(unittest.TestCase):
+    """`sandbox`: the one program of an add-on that may make a user namespace"""
+
+    ADDON = 'title = "Demo"\nname = "demo"\n{}[source]\ntype = "fake"\n[files]\n"demo" = "app/demo"\n"helper" = "app/helper"\n'
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.dir = os.path.join(self.tmp, "addons")
+        os.makedirs(self.dir)
+        self.put('sandbox = "app/demo"\n')
+        self.m = load(os.path.join(self.tmp, "state"), self.dir)
+        self.calls, self.labels = [], []
+        self.m.sysctl = lambda *a, check=False: self.calls.append(a) or 0
+        self.m.chcon = lambda t, path: self.labels.append((t, path))
+        self.m.SOURCES["fake"] = (lambda src: "1.0.0", lambda src, v: (zip_of({"demo": b"#!/bin/sh\n", "helper": b"#!/bin/sh\n"}),
+                                                                       "zip", "a test source", "checksum"))
+
+    def put(self, line):
+        with open(os.path.join(self.dir, "demo.toml"), "w") as fh:
+            fh.write(self.ADDON.format(line))
+
+    def addon(self):
+        return self.m.load_addons()["demo"]
+
+    def program(self, rel="app/demo"):
+        return os.path.join(os.path.realpath(os.path.join(self.m.pdir("demo"), "current")), rel)
+
+    def install(self):
+        return capture(self.m.cmd_install, Args(name="demo"))
+
+    def test_an_install_asks_the_service_that_may_label(self):
+        _, out = self.install()
+        self.assertIn(("start", "quarkos-addons-label.service"), self.calls)
+        self.assertIn("may make user namespaces", out)
+        self.assertEqual(self.labels, [], "this process may not set the label itself")
+
+    def test_the_service_labels_the_named_program_alone(self):
+        self.install()
+        capture(self.m.cmd_label, Args())
+        self.assertEqual(self.labels, [("quarkos_addonapp_exec_t", self.program())])
+
+    def test_in_the_domain_of_that_service_it_is_set_at_once(self):
+        self.install()
+        del self.calls[:]
+        self.m.own_domain = lambda: "quarkos_addonlabel_t"
+        self.m.label_sandbox(self.addon())
+        self.assertEqual((self.calls, len(self.labels)), ([], 1))
+
+    def test_boot_asks_for_the_label_again(self):
+        self.install()
+        del self.calls[:]
+        capture(self.m.cmd_sync, Args(boot=True))
+        self.assertIn(("start", "quarkos-addons-label.service"), self.calls)
+
+    def test_without_the_key_nothing_is_labelled(self):
+        self.put("")
+        self.install()
+        capture(self.m.cmd_label, Args())
+        self.assertEqual(self.labels, [])
+        self.assertNotIn(("start", "quarkos-addons-label.service"), self.calls)
+
+    def test_1password_accepted_before_the_key_existed_keeps_its_label(self):
+        r = {"name": "1password", "files": {"1password": "app/1password"}}
+        app = os.path.join(self.m.pdir("1password"), "current", "app")
+        os.makedirs(app)
+        open(os.path.join(app, "1password"), "w").close()
+        self.m.set_label(r)
+        self.assertEqual([t for t, _ in self.labels], ["quarkos_onepassword_exec_t"])
+
+    def test_anything_but_an_installed_file_is_refused(self):
+        for value in ('"app"', '"app/other"', '"../demo"', '"/usr/bin/unshare"', "1", '["app/demo"]', '""'):
+            self.put(f"sandbox = {value}\n")
+            with self.assertRaisesRegex(RuntimeError, "sandbox", msg=value):
+                self.m.check_own_files(self.addon())
+
+    def test_a_link_in_its_place_is_not_labelled(self):
+        self.install()
+        os.remove(self.program())
+        os.symlink(self.program("app/helper"), self.program())
+        capture(self.m.cmd_label, Args())
+        self.assertEqual(self.labels, [])
+
+    def test_asking_for_it_is_a_change_that_waits_for_you(self):
+        asks = self.addon()
+        self.put("")
+        self.assertNotEqual(self.m.root_parts(asks), self.m.root_parts(self.addon()))
+
+    def test_no_to_the_question_installs_nothing(self):
+        self.m.ui.ask = lambda question, default="n": False
+        with mock.patch.object(self.m.sys.stdin, "isatty", return_value=True):
+            rc, out = self.install()
+        self.assertIn("was not installed", out)
+        self.assertFalse(os.path.exists(self.m.pdir("demo")))
+
+    def test_the_strict_apps_are_pointed_at_their_own_folder(self):
+        tree = os.path.join(self.tmp, "tree")
+        os.makedirs(os.path.join(tree, "app", "lib"))
+        for f in ("app/demo", "app/lib/x.so", "app/plain"):
+            open(os.path.join(tree, f), "w").close()
+        rpaths = {"demo": "$ORIGIN:$ORIGIN/lib", "x.so": "${ORIGIN}/..", "plain": "/usr/lib64"}
+        done = {}
+        self.m.elf_rpath = lambda path: rpaths[os.path.basename(path)]
+        self.m.patch_rpath = lambda path, rpath: done.__setitem__(os.path.relpath(path, tree), rpath)
+        self.m.point_at_own_folder(self.addon(), tree, "/final")
+        self.assertEqual(done, {"app/demo": "/final/app:/final/app/lib", "app/lib/x.so": "/final/app/lib/.."})
+        done.clear()
+        self.m.point_at_own_folder(dict(self.addon(), name="1password"), tree, "/final")
+        self.assertEqual(done, {}, "1Password keeps the loader it always had")
 
 
 class OutputTests(unittest.TestCase):

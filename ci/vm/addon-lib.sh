@@ -103,3 +103,5 @@ twingate_checks() { # twingate_checks PREFIX: the add-on that asks most of the s
 # fonts_seen [PATH]: fontconfig lists the CJK font of extra-fonts, from below a folder named PATH
 fonts_seen() { as_user "fc-list : family file" | grep -q "${1:-}extra-fonts/.*NotoSansCJK"; }
 tailscale_kept() { grep -q '"InstallUpdates": "never"' /etc/tailscale/syspolicy.json 2> /dev/null; }
+# the 1Password app's program has the label that gives it a domain with a user namespace
+app_labelled() { ls -Z "${ROOT}/1password/current/app/1password" | grep -q quarkos_onepassword_exec_t; }
