@@ -1,0 +1,13 @@
+# The label that lets an add-on's app make a user namespace (`sandbox` in its addon.toml) is set by
+# this service alone (quarkos-userns.cil). quarkos addons starts it after an install, an update and
+# at boot.
+[Unit]
+Description=quarkos addons: label the apps that may make user namespaces
+DefaultDependencies=no
+After=local-fs.target
+Before=shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/quarkos/addons-label
