@@ -1,0 +1,45 @@
+# Old published images (ci/stages/cleanup.sh, what is kept: ci/policy/cleanup.toml). Every Sunday it
+# lists what is old; it removes only when the repository variable CLEANUP_DELETE is true, or when it
+# is started by hand with delete ticked.
+name: cleanup
+
+on:
+  schedule:
+    - cron: '23 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      delete:
+        description: 'Remove what is listed (it cannot be undone from here)'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: cleanup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    name: cleanup
+    # from main only: a branch cannot change what is removed
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write  # the pages of old candidates
+      packages: write
+    container: cgr.dev/chainguard/wolfi-base@sha256:349d1adbd25aa286f696c7b98fecf82e61949dffb6bc10f408958125ef678464
+    steps:
+      - run: apk add --no-cache bash git ca-certificates-bundle libstdc++ libatomic
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/stage
+        env:
+          DELETE: ${{ (github.event_name == 'workflow_dispatch' && inputs.delete) || (github.event_name == 'schedule' && vars.CLEANUP_DELETE == 'true') }}
+          GH_TOKEN: ${{ github.token }}
+        with:
+          stage: cleanup
+          upload-sarif: 'false'

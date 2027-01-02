@@ -1,0 +1,9 @@
+# What ci/cleanup.py keeps of the published images; everything older goes. What `stable` and
+# `testing` point to is always kept, whatever these say.
+[keep]
+# releases that were on stable; at least 2, so that there is one to roll back to
+stable = 3
+# candidates that were not promoted
+testing = 2
+# builds of main (the tag sha-<commit>)
+candidates = 10
