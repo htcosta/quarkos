@@ -79,11 +79,13 @@ runs() { # runs PREFIX NAME: its command answers for an ordinary user
   cmd=$(command_of "$2")
   [ -z "${cmd}" ] || check "$1 $2 command runs" as_user "timeout 60 ${cmd}"
 }
+# systemd before 262.3 writes /run/systemd/default-hostname with the wrong label, and Fedora's
+# policy then refuses systemd-hostnamed its removal (#170)
+hostname_label_bug() { [ "$(printf '%s\n' "$(rpm -q --qf '%{VERSION}' systemd)" 262.3 | sort -V | head -1)" != 262.3 ]; }
 no_denials() { # no_denials NAME [SINCE]: nothing was refused by SELinux in this boot
-  local all denied known
-  # Fedora's policy refuses systemd-hostnamed its own default-hostname file, now and then: not an
-  # add-on's doing, so it is only logged
-  known='denied  *{ unlink } .*comm="systemd-hostnam" name="default-hostname"'
+  local all denied known='^$' # no line of the journal is empty: nothing is known
+  # not an add-on's doing, so it is only logged, and only while the booted system has that systemd
+  hostname_label_bug && known='denied  *{ unlink } .*comm="systemd-hostnam" name="default-hostname"'
   all=$(journalctl -b --no-pager ${2:+--since "$2"} 2> /dev/null | grep 'avc:  *denied' | grep 'permissive=0')
   denied=$(printf '%s' "${all}" | grep -v "${known}")
   printf '%s' "${all}" | grep -q "${known}" && echo "log: known denial: systemd-hostnamed, default-hostname"
