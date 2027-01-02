@@ -6,6 +6,7 @@ test-scripts)."""
 import gzip
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -59,6 +60,28 @@ class Report(unittest.TestCase):
             stage = fh.read()
         for plan in run_addons.PLANS:
             self.assertIn(f"run {plan}", stage)
+
+
+class KnownDenial(unittest.TestCase):
+    """the hostnamed denial is accepted only from a systemd that causes it (#170)"""
+
+    LINE = ('audit: avc:  denied  { unlink } for  pid=9 comm="systemd-hostnam" name="default-hostname" '
+            'dev="tmpfs" ino=1 permissive=0')
+
+    def no_denials(self, systemd):
+        script = f'rpm() {{ echo {systemd}; }}; journalctl() {{ echo "$LINE"; }}; . "$LIB"; no_denials check'
+        env = dict(os.environ, LINE=self.LINE, LIB=os.path.join(REPO, "ci", "vm", "addon-lib.sh"))
+        return subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, check=True).stdout
+
+    def test_it_is_only_logged_before_the_fix(self):
+        for version in ("262", "262.2"):
+            out = self.no_denials(version)
+            self.assertIn("ok: check", out, version)
+            self.assertIn("known denial", out, version)
+
+    def test_it_fails_from_the_fixed_systemd_on(self):
+        for version in ("262.3", "262.10", "263"):
+            self.assertIn("FAIL: check", self.no_denials(version), version)
 
 
 class Packages(unittest.TestCase):
