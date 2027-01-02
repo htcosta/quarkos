@@ -1,0 +1,17 @@
+--- a/src/handlers/mod.rs
++++ b/src/handlers/mod.rs
+@@ -413,6 +413,14 @@
+     }
+ 
+     fn new_inhibitor(&mut self, inhibitor: KeyboardShortcutsInhibitor) {
++        // quarkos: a sandboxed client (the browser) may not switch the compositor's bindings off
++        let client = inhibitor.wl_surface().client();
++        let restricted = client
++            .as_ref()
++            .and_then(|client| client.get_data::<ClientState>().map(|data| data.restricted));
++        if restricted.unwrap_or(true) {
++            return;
++        }
+         // FIXME: show a confirmation dialog with a "remember for this application" kind of toggle.
+         inhibitor.activate();
+         self.niri

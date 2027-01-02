@@ -1,0 +1,12 @@
+#!/bin/bash
+D=${FAKE_DIR:-/tmp/hubfake}; mkdir -p $D; echo "niri $*" >> $D/calls.log
+if [ "$*" = "msg --json outputs" ]; then
+  S=$(cat $D/scale 2>/dev/null || echo 1.5); T=$(cat $D/transform 2>/dev/null || echo Normal)
+  CUR=0 LOGICAL='{"x":1920,"y":0,"width":3840,"height":2160,"scale":1,"transform":"Normal"}'; [ -f $D/ext-off ] && CUR=null LOGICAL=null
+  cat <<JSON
+{"eDP-1":{"name":"eDP-1","make":"Lenovo Group Limited","model":"0x40BD","serial":null,"current_mode":0,"logical":{"x":0,"y":0,"width":1920,"height":1200,"scale":$S,"transform":"$T"},"modes":[{"width":2880,"height":1800,"refresh_rate":120000},{"width":2880,"height":1800,"refresh_rate":60001},{"width":2560,"height":1600,"refresh_rate":60000},{"width":1920,"height":1200,"refresh_rate":60000}]},
+ "DP-3":{"name":"DP-3","make":"Dell Inc.","model":"U2720Q","serial":"ABC123","current_mode":$CUR,"logical":$LOGICAL,"modes":[{"width":3840,"height":2160,"refresh_rate":60000},{"width":2560,"height":1440,"refresh_rate":60000}]}}
+JSON
+else
+  case "$*" in "msg output eDP-1 scale "*) echo "$5" > $D/scale;; "msg output eDP-1 transform normal") echo Normal > $D/transform;; "msg output eDP-1 transform "*) echo "$5" > $D/transform;; "msg output DP-3 off") touch $D/ext-off;; "msg output DP-3 on") rm -f $D/ext-off;; esac
+fi

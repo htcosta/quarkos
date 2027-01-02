@@ -47,4 +47,4 @@ Lines are not text. Boxes, rules and separators use their own token, `rule` (dar
 
 ## Where the tokens go
 
-The same tokens become the colours of the login screen, the wallpapers, sway and waybar, mako, the lock screen, Alacritty, Helix, btop, Atuin, the starship prompt, fzf, eza, bat, sofka, the GTK file chooser, Brave's theme and this site. [Generators](/design/generators/) lists the file each one writes, and [Palette](/design/palette/) shows the values.
+The same tokens become the colours of the login screen, the wallpapers, niri and waybar, mako, the lock screen, Alacritty, Helix, btop, Atuin, the starship prompt, fzf, eza, bat, sofka, the GTK file chooser, Brave's theme and this site. [Generators](/design/generators/) lists the file each one writes, and [Palette](/design/palette/) shows the values.

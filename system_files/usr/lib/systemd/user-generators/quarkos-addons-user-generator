@@ -2,7 +2,7 @@
 # systemd generator for the units of the user session that an add-on carries (not part of the
 # image), the counterpart of quarkos-addons-generator. The user manager runs it at the start of
 # every session and at every daemon-reload; it copies what is stored under
-# /var/lib/quarkos/addons/<name>/user-units into units and wants them from sway-session.target.
+# /var/lib/quarkos/addons/<name>/user-units into units and wants them from quarkos-session.target.
 # "enabled": false does not count here: it is about the system service at boot, and a VPN that is
 # turned on later still needs its notifier in the session. Nothing is written to /etc or to the
 # home folder, so an image rollback cannot take a unit away, and nothing here starts a service.
@@ -15,8 +15,8 @@ for d in "$root"/*/; do
         [ -f "$u" ] || continue
         name="${u##*/}"
         cp "$u" "$out/$name"
-        mkdir -p "$out/sway-session.target.wants"
-        ln -sf "../$name" "$out/sway-session.target.wants/$name"
+        mkdir -p "$out/quarkos-session.target.wants"
+        ln -sf "../$name" "$out/quarkos-session.target.wants/$name"
     done
 done
 exit 0

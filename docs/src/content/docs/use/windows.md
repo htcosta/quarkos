@@ -1,56 +1,59 @@
 ---
 title: "Windows and workspaces"
-description: "Tiles, stacks and tabs in sway, how to give a workspace a name, and what happens to the names."
+description: "Columns that scroll in niri, tabs in a column, how to give a workspace a name, and what happens to the names."
 ---
 
-sway arranges the windows, so every program gets the same layouts: tiles side by side, a stack of title bars, or tabs. Terminals have no panes or tabs of their own ([Terminal](/use/terminal/)), and an editor next to a log next to `btop` is three windows on one workspace.
+[niri](https://github.com/niri-wm/niri) arranges the windows, for every program in the same way: in columns beside each other, on a strip that goes on past the edge of the screen. Opening a window never makes another one smaller. Terminals have no panes or tabs of their own ([Terminal](/use/terminal/)), and an editor next to a log next to `btop` is three columns on one workspace.
 
-## Tiles
+## Columns
 
-A new window opens next to the focused one and takes half of its space. **Super+b** and **Super+v** choose how the next window splits the focused one, side by side or one above the other. Move focus with **Super+h j k l** or the arrows, move a window with **Super+Shift** and the same keys, and resize in the resize mode (**Super+r**).
+A new window opens as a column to the right of the focused one and takes half of the screen. With more columns than fit, the strip scrolls so that the focused one is in view. Move the focus with **Super+h j k l** or the arrows, and a column or a window with **Super+Shift** and the same keys.
 
-<img class="shot on-dark" src="/shots/desktop-dark.png" width="1280" height="800" alt="Three tiled Alacritty windows in the dark theme: Helix on the left, in focus, a file listing and btop on the right, a little faded, and a bar with the workspaces 1: code, 2: ops and 3: notes" loading="lazy" />
-<img class="shot on-light" src="/shots/desktop-light.png" width="1280" height="800" alt="The same three tiled windows in the light theme" loading="lazy" />
+- **Super+r** goes through the widths of a column: a third, half, two thirds, the whole screen. **Super+-** and **Super+=** change it in steps of 10 %, and **Super+e** gives it the whole width and back.
+- **Super+b** puts the window into the column on its left, below what is there, or takes it out of its column to the left. **Super+v** does the same to the right.
+- **Super+c** brings the column to the middle of the screen, **Super+f** is fullscreen.
+- **Super+o** shows all workspaces and windows from a distance. Pick one with the mouse or the arrows, and press it again to go back.
 
-## Stacking
-
-**Super+s** puts the windows of the container into a stack: one window is shown, and the title of every other one is a line above it. Move up and down the stack with **Super+j** and **Super+k** (or the arrows). The title is the one the program in the window sets; `alacritty --title NAME` sets one by hand.
-
-<img class="shot on-dark" src="/shots/layout-stacked-dark.png" width="1280" height="800" alt="Three windows in a stack in the dark theme: the titles hx alacritty.toml, btop and ~/src/quarkos in three lines, the selected one filled with the accent colour, and the Helix window below them" loading="lazy" />
-<img class="shot on-light" src="/shots/layout-stacked-light.png" width="1280" height="800" alt="The same stack in the light theme" loading="lazy" />
+<img class="shot on-dark" src="/shots/desktop-dark.png" width="1280" height="800" alt="Three Alacritty windows in the dark theme: Helix on the left, in focus, a file listing and btop on the right, a little faded, and a bar with the workspaces 1: code, 2: ops and 3: notes" loading="lazy" />
+<img class="shot on-light" src="/shots/desktop-light.png" width="1280" height="800" alt="The same three windows in the light theme" loading="lazy" />
 
 ## Tabs
 
-**Super+w** is the same with the titles side by side, like the tabs of a browser. Move between them with **Super+h** and **Super+l** (or the arrows).
+**Super+w** shows the windows of a column as tabs: one at a time, each with the whole height. A line at the top of the column has a part for each tab, and the one that is shown has the accent colour. Move between them with **Super+j** and **Super+k**. The same key puts them below each other again.
 
-**How the titles look.** The title bars are about 30 px high and the title starts at the left. Every tab, every stacked row and every window has the same normal line, a quiet grey, around it, in focus or not, so there is a line under the tabs too. The tab in focus is the solid accent colour, like the active workspace button of the bar. The other tabs have the fill of an inactive workspace button and the normal text colour. A tab whose terminal rang the bell has a soft red fill with red text, until you look at it. The terminal sets its own title, so a tab says `~/work/quarkos` while the prompt waits and `nvim ci/lib.sh` while a command runs (the first 40 characters of the command, with control characters shown as `^[`). Only zsh with the quarkos configuration does this; a program that is not a shell, such as Helix on its own, keeps its own title.
+The title of a window is the one its program sets. A terminal with the quarkos shell says `~/work/quarkos` while the prompt waits and `nvim ci/lib.sh` while a command runs (the first 40 characters of the command, with control characters shown as `^[`). A program that is not a shell, such as Helix on its own, keeps its own title.
 
-**The focus is the fade.** No window has a coloured border. The window in focus is drawn at full strength and every other window at 60 % opacity, so you see where you are in tiles, stacks and tabs alike. sway has no opacity by focus state of its own: `/usr/libexec/quarkos/sway-focus-fade`, started by the sway config, sets it again at every change of focus. Its title fades with a window, but the tabs and rows that are not shown stay at full strength so the titles of a group stay readable. To change the level, put one number from 0.2 to 1 in `~/.config/quarkos/fade.conf` (`1` switches it off); it is read at the next change of focus.
+**The focus is the fade.** Every window has the same thin grey line around it, in focus or not. The window in focus is drawn at full strength and every other window at 60 % opacity. The line of a window whose program rang the bell, and its tab, turn red until you look at it. For another level, put a rule of your own in `~/.config/niri/local.kdl` (`1.0` switches it off):
 
-<img class="shot on-dark" src="/shots/layout-tabbed-dark.png" width="1280" height="800" alt="Three windows as tabs in the dark theme: the tab btop is selected, filled with the accent colour, and btop fills the window" loading="lazy" />
-<img class="shot on-light" src="/shots/layout-tabbed-light.png" width="1280" height="800" alt="The same tabs in the light theme" loading="lazy" />
+```kdl
+window-rule {
+    match is-focused=false
+    opacity 0.8
+}
+```
 
 ## Windows that float
 
-Dialogs float in the middle of the screen: the file dialog, the password prompt, and a window an extension opens of its own, such as Bitwarden popped out, which keeps the size the extension asks for. A web app installed from Brave is named the same way as an extension's window, so it floats too. The small windows that Google Meet and Microsoft Teams open for a call float as well. **Super+Shift+Space** tiles a floating window and floats a tiled one.
+Dialogs float in the middle of the screen: the file dialog, the password prompt, and a window an extension opens of its own, such as Bitwarden popped out, which keeps the size the extension asks for. A web app installed from Brave is named the same way as an extension's window, so it floats too. The small windows that Google Meet and Microsoft Teams open for a call float as well. **Super+Shift+Space** puts a floating window back into the row and floats one of the row.
 
-**Super+e** goes back to tiles. The layouts nest: a stack can sit next to a tile, and **Super+a** selects the container that holds the focused window, so a move or a resize then acts on the whole stack. The keys are listed in [Key bindings](/use/keys/#windows).
+The keys are listed in [Key bindings](/use/keys/#windows).
 
 ## Workspaces
 
-**Super+1** to **Super+9** go to a workspace, and **Super+Shift+1** to **9** send the focused window there. The bar shows the workspaces that have windows, and the one you are on.
+Workspaces are above each other, and each screen has its own. There is always an empty one at the end: put a window there and a new empty one follows. One that loses its last window goes away, and those below it move up. **Super+1** to **Super+9** go to a workspace of the screen by its place, and **Super+Shift+1** to **9** send the focused window there; a number past the end is the empty one. The bar shows the workspaces that have windows, and the one you are on.
+
+When a screen is unplugged its workspaces move to another screen, and they go back when it returns. A closed lid turns the laptop panel off when another screen is on.
 
 ### Naming a workspace
 
-**Super+Shift+r** names the workspace you are on. A small window opens in the middle of the screen with the current name filled in: type the name and press Enter. An empty name goes back to the bare number, and Ctrl+C keeps what was there.
+**Super+Shift+r** names the workspace you are on. A small window opens in the middle of the screen with the current name filled in: type the name and press Enter. An empty name takes it away, and Ctrl+C keeps what was there.
 
 <img class="shot on-dark" src="/shots/workspace-rename-dark.png" width="1280" height="800" alt="The rename window over the desktop in the dark theme: the workspace number, a line of help and the field 1: code" loading="lazy" />
 <img class="shot on-light" src="/shots/workspace-rename-light.png" width="1280" height="800" alt="The rename window in the light theme" loading="lazy" />
 
-The workspace is then called `3: mail`, and the bar shows all of that. **The number stays in front, so the keys do not change**: **Super+3** still goes to it, because the key asks for the workspace *number* 3. For a script, `quarkos workspace mail` does the same without a question, and `quarkos workspace ""` takes the name away.
+The bar then shows `3 mail`. **The keys do not change**: **Super+3** still goes to the third workspace. For a script, `quarkos workspace mail` does the same without a question, and `quarkos workspace ""` takes the name away.
 
 Things to know:
 
-- A name is at most 24 characters. Quotes, backslashes, semicolons and commas are dropped, because sway would read them as part of a command.
-- sway removes a workspace that has no windows when you leave it, and its name with it. Names are kept while the session runs, and a new session starts with the numbers again.
-- The rules that send workspaces 1 to 5 to the external screen and 6 to 9 to the laptop panel match the plain numbers. A workspace you named **before** the screen was plugged in stays where it is, and the screen gets an empty workspace with the plain number; **Super+3** goes to the named one. Name the workspaces after the screens are connected to avoid this.
+- A name is at most 24 characters, cannot be only a number, and two workspaces cannot have the same one.
+- A workspace with a name stays when its last window closes, until you take the name away. Names are kept while the session runs, and a new session starts without them.

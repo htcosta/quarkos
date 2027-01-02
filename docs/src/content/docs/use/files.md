@@ -15,7 +15,7 @@ A home folder follows one rule: `inbox` for what arrives and `data` for what you
 ```
 
 - A new account gets the layout from `/etc/skel`. `~/.config/user-dirs.dirs` says where `XDG_DOWNLOAD_DIR` (`~/inbox`) and `XDG_DOCUMENTS_DIR` (`~/data`) are; every other directory is "not set".
-- `xdg-user-dirs` is switched off: `/etc/xdg/user-dirs.conf` has `enabled=False`, and the sway session does not call `xdg-user-dirs-update`.
+- `xdg-user-dirs` is switched off: `/etc/xdg/user-dirs.conf` has `enabled=False`, and the session does not call `xdg-user-dirs-update`.
 - Screenshots are saved to `~/inbox/screenshots`, named by the second they were taken; a second shot in the same second gets `-2`, `-3`. Esc while dragging the rectangle takes nothing and says nothing.
 - **Nothing runs from `~/inbox`.** A program or a script made executable there fails with "Permission denied" (an SELinux rule, [SELinux](/security/selinux/#nothing-runs-from-inbox)); copy it out first. `sh file.sh` still works.
 - **Brave may use only `~/inbox` and its own profile.** It runs in its own SELinux domain (see [SELinux](/security/selinux/)). Files you want to upload go into `~/inbox`. The file dialog opens there and refuses a pick from elsewhere in your home folder, such as `~/data`, for opening and for saving (the dialog serves every program that asks the desktop for a file, so this holds for them too). Folders outside your home, such as a USB stick, can still be browsed.

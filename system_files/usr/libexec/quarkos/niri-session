@@ -1,10 +1,10 @@
 #!/bin/bash
-# sway-session: the session command greetd starts after login. Sets the environment a sway
+# niri-session: the session command greetd starts after login. Sets the environment a niri
 # session needs, points the per-user theme links at the current dark/light variant
-# (quarkos theme init, which also keeps the Atuin theme in step), and runs sway.
-# Nothing of this session may be written to the console: between the greeter closing and sway taking
+# (quarkos theme init, which also keeps the Atuin theme in step), and runs niri.
+# Nothing of this session may be written to the console: between the greeter closing and niri taking
 # over the screen, the tty shows whatever was printed to it (startup messages of the scripts below
-# and of sway). Clear the screen and hide the cursor once, then run the whole session with its
+# and of niri). Clear the screen and hide the cursor once, then run the whole session with its
 # output going to the journal (journalctl -t quarkos-session).
 if [ -z "${QUARKOS_SESSION_LOGGED:-}" ]; then
     printf '\033[2J\033[H\033[?25l' 2> /dev/null || true
@@ -12,8 +12,8 @@ if [ -z "${QUARKOS_SESSION_LOGGED:-}" ]; then
     exec systemd-cat --identifier=quarkos-session "$0" "$@"
 fi
 
-export XDG_CURRENT_DESKTOP=sway
-export XDG_SESSION_DESKTOP=sway
+export XDG_CURRENT_DESKTOP=niri
+export XDG_SESSION_DESKTOP=niri
 export XDG_SESSION_TYPE=wayland
 export MOZ_ENABLE_WAYLAND=1
 export QT_QPA_PLATFORM=wayland
@@ -26,20 +26,25 @@ export NO_AT_BRIDGE=1 GTK_A11Y=none
 
 # The keyboard layout chosen at installation (the installer writes /etc/quarkos/keyboard.conf:
 # XKB_DEFAULT_LAYOUT, XKB_DEFAULT_VARIANT, XKB_DEFAULT_OPTIONS, which libxkbcommon, and with it
-# sway, reads). Without the file sway uses its default, US.
+# niri, reads). Without the file niri uses its default, US.
 if [ -r /etc/quarkos/keyboard.conf ]; then
     set -a
     . /etc/quarkos/keyboard.conf
     set +a
 fi
 
-# The local-overrides folder the sway config includes (sway treats an include glob that matches
-# nothing as a config error).
-mkdir -p "${HOME}/.config/sway/config.d"
-ls "${HOME}"/.config/sway/config.d/*.conf > /dev/null 2>&1 \
-    || printf '# Your own sway settings go here, read after /etc/sway/config. Example: output eDP-1 scale 1.75\n' > "${HOME}/.config/sway/config.d/00-local.conf"
-
 # (no xdg-user-dirs-update here: the home folder has "inbox" and "data" only, see
 # /etc/xdg/user-dirs.conf)
 /usr/bin/quarkos theme init || true
-exec sway "$@"
+
+# niri that cannot read its configuration at the start takes its built-in one: without our lock key
+# and idle lock, and with a key that ends the session. A mistake in the files of the person is
+# passed over instead, until the next login.
+if ! problem="$(niri validate 2>&1)"; then
+    printf '%s\n' "${problem}"
+    safe="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/quarkos-niri.kdl"
+    grep -v '^include .*"~/.config/niri/' /usr/share/quarkos/niri/config.kdl > "${safe}"
+    export QUARKOS_NIRI_SAFE=1
+    exec niri --config "${safe}" "$@"
+fi
+exec niri "$@"

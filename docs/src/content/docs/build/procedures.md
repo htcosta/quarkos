@@ -47,7 +47,7 @@ The script `installer/build-iso.sh` builds the installer program with Go, the li
 | `mise run ci:<stage>` | one stage with this machine's tools, without the container (`lint`, `secrets`, `sast`, `deps`, `test-go`, `test-scripts`, `tools`, `docs`) |
 | `ci/local.sh <stage>` | one stage in the pipeline's container |
 | `mise run control-test` | gofmt, vet and unit tests of `quarkos-control` |
-| `mise run control-walk` | drives `quarkos-control` in a private tmux server against fake `nmcli`, `bluetoothctl`, `swaymsg`, `powerprofilesctl`, `wpctl` and other programs |
+| `mise run control-walk` | drives `quarkos-control` in a private tmux server against fake `nmcli`, `bluetoothctl`, `niri`, `powerprofilesctl`, `wpctl` and other programs |
 | `mise run installer-test` | gofmt, vet and unit tests of the installer |
 | `mise run installer-demo` | the installer interface with fake disks and a simulated install; it touches nothing |
 | `mise run script-test` | `tests/test_scripts.sh` and `tests/test_programs.sh`, the shell scripts of the image against fake programs |
@@ -82,7 +82,7 @@ A change is checked in three steps:
 | Files | Command |
 |---|---|
 | every theme file of every theme: the terminal tools, the desktop, the lock and login screens, GTK, Brave, and the neutral boot screens, the console colours and this site (of iris) | `python3 design/gen-all.py` (`gen-all.py signal` for one theme; the Brave step needs the signing keys, see [Generators](/design/generators/)) |
-| one kind of file of one theme | `QUARKOS_THEME=NAME python3 design/gen-theme.py` (or `gen-sway.py`, `gen-gtk.py`, `gen-brave.py`) |
+| one kind of file of one theme | `QUARKOS_THEME=NAME python3 design/gen-theme.py` (or `gen-desktop.py`, `gen-gtk.py`, `gen-brave.py`) |
 | the kernel module blacklist | `python3 scripts/gen-modprobe-blacklist.py <secureblue.conf>`, from secureblue's `modprobe.d/secureblue.conf` |
 | the lock file of the pipeline tools | `mise lock` |
 | the tool tree of the image and `tools.lock.json` | `mise run ci:tools` |

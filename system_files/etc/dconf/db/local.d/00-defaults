@@ -1,4 +1,4 @@
-# GTK and libadwaita settings for the sway session (read by the apps through dconf, and by
+# GTK and libadwaita settings for the desktop session (read by the apps through dconf, and by
 # xdg-desktop-portal-gtk's Settings portal).
 [org/gnome/desktop/interface]
 color-scheme='prefer-dark'
@@ -15,7 +15,7 @@ monospace-font-name='JetBrainsMono Nerd Font Mono 10'
 
 # The GTK file chooser (the open/save dialog xdg-desktop-portal-gtk shows for Brave and other apps):
 # a normal window size instead of its huge default, starting in the last folder instead of the empty
-# "Recent" list, folders first. The sway config also sizes and centers the window (for_window on
+# "Recent" list, folders first. The niri config also lets the window float (a window rule on
 # app_id xdg-desktop-portal-gtk).
 [org/gtk/settings/file-chooser]
 window-size=(900, 600)

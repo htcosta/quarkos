@@ -1,12 +1,12 @@
 # Desktop notifications for the sign-in. The user generator of the image wants it from
-# sway-session.target; it does nothing until the program is there. On a machine that installed the
-# add-on before this unit came with it, the unit of the image had no enable link in /etc, so the
+# quarkos-session.target; it does nothing until the program is there. On a machine that installed
+# the add-on before this unit came with it, the unit of the image had no enable link in /etc, so the
 # notifier did not start with the session.
 [Unit]
 Description=Desktop notifications for Twingate Client
 ConditionPathExists={current}/bin/twingate-notifier
 After=graphical-session-pre.target
-PartOf=sway-session.target
+PartOf=quarkos-session.target
 
 [Service]
 Environment=LOG_LEVEL=info

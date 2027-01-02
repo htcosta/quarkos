@@ -1,0 +1,256 @@
+// quarkos niri config, installed as /etc/niri/config.kdl (a ~/.config/niri/config.kdl of your own
+// replaces it entirely; copy this file there to start from it). Colors are NOT in this file: they
+// come from ~/.config/quarkos/theme, a link that quarkos theme points at the dark or light folder
+// of the theme in use. Settings of your own go in ~/.config/niri/local.kdl, which is read last.
+// niri reads all of these again when one of them changes.
+//
+// Windows are in columns on a strip that scrolls sideways. Workspaces are above each other.
+// Alt is left alone on purpose: the shell and Helix use it.
+
+input {
+    keyboard {
+        // the layout comes from /etc/quarkos/keyboard.conf (niri-session)
+        repeat-delay 300
+        repeat-rate 40
+    }
+    touchpad {
+        tap
+        dwt
+        middle-emulation
+    }
+    focus-follows-mouse max-scroll-amount="0%"
+}
+
+layout {
+    gaps 8
+    // one pixel around every window, the same in focus or not: the focus is the opacity (below)
+    focus-ring {
+        off
+    }
+    border {
+        on
+        width 1
+    }
+    shadow {
+        off
+    }
+    default-column-width { proportion 0.5; }
+    preset-column-widths {
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+        proportion 1.0
+    }
+    // the tabs of a column: a line of 4 px at its top, inside the column
+    tab-indicator {
+        place-within-column
+        position "top"
+        width 4
+        gap 4
+        length total-proportion=1.0
+        gaps-between-tabs 4
+    }
+}
+
+// colors of the theme
+include optional=true "~/.config/quarkos/theme/niri-colors.kdl"
+
+// Programs draw no title bar or frame of their own.
+prefer-no-csd
+
+// No X server: every app here (Alacritty, Brave, the greeter) speaks Wayland, and Xwayland is not
+// installed.
+xwayland-satellite {
+    off
+}
+
+hotkey-overlay {
+    skip-at-startup
+    hide-not-bound
+}
+
+// no window switcher on Alt+Tab: Alt belongs to the programs
+recent-windows {
+    off
+}
+
+gestures {
+    // the pointer in a corner opens nothing
+    hot-corners {
+        off
+    }
+}
+
+// quarkos screenshot names and saves its pictures itself
+screenshot-path "~/inbox/screenshots/%Y-%m-%d_%H-%M-%S.png"
+
+binds {
+    // Programs
+    Mod+Space repeat=false { spawn "alacritty"; }
+    Ctrl+Alt+Return repeat=false { spawn "xdg-terminal-exec"; }
+    Mod+Return repeat=false { spawn "brave-origin"; }
+    // Also while the screen is locked: when the lock program is gone the screen stays covered, and
+    // this starts a new one. With a lock program there it does nothing.
+    Mod+Ctrl+L repeat=false allow-when-locked=true allow-inhibiting=false { spawn "quarkos" "lock"; }
+    Mod+Shift+T repeat=false { spawn "quarkos" "theme" "--variant" "toggle"; }
+    Mod+N repeat=false { spawn "quarkos" "control" "toggle"; }
+    // the microphone of a Bluetooth headset, for a call (mono sound while it is on)
+    Mod+M repeat=false { spawn "quarkos" "control" "headset" "toggle"; }
+
+    // Windows and columns
+    Mod+Shift+Q repeat=false { close-window; }
+    Mod+H { focus-column-left; }
+    Mod+J { focus-window-down; }
+    Mod+K { focus-window-up; }
+    Mod+L { focus-column-right; }
+    Mod+Left { focus-column-left; }
+    Mod+Down { focus-window-down; }
+    Mod+Up { focus-window-up; }
+    Mod+Right { focus-column-right; }
+    Mod+Home { focus-column-first; }
+    Mod+End { focus-column-last; }
+    Mod+Shift+H { move-column-left; }
+    Mod+Shift+J { move-window-down; }
+    Mod+Shift+K { move-window-up; }
+    Mod+Shift+Left { move-column-left; }
+    Mod+Shift+Down { move-window-down; }
+    Mod+Shift+Up { move-window-up; }
+    Mod+Shift+Right { move-column-right; }
+    // into the column beside it, or out of its column
+    Mod+B { consume-or-expel-window-left; }
+    Mod+V { consume-or-expel-window-right; }
+    Mod+W { toggle-column-tabbed-display; }
+    Mod+R { switch-preset-column-width; }
+    Mod+Minus { set-column-width "-10%"; }
+    Mod+Equal { set-column-width "+10%"; }
+    Mod+Shift+Minus { set-window-height "-10%"; }
+    Mod+Shift+Equal { set-window-height "+10%"; }
+    Mod+E { maximize-column; }
+    Mod+C { center-column; }
+    Mod+F { fullscreen-window; }
+    Mod+Shift+Space { toggle-window-floating; }
+    Mod+A { switch-focus-between-floating-and-tiling; }
+
+    // Workspaces
+    Mod+1 { focus-workspace 1; }
+    Mod+2 { focus-workspace 2; }
+    Mod+3 { focus-workspace 3; }
+    Mod+4 { focus-workspace 4; }
+    Mod+5 { focus-workspace 5; }
+    Mod+6 { focus-workspace 6; }
+    Mod+7 { focus-workspace 7; }
+    Mod+8 { focus-workspace 8; }
+    Mod+9 { focus-workspace 9; }
+    Mod+Shift+1 { move-window-to-workspace 1; }
+    Mod+Shift+2 { move-window-to-workspace 2; }
+    Mod+Shift+3 { move-window-to-workspace 3; }
+    Mod+Shift+4 { move-window-to-workspace 4; }
+    Mod+Shift+5 { move-window-to-workspace 5; }
+    Mod+Shift+6 { move-window-to-workspace 6; }
+    Mod+Shift+7 { move-window-to-workspace 7; }
+    Mod+Shift+8 { move-window-to-workspace 8; }
+    Mod+Shift+9 { move-window-to-workspace 9; }
+    Mod+BracketLeft { focus-workspace-up; }
+    Mod+BracketRight { focus-workspace-down; }
+    Mod+Shift+BracketLeft { move-window-to-workspace-up; }
+    Mod+Shift+BracketRight { move-window-to-workspace-down; }
+    Mod+Tab { focus-workspace-previous; }
+    Mod+O repeat=false { toggle-overview; }
+    Mod+Shift+R repeat=false { spawn "quarkos" "workspace"; }
+
+    // Screens
+    Mod+Ctrl+Left { focus-monitor-left; }
+    Mod+Ctrl+Down { focus-monitor-down; }
+    Mod+Ctrl+Up { focus-monitor-up; }
+    Mod+Ctrl+Right { focus-monitor-right; }
+    Mod+Ctrl+Shift+Left { move-window-to-monitor-left; }
+    Mod+Ctrl+Shift+Down { move-window-to-monitor-down; }
+    Mod+Ctrl+Shift+Up { move-window-to-monitor-up; }
+    Mod+Ctrl+Shift+Right { move-window-to-monitor-right; }
+
+    // Session
+    Mod+Shift+Slash { show-hotkey-overlay; }
+    Mod+Shift+C repeat=false { spawn "niri" "msg" "action" "load-config-file"; }
+    Mod+Shift+L repeat=false { spawn "alacritty" "--class" "quarkos-session" "-o" "window.opacity=1" "-e" "quarkos-control" "session"; }
+    // gives the keys back when a program (a virtual machine) took them all
+    Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
+
+    // Screenshots (saved to ~/inbox/screenshots and copied to the clipboard)
+    Print repeat=false { spawn "quarkos" "screenshot" "area"; }
+    Shift+Print repeat=false { spawn "quarkos" "screenshot" "screen"; }
+    Mod+Print repeat=false { spawn "quarkos" "screenshot" "window"; }
+
+    // Media keys
+    XF86AudioRaiseVolume allow-when-locked=true { spawn "/usr/libexec/quarkos/osd" "volume" "up"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn "/usr/libexec/quarkos/osd" "volume" "down"; }
+    XF86AudioMute allow-when-locked=true repeat=false { spawn "/usr/libexec/quarkos/osd" "volume" "mute"; }
+    XF86AudioMicMute allow-when-locked=true repeat=false { spawn "/usr/libexec/quarkos/osd" "mic" "mute"; }
+    XF86MonBrightnessUp allow-when-locked=true { spawn "/usr/libexec/quarkos/osd" "brightness" "up"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "/usr/libexec/quarkos/osd" "brightness" "down"; }
+}
+
+// The focus of a window is its opacity: the window in focus at full strength, the others at 60 %.
+window-rule {
+    match is-focused=false
+    opacity 0.6
+}
+
+// Dialogs float, in the middle of the screen
+window-rule {
+    match app-id="^quarkos-filechooser$"
+    open-floating true
+    default-column-width { fixed 900; }
+    default-window-height { fixed 600; }
+}
+window-rule {
+    match app-id="^quarkos-auth$"
+    open-floating true
+    default-column-width { fixed 720; }
+    default-window-height { fixed 260; }
+}
+window-rule {
+    match app-id="^quarkos-prompt$"
+    open-floating true
+    default-column-width { fixed 640; }
+    default-window-height { fixed 190; }
+}
+window-rule {
+    match app-id="^quarkos-session$"
+    open-floating true
+    default-column-width { fixed 640; }
+    default-window-height { fixed 330; }
+}
+// the viewer window (quarkos view): Brave names an app window after the page it shows
+window-rule {
+    match app-id=r"^brave-__usr_share_quarkos_viewer_index\.html-Default$"
+    open-floating true
+    default-column-width { proportion 0.8; }
+    default-window-height { proportion 0.85; }
+}
+window-rule {
+    match app-id="^quarkos-control$"
+    open-floating true
+    default-column-width { proportion 0.88; }
+    default-window-height { proportion 0.88; }
+}
+// A window an extension opens (Bitwarden popped out): Brave names it brave-<extension
+// id>-<profile>. It floats at the size the extension asks for; an installed web app is named the
+// same way and floats too (Super+Shift+Space tiles it).
+window-rule {
+    match app-id="^brave-[a-p]{32}-"
+    open-floating true
+}
+// The small call windows of Meet and Teams have the browser's app id; their titles lack the
+// "- Brave Origin" ending
+window-rule {
+    match app-id="^brave-origin$" title="^Meet - [a-z]{3}-[a-z]{4}-[a-z]{3}$"
+    match app-id="^brave-origin$" title="[|] Microsoft Teams$"
+    open-floating true
+}
+
+// Startup: the environment first, then the programs of the session (niri-startup)
+spawn-at-startup "/usr/libexec/quarkos/niri-startup"
+
+// Screens that quarkos-control remembers, then your own settings. Neither has to exist.
+include optional=true "~/.config/niri/outputs.kdl"
+include optional=true "~/.config/niri/local.kdl"

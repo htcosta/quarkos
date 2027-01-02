@@ -188,7 +188,7 @@ The programs live in `/var/lib/quarkos/addons/<name>/versions/<version>`, owned 
 
 `quarkos addons install 1password` installs the desktop app, for its SSH agent: your private keys stay in 1Password, and `ssh` and `git` ask the app to sign. It takes about 550 MB.
 
-- **Start it** with `1password` in a terminal. There is no launcher and no tray. To start it at login, put `exec /var/lib/quarkos/addons/bin/1password` in a file of `~/.config/sway/config.d/`. It runs on Wayland by itself.
+- **Start it** with `1password` in a terminal. There is no launcher and no tray. To start it at login, put `spawn-at-startup "/var/lib/quarkos/addons/bin/1password"` in `~/.config/niri/local.kdl`. It runs on Wayland by itself.
 - **Sign in** by entering your account details. A link from the website cannot open the app. Unlocking is with your account password.
 - **SSH agent:** turn it on under Settings, Developer. The app then serves it at `~/.1password/agent.sock`, while it runs. In `~/.ssh/config`, under `Host *`, add `IdentityAgent ~/.1password/agent.sock`; for programs that only read the environment, set `SSH_AUTH_SOCK` to that path.
 - **Signing git commits:** with `gpg.format` set to `ssh`, set `gpg.ssh.program` to `op-ssh-sign`.
@@ -331,7 +331,7 @@ The files next to `addon.toml`:
 | `units/<unit>.service` | the service that `[unit]` names |
 | `units/<unit>.service.d/*.conf` | drop-ins of that service, also of the vendor's one |
 | `units/<other>.service` | more units, which the first one starts (such as with `Wants=` in a drop-in); no target wants them |
-| `user-units/*.service` | units of your own session, such as a notifier. A generator of the image (`/usr/lib/systemd/user-generators/quarkos-addons-user-generator`) loads them at the start of every session and wants them from `sway-session.target`, also for a service that does not start at boot |
+| `user-units/*.service` | units of your own session, such as a notifier. A generator of the image (`/usr/lib/systemd/user-generators/quarkos-addons-user-generator`) loads them at the start of every session and wants them from `quarkos-session.target`, also for a service that does not start at boot |
 | `support/` | scripts and other files of the add-on itself, not of the download. Those that start with `#!` are executable. They are written under `support/` in the version folder, so `{current}/support/helper` is their path in a unit, and `verify` checks them with the rest |
 | `keys/` | vendor keys that `addon.toml` names |
 

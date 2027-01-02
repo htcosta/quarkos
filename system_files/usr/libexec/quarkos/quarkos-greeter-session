@@ -21,6 +21,6 @@ if dir=$(theme_dir "$(theme_name)") || dir=$(theme_dir iris); then
         [ -r "$dir/$mode/wordmark.png" ] && export QUARKOS_GREETER_WORDMARK="$dir/$mode/wordmark.png"
     fi
 fi
-# no accessibility bus (see sway-session)
+# no accessibility bus (see niri-session)
 export NO_AT_BRIDGE=1 GTK_A11Y=none
 exec systemd-cat --identifier=quarkos-greeter cage -s -m last -- /usr/libexec/quarkos/quarkos-greeter

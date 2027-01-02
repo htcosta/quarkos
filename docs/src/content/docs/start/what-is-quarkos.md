@@ -1,11 +1,11 @@
 ---
 title: "What is quarkos"
-description: "A hardened sway workstation on Fedora bootc: one tool for each job, the whole system built as one image."
+description: "A hardened niri workstation on Fedora bootc: one tool for each job, the whole system built as one image."
 ---
 
 quarkos is a personal workstation operating system. It is a **bootc image**: the whole system, from the kernel to the theme of the terminal, is built from one repository into one container image, installed onto the disk and updated as a unit. There is no package manager on the running system and nothing to repeat by hand after an install.
 
-It starts from `quay.io/fedora/fedora-bootc:45`, removes what a workstation does not need and adds a small sway desktop, a browser, a terminal and the hardware support a laptop or desktop requires. It is a rolling release: a version is `YYYYMMDD.N`, and machines follow the tag `stable`.
+It starts from `quay.io/fedora/fedora-bootc:45`, removes what a workstation does not need and adds a small niri desktop, a browser, a terminal and the hardware support a laptop or desktop requires. It is a rolling release: a version is `YYYYMMDD.N`, and machines follow the tag `stable`.
 
 ## Who it is for
 
@@ -15,7 +15,7 @@ If you want to choose your own tools, quarkos is the wrong base. That is a fair 
 
 ## What you get
 
-- **A tiling desktop without a desktop environment.** [sway](https://swaywm.org) with waybar, mako and a lock screen, started through a login screen of its own. Wayland only, no Xwayland. See [Key bindings](/use/keys/).
+- **A tiling desktop without a desktop environment.** [niri](https://github.com/niri-wm/niri) with waybar, mako and a lock screen, started through a login screen of its own. Wayland only, no Xwayland. See [Key bindings](/use/keys/).
 - **One look.** One palette, carried through the login, the desktop, the terminal, the editor and this site, in a dark and a light variant with one switch, and a theme is a small file you can write yourself. See [Look](/use/look/) and [Your own theme](/use/your-own-theme/).
 - **A hardened base.** An encrypted btrfs disk (LUKS2) that unlocks with a passphrase, the TPM, or the TPM and a PIN; Secure Boot; kernel arguments and sysctls; a module blacklist; no setuid helpers; an nftables firewall; DNS over TLS; authenticated time (NTS); USBGuard; SELinux enforcing with policy modules of its own; and Brave confined in its own SELinux domain. See [Security](/security/overview/).
 - **A control center in the terminal.** `quarkos-control` (Super+n) drives Wi-Fi, Bluetooth, network, VPN clients, firewall, traffic, sound, displays, power, SELinux, logs, updates and backups. See [quarkos-control](/use/control/).
@@ -42,11 +42,11 @@ If you want to choose your own tools, quarkos is the wrong base. That is a fair 
 | Update the system | `bootc`: the whole image, rolled back with one command | a package manager at runtime, Flatpak, toolbox |
 | Unlock the disk | [`systemd-cryptsetup`](/security/disk-unlock/): a passphrase, the TPM and a PIN, or the TPM alone | clevis, key files on `/boot`, FIDO2 unlock |
 | Start the session | `greetd` with `quarkos-greeter` | GNOME, GDM, any other display manager |
-| Desktop | `sway` | any other compositor or desktop environment |
+| Desktop | `niri` | any other compositor or desktop environment |
 | Lock the screen | `quarkos-lock`, started by `quarkos lock` | a second locker |
 | Bar and notifications | `waybar` and `mako` | other bars and notification daemons |
 | Start a program | the terminal, and Super+Return for the browser | a program launcher |
-| Terminal | `alacritty`; sway tiles, stacks and tabs the windows | GNOME Terminal, tmux |
+| Terminal | `alacritty`; niri tiles and tabs the windows | GNOME Terminal, tmux |
 | Shell | `zsh` with `starship`, `atuin` and `fzf` | bash dot files in a new account |
 | Editor | `helix` | vim, Neovim, nano |
 | Delete a file | `trash-it` (`rm` is an alias for it in zsh) | a trash that only a desktop environment can see |

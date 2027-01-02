@@ -8,7 +8,7 @@
 #   quarkos view a.pdf b.mp4     exactly these files
 #   quarkos view ~/inbox/trip    the files of a folder
 #
-# The window is Brave in app mode (no tabs, no address bar), floating and centred by sway, with a
+# The window is Brave in app mode (no tabs, no address bar), floating and centred by niri, with a
 # profile that exists only for this window (no extensions, no sync) and is deleted when the window
 # closes. It runs in its own SELinux domain, quarkos_viewer_t: no network at all, ~/inbox read only.
 # That domain can read ~/inbox and nothing else of the home folder (see the documentation), so a

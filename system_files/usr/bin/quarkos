@@ -39,7 +39,7 @@ top_help() {
   ui_row lock "lock the screen"
   ui_row screenshot "a picture of the screen, area or window"
   ui_row view "images, videos and PDFs in a small window"
-  ui_row workspace "name the focused sway workspace"
+  ui_row workspace "name the focused workspace"
   printf '\n'
   ui_section examples
   ui_example "quarkos theme set signal --variant dark"
@@ -110,10 +110,10 @@ case "$area" in
   workspace) run workspace "$@" ;;
   control)
     # "toggle [SECTION]": from the bar and Super+n: a second press closes the window that is open
-    # (sway kills the window of the class, and refuses when there is none)
     if [ "${1:-}" = toggle ]; then
       shift
-      swaymsg -q '[app_id="quarkos-control"] kill' 2> /dev/null && exit 0
+      open=$(niri msg --json windows 2> /dev/null | jq -r 'first(.[] | select(.app_id == "quarkos-control") | .id) // empty' 2> /dev/null) || true
+      if [ -n "$open" ]; then exec niri msg action close-window --id "$open"; fi
       exec alacritty --class quarkos-control -e quarkos-control "$@"
     fi
     exec quarkos-control "$@"

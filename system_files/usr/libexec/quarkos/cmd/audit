@@ -323,11 +323,11 @@ if [ -f "$chk_conf" ]; then
   grep -q '^cmdport 0' "$chk_conf" && ok "chrony: no command port" || fail "chrony.conf lacks cmdport 0"
   grep -q '^noclientlog' "$chk_conf" && ok "chrony: no log of the clients" || fail "chrony.conf lacks noclientlog"
 else fail "missing $chk_conf"; fi
-grep -q '^xwayland disable' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "sway: Xwayland disabled" || fail "sway config does not disable Xwayland"
+grep -qx '    off' < <(awk '/^xwayland-satellite \{/,/^\}/' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null) && ok "niri: Xwayland is off" || fail "the niri config does not switch Xwayland off"
 if [ "$RPM_OK" = 1 ]; then
-  case "$(rpmq --qf '%{RELEASE}' sway 2> /dev/null)" in
-    *.quarkos) ok "sway is the build with the crash fixes (build_files/sway-patches)" ;;
-    *) fail "sway is not the build with quarkos's crash fixes" ;;
+  case "$(rpmq --qf '%{RELEASE}' niri 2> /dev/null)" in
+    *.quarkos) ok "niri is our own build, without D-Bus, PipeWire and X11 (build_files/niri)" ;;
+    *) fail "niri is not quarkos's own build" ;;
   esac
 fi
 
@@ -389,9 +389,9 @@ done
 for u in xdg-document-portal.service at-spi-dbus-bus.service; do
   [ "$(readlink "$ROOT/etc/systemd/user/$u" 2>/dev/null)" = /dev/null ] && ok "user unit $u masked (Flatpak document portal, accessibility bus)" || fail "user unit $u is not masked"
 done
-grep -q 'NO_AT_BRIDGE=1' "$ROOT/usr/libexec/quarkos/sway-session" 2>/dev/null && grep -q 'NO_AT_BRIDGE=1' "$ROOT/usr/libexec/quarkos/quarkos-greeter-session" 2>/dev/null && ok "the session and the greeter switch the accessibility bridge off" || fail "NO_AT_BRIDGE=1 is missing from the session scripts"
-grep -q 'GTK_A11Y=none' "$ROOT/usr/libexec/quarkos/sway-session" 2>/dev/null && grep -q 'GTK_A11Y=none' "$ROOT/usr/libexec/quarkos/quarkos-greeter-session" 2>/dev/null && ok "the session and the greeter set GTK_A11Y=none" || fail "GTK_A11Y=none is missing from the session scripts"
-grep -q 'import-environment .*NO_AT_BRIDGE GTK_A11Y' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "the user services get NO_AT_BRIDGE and GTK_A11Y from sway" || fail "the sway config does not hand NO_AT_BRIDGE and GTK_A11Y to the user services"
+grep -q 'NO_AT_BRIDGE=1' "$ROOT/usr/libexec/quarkos/niri-session" 2>/dev/null && grep -q 'NO_AT_BRIDGE=1' "$ROOT/usr/libexec/quarkos/quarkos-greeter-session" 2>/dev/null && ok "the session and the greeter switch the accessibility bridge off" || fail "NO_AT_BRIDGE=1 is missing from the session scripts"
+grep -q 'GTK_A11Y=none' "$ROOT/usr/libexec/quarkos/niri-session" 2>/dev/null && grep -q 'GTK_A11Y=none' "$ROOT/usr/libexec/quarkos/quarkos-greeter-session" 2>/dev/null && ok "the session and the greeter set GTK_A11Y=none" || fail "GTK_A11Y=none is missing from the session scripts"
+grep -q '^vars=(.*NO_AT_BRIDGE GTK_A11Y)' "$ROOT/usr/libexec/quarkos/niri-startup" 2>/dev/null && ok "the user services get NO_AT_BRIDGE and GTK_A11Y from the session" || fail "niri-startup does not hand NO_AT_BRIDGE and GTK_A11Y to the user services"
 grep -q '^MemoryHigh=400M' "$ROOT/usr/lib/systemd/user/quarkos-motd.service" 2>/dev/null && ok "quarkos status collects its data under MemoryHigh=400M" || fail "quarkos-motd.service lacks MemoryHigh=400M"
 grep -q 'QUARKOS_MOTD_SCAN_MAX_AGE:-39600' "$ROOT/usr/libexec/quarkos/quarkos-motd-gather" 2>/dev/null && ok "the slow scans of quarkos status run at most once in 11 hours" || fail "quarkos-motd-gather does not limit its scans to one in 11 hours (39600 seconds)"
 pkg_absent passim "it shares firmware metadata on the network"
@@ -399,8 +399,8 @@ pkg_absent fuzzel "there is no program launcher"
 [ -x "$ROOT/usr/bin/eza" ] && ok "eza (the ls of the shell) is in the image" || fail "eza is missing"
 grep -q '^alias ls="eza ' "$ROOT/etc/quarkos/zsh-aliases.zsh" 2>/dev/null && [ -r "$ROOT/usr/share/quarkos/themes/iris/dark/eza.colors" ] && [ -r "$ROOT/usr/share/quarkos/themes/iris/light/eza.colors" ] && ok "ls is eza, with a colour file for dark and for light in each theme" || fail "ls is not eza, or the eza colour files are missing"
 grep -q "alias cat='bat " "$ROOT/etc/profile.d/quarkos-bat.sh" 2>/dev/null && grep -q 'quarkos-bat\.sh' "$ROOT/etc/quarkos/zsh-aliases.zsh" 2>/dev/null && [ -s "$ROOT/usr/share/quarkos/bat/themes.bin" ] && [ -s "$ROOT/usr/share/quarkos/bat/syntaxes.bin" ] && ok "cat is bat in bash and zsh, with the quarkos theme in the image's cache" || fail "cat is not bat in both shells, or the bat theme cache is missing"
-grep -q '^bindsym \$mod+Return exec brave-origin' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "Super+Return starts the browser" || fail "Super+Return does not start the browser"
-grep -q '"custom/control"' "$ROOT/usr/share/quarkos/sway/waybar-config.jsonc" 2>/dev/null && ok "the bar has the control center button" || fail "waybar has no control center button"
+grep -q '^    Mod+Return .*spawn "brave-origin"; }' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null && ok "Super+Return starts the browser" || fail "Super+Return does not start the browser"
+grep -q '"custom/control"' "$ROOT/usr/share/quarkos/niri/waybar-config.jsonc" 2>/dev/null && ok "the bar has the control center button" || fail "waybar has no control center button"
 for p in fprintd fprintd-pam libfprint; do pkg_absent "$p" "no fingerprint login"; done
 if grep -rq pam_fprintd "$ROOT/etc/pam.d" 2>/dev/null; then fail "a PAM stack still names pam_fprintd"; else ok "no PAM stack names pam_fprintd"; fi
 FL="$ROOT/etc/security/faillock.conf"
@@ -649,7 +649,7 @@ section "quarkos-control (the terminal control center)"
 [ "$(readlink "$ROOT/usr/bin/qctl" 2>/dev/null)" = quarkos-control ] && ok "qctl is the short name" || fail "qctl does not point at quarkos-control"
 [ "$(readlink "$ROOT/usr/bin/q" 2>/dev/null)" = quarkos ] && ok "q is the short name of quarkos" || fail "q does not point at quarkos"
 [ -e "$ROOT/usr/bin/quarkos-hub" ] && fail "quarkos-hub is still installed (it was renamed to quarkos-control)" || ok "the old name quarkos-hub is gone"
-grep -q '^bindsym \$mod+n exec quarkos control toggle$' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "sway opens quarkos-control with Super+n" || fail "the sway config does not bind Super+n to quarkos control toggle"
+grep -q '^    Mod+N .*spawn "quarkos" "control" "toggle"; }' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null && ok "niri opens quarkos-control with Super+n" || fail "the niri config does not bind Super+n to quarkos control toggle"
 
 section "Container image policy (hardening inventory J1)"
 POLICY="$ROOT/etc/containers/policy.json"
@@ -713,7 +713,7 @@ fi
 grep -q 'idle.conf' "$ROOT/usr/libexec/quarkos/idle" 2>/dev/null && ok "the idle handler reads the timeouts quarkos-control writes" || fail "the idle handler does not read ~/.config/quarkos/idle.conf"
 # a running desktop session must have its idle manager: when swayidle refuses its arguments
 # the idle handler ends quietly and the screen never locks
-if [ "$STATIC" != 1 ] && pgrep -u "$(id -u)" -x sway > /dev/null 2>&1; then
+if [ "$STATIC" != 1 ] && pgrep -u "$(id -u)" -x niri > /dev/null 2>&1; then
   pgrep -u "$(id -u)" -x swayidle > /dev/null 2>&1 && ok "the idle manager (swayidle) is running in this session" || fail "swayidle is not running in this session: the screen will not lock when idle (see: /usr/libexec/quarkos/idle)"
 fi
 [ -x "$ROOT/usr/libexec/quarkos/quarkos-traffic" ] && [ -f "$ROOT/usr/lib/systemd/system/quarkos-traffic.service" ] && ok "the Traffic collector is in the image" || fail "the Traffic collector (quarkos-traffic and its unit) is missing"
@@ -757,11 +757,11 @@ rpm --root "${ROOT:-/}" -q alacritty > /dev/null 2>&1 && grep -q '^decorations =
 grep -q 'alacritty-theme.toml' "$ALAC" 2>/dev/null && [ -s "$ROOT/usr/share/quarkos/themes/iris/dark/alacritty.toml" ] && [ -s "$ROOT/usr/share/quarkos/themes/iris/light/alacritty.toml" ] && ok "Alacritty imports the theme link that has a dark and a light file" || fail "Alacritty does not import alacritty-theme.toml, or a dark or light theme file is missing"
 pkg_absent kitty "one terminal only: Alacritty"
 [ "$(cat "$ROOT/etc/xdg/xdg-terminals.list" 2>/dev/null)" = "Alacritty.desktop" ] && [ -r "$ROOT/usr/share/applications/Alacritty.desktop" ] && ok "xdg-terminal-exec starts Alacritty" || fail "xdg-terminals.list does not name Alacritty.desktop, or that file is missing"
-grep -q '"margin-top"' "$ROOT/usr/share/quarkos/sway/waybar-config.jsonc" 2>/dev/null && grep -q '"group/clockbox"' "$ROOT/usr/share/quarkos/sway/waybar-config.jsonc" 2>/dev/null && ok "the bar has space above it and the clock is one two-colour button" || fail "waybar: no top margin or the clock is not one button (group/clockbox)"
-grep -q '^default_border pixel 1' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "thin window border (1 px)" || fail "the sway window border is not 1 px"
-grep -q 'bindsym \$mod+Shift+r exec quarkos workspace' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && [ -x "$ROOT/usr/libexec/quarkos/cmd/workspace" ] && ok "Super+Shift+R renames the workspace, and the number keys still go by number" || fail "Super+Shift+R is not bound to quarkos workspace (or the script is missing)"
+grep -q '"margin-top"' "$ROOT/usr/share/quarkos/niri/waybar-config.jsonc" 2>/dev/null && grep -q '"group/clockbox"' "$ROOT/usr/share/quarkos/niri/waybar-config.jsonc" 2>/dev/null && ok "the bar has space above it and the clock is one two-colour button" || fail "waybar: no top margin or the clock is not one button (group/clockbox)"
+grep -qx '        width 1' < <(awk '/^    border \{/,/^    \}/' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null) && ok "thin window border (1 px)" || fail "the window border is not 1 px"
+grep -q '^    Mod+Shift+R .*spawn "quarkos" "workspace"; }' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null && [ -x "$ROOT/usr/libexec/quarkos/cmd/workspace" ] && ok "Super+Shift+R renames the workspace, and the number keys still go by number" || fail "Super+Shift+R is not bound to quarkos workspace (or the script is missing)"
 if grep -rq 'border-radius: *[1-9]' "$ROOT"/usr/share/quarkos/themes/*/*/waybar.css 2>/dev/null || grep -q '^border-radius=[1-9]' "$ROOT"/usr/share/quarkos/themes/*/*/mako.conf 2>/dev/null; then fail "the bar or the notifications have rounded corners (the desktop is square)"; else ok "bar and notifications are square"; fi
-if grep -qE '^[[:space:]]*(smart_gaps|smart_borders|hide_edge_borders)' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null; then fail "sway drops the gaps or border of a single window (smart_gaps, smart_borders or hide_edge_borders)"; else ok "a single window keeps the same gaps and border as the others"; fi
+grep -qx '    gaps 8' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null && ok "every window has the same gap of 8 px" || fail "the gaps between the windows are not 8 px"
 section "Shell and the file viewer"
 bashdots=""; for f in .bashrc .bash_profile .bash_logout .bashrc.d; do [ -e "$ROOT/etc/skel/$f" ] && bashdots="$bashdots $f"; done
 [ -z "$bashdots" ] && ok "a new account gets no bash dot files" || fail "/etc/skel still has:$bashdots"
@@ -769,7 +769,7 @@ bashdots=""; for f in .bashrc .bash_profile .bash_logout .bashrc.d; do [ -e "$RO
 [ ! -e "$ROOT/etc/skel/.config/k9s" ] && ! grep -q -E '^(k9s|popeye) ' "$ROOT/etc/skel/.config/mise/config.toml" 2>/dev/null && ok "no k9s or popeye in the starting tools" || fail "k9s or popeye is still in /etc/skel"
 [ -x "$ROOT/usr/libexec/quarkos/cmd/view" ] && [ -f "$ROOT/usr/share/quarkos/viewer/index.html" ] && [ -f "$ROOT/usr/share/quarkos/viewer/viewer.js" ] && ok "the viewer (quarkos view and its page) is in the image" || fail "quarkos view or its page /usr/share/quarkos/viewer is missing"
 grep -q '^application/pdf=quarkos-view.desktop' "$ROOT/etc/xdg/mimeapps.list" 2>/dev/null && grep -q '^image/png=quarkos-view.desktop' "$ROOT/etc/xdg/mimeapps.list" 2>/dev/null && ok "images, videos and PDFs open in the viewer (mimeapps.list)" || fail "/etc/xdg/mimeapps.list does not send images and PDFs to quarkos view"
-grep -q 'brave-__usr_share_quarkos_viewer_index' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "sway floats and centres the viewer window" || fail "the sway config has no rule for the viewer window"
+grep -q 'brave-__usr_share_quarkos_viewer_index' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null && ok "niri floats the viewer window" || fail "the niri config has no rule for the viewer window"
 section "Brave: policies and first start (F4)"
 grep -q '"DownloadDirectory": "${user_home}/inbox"' "$ROOT/etc/brave/policies/managed/20-quarkos-defaults.json" 2>/dev/null && ok "Brave saves every download to ~/inbox" || fail "Brave's DownloadDirectory policy is not ~/inbox"
 grep -q '"DefaultBrowserSettingEnabled": false' "$ROOT/etc/brave/policies/managed/20-quarkos-defaults.json" 2>/dev/null && [ -r "$ROOT/etc/xdg/mimeapps.list" ] && ok "Brave does not try to become the default browser (that write is refused by SELinux)" || fail "Brave's default-browser check is not switched off"
@@ -783,8 +783,8 @@ grep -q '"brave-adblock-dat-cache@2"' "$ROOT/etc/skel/.config/BraveSoftware/Brav
 for t in iris signal; do
   [ -s "$ROOT/usr/share/quarkos/themes/$t/brave-search.filters" ] && ok "the Brave Search colours of $t are in the image" || fail "themes/$t/brave-search.filters is missing"
 done
-[ -x "$ROOT/usr/libexec/quarkos/sway-lid" ] && grep -q '^bindswitch --reload --locked lid:on exec /usr/libexec/quarkos/sway-lid close$' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "a closed lid turns the panel off when there is an external screen (sway-lid)" || fail "sway-lid is missing or not bound to the lid in the sway config"
-[ -x "$ROOT/usr/libexec/quarkos/sway-focus-fade" ] && grep -q '^exec /usr/libexec/quarkos/sway-focus-fade' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "the focus of a window is its opacity (sway-focus-fade is started by the sway config)" || fail "sway-focus-fade is missing or not started by the sway config"
+grep -q 'allow-when-locked=true.*\(quit\|screenshot\|alacritty\|brave\)' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null && fail "a key that works on the locked screen ends the session or starts a program" || ok "on the locked screen only the lock, volume and brightness keys work"
+grep -qx '    opacity 0.6' < <(grep -A1 '^    match is-focused=false$' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null) && ok "the focus of a window is its opacity" || fail "the niri config does not fade the windows without the focus"
 # no extension is installed by the image: a password manager's extension is a choice of the user
 # (an add-on offers it), so no policy of the image force-installs one. On an installed system the
 # image's own copy of /etc is /usr/etc: what quarkos addons or you added in /etc is your choice
@@ -840,7 +840,7 @@ if command -v lsinitrd > /dev/null 2>&1; then
 fi
 # the session menu (lock, log out, suspend, restart, shut down) is on Super+Shift+L: a small
 # floating window of quarkos-control
-grep -q 'bindsym \$mod+Shift+l exec alacritty --class quarkos-session .*quarkos-control session' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && grep -q 'app_id="quarkos-session"\] floating' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "Super+Shift+L opens the session menu in a floating window" || fail "the session menu is not bound to Super+Shift+L (or its window is not floating)"
+grep -q '^    Mod+Shift+L .*"quarkos-session" .*"quarkos-control" "session"; }' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null && grep -q 'open-floating true' < <(grep -A1 'match app-id="^quarkos-session\$"' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null) && ok "Super+Shift+L opens the session menu in a floating window" || fail "the session menu is not bound to Super+Shift+L (or its window is not floating)"
 section "Service sandboxes (G)"
 # the services that can be sandboxed have a sandbox (drop-ins of 10-quarkos-sandbox.conf), and
 # systemd-analyze scores each below 7.0, udisks2 below 7.5 (the package versions scored 8.7 to 9.4);
@@ -889,7 +889,7 @@ for f in usr/libexec/quarkos/osd usr/libexec/quarkos/quarkos-battery-notify usr/
   usr/lib/systemd/user/quarkos-battery-notify.service usr/lib/systemd/user/quarkos-battery-notify.timer usr/lib/systemd/user/quarkos-wifi-notify.service; do
   [ -e "$ROOT/$f" ] && ok "$f is in the image" || fail "$f is missing"
 done
-grep -q 'XF86AudioRaiseVolume exec /usr/libexec/quarkos/osd volume up' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "the volume keys show their result (the osd program)" || fail "the volume keys do not use the osd program"
+grep -q '^    XF86AudioRaiseVolume .*spawn "/usr/libexec/quarkos/osd" "volume" "up"; }' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null && ok "the volume keys show their result (the osd program)" || fail "the volume keys do not use the osd program"
 grep -q 'ExecStartPost=.*quarkos-health-notify' "$ROOT/usr/lib/systemd/user/quarkos-motd.service" 2>/dev/null && ok "secrets, vulnerabilities and the disk are told after each collection" || fail "quarkos-motd.service does not run quarkos-health-notify"
 if [ "$STATIC" = 1 ]; then
   [ -L "$ROOT/etc/systemd/user/timers.target.wants/quarkos-battery-notify.timer" ] && ok "the low battery notification is enabled for users" || fail "quarkos-battery-notify.timer is not enabled"
@@ -929,14 +929,14 @@ if [ -f "$ROOT/usr/share/quarkos/boot/grub/theme.txt" ] && [ -f "$ROOT/usr/share
 [ -L "$ROOT/etc/systemd/system/multi-user.target.wants/quarkos-grub-theme.service" ] && ok "quarkos-grub-theme.service is enabled" || fail "quarkos-grub-theme.service is not enabled"
 nwall=$(ls "$ROOT"/usr/share/quarkos/themes/iris/wallpapers/*-dark.png 2>/dev/null | wc -l)
 [ "$nwall" -ge 2 ] && [ "$(ls "$ROOT"/usr/share/quarkos/themes/iris/wallpapers/*-light.png 2>/dev/null | wc -l)" -ge "$nwall" ] && ok "$nwall wallpapers to choose from, each in a dark and a light version" || fail "fewer than 2 wallpapers in /usr/share/quarkos/themes/iris/wallpapers"
-stray=$(grep -l 'usr/share/\(backgrounds\|quarkos/themes\)' "$ROOT"/usr/share/quarkos/themes/*/*/sway-colors.conf "$ROOT"/usr/share/quarkos/themes/*/*/gtklock.css "$ROOT"/usr/share/quarkos/themes/*/*/greeter.css 2>/dev/null || true)
-[ -z "$stray" ] && grep -q 'etc/quarkos/background/dark.png' "$ROOT/usr/share/quarkos/themes/iris/dark/greeter.css" 2>/dev/null && ok "sway, the lock screen and the login screen name no wallpaper file, only the links" || fail "a wallpaper file is named directly in: ${stray:-the dark greeter.css}"
+stray=$(grep -l 'usr/share/\(backgrounds\|quarkos/themes\)' "$ROOT"/usr/share/quarkos/themes/*/*/niri-colors.kdl "$ROOT"/usr/share/quarkos/themes/*/*/gtklock.css "$ROOT"/usr/share/quarkos/themes/*/*/greeter.css 2>/dev/null || true)
+[ -z "$stray" ] && grep -q 'etc/quarkos/background/dark.png' "$ROOT/usr/share/quarkos/themes/iris/dark/greeter.css" 2>/dev/null && ok "the desktop, the lock screen and the login screen name no wallpaper file, only the links" || fail "a wallpaper file is named directly in: ${stray:-the dark greeter.css}"
 # GTK3 CSS has no 8-digit hex colours: one in the greeter or lock CSS makes the whole stylesheet
 # fail to load (the greeter then dies and the screen stays black)
 if grep -q -E '#[0-9A-Fa-f]{8}([^0-9A-Fa-f]|$)' "$ROOT"/usr/share/quarkos/themes/*/*/greeter.css "$ROOT"/usr/share/quarkos/themes/*/*/gtklock.css 2>/dev/null; then fail "an 8-digit hex colour in the greeter or lock screen CSS (GTK3 cannot parse it)"; else ok "the greeter and lock screen CSS use only colours GTK3 can parse"; fi
 if grep -q 'border-radius: *[1-9]' "$ROOT"/usr/share/quarkos/themes/*/*/greeter.css "$ROOT"/usr/share/quarkos/themes/*/*/gtklock.css 2>/dev/null; then fail "the login or lock screen has rounded corners (the desktop is square)"; else ok "the login and lock screens are square"; fi
 grep -q 'self.clock' "$ROOT/usr/libexec/quarkos/quarkos-lock" 2>/dev/null && grep -q 'self.clock' "$ROOT/usr/libexec/quarkos/quarkos-greeter" 2>/dev/null && ok "the login and lock screens show the time and the date" || fail "the time and the date are missing from the login or lock screen"
-if rpm --root "${ROOT:-/}" -q cliphist > /dev/null 2>&1 || [ -e "$ROOT/usr/bin/quarkos-clipboard" ] || grep -q 'cliphist' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null; then fail "a clipboard history is still in the image (cliphist, quarkos-clipboard or its sway line)"; else ok "no clipboard history: nothing records what is copied"; fi
+if rpm --root "${ROOT:-/}" -q cliphist > /dev/null 2>&1 || [ -e "$ROOT/usr/bin/quarkos-clipboard" ] || grep -q 'cliphist' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null; then fail "a clipboard history is still in the image (cliphist, quarkos-clipboard or its line in the niri config)"; else ok "no clipboard history: nothing records what is copied"; fi
 [ -x "$ROOT/usr/libexec/quarkos/console-font" ] && grep -q 'console-font' "$ROOT/usr/lib/systemd/system/systemd-vconsole-setup.service.d/quarkos-font.conf" 2>/dev/null && ok "the console font follows the screen width (a step after every vconsole setup)" || fail "quarkos-console-font or its vconsole-setup drop-in is missing"
 grep -q '^add_drivers+=.*\b\(i915\|xe\|amdgpu\|nouveau\|radeon\)\b' "$ROOT/etc/dracut.conf.d/90-quarkos.conf" 2>/dev/null && fail "a graphics driver is in the initramfs (etc/dracut.conf.d/90-quarkos.conf): it was taken out on purpose, the initramfs is built once for every machine" || ok "no graphics driver is in the initramfs (the real driver loads after the unlock; the firmware framebuffer is used before)"
 section "Graphics firmware and the slim initramfs"
@@ -952,7 +952,7 @@ if grep -q -E '(^|[ "])erofs([ "]|$)' <<< "$(grep -v '^[[:space:]]*#' "$ROOT/etc
 grep -q '^omit_drivers+=.*\blpfc\b' "$ROOT/etc/dracut.conf.d/92-quarkos-slim.conf" 2>/dev/null && ok "the initramfs leaves out server and legacy drivers (Fibre Channel, RAID cards, InfiniBand, network file systems)" || fail "etc/dracut.conf.d/92-quarkos-slim.conf is missing or does not omit the server drivers"
 for pkg in swaylock gtklock; do pkg_absent "$pkg" "quarkos-lock locks the screen"; done
 section "Desktop session: no launcher, run0 and the root shell"
-! grep -q 'exec \$menu\|set \$menu' "$ROOT/usr/share/quarkos/sway/config" 2>/dev/null && ok "sway has no program launcher key" || fail "sway config still has the program launcher"
+! grep -qw 'wofi\|fuzzel\|rofi' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null && ok "no program launcher key" || fail "the niri config has a program launcher"
 grep -q 'run0 --background=' "$ROOT/etc/quarkos/zsh-aliases.zsh" 2>/dev/null && grep -q 'run0 --background=' "$ROOT/etc/profile.d/quarkos-sudo.sh" 2>/dev/null && ok "run0 does not tint the terminal red (zsh and bash)" || fail "run0 is not set to leave the background alone"
 [ -f "$ROOT/etc/profile.d/quarkos-root-shell.sh" ] && grep -q 'exec /usr/bin/zsh -l' "$ROOT/etc/profile.d/quarkos-root-shell.sh" && ok "run0 -i hands root's login to zsh" || fail "etc/profile.d/quarkos-root-shell.sh is missing"
 grep -q 'C /var/roothome/.config/helix' "$ROOT/usr/lib/tmpfiles.d/quarkos-root-home.conf" 2>/dev/null && ok "root gets the Helix config of /etc/skel" || fail "tmpfiles.d/quarkos-root-home.conf does not give root a Helix config"
@@ -960,7 +960,7 @@ grep -q '^\[username\]' "$ROOT/usr/share/quarkos/themes/iris/dark/starship.toml"
 grep -q 'quarkos_mise_quiet' "$ROOT/etc/quarkos/zshrc" 2>/dev/null && ok "zsh keeps mise's lock-file warnings out of the prompt" || fail "etc/quarkos/zshrc does not quiet mise's hook"
 
 section "Keyboard layout chosen at installation (quarkos-install)"
-grep -q 'quarkos/keyboard.conf' "$ROOT/usr/libexec/quarkos/sway-session" 2>/dev/null && ok "the sway session reads /etc/quarkos/keyboard.conf" || fail "sway-session does not read /etc/quarkos/keyboard.conf"
+grep -q 'quarkos/keyboard.conf' "$ROOT/usr/libexec/quarkos/niri-session" 2>/dev/null && ok "the session reads /etc/quarkos/keyboard.conf" || fail "niri-session does not read /etc/quarkos/keyboard.conf"
 grep -q 'quarkos/keyboard.conf' "$ROOT/usr/libexec/quarkos/quarkos-greeter-session" 2>/dev/null && [ -x "$ROOT/usr/libexec/quarkos/quarkos-greeter-session" ] && grep -q 'quarkos-greeter-session' "$ROOT/etc/greetd/config.toml" 2>/dev/null && ok "the login screen starts through quarkos-greeter-session, which reads /etc/quarkos/keyboard.conf" || fail "the login screen does not read /etc/quarkos/keyboard.conf"
 if [ -f "$ROOT/etc/quarkos/keyboard.conf" ]; then
   grep -q '^XKB_DEFAULT_LAYOUT=' "$ROOT/etc/quarkos/keyboard.conf" && ok "/etc/quarkos/keyboard.conf names a layout" || fail "/etc/quarkos/keyboard.conf has no XKB_DEFAULT_LAYOUT"
@@ -1056,10 +1056,10 @@ fi
 bc="$ROOT/usr/share/quarkos/selinux/quarkos-brave.cil"
 grep -q 'deny quarkos_browser gconf_home_t (dir' "$bc" 2>/dev/null && ok "the browser cannot write ~/.local (gconf_home_t): no program planted on PATH" || fail "quarkos-brave.cil does not deny gconf_home_t: a browser could write ~/.local/bin"
 # the browser must be cut off from the desktop session it runs in (GitHub #97, F7): it may use the
-# sockets that quarkos.te names and no other, so it cannot start a command through sway, systemd
+# sockets that quarkos.te names and no other, so it cannot start a command through niri, systemd
 # --user, the session bus or a virtual keyboard, nor through podman
 bt="$ROOT/usr/share/quarkos/selinux/quarkos.te"
-grep -q '^(deny quarkos_browser user_tmp_t (sock_file (write' "$bc" 2>/dev/null && ok "the browser reaches no socket of the session that is not named for it" || fail "quarkos-brave.cil does not deny the sockets of the runtime folder: a browser could start a command through sway or systemd --user"
+grep -q '^(deny quarkos_browser user_tmp_t (sock_file (write' "$bc" 2>/dev/null && ok "the browser reaches no socket of the session that is not named for it" || fail "quarkos-brave.cil does not deny the sockets of the runtime folder: a browser could start a command through niri or systemd --user"
 grep -q '^(deny quarkos_browser user_tmp_t (dir (write' "$bc" 2>/dev/null && ok "the browser cannot add a systemd unit in the runtime folder" || fail "quarkos-brave.cil does not deny writes to the runtime folder: a browser could add a systemd user unit"
 grep -q '^(deny quarkos_browser container_runtime_t (process (transition' "$bc" 2>/dev/null && ok "the browser cannot start podman, which may read every file" || fail "quarkos-brave.cil does not deny the way into container_runtime_t: a browser could leave its domain through podman"
 [ "$(grep '^filetrans_pattern.*quarkos_browser_ipc_t' "$bt" 2>/dev/null | grep -o '"[^"]*"' | sort | tr '\n' ' ')" = '"pipewire-0" "pulse" "quarkos-brave-bus" "quarkos-brave-wayland" ' ] && ok "the browser may use four sockets: sound (two), its own Wayland and its own bus" || fail "quarkos.te does not name exactly the four sockets that the browser may use"
@@ -1067,7 +1067,7 @@ pkg_present xdg-dbus-proxy "the browser talks to the session bus only through a 
 for u in quarkos-brave-wayland quarkos-brave-bus-proxy; do
   [ -f "$ROOT/usr/lib/systemd/user/$u.service" ] && ok "$u.service is in the image" || fail "$u.service is missing: the browser would not open a window"
   if [ "$STATIC" = 1 ]; then
-    [ -n "$(find "$ROOT/etc/systemd/user" -name "$u.service" -path '*.wants/*' 2>/dev/null)" ] && ok "$u.service is enabled for the session" || fail "$u.service is not enabled (sway-session.target.wants)"
+    [ -n "$(find "$ROOT/etc/systemd/user" -name "$u.service" -path '*.wants/*' 2>/dev/null)" ] && ok "$u.service is enabled for the session" || fail "$u.service is not enabled (quarkos-session.target.wants)"
   fi
 done
 grep -q 'WAYLAND_DISPLAY=quarkos-brave-wayland' "$ROOT/usr/libexec/quarkos/brave-origin" 2>/dev/null && grep -q 'quarkos-brave-bus"' "$ROOT/usr/libexec/quarkos/brave-origin" 2>/dev/null && ok "Brave starts with its own Wayland and bus sockets" || fail "brave-origin does not point the browser at its own Wayland and bus sockets"
@@ -1131,9 +1131,9 @@ except OSError: sys.exit(0)' && ok "AF_ALG sockets are refused" || fail "an AF_A
   fi
   # the viewer domain exists and is what quarkos view starts (a real start would open a window)
   grep -q 'quarkos_viewer_t' "$ROOT/usr/libexec/quarkos/cmd/view" 2>/dev/null && ok "quarkos view runs the browser in quarkos_viewer_t" || fail "quarkos view does not use quarkos_viewer_t"
-  # the labels of the live sockets: the browser's own have the type it may use, sway's has not
-  if [ -n "${SWAYSOCK:-}" ] && [ -S "$SWAYSOCK" ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; then
-    [[ "$(stat -c %C "$SWAYSOCK" "$XDG_RUNTIME_DIR/bus" "$XDG_RUNTIME_DIR/systemd/private" 2>/dev/null)" == *quarkos_browser_ipc_t* ]] && fail "SELinux: a control socket of the session has the label that the browser may use" || ok "SELinux: the control sockets of the session are not the browser's"
+  # the labels of the live sockets: the browser's own have the type it may use, niri's has not
+  if [ -n "${NIRI_SOCKET:-}" ] && [ -S "$NIRI_SOCKET" ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; then
+    [[ "$(stat -c %C "$NIRI_SOCKET" "$XDG_RUNTIME_DIR/bus" "$XDG_RUNTIME_DIR/systemd/private" 2>/dev/null)" == *quarkos_browser_ipc_t* ]] && fail "SELinux: a control socket of the session has the label that the browser may use" || ok "SELinux: the control sockets of the session are not the browser's"
     for s in pipewire-0 quarkos-brave-wayland quarkos-brave-bus; do
       [[ "$(stat -c %C "$XDG_RUNTIME_DIR/$s" 2>/dev/null)" == *:quarkos_browser_ipc_t:* ]] && ok "SELinux: the browser may use $s" || fail "SELinux: $s is missing or has not the label quarkos_browser_ipc_t"
     done
@@ -1175,9 +1175,9 @@ if command -v getcap >/dev/null 2>&1; then
   grep -q cap_dac_read_search <<< "$(getcap "$ROOT/usr/sbin/unix_chkpwd" 2>/dev/null)" && ok "unix_chkpwd has cap_dac_read_search" || fail "unix_chkpwd lacks its capabilities (the lock screen cannot check the password)"
   # the whole set, not only the two above: a package update that brings a file with a capability
   # (gst-ptp-helper and arping did) is a decision, not something that slips in
-  CAPS_WANT="/usr/bin/fusermount3 /usr/bin/newgidmap /usr/bin/newuidmap /usr/bin/sway /usr/bin/unix_chkpwd"
+  CAPS_WANT="/usr/bin/fusermount3 /usr/bin/newgidmap /usr/bin/newuidmap /usr/bin/unix_chkpwd"
   caps_have=$(getcap -r "$ROOT/usr" 2>/dev/null | sed -e "s|^$ROOT||" -e 's| .*||' -e 's|^/usr/sbin/|/usr/bin/|' | sort | tr '\n' ' ' | sed 's/ $//')
-  [ "$caps_have" = "$CAPS_WANT" ] && ok "only five files under /usr keep a file capability (fusermount3, newgidmap, newuidmap, sway, unix_chkpwd)" || fail "files with a capability: ${caps_have:-none}, expected: $CAPS_WANT"
+  [ "$caps_have" = "$CAPS_WANT" ] && ok "only four files under /usr keep a file capability (fusermount3, newgidmap, newuidmap, unix_chkpwd)" || fail "files with a capability: ${caps_have:-none}, expected: $CAPS_WANT"
 else skip "getcap not found"; fi
 if [ "$STATIC" = 1 ]; then
   [ -L "$ROOT/etc/systemd/system/sockets.target.wants/pcscd.socket" ] && ok "pcscd.socket enabled (the YubiKey tools need it)" || fail "pcscd.socket is not enabled"

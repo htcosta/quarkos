@@ -9,14 +9,14 @@ COPY scripts/wrapcomments.py /scripts/wrapcomments.py
 # The command-line tools, fetched and verified before the build (ci/run.sh tools).
 COPY tools-out /tools_rootfs
 
-# sway, rebuilt from Fedora's source with the crash fixes of build_files/sway-patches. The same
-# base as the image, so that it is built against the libraries it will run with.
-FROM quay.io/fedora/fedora-bootc:45 AS sway
+# niri, the compositor, compiled from upstream's source with the patches of build_files/niri. The
+# same base as the image, so that it is built against the libraries it will run with.
+FROM quay.io/fedora/fedora-bootc:45 AS niri
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \
-    /ctx/build-sway.sh /out
+    /ctx/niri/build-niri.sh /out
 
 # The Fedora release is chosen here, the same in both FROM lines. base-watch
 # (ci/stages/base-watch.sh) copies a newer image of the release to our registry and proposes the pin
@@ -32,7 +32,7 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \
-    --mount=type=bind,from=sway,source=/out,target=/sway-rpms \
+    --mount=type=bind,from=niri,source=/out,target=/niri-rpms \
     /ctx/build.sh
 
 RUN bootc container lint

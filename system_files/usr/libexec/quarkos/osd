@@ -7,7 +7,7 @@
 #   osd mic mute                 the default microphone
 #   osd brightness up|down       the screen backlight (5 % steps)
 #
-# Bound in the sway configuration to the XF86 keys. NOTIFY, WPCTL and BRIGHTNESSCTL override the
+# Bound in the niri configuration to the XF86 keys. NOTIFY, WPCTL and BRIGHTNESSCTL override the
 # programs (used by the tests).
 set -u
 NOTIFY="${NOTIFY:-notify-send}"

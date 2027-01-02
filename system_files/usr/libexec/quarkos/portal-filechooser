@@ -12,7 +12,7 @@ the dialog says so instead of handing back a file the browser then fails to read
 
 It is started by D-Bus on demand (org.freedesktop.impl.portal.desktop.quarkos) and exits after a minute with no dialog open. Only the
 OpenFile / SaveFile / SaveFiles methods exist; everything else the portal needs stays with xdg-desktop-portal-gtk (see
-/etc/xdg-desktop-portal/sway-portals.conf). Log lines go to the journal (journalctl --user -t quarkos-portal-filechooser).
+/etc/xdg-desktop-portal/niri-portals.conf). Log lines go to the journal (journalctl --user -t quarkos-portal-filechooser).
 """
 import os
 import sys
@@ -362,7 +362,7 @@ class Service:
 
 
 def main():
-    GLib.set_prgname("quarkos-filechooser")  # the Wayland app_id: sway's for_window rule matches it
+    GLib.set_prgname("quarkos-filechooser")  # the app_id in the niri config
     Gtk.init([])
     Service().run()
 

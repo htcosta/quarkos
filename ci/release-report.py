@@ -124,8 +124,8 @@ def soak_lines(soak):
     lines = [f"**{soak.get('minutes', '?')} of {soak.get('wanted_minutes', '?')} minutes**, {soak.get('samples', 0)} samples, "
              f"{sum((soak.get('actions') or {}).values())} actions, {soak.get('locks', 0)} locks and unlocks.", "",
              f"Memory available at the start, end and lowest: {mb(f.get('mem_avail_kb'))} / {mb(l.get('mem_avail_kb'))} / "
-             f"{mb(soak.get('mem_avail_min_kb'))} MB. Sway memory at the start and end: {mb(f.get('rss_sway_kb'))} / "
-             f"{mb(l.get('rss_sway_kb'))} MB. Errors in the journal: {f.get('journal_errors', '?')} / {l.get('journal_errors', '?')}."]
+             f"{mb(soak.get('mem_avail_min_kb'))} MB. niri memory at the start and end: {mb(f.get('rss_niri_kb'))} / "
+             f"{mb(l.get('rss_niri_kb'))} MB. Errors in the journal: {f.get('journal_errors', '?')} / {l.get('journal_errors', '?')}."]
     for what, key in (("Stopped it", "failures"), ("To look at", "notes")):
         if soak.get(key):
             lines += ["", f"**{what}:**"] + [f"- {x}" for x in soak[key]]

@@ -284,7 +284,7 @@ def main(argv):
     ap.add_argument("--interactive", action="store_true", help="install through the pages of the interface on the keyboard, not an answers file")
     ap.add_argument("--soak-minutes", type=int, default=0, help="after the session test, use the session at random for this long")
     ap.add_argument("--soak-seed", type=int, default=0)
-    ap.add_argument("--session", action="store_true", help="after the boot, log in at the greeter and press the keys of the sway config")
+    ap.add_argument("--session", action="store_true", help="after the boot, log in at the greeter and press the keys of the niri config")
     ap.add_argument("--memory", type=int, default=6144)
     ap.add_argument("--cpus", type=int, default=4)
     ap.add_argument("--boot-timeout", type=int, default=420)

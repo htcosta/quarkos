@@ -1,5 +1,5 @@
 #!/bin/bash
-# idle: the session's swayidle (started from the sway config). It locks the screen, switches
+# idle: the session's swayidle (started by niri-startup). It locks the screen, switches
 # the display off and, if asked to, suspends, after the times in ~/.config/quarkos/idle.conf
 # (written by quarkos-control, Power; seconds, 0 means never), with one set of times on battery and
 # one on mains power. Without the file: lock after 5 minutes, display off after 10, the same on
@@ -93,7 +93,7 @@ start_swayidle() {
     [ "${dim}" -gt 0 ] && args+=(timeout "${dim}" "${SELF} dim" resume "${SELF} undim")
     [ "${lock}" -gt 0 ] && args+=(timeout "${lock}" "${LOCK}")
     if [ "${display}" -gt 0 ] && ! systemd-detect-virt --vm --quiet; then
-        args+=(timeout "${display}" 'swaymsg "output * power off"' resume 'swaymsg "output * power on"')
+        args+=(timeout "${display}" 'niri msg action power-off-monitors' resume 'niri msg action power-on-monitors')
     fi
     [ "${suspend}" -gt 0 ] && args+=(timeout "${suspend}" 'systemctl suspend')
     args+=(before-sleep "${LOCK}")

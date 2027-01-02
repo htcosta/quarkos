@@ -1,4 +1,4 @@
-// Package backend wraps the tools the system already uses (NetworkManager, BlueZ, sway,
+// Package backend wraps the tools the system already uses (NetworkManager, BlueZ, niri,
 // power-profiles-daemon, WirePlumber) and parses their output. Nothing here talks to a daemon
 // directly: the tools stay the single source of truth, so what quarkos-control shows and what a
 // script or another tool does can never disagree.

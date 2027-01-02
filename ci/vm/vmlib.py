@@ -133,7 +133,7 @@ def qemu_command(disk, workdir, code, varsfile, memory=4096, cpus=2, tpm_socket=
            "-drive", f"file={disk},format=raw,if=none,id=d0,cache=unsafe,aio=threads",
            "-device", "virtio-blk-pci,drive=d0,bootindex=0",
            "-nodefaults", "-no-user-config", "-display", "none", "-monitor", "none",
-           "-device", "virtio-vga",
+           "-device", "virtio-vga,max_outputs=2",
            "-serial", f"unix:{workdir}/serial.sock,server=on,wait=off",
            "-qmp", f"unix:{workdir}/qmp.sock,server=on,wait=off",
            "-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0",

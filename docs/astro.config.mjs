@@ -61,7 +61,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'quarkos',
-      description: 'A lean, hardened sway workstation on Fedora bootc, defined as code.',
+      description: 'A lean, hardened niri workstation on Fedora bootc, defined as code.',
       logo: { light: './src/assets/wordmark-ink.svg', dark: './src/assets/wordmark-sand.svg', alt: 'quarkos', replacesTitle: true },
       favicon: '/favicon.svg',
       customCss: [

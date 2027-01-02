@@ -1,10 +1,10 @@
 [Unit]
 Description=Sandboxed Wayland socket for the browser (quarkos)
-# WAYLAND_DISPLAY is in the user manager's environment before sway-session.target starts (the sway
-# config imports it). The launchers start this service too, so a browser never starts before it is
-# ready.
+# WAYLAND_DISPLAY is in the user manager's environment before quarkos-session.target starts
+# (niri-startup imports it). The launchers start this service too, so a browser never starts before
+# it is ready.
 After=graphical-session-pre.target
-PartOf=sway-session.target
+PartOf=quarkos-session.target
 
 [Service]
 Type=notify
@@ -13,4 +13,4 @@ Restart=on-failure
 RestartSec=2
 
 [Install]
-WantedBy=sway-session.target
+WantedBy=quarkos-session.target

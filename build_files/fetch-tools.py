@@ -16,6 +16,8 @@ ci/policy/release-age.toml), so a release that is pulled or replaced within days
   checksums       the release publishes a checksum list (or one .sha256 file per release file); the download must match it
   github-digest   the project publishes nothing: the download must match the SHA-256 that GitHub recorded when the file was uploaded
 For the last two, the GitHub digest is also compared when GitHub has one. A failed check stops everything: no partial result is used.
+A tool with `source = true` is compiled in the image build: its files are handed over as they are, and it has to be locked. GitHub records no
+SHA-256 for the archive of a tag (`archive = true`), so the one in the lock is the check.
 
 --out gets the files in their place (usr/bin/grype, usr/share/zsh/site-functions/_grype, ...); the Containerfile copies it into the image. The folder also
 gets tools.lock.json: for every tool its version, the day the release was published, file, URL, SHA-256 and the way it was
@@ -47,7 +49,7 @@ UA = "quarkos-build"
 KEYS = os.path.join(HERE, "tools", "keys")
 LOCKED = os.path.join(HERE, "tools.lock.toml")
 BLOCKED = os.path.join(HERE, "blocked.toml")
-LOCK_HEADER = """# The releases of the fetched tools that an image is built from, and the SHA-256 of every file taken.
+LOCK_HEADER = """# The releases of the fetched tools an image is built from, and the SHA-256 of every file taken.
 # Written by `build_files/fetch-tools.py --update-lock` (the tools-lock workflow proposes a change).
 """
 TIMEOUT = 60
@@ -435,11 +437,16 @@ def put(out, rel, data, mode):
     os.chmod(path, mode)
 
 
-def install(t, files, out, extra):
-    """lay out the files of one tool; returns what was installed. `extra(asset)` fetches another file of the same release (checked like the first)"""
+def install(t, files, out, extra, archive=None):
+    """lay out the files of one tool; returns what was installed. `extra(asset)` fetches another file of the same release (checked like the first), `archive()` the source of the tag"""
     done = []
     for item in t.get("install", []):
         to = item["to"]
+        if t.get("source"):
+            data = archive() if item.get("archive") else files[next(iter(files))][0]
+            put(out, to, data, 0o644)
+            done.append(f"/{to}")
+            continue
         if "asset" in item:
             files_here = extra(item["asset"])
         else:
@@ -539,6 +546,8 @@ def main():
         why = blocked_versions(t["name"]).get(tag.removeprefix("v"))
         if why:
             die(f"{t['name']} {tag} is blocked ({why}): run the tools-lock workflow for another release")
+        if t.get("source") and not entry and not a.update_lock:
+            die(f"{t['name']} is compiled from source and is not locked: run fetch-tools.py --update-lock --only {t['name']}")
         # the same release as locked must still be the same files, also while the lock is updated
         pinned = entry if entry and entry["tag"] == tag else None
         hashes = {}
@@ -568,8 +577,9 @@ def main():
             except RuntimeError as e:
                 die(f"{t['name']}: {e}")
             say(f"   checked: {how}")
-            # an RPM is not unpacked here: it is handed to the build as it is
-            files = {asset: (data, 0o644)} if t["check"] == "rpm-signature" else members(data, asset)
+            # an RPM and the source of a program are not unpacked here: the build does that
+            whole = t["check"] == "rpm-signature" or t.get("source")
+            files = {asset: (data, 0o644)} if whole else members(data, asset)
             def extra(name, t=t, base=base, digests=digests, tag=tag, version=version, pinned=pinned, hashes=hashes):
                 """another file of the release (the completions of eza): it must pass the digest check, the project publishes nothing for it"""
                 name = name.format(version=version, tag=tag)
@@ -580,12 +590,24 @@ def main():
                 if not check_digest(blob, name, digests):
                     die(f"{t['name']}: GitHub records no SHA-256 for {name}: refused")
                 return members(blob, name)
-            done = install(t, files, a.out, extra)
+
+            def archive(t=t, repo=repo, tag=tag, pinned=pinned, hashes=hashes):
+                """the source of the tag, which only the lock can vouch for"""
+                name = f"{tag}.tar.gz"
+                blob = fetch(f"https://github.com/{repo}/archive/refs/tags/{name}")
+                if pinned:
+                    check_locked(t["name"], pinned, name, blob)
+                hashes[name] = sha256(blob)
+                return blob
+            try:
+                done = install(t, files, a.out, extra, archive)
+            except RuntimeError as e:
+                die(f"{t['name']}: {e}")
         for d in done:
             say(f"   {d}")
-        # an RPM is recorded with the vendor packages (vendor-packages.txt): the lock file is the
-        # list of the tools that are not packages
-        if t["check"] == "rpm-signature":
+        # a package is recorded in the rpm database: the lock file is the list of the tools that are
+        # not packages
+        if whole:
             continue
         lock.append({"name": t["name"], "repo": repo, "version": version, "tag": tag, "published": published, "file": asset, "url": base + asset,
                      "sha256": sha256(data), "checked": how, "installed": done})

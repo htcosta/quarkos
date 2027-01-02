@@ -11,12 +11,12 @@ echo "load1=$load1"
 awk '/^MemTotal/ {t=$2} /^MemAvailable/ {a=$2} /^SwapTotal/ {st=$2} /^SwapFree/ {sf=$2} END {print "mem_total_kb=" t; print "mem_avail_kb=" a; print "swap_used_kb=" st - sf}' /proc/meminfo
 echo "procs=$(find /proc -maxdepth 1 -name '[0-9]*' | wc -l)"
 echo "zombies=$(ps -e -o stat= 2> /dev/null | awk '$1 ~ /^Z/ {c++} END {print c + 0}')"
-for p in sway waybar mako greetd; do
+for p in niri waybar mako greetd; do
   if [ "$p" = greetd ]; then echo "alive_$p=$(pgrep -x greetd > /dev/null && echo 1 || echo 0)"; else echo "alive_$p=$(alive "$p")"; fi
 done
-sway_pid=$(pgrep -u "$u" -x sway | head -1)
-echo "fds_sway=$([ -n "$sway_pid" ] && find "/proc/$sway_pid/fd" -maxdepth 1 2> /dev/null | wc -l || echo 0)"
-echo "rss_sway_kb=$(rss '^sway$')"
+niri_pid=$(pgrep -u "$u" -x niri | head -1)
+echo "fds_niri=$([ -n "$niri_pid" ] && find "/proc/$niri_pid/fd" -maxdepth 1 2> /dev/null | wc -l || echo 0)"
+echo "rss_niri_kb=$(rss '^niri$')"
 echo "rss_waybar_kb=$(rss '^waybar$')"
 echo "rss_brave_kb=$(rss 'brave|chrome')"
 echo "rss_terminals_kb=$(rss 'kitty|alacritty|foot')"

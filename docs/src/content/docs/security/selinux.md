@@ -47,7 +47,7 @@ The `quarkos` module also holds these rules:
 The browser is the largest piece of code that reads untrusted input all day, so it is the one confined program.
 
 - It cannot read `~/.ssh` or `~/.gnupg`, and it cannot read ordinary files in your home folder (`~/data`, dot files, `~/.kube`, `~/.aws` and so on).
-- It cannot plant persistence: no writes to shell startup files, autostart entries, systemd user units, sway settings, `~/.local` or `~/.local/bin` (both `gconf_home_t`), or new files in `~`.
+- It cannot plant persistence: no writes to shell startup files, autostart entries, systemd user units, niri settings, `~/.local` or `~/.local/bin` (both `gconf_home_t`), or new files in `~`.
 - It can read and write `~/inbox`, its own profile and cache (`~/.config/BraveSoftware`, `~/.cache/BraveSoftware`) and the certificate store (`~/.local/share/pki`).
 
 In practice, **files to upload have to be in `~/inbox`**, and a "Save as" elsewhere is refused. Camera, microphone, sound and screen sharing keep working for Google Meet, Zoom in the browser and Teams (the permission prompts per site are Brave's own). An external USB webcam or headset is blocked by [USBGuard](/security/usbguard/) until you allow it.
@@ -56,7 +56,7 @@ In practice, **files to upload have to be in `~/inbox`**, and a "Save as" elsewh
 
 A browser that is fully taken over must not start a program in your ordinary domain either, which has the network and your files. So it is cut off from the session it runs in ([Browser confinement](/security/browser-confinement/) has the whole design):
 
-- It may use four sockets of the session: the sound (two), a Wayland socket of its own and a D-Bus proxy of its own. Every other one is refused: sway's IPC, `systemd --user`, the session bus, the SSH and GPG agents.
+- It may use four sockets of the session: the sound (two), a Wayland socket of its own and a D-Bus proxy of its own. Every other one is refused: niri's IPC, `systemd --user`, the session bus, the SSH and GPG agents.
 - Its Wayland socket offers no virtual keyboard and no screenshots, and its bus passes only the portals and the notifications. The viewer gets no bus at all.
 - It cannot start podman, whose domain may read every file.
 

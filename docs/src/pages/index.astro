@@ -25,7 +25,7 @@ const features = [
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>quarkos</title>
-    <meta name="description" content="A lean, hardened and opinionated rebuild of Fedora that uses the sway window manager. It stays small and balances performance with security." />
+    <meta name="description" content="A lean, hardened and opinionated rebuild of Fedora that uses the niri window manager. It stays small and balances performance with security." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script is:inline>
       try {
@@ -52,7 +52,7 @@ const features = [
         <canvas id="veil" aria-hidden="true"></canvas>
         <div class="hero-inner">
           <h1>A custom Fedora rebuild that focuses on being lean.</h1>
-          <p class="lead">quarkos is a lean, hardened and opinionated rebuild of Fedora that uses the sway window manager. It stays small on purpose and balances performance with security, so every choice is made, written down in one repository and built into one image.</p>
+          <p class="lead">quarkos is a lean, hardened and opinionated rebuild of Fedora that uses the niri window manager. It stays small on purpose and balances performance with security, so every choice is made, written down in one repository and built into one image.</p>
         </div>
       </section>
 
@@ -106,7 +106,7 @@ const features = [
       <section class="section" aria-labelledby="d">
         <h2 id="d">A small desktop</h2>
         <div class="paper">
-          <p>The desktop is sway, with a bar on top, notifications and Alacritty terminals, and nothing else to set up. There is no launcher and there are no panels. You open programs from the keyboard, and sway lays the windows out as tiles, stacks or tabs. Workspaces carry names such as code or ops, and the window in focus is drawn at full strength while the others fade a little.</p>
+          <p>The desktop is niri, with a bar on top, notifications and Alacritty terminals, and nothing else to set up. There is no launcher and there are no panels. You open programs from the keyboard, and niri puts the windows in columns on a strip that scrolls. Workspaces carry names such as code or ops, and the window in focus is drawn at full strength while the others fade a little.</p>
           <p>Every colour comes from one palette, the same one that colours this page, in a dark and a light theme. <code>quarkos theme</code> switches between them, and the bar, the terminal, the editor, the lock screen and the browser follow together.</p>
         </div>
         <figure class="shot">
@@ -121,8 +121,8 @@ const features = [
       <p class="sub">quarkos is a selection and a configuration. These are the programs that do most of the work, and each one was chosen for one job.</p>
       <dl>
         <div><dt>Fedora bootc</dt><dd>The base. The whole system is one container image that is replaced as a unit at each update, with no package manager on the running machine.</dd></div>
-        <div><dt>Sway</dt><dd>A tiling Wayland compositor. It does the tiles, stacks, tabs and named workspaces, with waybar for the bar and mako for notifications.</dd></div>
-        <div><dt>Alacritty</dt><dd>One terminal per window and nothing else. Tabs and panes are sway's job, so they work for every program.</dd></div>
+        <div><dt>niri</dt><dd>A scrolling, tiling Wayland compositor. It does the columns, tabs and named workspaces, with waybar for the bar and mako for notifications.</dd></div>
+        <div><dt>Alacritty</dt><dd>One terminal per window and nothing else. Tabs and panes are niri's job, so they work for every program.</dd></div>
         <div><dt>Zsh, starship and atuin</dt><dd>The shell, its prompt and its searchable history, with fzf, ripgrep, fd, eza and bat for finding, listing and reading.</dd></div>
         <div><dt>Helix</dt><dd>A modal editor that works without a configuration, with lazygit beside it.</dd></div>
         <div><dt>Brave</dt><dd>The browser, confined by SELinux to your inbox folder and its own profile.</dd></div>

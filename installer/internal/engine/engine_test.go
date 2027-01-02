@@ -134,7 +134,7 @@ func TestKbd(t *testing.T) {
 	if l != "us" || v != "" || o != "terminate:ctrl_alt_bksp" {
 		t.Errorf("us: %q %q %q", l, v, o)
 	}
-	if got := keyboardEnv("de", "nodeadkeys", ""); got != "# written by the quarkos installer: the keyboard layout of the desktop (sway and the login screen read these)\nXKB_DEFAULT_LAYOUT=de\nXKB_DEFAULT_VARIANT=nodeadkeys\n" {
+	if got := keyboardEnv("de", "nodeadkeys", ""); got != "# written by the quarkos installer: the keyboard layout of the desktop (niri and the login screen read these)\nXKB_DEFAULT_LAYOUT=de\nXKB_DEFAULT_VARIANT=nodeadkeys\n" {
 		t.Errorf("env:\n%s", got)
 	}
 }

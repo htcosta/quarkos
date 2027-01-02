@@ -1,0 +1,30 @@
+#!/bin/bash
+# niri-startup: what runs at the start of the session, started by the niri config.
+# The session environment goes to D-Bus and the systemd user manager first, then
+# quarkos-session.target (usr/lib/systemd/user) starts. That target is what pulls in
+# graphical-session.target, which xdg-desktop-portal requires: without it the portals (file chooser,
+# screen sharing) do not start at all. NO_AT_BRIDGE and GTK_A11Y (niri-session) go along, or the
+# portals log an AT-SPI warning.
+# niri is not started with --session: that also switches on D-Bus services that read keys and
+# record the screen.
+set -u
+vars=(WAYLAND_DISPLAY NIRI_SOCKET XDG_CURRENT_DESKTOP XDG_SESSION_TYPE NO_AT_BRIDGE GTK_A11Y)
+dbus-update-activation-environment --systemd "${vars[@]}"
+systemctl --user import-environment "${vars[@]}"
+systemctl --user start quarkos-session.target
+
+theme="${XDG_CONFIG_HOME:-${HOME}/.config}/quarkos/theme"
+/usr/libexec/quarkos/wallpaper-show
+waybar --config /usr/share/quarkos/niri/waybar-config.jsonc --style "${theme}/waybar.css" &
+mako --config "${theme}/mako.conf" &
+/usr/libexec/quarkos/idle &
+if [ -n "${QUARKOS_NIRI_SAFE:-}" ]; then
+    notify-send -u critical "Your niri settings have a mistake" \
+        "They are not used in this session. Run niri validate in a terminal, correct the file and log in again."
+fi
+# Puts back the power profile and sound devices quarkos-control remembers, once the audio and power
+# daemons are up. (Screens are applied by niri itself from ~/.config/niri/outputs.kdl, written by
+# quarkos-control.)
+sleep 8
+quarkos-control apply
+wait

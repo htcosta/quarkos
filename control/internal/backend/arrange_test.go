@@ -128,7 +128,7 @@ func TestTidyAfterAScreenGoesOffAndOn(t *testing.T) {
 	if !maps.Equal(got, want) {
 		t.Errorf("B off: %v", got)
 	}
-	// sway puts B back where it was, on top of C
+	// niri puts B back where it was, on top of C
 	on := moved(outs, got)
 	on[1] = outs[1]
 	want = map[string]Pos{"A": {0, 0}, "B": {1920, 0}, "C": {4480, 0}}

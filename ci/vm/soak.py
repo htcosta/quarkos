@@ -1,5 +1,5 @@
 """A soak: the session of the user, used at random for a long time, and watched. It continues the session test in the same
-login. What it does is read from the image like the session test does (every key of the sway config, the launchers, the
+login. What it does is read from the image like the session test does (every key of the niri config, the launchers, the
 lock), in an order that a seeded random generator makes: the seed is in the report, and the same seed gives the same
 actions. Every minute the health of the machine is sampled (ci/vm/guest-health.sh), every five a screenshot is taken.
 It fails only on what is certain: the compositor, the bar or the notification daemon gone, a kernel BUG or an OOM
@@ -14,7 +14,7 @@ import time
 import session
 
 # what "certain" means: the programs of the session. A crashed browser renderer is only a note
-CORE = {"sway", "waybar", "mako", "greetd", "kitty", "alacritty", "foot", "quarkos-control", "systemd", "dbus-broker",
+CORE = {"niri", "waybar", "mako", "greetd", "kitty", "alacritty", "foot", "quarkos-control", "systemd", "dbus-broker",
         "pipewire", "wireplumber", "NetworkManager", "iwd", "systemd-logind", "systemd-resolved"}
 BAD_KERNEL = "kernel_bad"
 LOW_MEMORY_KB = 200 * 1024
@@ -22,8 +22,8 @@ LOW_MEMORY_KB = 200 * 1024
 TERMINAL_COMMANDS = ["ls ~", "date", "echo soak $RANDOM", "uname -r", "df -h /var", "free -m", "id", "ps -e | wc -l", "cat /etc/os-release | head -3"]
 # a page for the browser that needs no network
 PAGES = ["data:text/plain,soak {n}", "about:blank", "data:text/html,<h1>soak {n}</h1>"]
-# bindings that would end the session, or leave a mode that takes the next keys
-NOT_RANDOM = ("exit", "mode ", "restart", "reload")
+# bindings that would end the session, or leave something on the screen that takes the next keys
+NOT_RANDOM = ("quit", "load-config-file", "power-off", "toggle-overview", "show-hotkey-overlay", "toggle-keyboard")
 WEIGHTS = {"nav": 55, "launch": 22, "kill": 6, "idle": 14, "screenshot": 3}
 
 
@@ -41,7 +41,7 @@ def parse_sample(text):
 def check_sample(sample, base):
     """what is certain about one sample, as a list of failures, and what is to be read, as a list of notes"""
     fails, notes = [], []
-    for prog in ("sway", "waybar", "mako", "greetd"):
+    for prog in ("niri", "waybar", "mako", "greetd"):
         if sample.get(f"alive_{prog}") == 0:
             fails.append(f"{prog} is not running")
     if sample.get(BAD_KERNEL, 0) > base.get(BAD_KERNEL, 0):
@@ -91,8 +91,8 @@ class Soak:
         self.t0 = time.monotonic()
         # what is pressed, by kind, from the config
         self.nav = [b for b in self.bindings if b["keys"] and not b["exec"] and not any(b["command"].startswith(x) for x in NOT_RANDOM)
-                    and not b["command"].startswith("kill") and "--locked" not in b["flags"]]
-        self.kill = [b for b in self.bindings if b["keys"] and b["command"].startswith("kill")]
+                    and not b["command"].startswith("close-window")]
+        self.kill = [b for b in self.bindings if b["keys"] and b["command"].startswith("close-window")]
         self.launch = [b for b in self.bindings if b["keys"] and b["exec"] and session.classify(b)[0] == "window"]
         self.lock = [b for b in self.bindings if b["keys"] and b["exec"] and session.classify(b)[0] == "lock"]
         self.shot_key = [b for b in self.bindings if b["keys"] and b["exec"] and session.classify(b)[0] == "screenshot"]
@@ -140,9 +140,9 @@ class Soak:
         self.log(f"press {b['combo']} ({b['command'][:50]})")
 
     def reset_windows(self):
-        """too many windows: close what is tiled, so the next hours do not pile them up"""
-        self.s.sway('"[tiling] kill"')
-        self.s.sway('"[floating] kill"')
+        """too many windows: close them, so the next hours do not pile them up"""
+        for win in self.s.windows() or []:
+            self.s.niri(f"action close-window --id {win['id']}")
         self.log("closed the windows")
 
     def act(self):
@@ -193,7 +193,7 @@ class Soak:
         parts = {}
         for title, cmd in (("processes of the launcher", f"ps -u {u} -o pid,stat,etime,rss,args --sort=start_time | grep -i -E '{program_pattern(b)}' | grep -v grep | cut -c1-200 | head -12"),
                            ("journal of the session", f"journalctl _UID={self.s.uid} -n 25 --no-pager --quiet | cut -c1-220"),
-                           ("windows and workspaces", f"runuser -u {u} -- env XDG_RUNTIME_DIR=/run/user/{self.s.uid} SWAYSOCK=\"$S\" swaymsg -r -t get_workspaces | jq -c '[.[] | {{name, focused, visible}}]'"),
+                           ("windows and workspaces", f"runuser -u {u} -- env XDG_RUNTIME_DIR=/run/user/{self.s.uid} NIRI_SOCKET=\"$S\" niri msg --json workspaces"),
                            ("memory", "free -m | head -3")):
             try:
                 rc, text = g.run(cmd, 40)
@@ -256,8 +256,7 @@ class Soak:
         throwaway test VM, after quarkos check audit has already run (guest-collect, before the
         session), so the image and its audit are not touched. systemd-coredump is installed (it is
         only masked), so unmasking it and pointing core_pattern back at it stores the core and lets
-        coredumpctl print the stack, with no debugger added to the image. sway also needs
-        fs.suid_dumpable=2 from before the login (run_boot.py sets it). What was found, set and
+        coredumpctl print the stack, with no debugger added to the image. What was found, set and
         tried on a throwaway process goes to soak/core-setup.txt."""
         cmd = (
             "echo '=== core state before ==='; "
@@ -274,7 +273,7 @@ class Soak:
             "echo '=== core state after ==='; "
             "echo core_pattern=$(cat /proc/sys/kernel/core_pattern); "
             "echo coredump_socket=$(systemctl is-active systemd-coredump.socket 2>&1); "
-            "SW=$(pidof sway); echo sway_pid=$SW; "
+            "SW=$(pidof niri); echo niri_pid=$SW; "
             "grep -iE 'core' /proc/$SW/limits 2>/dev/null; "
             "echo '=== self-test: crash a throwaway process ==='; "
             "sleep 25 & TP=$!; prlimit --core=unlimited:unlimited --pid $TP 2>/dev/null; "
@@ -292,14 +291,14 @@ class Soak:
 
     def capture_death(self):
         """When a core program of the session died, record its last journal output, so the soak
-        report says why it died and not only that it is gone. sway's own stderr is piped to the
-        journal (-t quarkos-session by sway-session), and the soak turned core dumps back on
+        report says why it died and not only that it is gone. niri's own stderr is piped to the
+        journal (-t quarkos-session by niri-session), and the soak turned core dumps back on
         (enable_cores), so capture_backtrace can symbolise the core too. Written to
         soak/death-capture.txt."""
-        if not any(p in f for f in self.failures for p in ("sway", "waybar", "mako", "greetd")):
+        if not any(p in f for f in self.failures for p in ("niri", "waybar", "mako", "greetd")):
             return
         cmd = (
-            "echo '=== journalctl -t quarkos-session (sway stderr) tail ==='; "
+            "echo '=== journalctl -t quarkos-session (niri stderr) tail ==='; "
             "journalctl -t quarkos-session --no-pager -n 500 2>&1 | tail -250; "
             "echo; echo '=== user session journal (_UID=1000) warning+ tail ==='; "
             "journalctl _UID=1000 -p warning --no-pager -n 150 2>&1; "
@@ -307,8 +306,8 @@ class Soak:
             "journalctl -u greetd --no-pager -n 80 2>&1; "
             "echo; echo '=== coredumpctl list ==='; coredumpctl list --no-pager 2>&1 | tail -15; "
             "echo; echo '=== dmesg tail ==='; dmesg 2>&1 | tail -50; "
-            "echo; echo '=== last sway/wlroots lines, whole boot ==='; "
-            "journalctl -b --no-pager 2>&1 | grep -iE 'sway|wlr|assert|segfault|terminate|abort' | tail -60; "
+            "echo; echo '=== last niri lines, whole boot ==='; "
+            "journalctl -b --no-pager 2>&1 | grep -iE 'niri|smithay|panic|assert|segfault|terminate|abort' | tail -60; "
             "echo; echo '=== core_pattern + limit ==='; cat /proc/sys/kernel/core_pattern; ulimit -c"
         )
         try:
@@ -321,20 +320,20 @@ class Soak:
 
     def capture_backtrace(self):
         """Append the backtrace of the crash from systemd-coredump, so the report names the crash
-        site and not only that sway is gone. enable_cores turned core dumps back on for the run, so
+        site and not only that niri is gone. enable_cores turned core dumps back on for the run, so
         the core is stored and coredumpctl prints the stack with libdw (no debugger in the image);
         debuginfod fills in symbols over the guest network when it is reachable. systemd-coredump may
-        still be writing when sway is first seen gone, so the core is waited for. Appended to
+        still be writing when niri is first seen gone, so the core is waited for. Appended to
         soak/death-capture.txt; a short note is written when there is no core."""
         cmd = (
             "echo; echo '=== coredumpctl (crash backtrace) ==='; "
-            "for i in $(seq 1 45); do coredumpctl list --no-pager 2>/dev/null | grep -q sway && break; sleep 2; done; "
+            "for i in $(seq 1 45); do coredumpctl list --no-pager 2>/dev/null | grep -q niri && break; sleep 2; done; "
             "coredumpctl list --no-pager 2>&1 | tail -15; echo; "
             "echo '--- systemd-coredump journal ---'; "
             "journalctl -t systemd-coredump --no-pager -n 40 2>&1 | tail -40; echo; "
             "echo '--- stored cores ---'; ls -l /var/lib/systemd/coredump/ 2>&1 | tail -10; echo; "
             "DEBUGINFOD_URLS=https://debuginfod.fedoraproject.org/ DEBUGINFOD_TIMEOUT=20 "
-            "coredumpctl info sway --no-pager 2>&1 | tail -250"
+            "coredumpctl info niri --no-pager 2>&1 | tail -250"
         )
         try:
             rc, text = self.s.guest.run(cmd, 360)
@@ -369,7 +368,7 @@ class Soak:
                 self.errors += 1
                 self.log(f"action failed: {type(exc).__name__}: {exc}")
                 if not self.s.alive():
-                    self.failures.append(f"sway ended (at {int(self.elapsed() // 60)} min)")
+                    self.failures.append(f"niri ended (at {int(self.elapsed() // 60)} min)")
         self.capture_death()
         self.sample()
         self.shot()
@@ -397,15 +396,15 @@ class Soak:
         notes = list(self.notes)
         if slope is not None and slope < -50 * 1024:
             notes.append(f"available memory fell by about {-slope / 1024:.0f} MB per hour")
-        for key, what in (("rss_sway_kb", "sway"), ("fds_sway", "the open files of sway")):
+        for key, what in (("rss_niri_kb", "niri"), ("fds_niri", "the open files of niri")):
             if first.get(key) and last.get(key, 0) > 3 * first[key] and last[key] > (200 * 1024 if key.startswith("rss") else 500):
                 notes.append(f"{what} grew from {first[key]} to {last[key]}")
         return {"minutes": round(self.elapsed() / 60, 1), "wanted_minutes": self.minutes, "seed": self.seed, "actions": self.counts,
                 "action_errors": self.errors, "samples": len(s), "windows_max": self.windows_max, "locks": self.locks,
                 "failures": self.failures, "notes": notes, "first": first, "last": last,
                 "mem_avail_min_kb": min(mem) if mem else None, "mem_slope_kb_per_hour": slope,
-                "series": [{k: x.get(k) for k in ("t", "mem_avail_kb", "rss_sway_kb", "rss_brave_kb", "rss_terminals_kb", "windows", "load1",
-                                                   "fds_sway", "journal_errors", "procs")} for x in s[::15]]}
+                "series": [{k: x.get(k) for k in ("t", "mem_avail_kb", "rss_niri_kb", "rss_brave_kb", "rss_terminals_kb", "windows", "load1",
+                                                   "fds_niri", "journal_errors", "procs")} for x in s[::15]]}
 
 
 def run(s, config, minutes, seed, out):

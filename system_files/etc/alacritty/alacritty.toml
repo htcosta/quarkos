@@ -5,7 +5,7 @@
 # or the light colors of the theme in use (alacritty.toml in the folder of the theme, see
 # quarkos theme), and Alacritty reads it again by itself, in every open window, when the link
 # changes. Imports that do not exist are skipped, and the settings of this file win over the import.
-# Panes and tabs are not Alacritty's job here: sway tiles, stacks and tabs the windows.
+# Panes and tabs are not Alacritty's job here: niri tiles and tabs the windows.
 
 [general]
 import = ["~/.config/quarkos/alacritty-theme.toml"]
@@ -23,7 +23,7 @@ shell = { program = "/usr/bin/zsh", args = ["-l"] }
 osc52 = "OnlyCopy"
 
 [window]
-# Borderless: sway draws the 1 px border, so there is no title bar or frame of the program's own.
+# Borderless: niri draws the 1 px border, so there is no title bar or frame of the program's own.
 decorations = "None"
 padding = { x = 10, y = 10 }
 opacity = 0.96

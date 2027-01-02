@@ -461,8 +461,16 @@ printf '#!/bin/sh\n[ -e "%s/cancel" ] && exit 1\necho 1,2 3x4\n' "${SH}" > "${SH
 printf '#!/bin/sh\ncat > /dev/null\n' > "${SH}/bin/wl-copy"
 printf '#!/bin/sh\nexit 0\n' > "${SH}/bin/notify-send"
 printf '#!/bin/sh\nexit 1\n' > "${SH}/bin/xdg-user-dir"
-printf '#!/bin/sh\necho "{}"\n' > "${SH}/bin/swaymsg"
-printf '#!/bin/sh\ncat > /dev/null\n' > "${SH}/bin/jq"
+cat > "${SH}/bin/niri" << 'X'
+#!/bin/sh
+here="$(dirname "$0")/.."
+case "$*" in
+    "msg --json focused-window") if [ -e "$here/focus" ]; then echo '{"id":7}'; else echo null; fi ;;
+    "msg action screenshot-window --id 7 --send-notification false --path "*)
+        for a in "$@"; do last="$a"; done
+        (sleep 0.3; printf 'png....IEND\256B`\202' > "$last") & ;;
+esac
+X
 chmod +x "${SH}"/bin/*
 shot() { HOME="${SH}/home" PATH="${SH}/bin:${PATH}" bash "${SF}/usr/libexec/quarkos/cmd/screenshot" "$@" 2>&1; }
 shot screen > /dev/null
@@ -476,6 +484,10 @@ check "screenshot: Esc at slurp takes nothing, says nothing and is not an error"
 rm "${SH}/cancel"
 shot window > "${SH}/out" 2>&1; rc=$?
 check "screenshot: a window shot with no focused window says so" bash -c '[ "$2" = 1 ] && grep -q "no window has the focus" "$1/out"' _ "${SH}" "${rc}"
+touch "${SH}/focus"
+: > "${SH}/grim.log"
+shot window > "${SH}/out" 2>&1; rc=$?
+check "screenshot: a window is drawn by niri, and its file is waited for" bash -c '[ "$2" = 0 ] && [ ! -s "$1/grim.log" ] && grep -qa IEND "$1/home/inbox/screenshots/2026-01-01_10-00-00-4.png"' _ "${SH}" "${rc}"
 
 # small structural facts of the code: a private key is born private, and the add-ons stage notes a
 # program that does not answer
@@ -556,46 +568,61 @@ check "flash: the disk of the running system is refused" has "${out}" "holds the
 out="$(flash "x" --iso "${F}/q.iso")"
 check "flash: no device is an error, not a guess" has "${out}" "name the device"
 
-# quarkos workspace: the name goes after the number, and nothing odd reaches the sway command
-# (a fake swaymsg that lists one focused workspace and records the commands)
+# quarkos workspace: the name that niri is given (a fake niri that lists two workspaces and records
+# the commands)
 RW="${T}/rename"
 mkdir -p "${RW}/bin"
-cat > "${RW}/bin/swaymsg" << 'X'
+cat > "${RW}/bin/niri" << 'X'
 #!/bin/sh
 case "$*" in
-    *get_workspaces*) cat "${QUARKOS_TEST_WS}" ;;
-    rename*) printf '%s\n' "$*" >> "${QUARKOS_TEST_CALLS}" ;;
+    "msg --json workspaces") cat "${QUARKOS_TEST_WS}" ;;
+    *) printf '%s\n' "$*" >> "${QUARKOS_TEST_CALLS}" ;;
 esac
 X
-chmod +x "${RW}/bin/swaymsg"
-rn() { # rn CURRENT-NAME NEW-NAME: prints the commands that were sent to sway
-    printf '[{"num":3,"name":"%s","focused":true},{"num":1,"name":"1","focused":false}]\n' "$1" > "${RW}/ws.json"
+chmod +x "${RW}/bin/niri"
+rn() { # rn CURRENT-NAME NEW-NAME: prints the commands that were sent to niri
+    jq -n --arg n "$1" '[{id:12,idx:3,name:(if $n == "" then null else $n end),is_focused:true},{id:4,idx:1,name:"Work",is_focused:false}]' > "${RW}/ws.json"
     : > "${RW}/calls"
     QUARKOS_TEST_WS="${RW}/ws.json" QUARKOS_TEST_CALLS="${RW}/calls" PATH="${RW}/bin:${PATH}" \
         "${SF}/usr/libexec/quarkos/cmd/workspace" "$2" > /dev/null 2>&1
     cat "${RW}/calls"
 }
-check "workspace-rename: the number stays in front" [ "$(rn 3 mail)" = 'rename workspace to "3: mail"' ]
-check "workspace-rename: a name replaces the old one" [ "$(rn "3: mail" chat)" = 'rename workspace to "3: chat"' ]
-check "workspace-rename: an empty name goes back to the number" [ "$(rn "3: mail" "")" = 'rename workspace to "3"' ]
-check "workspace-rename: the same name sends nothing" [ -z "$(rn "3: mail" mail)" ]
-check "workspace-rename: quotes, semicolons and commas are dropped" [ "$(rn 3 'a "b"; c, d\x')" = 'rename workspace to "3: a b c dx"' ]
-check "workspace-rename: spaces around the name are cut" [ "$(rn 3 '   x   ')" = 'rename workspace to "3: x"' ]
-check "workspace-rename: a name is cut to 24 characters" [ "$(rn 3 abcdefghijklmnopqrstuvwxyz0123)" = 'rename workspace to "3: abcdefghijklmnopqrstuvwx"' ]
+check "workspace-rename: a name is set" [ "$(rn "" mail)" = 'msg action set-workspace-name -- mail' ]
+check "workspace-rename: a name replaces the old one" [ "$(rn mail chat)" = 'msg action set-workspace-name -- chat' ]
+check "workspace-rename: an empty name takes it away" [ "$(rn mail "")" = 'msg action unset-workspace-name' ]
+check "workspace-rename: the same name sends nothing" [ -z "$(rn mail mail)" ]
+check "workspace-rename: a number would be read as a position, so it is refused" [ -z "$(rn "" 7)" ]
+check "workspace-rename: a name that another workspace has is refused" [ -z "$(rn "" work)" ]
+check "workspace-rename: a name that looks like an option is a name" [ "$(rn "" --help-me)" = 'msg action set-workspace-name -- --help-me' ]
+check "workspace-rename: spaces around the name are cut, and a control character is dropped" [ "$(rn "" $'   a\tb   ')" = 'msg action set-workspace-name -- ab' ]
+check "workspace-rename: a name is cut to 24 characters" [ "$(rn "" abcdefghijklmnopqrstuvwxyz0123)" = 'msg action set-workspace-name -- abcdefghijklmnopqrstuvwx' ]
 printf '' > "${RW}/ws.json"
-check "workspace-rename: no sway session is an error" bash -c '! QUARKOS_TEST_WS='"${RW}"'/ws.json PATH="'"${RW}"'/bin:${PATH}" "'"${SF}"'/usr/libexec/quarkos/cmd/workspace" x'
-check "sway config: Super+Shift+r renames the workspace" grep -q 'bindsym $mod+Shift+r exec quarkos workspace' "${SF}/usr/share/quarkos/sway/config"
-check "sway config: Super+3 goes by number, so a named workspace is still found" grep -q 'bindsym $mod+3 workspace number 3' "${SF}/usr/share/quarkos/sway/config"
-popup_id=$(sed -n 's/^for_window \[app_id="\(\^brave-\[a-p\][^"]*\)"\] floating enable.*/\1/p' "${SF}/usr/share/quarkos/sway/config" | head -1)
-check "sway config: an extension's own window (Bitwarden popped out) floats" bash -c '[ -n "$1" ] && echo brave-nngceckbapebfimnlniiiahkandclblb-Default | grep -qE -- "$1"' _ "${popup_id}"
-check "sway config: the browser window and the viewer do not match the extension rule" bash -c '! printf "%s\n" brave-origin brave-__usr_share_quarkos_viewer_index.html-Default | grep -qE -- "$1"' _ "${popup_id}"
-meet_title=$(sed -n 's/^for_window \[app_id="^brave-origin\$" title="\([^"]*\)"\] floating enable.*/\1/p' "${SF}/usr/share/quarkos/sway/config")
-check "sway config: Meet's small call window floats" bash -c '[ -n "$1" ] && echo "Meet - abc-defg-hij" | grep -qE -- "$1"' _ "${meet_title}"
-check "sway config: a browser window that shows a Meet call stays tiled" bash -c '! echo "Meet - abc-defg-hij - Brave Origin" | grep -qE -- "$1"' _ "${meet_title}"
-teams_title=$(sed -n 's/^for_window \[app_id="^brave-origin\$" title="\([^"]*Teams\$\)"\] floating enable.*/\1/p' "${SF}/usr/share/quarkos/sway/config")
-check "sway config: Teams' small call window floats" bash -c '[ -n "$1" ] && echo "Chat | Echo | Microsoft Teams" | grep -qE -- "$1"' _ "${teams_title}"
-check "sway config: a browser window that shows Teams stays tiled" bash -c '! echo "Chat | Echo | Microsoft Teams - Brave Origin" | grep -qE -- "$1"' _ "${teams_title}"
-check "sway config: the rename window floats" grep -q 'app_id="quarkos-prompt"] floating enable' "${SF}/usr/share/quarkos/sway/config"
+check "workspace-rename: no session is an error" bash -c '! QUARKOS_TEST_WS='"${RW}"'/ws.json PATH="'"${RW}"'/bin:${PATH}" "'"${SF}"'/usr/libexec/quarkos/cmd/workspace" x'
+# The build keeps the mode of a file. A program without the bit is found by nothing else before the
+# login screen starts it in a virtual machine.
+not_executable() {
+    local f
+    while IFS= read -r -d '' f; do
+        [ "$(head -c 2 "${f}" | tr -d '\0')" = '#!' ] && printf '%s\n' "${f#"${SF}"}"
+    done < <(find "${SF}/usr/libexec/quarkos" "${SF}/usr/bin" -type f ! -perm -u+x ! -path '*/__pycache__/*' -print0)
+}
+check "every program in libexec and bin is executable" test -z "$(not_executable)"
+NC="${SF}/usr/share/quarkos/niri/config.kdl"
+rule() { # rule TEXT: the match that has TEXT, and the three lines after it
+    grep -A3 -F -- "$1" "${NC}"
+}
+check "niri config: Super+Shift+r renames the workspace" grep -q '^    Mod+Shift+R .*spawn "quarkos" "workspace"; }' "${NC}"
+check "niri config: Super+3 goes by number, so a named workspace is still found" grep -q '^    Mod+3 { focus-workspace 3; }' "${NC}"
+popup_id=$(sed -n 's/^    match app-id="\(\^brave-\[a-p\][^"]*\)"$/\1/p' "${NC}")
+check "niri config: an extension's own window (Bitwarden popped out) floats" bash -c '[ -n "$1" ] && echo brave-nngceckbapebfimnlniiiahkandclblb-Default | grep -qE -- "$1" && has_float="$2" && [[ "$has_float" == *"open-floating true"* ]]' _ "${popup_id}" "$(rule 'app-id="^brave-[a-p]')"
+check "niri config: the browser window and the viewer do not match the extension rule" bash -c '! printf "%s\n" brave-origin brave-__usr_share_quarkos_viewer_index.html-Default | grep -qE -- "$1"' _ "${popup_id}"
+meet_title=$(sed -n 's/^    match app-id="^brave-origin\$" title="\(\^Meet[^"]*\)"$/\1/p' "${NC}")
+check "niri config: Meet's small call window floats" bash -c '[ -n "$1" ] && echo "Meet - abc-defg-hij" | grep -qE -- "$1" && [[ "$2" == *"open-floating true"* ]]' _ "${meet_title}" "$(rule 'title="^Meet')"
+check "niri config: a browser window that shows a Meet call stays tiled" bash -c '! echo "Meet - abc-defg-hij - Brave Origin" | grep -qE -- "$1"' _ "${meet_title}"
+teams_title=$(sed -n 's/^    match app-id="^brave-origin\$" title="\([^"]*Teams\$\)"$/\1/p' "${NC}")
+check "niri config: Teams' small call window floats" bash -c '[ -n "$1" ] && echo "Chat | Echo | Microsoft Teams" | grep -qE -- "$1"' _ "${teams_title}"
+check "niri config: a browser window that shows Teams stays tiled" bash -c '! echo "Chat | Echo | Microsoft Teams - Brave Origin" | grep -qE -- "$1"' _ "${teams_title}"
+check "niri config: the rename window floats" has "$(rule 'app-id="^quarkos-prompt$"')" "open-floating true"
 
 # A scratch machine for the theme scripts: /etc/quarkos and /usr/share/quarkos in a folder, with two
 # themes (empty pictures), a fake id so that the steps that need root can run, and a fake gsettings
@@ -611,7 +638,7 @@ for t in iris signal; do
     printf '! quarkos brave search begin (written by quarkos theme, do not edit between the lines)\nrule-%s\n! quarkos brave search end\n' "${t}" > "${d}/brave-search.filters"
     for n in haze silk; do : > "${d}/wallpapers/${n}-dark.png"; : > "${d}/wallpapers/${n}-light.png"; done
     for m in dark light; do
-        for f in sway-colors.conf waybar.css mako.conf gtklock.css alacritty.toml sofka-skin.toml btop.theme helix.toml atuin.toml starship.toml brave-policy.json; do
+        for f in niri-colors.kdl waybar.css mako.conf gtklock.css alacritty.toml sofka-skin.toml btop.theme helix.toml atuin.toml starship.toml brave-policy.json; do
             printf '%s %s\n' "${t}" "${m}" > "${d}/${m}/${f}"
         done
     done
@@ -1483,10 +1510,10 @@ check "audit: a kernel argument taken out of the file fails" grep -q "FAIL  kern
 check "audit: a setting taken out of the file fails" grep -q "FAIL  setting kernel.io_uring_disabled=2 is not in the image's list" "${AR}/out-bad"
 check "audit: a key of a key list that is missing fails, and names the file and the scope" grep -q "FAIL  container policy: the signing key /etc/pki/containers/quarkos-cosign-testing.pub of ghcr.io/htcosta/quarkos:testing is missing" "${AR}/out-bad"
 check "audit: SELinux set to permissive fails" grep -q "FAIL  /etc/selinux/config does not say SELINUX=enforcing" "${AR}/out-bad"
-# the file capabilities under /usr: exactly five files, with a fake getcap that reads a list
+# the file capabilities under /usr: exactly four files, with a fake getcap that reads a list
 mkdir -p "${AR}/fake"
 printf '%s\n' "${AR}/usr/bin/fusermount3 cap_sys_admin=ep" "${AR}/usr/bin/newgidmap cap_setgid=ep" \
-    "${AR}/usr/bin/newuidmap cap_setuid=ep" "${AR}/usr/bin/sway cap_sys_nice=ep" \
+    "${AR}/usr/bin/newuidmap cap_setuid=ep" \
     "${AR}/usr/bin/unix_chkpwd cap_dac_read_search,cap_audit_write=ep" > "${AR}/fake/caps.txt"
 cat > "${AR}/fake/getcap" << 'X'
 #!/bin/bash
@@ -1496,10 +1523,10 @@ X
 chmod +x "${AR}/fake/getcap"
 aurc() { PATH="${AR}/fake:${PATH}" aur; }
 aurc > "${AR}/out-caps-good"
-check "audit: the five known files with a capability pass" grep -q "OK    only five files under /usr keep a file capability" "${AR}/out-caps-good"
+check "audit: the four known files with a capability pass" grep -q "OK    only four files under /usr keep a file capability" "${AR}/out-caps-good"
 echo "${AR}/usr/bin/arping cap_net_raw=p" >> "${AR}/fake/caps.txt"
 aurc > "${AR}/out-caps-bad"
-check "audit: a sixth file with a capability fails and is named" grep -q "FAIL  files with a capability: .*/usr/bin/arping .*expected" "${AR}/out-caps-bad"
+check "audit: a fifth file with a capability fails and is named" grep -q "FAIL  files with a capability: .*/usr/bin/arping .*expected" "${AR}/out-caps-bad"
 # the temporary folders: the real unit files pass, and a mount without noexec fails
 mkdir -p "${AR}/usr/lib/systemd/system" "${AR}/usr/share/user-tmpfiles.d" "${AR}/etc/mise" "${AR}/etc/systemd/system/sysinit.target.wants"
 cp -a "${SF}/usr/lib/systemd/system/tmp.mount.d" "${SF}/usr/lib/systemd/system/var-tmp.mount" "${AR}/usr/lib/systemd/system/"
@@ -1553,7 +1580,7 @@ for want in "OK    pcscd.socket enabled" "OK    quarkos-os-status.timer is enabl
     "OK    chrony: no log of the clients" "OK    resolved: no fallback servers" "OK    resolved: DNSSEC is checked" \
     "OK    nftables.service reloads and stops only the quarkos table" "OK    input chain policy is drop" \
     "OK    faillock: 10 failures in 15 minutes" "OK    pwquality: 14 characters" "OK    the session and the greeter set GTK_A11Y=none" \
-    "OK    the user services get NO_AT_BRIDGE and GTK_A11Y from sway" \
+    "OK    the user services get NO_AT_BRIDGE and GTK_A11Y from the session" \
     "OK    quarkos status collects its data under MemoryHigh=400M" "OK    the slow scans of quarkos status run at most once in 11 hours" \
     "OK    greetd tries the key first" "OK    polkit-1 tries the key first" \
     "OK    quarkos-lock tries the key first (the PIN and the password are separate steps)" \
@@ -1561,7 +1588,7 @@ for want in "OK    pcscd.socket enabled" "OK    quarkos-os-status.timer is enabl
     "OK    the key stack has no nouserok and no alwaysok" "OK    the key needs its PIN as well as the touch" \
     "OK    pam_u2f is in quarkos-key only" "OK    run0 can reach the security key" \
     "OK    mise: paranoid mode" "OK    mise: nothing is installed by itself" "OK    NetworkManager leaves the Wi-Fi MAC address to iwd" \
-    "OK    sway opens quarkos-control with Super+n" "OK    the global mise list is small (4 tools)" "OK    needed modules are allowed"; do
+    "OK    niri opens quarkos-control with Super+n" "OK    the global mise list is small (4 tools)" "OK    needed modules are allowed"; do
     check "audit: the real files pass: ${want#OK    }" grep -qF "${want}" "${AN}/out-good"
 done
 # the settings, taken out one at a time
@@ -1570,13 +1597,13 @@ printf 'ExecStop=/usr/sbin/nft flush ruleset\n' >> "${AN}/usr/lib/systemd/system
 printf 'wifi.cloned-mac-address=stable-ssid\n' >> "${AN}/usr/lib/NetworkManager/conf.d/40-quarkos.conf"
 sed -i '/ptbtime1/d; /nts.time.nl/d; /^minsources/d; /^noclientlog/d' "${AN}/etc/chrony.conf"
 sed -i '/^FallbackDNS=/d; /^DNSSEC=/d' "${AN}/usr/lib/systemd/resolved.conf.d/20-quarkos-dot.conf"
-sed -i '/^bindsym \$mod+n /d' "${AN}/usr/share/quarkos/sway/config"
+sed -i '/^    Mod+N /d' "${AN}/usr/share/quarkos/niri/config.kdl"
 sed -i '/^paranoid/d; /^minimum_release_age/d' "${AN}/etc/mise/config.toml"
 printf 'a1 = "1.0"\na2 = "1.0"\na3 = "1.0"\na4 = "1.0"\na5 = "1.0"\n' >> "${AN}/etc/skel/.config/mise/config.toml"
 sed -i 's/^deny = 10/deny = 3/' "${AN}/etc/security/faillock.conf"
 sed -i 's/^minlen = 14/minlen = 8/' "${AN}/etc/security/pwquality.conf.d/10-quarkos.conf"
-sed -i 's/ GTK_A11Y=none//' "${AN}/usr/libexec/quarkos/sway-session"
-sed -i '/import-environment/s/ NO_AT_BRIDGE GTK_A11Y//g' "${AN}/usr/share/quarkos/sway/config"
+sed -i 's/ GTK_A11Y=none//' "${AN}/usr/libexec/quarkos/niri-session"
+sed -i '/^vars=/s/ NO_AT_BRIDGE GTK_A11Y//' "${AN}/usr/libexec/quarkos/niri-startup"
 sed -i '/^MemoryHigh=/d' "${AN}/usr/lib/systemd/user/quarkos-motd.service"
 sed -i 's/:-39600/:-0/' "${AN}/usr/libexec/quarkos/quarkos-motd-gather"
 rm "${AN}/etc/systemd/system/sockets.target.wants/pcscd.socket" "${AN}/etc/systemd/system/timers.target.wants/quarkos-os-status.timer" \
@@ -1601,9 +1628,9 @@ for want in "FAIL  the input chain of ${AN}/etc/nftables/quarkos.nft does not ha
     "FAIL  quarkos-key has nouserok or alwaysok: a user with no key would be let in" \
     "FAIL  pam_u2f is used outside quarkos-key" \
     "FAIL  polkit-agent-helper@.service cannot reach the security key" \
-    "FAIL  the sway config does not bind Super+n" "FAIL  /etc/mise/config.toml lacks paranoid = true" \
+    "FAIL  the niri config does not bind Super+n" "FAIL  /etc/mise/config.toml lacks paranoid = true" \
     "FAIL  the global mise list has 9 tools" "FAIL  faillock.conf lacks deny = 10" "FAIL  pwquality 10-quarkos.conf lacks minlen = 14" \
-    "FAIL  GTK_A11Y=none is missing" "FAIL  the sway config does not hand NO_AT_BRIDGE and GTK_A11Y" \
+    "FAIL  GTK_A11Y=none is missing" "FAIL  niri-startup does not hand NO_AT_BRIDGE and GTK_A11Y" \
     "FAIL  quarkos-motd.service lacks MemoryHigh=400M" "FAIL  quarkos-motd-gather does not limit its scans" \
     "FAIL  pcscd.socket is not enabled" "FAIL  quarkos-os-status.timer is not enabled" \
     "FAIL  quarkos-motd.timer is not enabled for users" "FAIL  uvcvideo must not be blocked"; do
@@ -1764,57 +1791,15 @@ check "build: the audit of the tool policy is a command of its own" grep -qx 'HO
 check "build: no && list in build.sh puts the audit of the tool policy in the middle" bash -c '! grep -nE "&&.*quarkos tools audit.*&&" "$1"' _ "${SF}/../build_files/build.sh"
 check "build: q is a link to quarkos, next to qctl" grep -q '^ln -s quarkos /usr/bin/q$' "${SF}/../build_files/build.sh"
 
-# the sway title bars: tabs and stacks outlined, the title from the shell
-SC="${SF}/usr/share/quarkos/themes/iris/dark/sway-colors.conf"
-check "sway: the title bars are taller, outlined and aligned left" bash -c 'g="$1/usr/share/quarkos/sway/config"; grep -q "^titlebar_padding 12 6" "$g" && grep -q "^titlebar_border_thickness 1" "$g" && grep -q "^title_align left" "$g"' _ "${SF}"
 check "zsh: the line editor does not ring the bell for its own errors" grep -q "^unsetopt BEEP" "${SF}/etc/quarkos/zshrc"
 check "zsh: the title is the folder at the prompt and the command while it runs" bash -c 'z="$1/etc/quarkos/zshrc"; grep -q "precmd_functions+=(_quarkos_title_idle)" "$z" && grep -q "preexec_functions+=(_quarkos_title_run)" "$z"' _ "${SF}"
 
-# sway-focus-fade: the window in focus at full strength, the others at the level, hidden tabs too
-FD="${T}/fade"
-mkdir -p "${FD}/home"
-cat > "${FD}/swaymsg" << 'X'
-#!/bin/bash
-case "$*" in
-    "-t get_tree") cat "$(dirname "$0")/tree.json" ;;
-    "-m -t subscribe"*) exit 0 ;;
-    *) echo "$*" >> "$(dirname "$0")/cmds" ;;
-esac
-X
-chmod +x "${FD}/swaymsg"
-cat > "${FD}/tree.json" << 'X'
-{"type":"root","nodes":[{"type":"workspace","layout":"splith","focus":[11,20],"nodes":[
-  {"type":"con","id":10,"pid":100,"focused":false},
-  {"type":"con","id":11,"layout":"tabbed","focus":[13,12,14],"nodes":[
-    {"type":"con","id":12,"pid":120,"focused":false},
-    {"type":"con","id":13,"pid":130,"focused":true},
-    {"type":"con","id":14,"pid":140,"focused":false}]},
-  {"type":"con","id":20,"layout":"tabbed","focus":[21,22],"nodes":[
-    {"type":"con","id":21,"pid":210,"focused":false},
-    {"type":"con","id":22,"pid":220,"focused":false}]}],
-  "floating_nodes":[{"type":"floating_con","id":30,"pid":300,"focused":false}]}]}
-X
-fade() { rm -f "${FD}/cmds"; (cd "${FD}" && HOME="${FD}/home" SWAYMSG="${FD}/swaymsg" bash "${SF}/usr/libexec/quarkos/sway-focus-fade" < /dev/null > /dev/null 2>&1); cat "${FD}/cmds" 2> /dev/null; }
-out="$(fade)"
-check "fade: the window in focus is at full strength" has "${out}" "[con_id=13] opacity 1;"
-check "fade: a tile that is not in focus is at 0.6" has "${out}" "[con_id=10] opacity 0.6;"
-check "fade: a floating window too" has "${out}" "[con_id=30] opacity 0.6"
-check "fade: the front tab of a group that is not in focus fades" has "${out}" "[con_id=21] opacity 0.6;"
-check "fade: the tabs that are not shown stay at full strength, so their titles are readable" has "${out}" "[con_id=12] opacity 1; [con_id=13]"
-check "fade: and the hidden tab of the other group" has "${out}" "[con_id=22] opacity 1;"
-mkdir -p "${FD}/home/.config/quarkos"
-echo 0.8 > "${FD}/home/.config/quarkos/fade.conf"
-check "fade: the level comes from fade.conf" has "$(fade)" "[con_id=10] opacity 0.8;"
-echo 5 > "${FD}/home/.config/quarkos/fade.conf"
-check "fade: a value that is not a level is ignored" has "$(fade)" "[con_id=10] opacity 0.6;"
-echo 1 > "${FD}/home/.config/quarkos/fade.conf"
-check "fade: 1 switches it off" has "$(fade)" "[con_id=10] opacity 1;"
-check "sway config: the fade program is started" grep -q '^exec /usr/libexec/quarkos/sway-focus-fade' "${SF}/usr/share/quarkos/sway/config"
-SC="${SF}/usr/share/quarkos/themes/iris/dark/sway-colors.conf"
-check "sway: one normal line on every tab and window" bash -c '[ "$(grep -c "^client\.\(focused\|focused_inactive\|unfocused\|urgent\)  *#44464A " "$1")" = 4 ]' _ "${SC}"
-check "sway: the tab in focus is the solid accent with the text of the active workspace" grep -q '^client.focused  *#44464A #8E9AFF #0D0E11 ' "${SC}"
-check "sway: the other tabs have the fill of an inactive workspace button and full text" grep -q '^client.unfocused  *#44464A #16171A #E6E8EB ' "${SC}"
-check "sway: a bell gives the tab the soft error fill" grep -q '^client.urgent  *#44464A #2A1B19 #CD948F ' "${SC}"
+# the colours of niri, and the focus that is the opacity of a window
+NK="${SF}/usr/share/quarkos/themes/iris/dark/niri-colors.kdl"
+check "niri: one line on every window, in focus or not" bash -c '[ "$(grep -c "^        \(active\|inactive\)-color \"#44464A\"$" "$1")" = 2 ]' _ "${NK}"
+check "niri: the tab that is shown has the accent colour" grep -q '^        active-color "#8E9AFF"$' "${NK}"
+check "niri: a bell gives the line and the tab the error colour" bash -c '[ "$(grep -c "^        urgent-color \"#CD948F\"$" "$1")" = 2 ]' _ "${NK}"
+check "niri config: a window that is not in focus is at 60 %" bash -c 'grep -A1 "^    match is-focused=false$" "$1" | grep -qx "    opacity 0.6"' _ "${NC}"
 
 # quarkos system dns status: which links have DNS servers of their own, and which claims every name
 D="${T}/dns"

@@ -1,0 +1,18 @@
+# niri: the compositor of the desktop (https://github.com/niri-wm/niri), as source: the image build
+# compiles it with our patches (build_files/niri). Always locked, because the patches are made for
+# one version.
+# Checked: the file with the sources of its libraries against GitHub's recorded SHA-256. GitHub
+# records none for the source of niri itself, so the lock has to name its SHA-256.
+name = "niri"
+repo = "niri-wm/niri"
+osv = "crates.io:niri"
+asset = "niri-{version}-vendored-dependencies.tar.xz"
+check = "github-digest"
+source = true
+
+[[install]]
+to = "src/niri-vendor.tar.xz"
+
+[[install]]
+archive = true
+to = "src/niri.tar.gz"

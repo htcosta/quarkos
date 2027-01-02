@@ -75,16 +75,11 @@ find /ctx/system_files -type f ! -perm -u+x -printf '%P\0' | xargs -0 -r -I{} ch
 mkdir -p /etc/skel/data /etc/skel/inbox/screenshots /etc/skel/.cache/BraveSoftware /etc/skel/.config/BraveSoftware /etc/skel/.local/share/pki
 chmod 0755 /etc/skel/data /etc/skel/inbox /etc/skel/inbox/screenshots /etc/skel/.cache/BraveSoftware /etc/skel/.config/BraveSoftware /etc/skel/.local/share/pki
 
-# Sway desktop: compositor, bar, notifications, lock and idle, screenshots, clipboard, and
+# The desktop around niri: bar, notifications, lock and idle, screenshots, clipboard, and
 # the login screen (greetd runs quarkos-greeter, a small GTK program, inside cage). Nothing else: no
 # file manager, no keyring, no tray applets, no polkit agent, no media-player control (add those
 # when they are wanted). Weak deps are off, so everything the session needs is listed.
-# sway-config-minimal satisfies sway's config requirement without Fedora's full sway-config-fedora
-# (the real config is
-# /etc/sway/config, installed from system_files at the end of this script).
 dnf5 install -y --setopt=install_weak_deps=False \
-    sway \
-    sway-config-minimal \
     swaybg \
     swayidle \
     gtk-session-lock \
@@ -116,10 +111,10 @@ dnf5 install -y --setopt=install_weak_deps=False \
     rsms-inter-fonts \
     google-noto-color-emoji-fonts \
     glibc-langpack-en
-# sway is Fedora's package rebuilt with our crash fixes (build-sway.sh): it takes the place of the
-# one installed above, which brought in what sway needs. These two packages were compiled a moment
-# ago in our own stage, from source whose signature it checked, so they carry no signature
-rpm -Uvh --nosignature /sway-rpms/*.rpm
+# niri, the compositor, is not Fedora's package: it was compiled a moment ago in our own stage
+# (niri/build-niri.sh says from what), so it carries no signature. dnf5 brings in the libraries it
+# needs, with their signatures checked.
+dnf5 install -y --setopt=install_weak_deps=False --setopt=localpkg_gpgcheck=0 /niri-rpms/*.rpm
 
 # Network and radios, on any laptop (no radio, camera, audio or reader may be left out, see
 # docs/src/content/docs/start/install.md):
@@ -189,7 +184,7 @@ dnf5 install -y --setopt=install_weak_deps=False \
 # mesa-va-drivers or libva-mesa-driver).
 # libva loads those drivers. No package of this list pulls it in, and without it the browser
 # decodes all video on the processor.
-# Vulkan (RADV, NVK) is mesa-vulkan-drivers, 180 MiB for every vendor: not installed, sway and the
+# Vulkan (RADV, NVK) is mesa-vulkan-drivers, 180 MiB for every vendor: not installed, niri and the
 # browser need OpenGL only. The firmware of the three vendors is in intel-gpu-firmware here and
 # amd-gpu-firmware and nvidia-gpu-firmware from the base. zram-generator-defaults: compressed swap
 # in RAM (the stock Fedora setup; without it there is no swap at all).
@@ -482,7 +477,7 @@ unset GOCACHE GOMODCACHE GOPATH GOTOOLCHAIN GOFLAGS CGO_ENABLED
 ln -s quarkos-control /usr/bin/qctl
 ln -s quarkos /usr/bin/q
 
-# quarkos look: the wallpapers are drawn and rendered from SVG here (sway's swaybg and the lock
+# quarkos look: the wallpapers are drawn and rendered from SVG here (swaybg and the lock
 # CSS read PNG).
 # Boot splash and disk unlock screen: Plymouth's script plugin (themes/quarkos/quarkos.script lays
 # out the quarkos graphics: wordmark, unlock box, dots, labels), drawn on the firmware framebuffer
@@ -508,7 +503,7 @@ fi
 # a theme of the user's own with the same code that built the themes of the image.
 install -d /usr/share/quarkos/design/themes /usr/share/quarkos/scripts
 install -m0644 /ctx/design/palette.py /ctx/design/oklch.py /ctx/design/wallpapers.py /ctx/design/gen-theme.py \
-    /ctx/design/gen-sway.py /ctx/design/gen-gtk.py /ctx/design/gen-brave.py /ctx/design/gen-brave-search.py /ctx/design/wordmark.json \
+    /ctx/design/gen-desktop.py /ctx/design/gen-gtk.py /ctx/design/gen-brave.py /ctx/design/gen-brave-search.py /ctx/design/wordmark.json \
     /ctx/design/starship.base.toml /usr/share/quarkos/design/
 install -m0644 /ctx/design/themes/*.toml /usr/share/quarkos/design/themes/
 install -m0644 /ctx/scripts/wrapcomments.py /usr/share/quarkos/scripts/
@@ -532,8 +527,8 @@ esac
 # GRUB draws a picture at its own size, so it is 168 px wide: the left = 50%-84 in its theme.txt.
 rsvg-convert -w 168 /usr/share/quarkos/boot/wordmark.svg -o /usr/share/quarkos/boot/grub/wordmark.png
 # The wallpaper in use: two links in /etc (kept over updates; quarkos theme wallpaper and
-# quarkos theme change them). sway, the lock screen and the greeter read only these. The theme and
-# the wallpaper the machine starts with are in /etc/quarkos/theme.conf.
+# quarkos theme change them). The desktop, the lock screen and the greeter read only these. The
+# theme and the wallpaper the machine starts with are in /etc/quarkos/theme.conf.
 (
     export QUARKOS_ETC=/etc/quarkos QUARKOS_SHARE=/usr/share/quarkos
     . /usr/share/quarkos/theme-lib.sh
@@ -687,17 +682,19 @@ done
 
 # mako's package ships its D-Bus activation file as fr.emersion.mako.service for the name
 # org.freedesktop.Notifications. dbus-broker ignores a file whose name does not match its bus name
-# and logs a warning for it at every login. It was ignored anyway; sway starts mako itself, with the
-# quarkos config (a D-Bus activated mako would read ~/.config/mako instead), so the file goes.
+# and logs a warning for it at every login. It was ignored anyway; niri-startup starts mako, with
+# the quarkos config (a D-Bus activated mako would read ~/.config/mako instead), so the file goes.
 rm -f /usr/share/dbus-1/services/fr.emersion.mako.service
 # clevis was removed above, but the base image still has the dangling link that wanted its askpass
 # unit when a disk is unlocked.
 rm -f /etc/systemd/system/cryptsetup.target.wants/clevis-luks-askpass.path
 
-# The real sway config. Installed here, after the packages, because sway-config-minimal owns
-# /etc/sway/config and would replace a file copied from system_files at the start. greetd's own
-# config.toml and the greeter files are in system_files/etc/greetd.
-install -Dm0644 /usr/share/quarkos/sway/config /etc/sway/config
+# The niri config: niri reads /etc/niri/config.kdl for an account without a file of its own.
+# greetd's own config.toml and the greeter files are in system_files/etc/greetd.
+install -Dm0644 /usr/share/quarkos/niri/config.kdl /etc/niri/config.kdl
+# a mistake in it would leave the desktop with niri's own keys, so it ends the build here
+niri validate --config /etc/niri/config.kdl
+for colors in /usr/share/quarkos/themes/*/*/niri-colors.kdl; do niri validate --config "${colors}"; done
 # greetd's package ships its own config.toml; ours (copied at the start) wins, and rpm leaves its
 # version beside it.
 rm -f /etc/greetd/config.toml.rpmnew
@@ -844,7 +841,7 @@ rm -f /usr/share/dbus-1/system-services/org.freedesktop.home1.service
 chmod 0600 /etc/usbguard/rules.d/*.conf
 # - the home folder has "inbox" and "data" only: nothing creates the XDG folders
 #   (system_files/etc/xdg/user-dirs.conf, the user service is masked in etc/systemd/user,
-#   the autostart entry of the package is removed, sway-session does not call
+#   the autostart entry of the package is removed, niri-session does not call
 #   xdg-user-dirs-update)
 rm -f /etc/xdg/autostart/xdg-user-dirs.desktop
 # - no bash dot files for a new account: every account's shell is zsh (/etc/quarkos/zshrc, the

@@ -16,7 +16,7 @@ browser domains, `brave_t` (Brave) and `quarkos_viewer_t` (`quarkos view`), whic
 
 | Way out | What it would give | What closes it |
 |---|---|---|
-| sway's IPC socket | `swaymsg exec` runs a command | the socket's label is refused |
+| niri's IPC socket | `niri msg action spawn` runs a command | the socket's label is refused |
 | `systemd --user` | a transient unit runs a command | the socket's label is refused |
 | a unit file in `$XDG_RUNTIME_DIR/systemd` | the same, a little later | no writes in the runtime folder |
 | the session bus | `StartTransientUnit`, and services that start programs | the socket's label is refused, a filtering proxy instead |
@@ -26,8 +26,8 @@ browser domains, `brave_t` (Brave) and `quarkos_viewer_t` (`quarkos view`), whic
 | the SSH and GPG agents | a login to your servers, a signature | the socket's label is refused |
 | an open terminal (`/dev/pts/N`) | writing into it | the browser cannot open one |
 
-The two in bold are easy to miss. Any ordinary Wayland client of sway may create a virtual keyboard, so
-a browser with sway's own socket needs no other hole.
+The two in bold are easy to miss. Any ordinary Wayland client of niri may create a virtual keyboard, so
+a browser with niri's own socket needs no other hole.
 
 ## Four sockets, and no others
 
@@ -54,7 +54,7 @@ named type transition), so nothing has to be relabelled and there is no moment w
 loses that function. It never gains one.
 
 Files follow the same rule: the browser can neither open nor make one in that folder. It may write into
-one that it is handed already open, because sway and PipeWire share pictures and sound that way.
+one that it is handed already open, because niri and PipeWire share pictures and sound that way.
 
 The browser's own temporary files and its single-instance socket are in `/tmp`, with another label
 (`tmp_t`), and are not affected.
@@ -64,12 +64,13 @@ may not create. The launcher points it (`PULSE_COOKIE`) into Brave's own folder.
 
 ## Its own Wayland socket
 
-`quarkos-brave-wayland.service` runs `/usr/libexec/quarkos/brave-wayland` with the session. It asks sway
+`quarkos-brave-wayland.service` runs `/usr/libexec/quarkos/brave-wayland` with the session. It asks niri
 for a **security context** (`wp_security_context_v1`, the protocol that Flatpak uses) and gives it a new
-socket. sway treats every client of that socket as sandboxed and does not offer it the privileged
+socket. niri treats every client of that socket as sandboxed and does not offer it the privileged
 protocols: the virtual keyboard and pointer, screenshots, the clipboard manager, the session lock,
 layers over other windows, the list of windows. Windows, the ordinary clipboard, drag and drop, the
-GPU and idle inhibition work as before. Screen sharing goes through the portal, which asks you.
+GPU and idle inhibition work as before. Nor can it take all keys for itself: niri would let any window
+switch the key bindings off (a virtual machine needs that), and our build refuses it to sandboxed ones. Screen sharing goes through the portal, which asks you.
 
 The program speaks the few protocol messages it needs itself, in Python, so the image needs no extra
 package for it.

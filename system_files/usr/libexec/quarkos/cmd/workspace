@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# quarkos workspace [NAME]: gives the focused sway workspace a name, as "3: mail". The number stays
-# in front, so Super+3 (workspace number 3) and the other keys find the workspace as before, and
-# waybar shows the whole name.
+# quarkos workspace [NAME]: gives the focused workspace a name. The bar shows it after the number
+# ("3 mail"), and Super+3 finds the workspace as before.
 #
 #   quarkos workspace         asks for the name; from a key (no terminal) it opens a small
 #                             floating Alacritty window for the question
 #   quarkos workspace NAME    sets the name without asking; "" takes the name away
 #
-# A workspace that has no window is removed by sway when you leave it, and its name goes with it.
-# Names are kept while sway runs; a new session starts with the numbers again.
+# A workspace with a name stays when its last window closes; one without goes. Names are kept while
+# niri runs; a new session starts without them.
 set -euo pipefail
 # shellcheck source=/dev/null
 . "${QUARKOS_SHARE:-/usr/share/quarkos}/ui.sh"
@@ -19,27 +18,18 @@ case "${1:-}" in
   -h | --help | help)
     ui_title "quarkos workspace" "name the focused workspace"
     ui_usage "quarkos workspace [NAME]"
-    printf 'The name goes after the number ("3: mail"), so Super+3 still finds it.\n'
-    printf 'With no name it asks; an empty name goes back to the number (Super+Shift+r).\n'
+    printf 'The bar shows it after the number ("3 mail"); Super+3 still finds it.\n'
+    printf 'With no name it asks; an empty name takes the name away (Super+Shift+r).\n'
     exit 0
     ;;
 esac
 
-focused=$(swaymsg -t get_workspaces -r 2> /dev/null | jq -r '.[] | select(.focused) | "\(.num)\t\(.name)"' 2> /dev/null | head -n1) || true
-if [ -z "$focused" ]; then
-  ui_error "no sway session found" "run it from a terminal in the desktop session"
+workspaces=$(niri msg --json workspaces 2> /dev/null) || true
+IFS=$'\t' read -r id num old < <(jq -r '.[] | select(.is_focused) | "\(.id)\t\(.idx)\t\(.name // "")"' <<< "$workspaces" 2> /dev/null) || true
+if [ -z "${id:-}" ]; then
+  ui_error "no desktop session found" "run it from a terminal in the desktop session"
   exit 1
 fi
-num="${focused%%$'\t'*}"
-old="${focused#*$'\t'}"
-# the name part of "3: mail" or "3 mail"; a workspace that is only its number has none
-label=""
-case "$old" in
-  "$num") ;;
-  "$num: "*) label="${old#"$num: "}" ;;
-  "$num "*) label="${old#"$num "}" ;;
-  *) label="$old" ;;
-esac
 
 if [ "$#" -gt 1 ]; then
   ui_error "quarkos workspace takes one name" "quarkos workspace --help"
@@ -53,21 +43,31 @@ if [ "$#" -eq 0 ]; then
     exit 0
   fi
   ui_title "quarkos workspace" "name for workspace $num"
-  ui_muted "Enter sets it. An empty name goes back to the number. Ctrl+C keeps it."
+  ui_muted "Enter sets it. An empty name takes it away. Ctrl+C keeps it."
   printf '\n'
-  read -r -e -p "$num: " -i "$label" answer || exit 0
+  read -r -e -p "$num: " -i "$old" answer || exit 0
 else
   answer="$1"
 fi
 
-# The name goes into a sway command: the characters that end or split a command (quote, backslash,
-# semicolon, comma) and control characters are dropped, and it is cut to $max characters.
-answer="${answer//[\"\\;,]/}"
+# Control characters are dropped, and the name is cut to $max characters.
 answer="$(printf '%s' "$answer" | tr -d '[:cntrl:]')"
 answer="${answer#"${answer%%[![:space:]]*}"}"
 answer="${answer%"${answer##*[![:space:]]}"}"
 answer="${answer:0:max}"
 
-if [ -n "$answer" ]; then new="$num: $answer"; else new="$num"; fi
-[ "$new" = "$old" ] && exit 0
-swaymsg "rename workspace to \"$new\"" > /dev/null
+[ "$answer" = "$old" ] && exit 0
+if [ -z "$answer" ]; then
+  niri msg action unset-workspace-name > /dev/null
+  exit 0
+fi
+# niri reads a name of digits as a position, and ignores a name that another workspace has
+if [[ "$answer" =~ ^[0-9]+$ ]]; then
+  ui_error "a name cannot be only a number" "quarkos workspace mail"
+  exit 2
+fi
+if jq -e --arg n "$answer" --argjson id "$id" 'any(.[]; .id != $id and (.name // "" | ascii_downcase) == ($n | ascii_downcase))' <<< "$workspaces" > /dev/null; then
+  ui_error "another workspace is called '$answer'" "quarkos workspace OTHER-NAME"
+  exit 1
+fi
+niri msg action set-workspace-name -- "$answer" > /dev/null

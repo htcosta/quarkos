@@ -14,7 +14,7 @@ type DisplaySetting struct {
 	// human name, for the list of screens that are remembered but not connected
 	Label     string  `json:"label"`
 	Enabled   bool    `json:"enabled"`
-	Mode      string  `json:"mode"` // "2880x1800@120.000Hz", empty: sway's preferred mode
+	Mode      string  `json:"mode"` // "2880x1800@120.000", empty: the preferred mode
 	Scale     float64 `json:"scale"`
 	Transform string  `json:"transform"`
 	X         int     `json:"x"`

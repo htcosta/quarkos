@@ -1,0 +1,20 @@
+#!/bin/bash
+# wallpaper-show [dark|light]: shows the wallpaper in use behind the windows, for the variant
+# given or the one the theme link of the user points at. Run at the start of the session and after
+# a change (quarkos theme, quarkos theme wallpaper). niri has no wallpaper of its own: swaybg
+# draws it, and it reads the picture once, so a change is a new swaybg. The old one goes after the
+# new one is there, so the screen is never empty in between.
+# QUARKOS_ETC names another folder than /etc/quarkos (the tests).
+set -u
+mode="${1:-}"
+if [ -z "${mode}" ]; then
+    mode="$(basename "$(readlink "${XDG_CONFIG_HOME:-${HOME}/.config}/quarkos/theme" 2> /dev/null)")"
+fi
+case "${mode}" in dark | light) ;; *) mode=dark ;; esac
+old="$(pgrep -u "$(id -u)" -x swaybg)"
+setsid -f swaybg --mode fill --image "${QUARKOS_ETC:-/etc/quarkos}/background/${mode}.png" > /dev/null 2>&1
+[ -n "${old}" ] || exit 0
+sleep 0.5
+# shellcheck disable=SC2086 # one process id per word
+kill ${old} 2> /dev/null
+exit 0

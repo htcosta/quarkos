@@ -10,9 +10,9 @@ import report  # noqa: E402
 import session  # noqa: E402
 import soak  # noqa: E402
 
-CONFIG = os.path.join(HERE, "..", "system_files", "usr", "share", "quarkos", "sway", "config")
-GOOD = ("uptime_s=900\nload1=0.35\nmem_total_kb=6000000\nmem_avail_kb=4800000\nswap_used_kb=0\nprocs=160\nzombies=0\nalive_sway=1\n"
-        "alive_waybar=1\nalive_mako=1\nalive_greetd=1\nfds_sway=60\nrss_sway_kb=90000\nrss_waybar_kb=30000\nrss_brave_kb=0\n"
+CONFIG = os.path.join(HERE, "..", "system_files", "usr", "share", "quarkos", "niri", "config.kdl")
+GOOD = ("uptime_s=900\nload1=0.35\nmem_total_kb=6000000\nmem_avail_kb=4800000\nswap_used_kb=0\nprocs=160\nzombies=0\nalive_niri=1\n"
+        "alive_waybar=1\nalive_mako=1\nalive_greetd=1\nfds_niri=60\nrss_niri_kb=90000\nrss_waybar_kb=30000\nrss_brave_kb=0\n"
         "rss_terminals_kb=0\nfailed_units=0\nkernel_bad=0\nkernel_warn=0\njournal_errors=3\ncoredumps=\nvar_used_pct=11\n")
 
 
@@ -22,7 +22,7 @@ class Samples(unittest.TestCase):
         self.assertEqual(s["mem_avail_kb"], 4800000)
         self.assertEqual(s["load1"], 0.35)
         self.assertEqual(s["coredumps"], "")
-        self.assertEqual(s["alive_sway"], 1)
+        self.assertEqual(s["alive_niri"], 1)
 
     def test_a_healthy_sample_has_nothing_to_report(self):
         s = soak.parse_sample(GOOD)
@@ -30,7 +30,7 @@ class Samples(unittest.TestCase):
 
     def test_each_certain_failure_is_found(self):
         base = soak.parse_sample(GOOD)
-        for change, word in (("alive_sway=0", "sway is not running"), ("alive_waybar=0", "waybar is not running"),
+        for change, word in (("alive_niri=0", "niri is not running"), ("alive_waybar=0", "waybar is not running"),
                              ("alive_mako=0", "mako is not running"), ("kernel_bad=1", "kernel logged"),
                              ("failed_units=1", "failed during the soak"), ("mem_avail_kb=100000", "97 MB")):
             bad = dict(base, **soak.parse_sample(change))
@@ -43,11 +43,11 @@ class Samples(unittest.TestCase):
 
     def test_a_coredump_of_the_session_fails_and_one_of_a_renderer_is_a_note(self):
         base = soak.parse_sample(GOOD)
-        fails, notes = soak.check_sample(dict(base, coredumps="sway:1,brave:2,"), base)
-        self.assertEqual(fails, ["a coredump of sway"])
+        fails, notes = soak.check_sample(dict(base, coredumps="niri:1,brave:2,"), base)
+        self.assertEqual(fails, ["a coredump of niri"])
         self.assertEqual(notes, ["a coredump of brave"])
         # the same dump again is not new
-        again = dict(base, coredumps="sway:1,")
+        again = dict(base, coredumps="niri:1,")
         self.assertEqual(soak.check_sample(again, again), ([], []))
 
 
@@ -72,15 +72,15 @@ class Bindings(unittest.TestCase):
 
     def test_there_are_keys_to_move_and_split_and_switch_workspaces(self):
         cmds = [b["command"] for b in self.all if not b["exec"]]
-        for word in ("focus", "move", "workspace", "layout", "fullscreen", "kill"):
+        for word in ("focus-column", "move-column", "focus-workspace", "toggle-column-tabbed", "fullscreen", "close-window"):
             self.assertTrue(any(c.startswith(word) for c in cmds), word)
 
     def test_the_random_keys_never_leave_the_session_or_enter_a_mode(self):
         random_keys = [b for b in self.all if b["keys"] and not b["exec"] and not any(b["command"].startswith(x) for x in soak.NOT_RANDOM)
-                       and not b["command"].startswith("kill") and "--locked" not in b["flags"]]
+                       and not b["command"].startswith("close-window")]
         self.assertGreater(len(random_keys), 20)
         for b in random_keys:
-            self.assertFalse(b["command"].startswith(("exit", "mode", "restart", "reload")), b)
+            self.assertFalse(b["command"].startswith(("quit", "load-config", "toggle-overview", "show-hotkey")), b)
 
     def test_the_exec_bindings_are_the_same_as_before(self):
         with open(CONFIG, encoding="utf-8") as fh:
@@ -92,10 +92,10 @@ class Report(unittest.TestCase):
     def test_the_section_has_the_numbers_the_seed_and_what_stopped_it(self):
         s = soak.parse_sample(GOOD)
         sk = {"minutes": 30.0, "wanted_minutes": 180, "seed": 4711, "actions": {"nav": 90, "launch": 20}, "action_errors": 1, "samples": 30,
-              "windows_max": 6, "locks": 1, "failures": ["sway is not running (at 30 min)"], "notes": ["a coredump of brave (at 12 min)"],
-              "first": s, "last": s, "mem_avail_min_kb": 4000000, "series": [dict(t=0, mem_avail_kb=4800000, rss_sway_kb=90000, windows=1, load1=0.3)]}
+              "windows_max": 6, "locks": 1, "failures": ["niri is not running (at 30 min)"], "notes": ["a coredump of brave (at 12 min)"],
+              "first": s, "last": s, "mem_avail_min_kb": 4000000, "series": [dict(t=0, mem_avail_kb=4800000, rss_niri_kb=90000, windows=1, load1=0.3)]}
         text = "\n".join(report.soak_section(sk))
-        for part in ("### The soak", "30.0 of 180 minutes", "seed `4711`", "nav 90", "sway is not running", "a coredump of brave", "every 15 minutes"):
+        for part in ("### The soak", "30.0 of 180 minutes", "seed `4711`", "nav 90", "niri is not running", "a coredump of brave", "every 15 minutes"):
             self.assertIn(part, text)
         self.assertEqual(report.soak_section(None), [])
 

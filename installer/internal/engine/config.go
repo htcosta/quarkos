@@ -159,11 +159,11 @@ func kbdEntry(mapFile, keymap string) (layout, variant, options string) {
 	return keymap, "", ""
 }
 
-// keyboardEnv is /etc/quarkos/keyboard.conf: the variables sway and the greeter read
+// keyboardEnv is /etc/quarkos/keyboard.conf: the variables niri and the greeter read
 // (libxkbcommon's own XKB_DEFAULT_*). The format works as an EnvironmentFile= and can be sourced by
 // sh.
 func keyboardEnv(layout, variant, options string) string {
-	s := "# written by the quarkos installer: the keyboard layout of the desktop (sway and the login screen read these)\nXKB_DEFAULT_LAYOUT=" + layout + "\n"
+	s := "# written by the quarkos installer: the keyboard layout of the desktop (niri and the login screen read these)\nXKB_DEFAULT_LAYOUT=" + layout + "\n"
 	if variant != "" {
 		s += "XKB_DEFAULT_VARIANT=" + variant + "\n"
 	}

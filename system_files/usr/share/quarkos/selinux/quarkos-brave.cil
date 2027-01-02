@@ -28,7 +28,7 @@
 ; 2. Read only (no persistence): other programs' settings and data (~/.config, ~/.local/share,
 ;    ~/.local/bin) and the home folder itself. A browser that is taken over cannot add a shell
 ;    startup
-; line, an autostart entry, a systemd user unit, a sway setting or a program in ~/.local/bin, nor
+; line, an autostart entry, a systemd user unit, a niri setting or a program in ~/.local/bin, nor
 ; create new files in ~.
 (deny quarkos_browser config_home_t (file (write append create unlink rename link setattr relabelfrom relabelto)))
 (deny quarkos_browser config_home_t (dir (write add_name remove_name create rmdir rename reparent setattr relabelfrom relabelto)))
@@ -49,9 +49,9 @@
 (deny quarkos_browser user_home_dir_t (dir (write add_name remove_name create rmdir rename reparent setattr relabelfrom relabelto)))
 (deny quarkos_browser user_home_dir_t (file (write append create unlink rename link setattr relabelfrom relabelto)))
 ;
-; 3. The desktop session it runs in (GitHub #97, F7). Through sway's IPC, systemd --user or the
+; 3. The desktop session it runs in (GitHub #97, F7). Through niri's IPC, systemd --user or the
 ;    session bus a browser that is taken over could start a command as you, outside of its domain.
-;    Through sway's own Wayland socket it could do the same with a virtual keyboard. So it can
+;    Through niri's own Wayland socket it could do the same with a virtual keyboard. So it can
 ;    connect to no socket with the label of the runtime folder. The ones it needs have a label of
 ;    their own (quarkos_browser_ipc_t, see quarkos.te).
 (deny quarkos_browser user_tmp_t (sock_file (write append create unlink rename link setattr relabelfrom relabelto)))
@@ -59,7 +59,7 @@
 (deny quarkos_browser session_dbusd_tmp_t (sock_file (write append create unlink rename link setattr relabelfrom relabelto)))
 ; It cannot add, replace or remove anything there either: systemd --user reads units from
 ; $XDG_RUNTIME_DIR/systemd. Nor can it open a file with that label, there or in /tmp. Writing is not
-; denied: the memory that sway and PipeWire share with it (a picture, a buffer of sound) has this
+; denied: the memory that niri and PipeWire share with it (a picture, a buffer of sound) has this
 ; label too, and it gets that as an open file. Its own files in /tmp carry tmp_t, another label.
 (deny quarkos_browser user_tmp_t (dir (write add_name remove_name create rmdir rename reparent setattr relabelfrom relabelto)))
 (deny quarkos_browser user_tmp_t (file (open create unlink rename link setattr relabelfrom relabelto)))

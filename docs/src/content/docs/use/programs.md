@@ -7,10 +7,10 @@ The package list is short on purpose: anything not named here is not in the imag
 
 | Area | Program |
 |---|---|
-| Session | greetd with `quarkos-greeter` (in the `cage` kiosk compositor), sway, swayidle, `quarkos-lock` (the lock screen, started by `quarkos lock`), swaybg |
+| Session | greetd with `quarkos-greeter` (in the `cage` kiosk compositor), niri, swayidle, `quarkos-lock` (the lock screen, started by `quarkos lock`), swaybg |
 | Bar, notifications | waybar (transparent; workspace buttons on the left; on the right one entry per VPN client you installed, the date and time, on a laptop the battery percentage, and a gear that opens the control center), mako. There is no program launcher: start programs from a terminal, Super+Return starts the browser |
 | Screenshots, clipboard | grim, slurp, wl-clipboard. There is **no clipboard history** on purpose: nothing records what you copy, passwords included |
-| Terminal and shell | [Alacritty](/use/terminal/) (borderless and a little see-through; sway does the tiling, stacking and tabs), zsh, starship, atuin, fzf, ripgrep, fd, jq, btop. A new account has **no bash dot files**: zsh is the shell, and bash still gets mise, the eza `ls` and the bat `cat` from `/etc/profile.d` |
+| Terminal and shell | [Alacritty](/use/terminal/) (borderless and a little see-through; niri does the tiling and tabs), zsh, starship, atuin, fzf, ripgrep, fd, jq, btop. A new account has **no bash dot files**: zsh is the shell, and bash still gets mise, the eza `ls` and the bat `cat` from `/etc/profile.d` |
 | Editor | Helix, eza (the ls of the shell, in the theme colours, no icons), bat (the cat of the shell, highlighted in the theme colours), lazygit |
 | Root shell | `run0 -i` (or `sudo -i`, the alias) opens zsh with the same prompt as your account; the user name `root` shows in red. Helix gets the same config for root too (`/root/.config/helix`, copied from `/etc/skel` once) |
 | Browser | Brave Origin, confined by [SELinux](/security/selinux/) to `~/inbox` and its own profile. It is the default browser system-wide (`/etc/xdg/mimeapps.list`); its "make me the default browser" prompt is switched off by policy, because that action writes `~/.config/mimeapps.list`, which the confined browser may not do |

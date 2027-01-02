@@ -37,7 +37,7 @@ def main(argv):
     ap.add_argument("--secret", default="", help="the passphrase or the PIN to type")
     ap.add_argument("--tpm-socket", default=None, help="the control socket of a running swtpm")
     ap.add_argument("--keep-vars", action="store_true", help="use --vars as it is (the firmware state of an earlier run), not a copy")
-    ap.add_argument("--session-user", default="", help="log in at the greeter as this user and press the keys of the sway config")
+    ap.add_argument("--session-user", default="", help="log in at the greeter as this user and press the keys of the niri config")
     ap.add_argument("--session-password", default="")
     ap.add_argument("--soak-minutes", type=int, default=0, help="after the session test, use the session at random for this long")
     ap.add_argument("--soak-seed", type=int, default=0)
@@ -106,9 +106,6 @@ def main(argv):
             if args.soak_minutes:
                 import soak
                 after = lambda s, config: soak.run(s, config, args.soak_minutes, args.soak_seed, out)  # noqa: E731
-                # set before the login: sway has a file capability, so it is not dumpable, and the
-                # kernel fixes that when it starts. Without this a crash leaves soak.py no core
-                guest.run("sysctl -w fs.suid_dumpable=2", 30)
             session_result = session.run(vm, guest, out, args.session_user, args.session_password, after=after)
             soak_result = session_result.pop("after", None)
         time.sleep(args.idle)

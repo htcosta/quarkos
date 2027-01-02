@@ -7,3 +7,11 @@ published = "2026-08-21T00:00:00Z"
 
 [nerd-font.sha256]
 "JetBrainsMono.tar.xz" = "04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf"
+
+[niri]
+tag = "v26.12"
+published = "2026-12-29T13:41:35Z"
+
+[niri.sha256]
+"niri-26.12-vendored-dependencies.tar.xz" = "6060d72b83e9e51a9258c0fb23df2815855f83ec671c9c55ad2c494dee0e3d87"
+"v26.12.tar.gz" = "5f569b775f50b1962c910d24009886977ee53cfd71b484a9cf43fe7ae59e1faf"
