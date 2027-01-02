@@ -1,0 +1,39 @@
+# JetBrainsMono Nerd Font Mono, the font of the terminal config
+# (https://github.com/ryanoasis/nerd-fonts). Fedora only packages the plain JetBrains Mono (no Nerd
+# icon glyphs, another family name). Only the styles the config uses, and Bold.
+# Checked: the release's SHA-256.txt, which is not signed, and the hash in tools.lock.toml.
+name = "nerd-font"
+repo = "ryanoasis/nerd-fonts"
+asset = "JetBrainsMono.tar.xz"
+check = "checksums"
+checksums = "SHA-256.txt"
+
+[[install]]
+from = "JetBrainsMonoNerdFontMono-Regular.ttf"
+to = "usr/share/fonts/jetbrains-mono-nerd/JetBrainsMonoNerdFontMono-Regular.ttf"
+mode = "0644"
+
+[[install]]
+from = "JetBrainsMonoNerdFontMono-SemiBold.ttf"
+to = "usr/share/fonts/jetbrains-mono-nerd/JetBrainsMonoNerdFontMono-SemiBold.ttf"
+mode = "0644"
+
+[[install]]
+from = "JetBrainsMonoNerdFontMono-Italic.ttf"
+to = "usr/share/fonts/jetbrains-mono-nerd/JetBrainsMonoNerdFontMono-Italic.ttf"
+mode = "0644"
+
+[[install]]
+from = "JetBrainsMonoNerdFontMono-BoldItalic.ttf"
+to = "usr/share/fonts/jetbrains-mono-nerd/JetBrainsMonoNerdFontMono-BoldItalic.ttf"
+mode = "0644"
+
+[[install]]
+from = "JetBrainsMonoNerdFontMono-Bold.ttf"
+to = "usr/share/fonts/jetbrains-mono-nerd/JetBrainsMonoNerdFontMono-Bold.ttf"
+mode = "0644"
+
+[[install]]
+from = "OFL.txt"
+to = "usr/share/fonts/jetbrains-mono-nerd/OFL.txt"
+mode = "0644"

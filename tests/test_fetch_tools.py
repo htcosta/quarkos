@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Offline tests of build_files/fetch-tools.py: what it must refuse, and how it lays files out."""
+import contextlib
 import hashlib
 import importlib.util
 import io
@@ -336,10 +337,11 @@ class Layout(unittest.TestCase):
         # mise is the one RPM: its signature is checked in the image build, not here
         self.assertEqual([t["name"] for t in every if t["check"] == "rpm-signature"], ["mise"])
         tools = [t for t in every if t["check"] != "rpm-signature"]
-        self.assertEqual(len(tools), 5)
+        self.assertEqual(len(tools), 6)
         for t in tools:
             self.assertIn(t["check"], ("sigstore", "pgp", "checksums", "sha256-file", "github-digest"), t["name"])
-            self.assertTrue(any(i.get("to", "").startswith(("usr/bin/", "usr/lib64/")) for i in t["install"]), t["name"] + " installs no program")
+            where = "usr/share/fonts/" if t["name"] == "nerd-font" else ("usr/bin/", "usr/lib64/")
+            self.assertTrue(any(i.get("to", "").startswith(where) for i in t["install"]), t["name"] + " installs nothing")
             if t["check"] == "sigstore":
                 self.assertIn("checksums", t)
             if t["check"] == "pgp":
@@ -431,6 +433,28 @@ class AgeExceptions(unittest.TestCase):
     def test_the_exception_ends_with_the_next_version(self):
         newer = [{"tag_name": "v2027.1.3", "published_at": "2027-01-03T00:00:00Z"}, *self.RELEASES]
         self.assertEqual(ft.choose_release(newer, self.NOW, 5, {"2027.1.1"})[0], "v2027.1.3")
+
+
+class Locked(unittest.TestCase):
+    def test_the_lock_is_read_back_as_written(self):
+        entries = {"b": {"tag": "v2", "published": "2027-01-01T00:00:00Z", "sha256": {"b.tar.gz": "ab"}},
+                   "a": {"tag": "v1", "published": "2027-01-01T00:00:00Z", "sha256": {"a-1.x": "cd", "extra": "ef"}}}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "lock.toml")
+            ft.write_lock(entries, path)
+            self.assertEqual(ft.read_lock(path), entries)
+            self.assertEqual(ft.read_lock(os.path.join(tmp, "none")), {})
+
+    def test_another_file_under_the_locked_release_is_refused(self):
+        entry = {"sha256": {"x": ft.sha256(b"good")}}
+        ft.check_locked("t", entry, "x", b"good")
+        for asset, data in (("x", b"bad"), ("y", b"good")):
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                ft.check_locked("t", entry, asset, data)
+
+    def test_the_font_is_locked(self):
+        entry = ft.read_lock()["nerd-font"]
+        self.assertRegex(entry["sha256"]["JetBrainsMono.tar.xz"], "^[0-9a-f]{64}$")
 
 
 if __name__ == "__main__":

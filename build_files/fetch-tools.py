@@ -2,9 +2,13 @@
 """Download the command-line tools of the image from their developers' GitHub releases, verify them, and lay them out as a root file system.
 
     build_files/fetch-tools.py --out tools-out [--only NAME ...] [--list]
+    build_files/fetch-tools.py --update-lock
 
 Each tool is described in build_files/tools/<name>.toml: the project, the release file to take, how it is verified, and what to install.
-The newest release of each project that is old enough is taken (no pre-release, no draft; the age is in
+A tool that build_files/tools.lock.toml lists is taken at that release, and every file must have the SHA-256 written there, on top of the check of its project.
+--update-lock writes that file: the newest release of each project that is old enough, downloaded and verified. A person merges the change.
+
+For a tool that is not locked, the newest release of each project that is old enough is taken (no pre-release, no draft; the age is in
 ci/policy/release-age.toml), so a release that is pulled or replaced within days never reaches an image. Nothing is trusted that cannot be checked:
   sigstore        the release's checksum list is signed (cosign, keyless): the signature must verify AND come from the project's own release workflow
   pgp             the release's checksum list (or the file itself) has a detached PGP signature: it must verify with the project's key, which is kept in build_files/tools/keys, and the key's fingerprint must be the one written in the manifest
@@ -40,6 +44,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OIDC_GITHUB = "https://token.actions.githubusercontent.com"
 UA = "quarkos-build"
 KEYS = os.path.join(HERE, "tools", "keys")
+LOCKED = os.path.join(HERE, "tools.lock.toml")
+LOCK_HEADER = """# The releases of the fetched tools that an image is built from, and the SHA-256 of every file taken.
+# Written by `build_files/fetch-tools.py --update-lock` (the tools-lock workflow proposes a change).
+"""
 TIMEOUT = 60
 POLICY = os.path.join(HERE, "..", "ci", "policy", "release-age.toml")
 
@@ -158,6 +166,36 @@ def excepted_versions(name):
     except (OSError, tomllib.TOMLDecodeError) as e:
         die(f"{POLICY}: the exceptions cannot be read: {e}")
     return {key.removeprefix(f"{name}@") for key, reason in exceptions.items() if name and key.startswith(f"{name}@") and str(reason).strip()}
+
+
+def read_lock(path=None):
+    """{name: {tag, published, sha256: {file: hex}}}; no file is an empty lock"""
+    path = path or LOCKED
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, "rb") as fh:
+            return tomllib.load(fh)
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        die(f"{path}: the lock cannot be read: {e}")
+
+
+def write_lock(entries, path=None):
+    """TOML by hand: the standard library only reads it. json.dumps quotes a string as TOML does."""
+    out = [LOCK_HEADER]
+    for name, entry in sorted(entries.items()):
+        out.append(f"\n[{name}]\ntag = {json.dumps(entry['tag'])}\npublished = {json.dumps(entry['published'])}\n\n[{name}.sha256]\n")
+        out += [f"{json.dumps(asset)} = {json.dumps(digest)}\n" for asset, digest in sorted(entry["sha256"].items())]
+    with open(path or LOCKED, "w", encoding="utf-8") as fh:
+        fh.write("".join(out))
+
+
+def check_locked(name, entry, asset, data):
+    want = entry.get("sha256", {}).get(asset)
+    if not want:
+        die(f"{name}: the lock has no SHA-256 for {asset}: refused")
+    if sha256(data) != want:
+        die(f"{name}: {asset} has SHA-256 {sha256(data)}, the lock says {want}: the release was changed after it was locked")
 
 
 def newest_release(repo, name=""):
@@ -434,6 +472,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", help="the folder to lay the files out in (created; must be empty or missing)")
     ap.add_argument("--only", nargs="*", default=[], help="only these tools")
+    ap.add_argument("--update-lock", action="store_true", help="write build_files/tools.lock.toml from the newest releases that are old enough")
     ap.add_argument("--list", action="store_true", help="show the version that would be taken of each tool and stop")
     a = ap.parse_args()
     tools = load_tools(a.only)
@@ -442,15 +481,32 @@ def main():
             tag, published = newest_release(t["repo"], t["name"])
             print(f"{t['name']:12} {tag:12} {published[:10]}  {t['repo']}  ({t['check']})")
         return
+    if a.update_lock:
+        if a.out:
+            ap.error("--update-lock writes the lock and nothing else: no --out")
+        a.out = tempfile.mkdtemp()
     if not a.out:
         ap.error("--out is needed")
     if os.path.exists(a.out) and os.listdir(a.out):
         die(f"{a.out} is not empty")
     os.makedirs(a.out, exist_ok=True)
     lock = []
+    locked = read_lock()
+    taken = {}
     for t in tools:
         repo = t["repo"]
-        tag, published = newest_release(repo, t["name"])
+        entry = locked.get(t["name"])
+        if a.update_lock:
+            tag, published = newest_release(repo, t["name"])
+        elif entry:
+            tag, published = entry["tag"], entry["published"]
+        else:
+            say(f"!! {t['name']} is not locked: the newest release that is old enough is taken")
+            tag, published = newest_release(repo, t["name"])
+        # the same release as locked must still be the same files, also while the lock is updated
+        pinned = entry if entry and entry["tag"] == tag else None
+        hashes = {}
+        taken[t["name"]] = {"tag": tag, "published": published, "sha256": hashes}
         prefix = t.get("tag_prefix", "v")
         version = tag[len(prefix):] if tag.startswith(prefix) else tag
         asset = t["asset"].format(version=version, tag=tag)
@@ -461,6 +517,9 @@ def main():
                 data = fetch(base + asset)
             except RuntimeError as e:
                 die(f"{t['name']}: {e}")
+            if pinned:
+                check_locked(t["name"], pinned, asset, data)
+            hashes[asset] = sha256(data)
             try:
                 digests = release_digests(repo, tag)
             except RuntimeError as e:
@@ -475,10 +534,13 @@ def main():
             say(f"   checked: {how}")
             # an RPM is not unpacked here: it is handed to the build as it is
             files = {asset: (data, 0o644)} if t["check"] == "rpm-signature" else members(data, asset)
-            def extra(name, t=t, base=base, digests=digests, tag=tag, version=version):
+            def extra(name, t=t, base=base, digests=digests, tag=tag, version=version, pinned=pinned, hashes=hashes):
                 """another file of the release (the completions of eza): it must pass the digest check, the project publishes nothing for it"""
                 name = name.format(version=version, tag=tag)
                 blob = fetch(base + name)
+                if pinned:
+                    check_locked(t["name"], pinned, name, blob)
+                hashes[name] = sha256(blob)
                 if not check_digest(blob, name, digests):
                     die(f"{t['name']}: GitHub records no SHA-256 for {name}: refused")
                 return members(blob, name)
@@ -491,6 +553,11 @@ def main():
             continue
         lock.append({"name": t["name"], "repo": repo, "version": version, "tag": tag, "published": published, "file": asset, "url": base + asset,
                      "sha256": sha256(data), "checked": how, "installed": done})
+    if a.update_lock:
+        # --only updates those tools and keeps the others
+        write_lock({**locked, **taken})
+        say(f"{len(taken)} tools locked in {LOCKED}")
+        return
     with open(os.path.join(a.out, "tools.lock.json"), "w") as fh:
         json.dump({"tools": lock}, fh, indent=2)
         fh.write("\n")

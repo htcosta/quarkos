@@ -35,7 +35,7 @@ The icon is one quark: a dot in the accent colour inside three arcs in the text 
 | Interface and prose | **Inter** (the login screen, the bar and the boot screen use it too) |
 | Code and the terminal | **JetBrains Mono** (JetBrainsMono Nerd Font Mono in Alacritty) |
 
-Inter is a Fedora package. The Nerd Font build of JetBrains Mono is a pinned, checksum-verified download made by `build_files/build.sh`, because Fedora packages only the plain face.
+Inter is a Fedora package. The Nerd Font build of JetBrains Mono is the official release, locked by version and SHA-256 in `build_files/tools.lock.toml` and fetched by the `tools` stage, because Fedora packages only the plain face.
 
 ## The contrast rule
 

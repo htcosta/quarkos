@@ -8,7 +8,7 @@ The image carries command-line tools from three sources, chosen by one rule: a t
 | Source | Tools | Updated |
 |---|---|---|
 | Fedora packages | atuin, bat, btop, eza, fd, fzf, Helix (with `helix-parsers`, cut to the grammars in `build_files/helix-grammars.txt`), lazygit, ripgrep | with the image, like any package; installed by `build_files/build.sh` |
-| Their developers' GitHub releases | grype, betterleaks, age, starship, restic | on every build, to the newest release that is at least 5 days old |
+| Their developers' GitHub releases | grype, betterleaks, age, starship, restic | when a pull request of the [lock](#the-lock) is merged, to a release that is at least 5 days old |
 | Their vendors' RPM repositories | Brave, the browser | with the image |
 | mise's RPM, fetched by its address | mise | on every build, to the newest release that is at least 5 days old |
 
@@ -32,12 +32,14 @@ The checks a description file can name, strongest first: `sigstore` (the release
 
 ### How it works
 
-1. The `tools` stage runs `build_files/fetch-tools.py`. It takes the newest release of each project that has been public for at least 5 days (never a pre-release or a draft), downloads the file, verifies it, and lays the files out in their place in `tools-out/`. A failed check stops the stage and so the build. Nothing unverified is used. Every download is over https, and a redirect to plain http is refused: each check below rests on the connection to the project.
+1. The `tools` stage runs `build_files/fetch-tools.py`. It takes the release of each project that the [lock](#the-lock) names, or, for one that has no entry, the newest that has been public for at least 5 days (never a pre-release or a draft), downloads the file, verifies it, and lays the files out in their place in `tools-out/`. A failed check stops the stage and so the build. Nothing unverified is used. Every download is over https, and a redirect to plain http is refused: each check below rests on the connection to the project.
 2. The `Containerfile` mounts `tools-out/`, and `build.sh` copies it into `/usr`, then checks that every program starts and that Helix finds its runtime folder.
-3. `/usr/share/quarkos/tools.lock.json` in the image records, for every tool, the version, the URL, the SHA-256 and how it was checked. It lists the five tools from their developers. The same file is an artifact of the pipeline run.
-4. `quarkos check audit` checks that all programs are there, that the nine Fedora packages of the eight tools and the two vendor packages are installed, that the five others are not packages (two copies would hide which one runs), and that the lock file lists the five.
+3. `/usr/share/quarkos/tools.lock.json` in the image records, for every tool, the version, the URL, the SHA-256 and how it was checked. It lists the five tools from their developers and the terminal font. The same file is an artifact of the pipeline run.
+4. `quarkos check audit` checks that all programs are there, that the nine Fedora packages of the eight tools and the two vendor packages are installed, that the five others are not packages (two copies would hide which one runs), and that the lock file lists the five and the font.
 
-Because the newest release is taken at build time, the tools move with the image. Nothing is edited by hand to update a tool, and a build made on a later day can carry newer tools.
+### The lock
+
+`build_files/tools.lock.toml` names the release of each tool that an image is built from, and the SHA-256 of every file taken. A locked file must match that hash, on top of the check of its project, so a release whose files are replaced later stops the build. The `tools-lock` workflow updates it: every day it takes the newest releases that are old enough, verifies them and opens a pull request, which a person merges. A tool that has no entry yet is taken as the newest release that is old enough, and the `tools` stage says so. The terminal font (`nerd-font`) is handled like a tool.
 
 ### Minimum age
 
@@ -47,7 +49,7 @@ The cost is that every tool lags its newest release by up to five days. For gryp
 
 One number serves the whole project: `default_days` in `ci/policy/release-age.toml`. It is the age for the five tools here, for the pipeline tools in `mise.toml` (the weekly `tools-watch` list, and the `deps` stage, which fails when a pinned tool is younger) and for the Dependabot cooldown (`lint` fails when `.github/dependabot.yml` says another number, because Dependabot cannot read the file). A consumer that needs another number is named under `[overrides]` (`image-tools`, `pipeline-tools`, `dependabot`). A pipeline tool that has to be younger, for a fix that cannot wait, is listed under `[exceptions]` as `"NAME@VERSION" = "reason"`; the entry ends with the next version. The tools of a user's own machine have their own rule, 7 days in the mise configuration of the image, which this file does not change.
 
-The age is read from the release list of GitHub's API (`published_at`), never from "latest". If that list cannot be read, or no release among the newest 30 is old enough, the stage fails: it does not fall back to the newest. `tools.lock.json` records the day each release was published. For a security fix that cannot wait, set `QUARKOS_TOOLS_MIN_AGE_DAYS=0` for the build (any whole number of days works).
+The age is read from the release list of GitHub's API (`published_at`), never from "latest". If that list cannot be read, or no release among the newest 30 is old enough, the stage fails: it does not fall back to the newest. `tools.lock.json` records the day each release was published. For a security fix that cannot wait, run the `tools-lock` workflow with `min_age_days` set to 0 and merge its pull request (on your own machine, `QUARKOS_TOOLS_MIN_AGE_DAYS=0`).
 
 ### Where things go
 

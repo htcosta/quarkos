@@ -1,0 +1,52 @@
+# The fetched tools and the terminal font come from the releases in build_files/tools.lock.toml.
+# Every day this takes the newest ones that are old enough, verifies them (ci/stages/tools-lock.sh)
+# and proposes the change as a pull request. Nothing is merged by itself.
+name: tools-lock
+
+on:
+  schedule:
+    - cron: '47 5 * * *'
+  workflow_dispatch:
+    inputs:
+      min_age_days:
+        description: 'For a fix that cannot wait: the minimum age of a release, in days (empty: ci/policy/release-age.toml)'
+        default: ''
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: tools-lock
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    container: cgr.dev/chainguard/wolfi-base@sha256:349d1adbd25aa286f696c7b98fecf82e61949dffb6bc10f408958125ef678464
+    steps:
+      - run: apk add --no-cache bash git ca-certificates-bundle libstdc++ libatomic
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+          QUARKOS_TOOLS_MIN_AGE_DAYS: ${{ inputs.min_age_days }}
+        uses: ./.github/actions/stage
+        with:
+          stage: tools-lock
+      - name: A pull request when the lock changed
+        if: ${{ github.ref == 'refs/heads/main' }}
+        env:
+          MISE_DATA_DIR: /opt/mise
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git diff --quiet -- build_files/tools.lock.toml && exit 0
+          branch=auto/tools-lock
+          git checkout -q -b "$branch"
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "build: update the locked releases of the fetched tools" build_files/tools.lock.toml
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$branch"
+          n=$(mise exec github:cli/cli -- gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" --state open --json number --jq '.[0].number // empty')
+          [ -n "$n" ] || mise exec github:cli/cli -- gh pr create --repo "$GITHUB_REPOSITORY" --head "$branch" --base main --title "build: update the locked releases of the fetched tools" --body "Each release was verified as a build verifies it (build_files/tools). Read the release notes, then close and reopen this pull request so that the checks run, and merge it when they are green."
