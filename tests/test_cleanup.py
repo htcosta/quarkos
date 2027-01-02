@@ -13,7 +13,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "ci"))
 import cleanup  # noqa: E402
 
-KEEP = {"stable": 2, "testing": 1, "candidates": 2}
+KEEP = {"stable": 2, "testing": 1, "candidates": 2, "base": 2}
 RELEASES = {"20270101.0": False, "20270102.0": False, "20270103.0": False, "20270104.0": True, "20270105.0": True, "20270105.1": True}
 
 
@@ -49,6 +49,10 @@ class Plan(unittest.TestCase):
         versions = [version(1), version(2, "latest"), version(3, "20260101.0"), signature(11, 1)]
         self.assertEqual(gone(versions), [])
 
+    def test_old_copies_of_the_base_go_but_never_the_pinned_one(self):
+        copies = [version(n, f"45-{n}") for n in (1, 2, 3, 4)]
+        self.assertEqual([v["id"] for v in cleanup.plan_base(copies, {copies[0]["digest"]}, KEEP)], [2])
+
     def test_a_signature_without_its_image_goes(self):
         self.assertEqual(gone([version(1, "stable"), signature(11, 9)]), [11])
 
@@ -69,6 +73,7 @@ class Run(unittest.TestCase):
             return "".join(json.dumps(r) + "\n" for r in rows)
 
         with mock.patch.object(cleanup, "gh", gh), mock.patch.object(cleanup, "keep_counts", lambda: KEEP), \
+                mock.patch.object(cleanup, "pinned_base", lambda: set()), \
                 mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "me/os"}), contextlib.redirect_stdout(io.StringIO()):
             return cleanup.main(args), deleted
 
@@ -86,7 +91,7 @@ class Run(unittest.TestCase):
         self.assertEqual(self.run_main(["--delete"], stable="other"), (1, []))
 
     def test_the_policy_of_the_repository_is_read(self):
-        self.assertEqual(cleanup.keep_counts(), {"stable": 3, "testing": 2, "candidates": 10})
+        self.assertEqual(cleanup.keep_counts(), {"stable": 3, "testing": 2, "candidates": 10, "base": 10})
 
 
 if __name__ == "__main__":

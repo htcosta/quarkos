@@ -7,3 +7,5 @@ stable = 3
 testing = 2
 # builds of main (the tag sha-<commit>)
 candidates = 10
+# copies of the Fedora base image; the one the Containerfile pins stays as well
+base = 10

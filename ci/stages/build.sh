@@ -30,10 +30,17 @@ fi
 build() {
   # the Fedora image this is built on: its digest goes into the image as a label, so the base-watch
   # stage can tell when Fedora has published a newer one
-  base=$(sed -n 's/^FROM \(quay.io\/fedora\/fedora-bootc:[^ ]*\).*/\1/p' Containerfile | head -1)
-  base_digest=$(skopeo inspect --format '{{.Digest}}' "docker://$base")
+  pinned=$(sed -n 's/^FROM \([^ ]*\)$/\1/p' Containerfile | tail -n 1)
+  base=${pinned%@*}
+  # the copy that base-watch made may be private: the token of the run reads it
+  auth=()
+  if [ -n "${REGISTRY_TOKEN:-}" ]; then
+    registry_login buildah
+    auth=(--authfile "$HOME/.docker/config.json")
+  fi
+  if [ "$pinned" = "$base" ]; then base_digest=$(skopeo inspect --format '{{.Digest}}' "docker://$base"); else base_digest=${pinned#*@}; fi
   echo "base $base $base_digest"
-  buildah build --isolation chroot --no-cache \
+  buildah build --isolation chroot --no-cache ${auth[@]+"${auth[@]}"} \
     --label "org.opencontainers.image.base.name=$base" --label "org.opencontainers.image.base.digest=$base_digest" \
     --label "org.opencontainers.image.revision=$commit" --label "org.opencontainers.image.source=${SOURCE_URL:-}" \
     --label "org.opencontainers.image.title=quarkos" --label "org.opencontainers.image.version=$version" --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \

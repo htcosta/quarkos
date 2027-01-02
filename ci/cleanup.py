@@ -30,7 +30,7 @@ def order(version):
 def keep_counts(path=os.path.join(HERE, "policy", "cleanup.toml")):
     with open(path, "rb") as f:
         keep = tomllib.load(f)["keep"]
-    for name, least in (("stable", 2), ("testing", 1), ("candidates", 1)):
+    for name, least in (("stable", 2), ("testing", 1), ("candidates", 1), ("base", 1)):
         if not isinstance(keep.get(name), int) or keep[name] < least:
             raise ValueError(f"cleanup.toml: keep.{name} is a number of at least {least}")
     return keep
@@ -66,6 +66,18 @@ def plan(versions, releases, keep):
             attached.append(v)
     # the images first: a run that stops half way leaves signatures, which the next run removes
     return gone + attached, sorted({t for v in gone for t in v["tags"] if t in old}, key=order)
+
+
+def pinned_base(path=os.path.join(HERE, os.pardir, "Containerfile")):
+    """the digests of our copy of the base image that the Containerfile pins"""
+    with open(path, encoding="utf-8") as f:
+        return set(re.findall(r"^FROM ghcr\.io/\S+-base:\S+@(sha256:[0-9a-f]{64})", f.read(), re.M))
+
+
+def plan_base(versions, pinned, keep):
+    """the copies of the base image that go: all but the newest and the pinned ones"""
+    tagged = sorted((v for v in versions if v["tags"]), key=lambda v: v["created"], reverse=True)
+    return [v for v in tagged[keep["base"]:] if v["digest"] not in pinned]
 
 
 def gh(*args):
@@ -113,6 +125,19 @@ def main(argv=None):
                 gh("--method", "DELETE", f"users/{owner}/packages/container/{package}/versions/{v['id']}")
         dropped.update(old)
         kept_tags.update(t for v in versions if v["id"] not in ids for t in v["tags"])
+
+    pinned = pinned_base()
+    if pinned:
+        copies = package_versions(owner, f"{name}-base")
+        if not pinned <= {v["digest"] for v in copies}:
+            print(f"\nthe pinned copy is not among the versions of {name}-base: that cannot be right, none of them is removed")
+            return 1
+        gone = plan_base(copies, pinned, keep)
+        print(f"\n## {name}-base: {len(gone)} of {len(copies)} versions {word}")
+        for v in gone:
+            print(f"- {' '.join(v['tags'])}")
+            if args.delete:
+                gh("--method", "DELETE", f"users/{owner}/packages/container/{name}-base/versions/{v['id']}")
 
     for page in pages:
         if page["tag"] in dropped - kept_tags and page["prerelease"] and not page["draft"]:
