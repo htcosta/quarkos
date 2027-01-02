@@ -179,6 +179,10 @@ dnf5 install -y --setopt=install_weak_deps=False \
 dnf5 install -y --setopt=install_weak_deps=False \
     bind-utils
 
+# quarkos addons points an app that may make a user namespace at its own libraries with it
+dnf5 install -y --setopt=install_weak_deps=False \
+    patchelf
+
 # Graphics and laptop power. Mesa's gallium drivers are all in mesa-dri-drivers (checked on Fedora
 # 45, Mesa 26.3): iris and crocus for Intel, radeonsi for AMD, nouveau for NVIDIA, with the VA-API
 # video decoders of each (radeonsi_drv_video.so, nouveau_drv_video.so; Fedora 45 has no separate
@@ -772,13 +776,21 @@ done
 # - F1: nothing may ptrace another process, not even root (container processes included); the
 #   SELinux boolean is stored in the policy store
 setsebool -P deny_ptrace=on
+
+# No program may switch into a permissive domain, where nothing is enforced. Written from the
+# policy as it is now, after every package that brings policy modules.
+permissive_cil=/usr/share/quarkos/selinux/quarkos-permissive.cil
+python3 -I /usr/share/quarkos/selinux/permissive-deny.py /etc/selinux/targeted/active > "${permissive_cil}"
+semodule -i "${permissive_cil}"
 # the labels a home folder gets, either spelling of the path, after the LAST change of the policy
 # store: the build stops when they are wrong
 [[ "$(matchpathcon -n /var/home/someone/inbox)" == *quarkos_inbox_t* ]]
 [[ "$(matchpathcon -n /home/someone/.ssh)" == *ssh_home_t* ]]
 [[ "$(matchpathcon -n /var/home/someone/.config/BraveSoftware)" == *brave_home_t* ]]
 [[ "$(matchpathcon -n /var/home/someone/data/x)" == *user_home_t* ]]
-[[ "$(matchpathcon -n /var/lib/quarkos/addons/1password/versions/1/app/1password)" == *quarkos_onepassword_exec_t* ]]
+# quarkos addons labels the apps that may make a user namespace (quarkos.te): a restorecon that is
+# not forced leaves such a label alone
+printf '%s\n' quarkos_onepassword_exec_t quarkos_addonapp_exec_t >> /etc/selinux/targeted/contexts/customizable_types
 [[ "$(matchpathcon -n /var/lib/quarkos/addons/extra-fonts/versions/1/fonts/a.ttf)" == *fonts_t* ]]
 # - J3: firmware metadata (LVFS) is refreshed by a timer; the bootc auto-apply-and-reboot timer is
 #   masked above, updates are applied when you reboot

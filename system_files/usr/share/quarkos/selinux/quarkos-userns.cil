@@ -2,11 +2,31 @@
 ; programs and the services that run without their own policy can no longer create user namespaces.
 ; An unprivileged user namespace gives a process capabilities inside it, which makes a large part of
 ; the kernel (netfilter, filesystems, ...) reachable for exploits.
-; Still allowed: Brave (brave_t, its sandbox needs one), the 1Password app (quarkos_onepassword_t,
-; the same reason), the container runtime and the containers
+; Still allowed: Brave (brave_t, its sandbox needs one), the apps of add-ons that ask for it
+; (quarkos.te, the same reason), the container runtime and the containers
 ; (rootless podman: container_runtime_t, container_t), and the system's own domains.
 ; If a program you need fails with "Operation not permitted" or "Permission denied" from
 ; unshare/clone: `avc: denied { create } ... tclass=user_namespace` in the journal.
 (typeattribute quarkos_no_userns)
 (typeattributeset quarkos_no_userns (unconfined_t unconfined_service_t))
 (deny quarkos_no_userns domain (user_namespace (create)))
+; The strict domain of add-on apps (quarkos.te). Its programs and shells go back to being ordinary
+; ones, and nothing else runs inside it.
+(typeattribute quarkos_not_addonapp_exec)
+(typeattributeset quarkos_not_addonapp_exec (and (file_type) (not (quarkos_addonapp_exec_t))))
+(deny quarkos_addonapp_t quarkos_not_addonapp_exec (file (execute_no_trans)))
+(typetransition quarkos_addonapp_t bin_t process unconfined_t)
+(typetransition quarkos_addonapp_t shell_exec_t process unconfined_t)
+(allow quarkos_addonapp_t unconfined_t (process (transition siginh rlimitinh)))
+; no library of the user's is preloaded into it (the policy would otherwise allow that)
+(deny unconfined_t quarkos_addonapp_t (process (noatsecure)))
+
+; The labels that allow a user namespace are set by one domain, which only systemd can start
+; (quarkos-addons-label.service). Nothing else creates a file with them or relabels one to them:
+; not a program of yours, not root, not a container.
+(typeattribute quarkos_not_labeller)
+(typeattributeset quarkos_not_labeller (and (domain) (not (quarkos_addonlabel_t))))
+(typeattribute quarkos_sandbox_exec)
+(typeattributeset quarkos_sandbox_exec (quarkos_addonapp_exec_t quarkos_onepassword_exec_t))
+(deny quarkos_not_labeller quarkos_sandbox_exec (file (create relabelto)))
+(deny unconfined_t quarkos_addonlabel_t (process (transition dyntransition)))

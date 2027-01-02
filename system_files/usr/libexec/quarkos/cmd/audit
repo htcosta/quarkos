@@ -429,7 +429,7 @@ addon_is() { python3 -I -c 'import hashlib,sys; sys.path.insert(0, sys.argv[2]);
 for r in $ADDONS; do ADDON_FILES="$ADDON_FILES usr/share/quarkos/addons/$r/addon.toml"; done
 # shellcheck disable=SC2086
 for f in usr/libexec/quarkos/cmd/addons usr/share/quarkos/addonpkg.py $ADDON_FILES \
-  usr/lib/systemd/system-generators/quarkos-addons-generator usr/lib/systemd/user-generators/quarkos-addons-user-generator usr/lib/systemd/system/quarkos-addons-update.service usr/lib/systemd/system/quarkos-addons-update.timer usr/lib/systemd/system/quarkos-addons-boot.service etc/profile.d/quarkos-addons.sh; do
+  usr/lib/systemd/system-generators/quarkos-addons-generator usr/lib/systemd/user-generators/quarkos-addons-user-generator usr/lib/systemd/system/quarkos-addons-update.service usr/lib/systemd/system/quarkos-addons-update.timer usr/lib/systemd/system/quarkos-addons-boot.service usr/lib/systemd/system/quarkos-addons-label.service usr/libexec/quarkos/addons-label etc/profile.d/quarkos-addons.sh; do
   [ -f "$ROOT/$f" ] && ok "/$f" || fail "missing /$f"
 done
 for r in "$ROOT"/usr/share/quarkos/addons/*/; do
@@ -445,9 +445,14 @@ for r in "$ROOT"/usr/share/quarkos/addons/*/; do
 done
 [ -x "$ROOT/usr/bin/skopeo" ] && ok "skopeo is there to check and fetch the add-ons package" || fail "no /usr/bin/skopeo: the signed add-ons package cannot be fetched"
 grep -q 'var/lib/quarkos/addons' "$ROOT/usr/share/quarkos/selinux/quarkos.fc" 2>/dev/null && ok "SELinux: the add-ons folder is executable (bin_t)" || fail "quarkos.fc has no rule for /var/lib/quarkos/addons"
-# the 1Password app needs a user namespace: its own binary has a domain for that, and the browser
-# has no way into it
-grep -q '^/var/lib/quarkos/addons/1password/.*:quarkos_onepassword_exec_t,' "$ROOT/usr/share/quarkos/selinux/quarkos.fc" 2>/dev/null && ok "SELinux: the 1Password app's binary has a domain of its own" || fail "quarkos.fc does not label the 1Password app's binary: the app would not start"
+# an app that needs a user namespace: its add-on names the one program, the browser has no way into
+# its domain, and only the label service can give a file the label
+addon_is "$ROOT/usr/share/quarkos/addons/1password" 'assert r["sandbox"] in r["files"].values()' && grep -q '^domain_auto_trans(unconfined_t, quarkos_onepassword_exec_t' "$ROOT/usr/share/quarkos/selinux/quarkos.te" 2>/dev/null && ok "SELinux: the 1Password app's binary has a domain of its own" || fail "the 1Password app gets no domain of its own: it would not start"
+USERNS="$ROOT/usr/share/quarkos/selinux/quarkos-userns.cil"
+grep -q '^(deny quarkos_not_labeller quarkos_sandbox_exec (file (create relabelto)))' "$USERNS" 2>/dev/null && grep -q '^(typeattributeset quarkos_not_labeller (and (domain) (not (quarkos_addonlabel_t))))' "$USERNS" 2>/dev/null && grep -q '^(typeattributeset quarkos_sandbox_exec (quarkos_addonapp_exec_t quarkos_onepassword_exec_t))' "$USERNS" 2>/dev/null && grep -q '^(deny unconfined_t quarkos_addonlabel_t (process (transition dyntransition)))' "$USERNS" 2>/dev/null && ok "SELinux: only the label service can give a file the label of an app that may make user namespaces" || fail "quarkos-userns.cil lets others than the label service set the labels of add-on apps"
+grep -q '^(deny unconfined_t quarkos_addonapp_t (process (noatsecure)))' "$USERNS" 2>/dev/null && grep -q '^(deny quarkos_addonapp_t quarkos_not_addonapp_exec (file (execute_no_trans)))' "$USERNS" 2>/dev/null && ok "SELinux: an add-on's app takes no preload and runs nothing else in its domain" || fail "quarkos-userns.cil does not keep the domain of add-on apps closed"
+grep -q '^(deny quarkos_browser quarkos_addonapp_t (process (transition' "$ROOT/usr/share/quarkos/selinux/quarkos-brave.cil" 2>/dev/null && ok "the browser cannot enter the domain of add-on apps" || fail "quarkos-brave.cil does not deny the way into quarkos_addonapp_t"
+[ -x "$ROOT/usr/bin/patchelf" ] && ok "patchelf is there to point add-on apps at their libraries" || fail "no /usr/bin/patchelf"
 grep -q '^(deny quarkos_browser quarkos_onepassword_t (process (transition' "$ROOT/usr/share/quarkos/selinux/quarkos-brave.cil" 2>/dev/null && ok "the browser cannot enter the domain of the 1Password app" || fail "quarkos-brave.cil does not deny the way into quarkos_onepassword_t"
 addon_is "$ROOT/usr/share/quarkos/addons/extra-fonts" 's=r["source"]; assert s["type"]=="rpm-pinned" and len(s["gpg_fingerprint"].replace(" ",""))==40 and all(len(h)==64 for h in s["packages"].values())' && [ -f "$ROOT/usr/share/quarkos/addons/extra-fonts/keys/fedora-45.asc" ] && ok "the extra fonts are checked against Fedora's key and a SHA-256 for every package" || fail "the extra-fonts add-on does not pin its packages and Fedora's key"
 grep -q '<dir>/var/lib/quarkos/addons/.fonts</dir>' "$ROOT/etc/fonts/local.conf" 2>/dev/null && ok "fontconfig looks for the fonts of add-ons" || fail "/etc/fonts/local.conf does not name the fonts folder of add-ons"
@@ -1039,6 +1044,14 @@ fi
 for f in quarkos.te quarkos.fc quarkos-sockets.cil quarkos-userns.cil quarkos-brave.cil quarkos-inbox.cil quarkos-viewer.cil; do
   [ -f "$ROOT/usr/share/quarkos/selinux/$f" ] && ok "policy source $f" || fail "missing /usr/share/quarkos/selinux/$f"
 done
+# a permissive domain enforces nothing: no program may switch into one (permissive-deny.py)
+if [ ! -x "$ROOT/etc/selinux/targeted/active/modules" ] && [ "$(id -u)" != 0 ]; then
+  skip "permissive domains: the policy store is readable by root only (quarkos check audit --root)"
+elif out=$(python3 -I "$ROOT/usr/share/quarkos/selinux/permissive-deny.py" "$ROOT/etc/selinux/targeted/active" --check "$ROOT/usr/share/quarkos/selinux/quarkos-permissive.cil" 2>&1) && [ -d "$ROOT/etc/selinux/targeted/active/modules/400/quarkos-permissive" ]; then
+  ok "SELinux: no program can switch into a permissive domain"
+else
+  fail "SELinux: programs can switch into permissive domains, where nothing is enforced: $out"
+fi
 # the browser domains must be denied writes to gconf_home_t (~/.local and a ~/.local/bin a program
 # makes): without it a taken-over browser could drop a program on PATH (H1)
 bc="$ROOT/usr/share/quarkos/selinux/quarkos-brave.cil"

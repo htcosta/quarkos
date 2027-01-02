@@ -195,7 +195,18 @@ The programs live in `/var/lib/quarkos/addons/<name>/versions/<version>`, owned 
 
 Not set up, because they need a setgid group and the image has no setgid file: the connection between the app and the Brave extension (sign in to the extension by itself), and the app's connection to the `op` command line.
 
-**Sandbox.** The app is built like a browser and needs a user namespace for its sandbox, which your other programs [may not create](/security/selinux/). The image's SELinux policy gives the app's binary a domain of its own that may. Brave cannot connect to the app or its agent socket. A program of yours that runs that binary with arguments of its own can get a user namespace through it, as with Brave.
+**Sandbox.** The app is built like a browser and needs a user namespace for its sandbox, which your other programs [may not create](/security/selinux/). The add-on asks for that for its one program (`sandbox`), and `quarkos addons` labels it for an SELinux domain of the image that may. Brave cannot connect to the app or its agent socket. A program of yours that runs that binary with arguments of its own can get a user namespace through it, as with Brave.
+
+## Apps that need a user namespace
+
+Some desktop apps protect their own parts with a user namespace, which your other programs [may not create](/security/selinux/). An add-on names that one program with `sandbox`, and `quarkos addons` gives the file an SELinux label of the image, so a new app needs no new image.
+
+- Only `quarkos-addons-label.service` can set the label, in an SELinux domain that only systemd can start. Nothing else can create a file with it or relabel one to it: not a program of yours, not a container, not root by hand.
+- The app starts with a clean loader: no library of yours is preloaded into it. `quarkos addons` points its programs at their own folder with `patchelf`, since the loader then ignores "next to me".
+- It runs no other program inside its domain: what it starts is an ordinary program again.
+- Brave cannot connect to it.
+
+1Password keeps a domain of its own with an ordinary loader, as before.
 
 ## The Brave extension of a password manager
 
@@ -294,6 +305,7 @@ At the top:
 | `short` | two letters that name the client where a short name is needed (`quarkos addons status --waybar N`), for an add-on with a `[status]` |
 | `after_install` | the next step printed after the install: a command, and after three spaces its reason in parentheses. A VPN client names `quarkos addons login NAME`; a password manager names the vendor's own command, which you run as yourself |
 | `purge` | absolute paths that `remove --purge` deletes |
+| `sandbox` | for a desktop app that needs a user namespace for its own sandbox (an Electron program, say): the one file of `[files]` that may make one. The install asks you, and so does an update that changes it. See [apps that need a user namespace](#apps-that-need-a-user-namespace) |
 | `needs_quarkos` | the oldest quarkos release that can run the add-on, as `YYYYMMDD.N`. An add-on may rely on the kernel, the C library and systemd of every release, and brings the rest itself; name a release here when it needs more than that. An older system refuses to install it, and keeps the add-on it has when the package changes it so |
 | `fonts` | `true` for a set of fonts, which go under `fonts/` of the version folder: fontconfig finds them there, the files are not executable, and the font cache is rebuilt after a change |
 
