@@ -1,0 +1,15 @@
+# mise: the version and tool manager (https://github.com/jdx/mise), as the RPM of mise's own
+# repository. That lists only the newest version, so the version is chosen from the GitHub releases,
+# by the age rule of the other tools, and fetched by its address. A fix that cannot wait: add
+# "mise@VERSION" = "reason" to [exceptions] in ci/policy/release-age.toml.
+# Checked: the signature of the RPM, by build_files/build.sh, with rpm-keys/mise.asc.
+name = "mise"
+repo = "jdx/mise"
+asset = "mise-{version}-1.x86_64.rpm"
+base = "https://mise.jdx.dev/rpm/packages/"
+check = "rpm-signature"
+
+[[install]]
+from = "mise-*.rpm"
+to = "rpms/mise.rpm"
+mode = "0644"

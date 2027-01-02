@@ -29,6 +29,8 @@ jobs:
       - id: watch
         env:
           IMAGE: ghcr.io/${{ github.repository }}
+          # for the release list of GitHub's API (mise)
+          GITHUB_TOKEN: ${{ github.token }}
         uses: ./.github/actions/stage
         with:
           stage: image-watch

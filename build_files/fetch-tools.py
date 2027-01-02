@@ -134,28 +134,40 @@ def min_age_days():
     return int(raw)
 
 
-def choose_release(releases, now, days):
-    """(tag, published) of the newest release that is no draft, no pre-release and at least `days` old"""
+def choose_release(releases, now, days, excepted=()):
+    """(tag, published) of the newest release, no draft or pre-release, at least `days` old.
+    A version in `excepted` counts however young it is."""
     best = None
     for r in releases:
         if r.get("draft") or r.get("prerelease") or not r.get("published_at") or not r.get("tag_name"):
             continue
         when = datetime.datetime.strptime(r["published_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
-        if now - when < datetime.timedelta(days=days):
+        if now - when < datetime.timedelta(days=days) and r["tag_name"].removeprefix("v") not in excepted:
             continue
         if best is None or when > best[2]:
             best = (r["tag_name"], r["published_at"], when)
     return best and best[:2]
 
 
-def newest_release(repo):
+def excepted_versions(name):
+    """versions of a tool that are taken before they are old enough: the NAME@VERSION keys of
+    [exceptions] in ci/policy/release-age.toml, each with its reason"""
+    try:
+        with open(POLICY, "rb") as fh:
+            exceptions = tomllib.load(fh).get("exceptions", {})
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        die(f"{POLICY}: the exceptions cannot be read: {e}")
+    return {key.removeprefix(f"{name}@") for key, reason in exceptions.items() if name and key.startswith(f"{name}@") and str(reason).strip()}
+
+
+def newest_release(repo, name=""):
     """(tag, published) of the release to take; a failed lookup is no reason to take 'latest' unchecked"""
     days = min_age_days()
     try:
         releases = gh_json(f"repos/{repo}/releases?per_page=30")
     except RuntimeError as e:
         die(str(e))
-    found = choose_release(releases, datetime.datetime.now(datetime.timezone.utc), days)
+    found = choose_release(releases, datetime.datetime.now(datetime.timezone.utc), days, excepted_versions(name))
     if not found:
         die(f"{repo}: no release that is at least {days} days old among the newest 30")
     return found
@@ -240,6 +252,9 @@ def pgp_verify(name, target, sig, keyfile, fingerprint, work):
 def verify(t, base, tag, version, asset, data, work, digests):
     """returns a sentence for the lock file naming what was checked"""
     method = t["check"]
+    if method == "rpm-signature":
+        # no rpm in the container of this stage: build.sh checks the signature before it installs
+        return "PGP signature of the RPM, checked in the image build with the key of the image"
     fmt = lambda s: s.format(version=version, tag=tag, asset=asset)
     if method == "pgp":
         # the signature covers the checksum list when the manifest names one, else the file itself
@@ -424,7 +439,7 @@ def main():
     tools = load_tools(a.only)
     if a.list:
         for t in tools:
-            tag, published = newest_release(t["repo"])
+            tag, published = newest_release(t["repo"], t["name"])
             print(f"{t['name']:12} {tag:12} {published[:10]}  {t['repo']}  ({t['check']})")
         return
     if not a.out:
@@ -435,11 +450,11 @@ def main():
     lock = []
     for t in tools:
         repo = t["repo"]
-        tag, published = newest_release(repo)
+        tag, published = newest_release(repo, t["name"])
         prefix = t.get("tag_prefix", "v")
         version = tag[len(prefix):] if tag.startswith(prefix) else tag
         asset = t["asset"].format(version=version, tag=tag)
-        base = f"https://github.com/{repo}/releases/download/{tag}/"
+        base = t.get("base") or f"https://github.com/{repo}/releases/download/{tag}/"
         say(f"== {t['name']} {tag}: {asset}")
         with tempfile.TemporaryDirectory() as work:
             try:
@@ -458,7 +473,8 @@ def main():
             except RuntimeError as e:
                 die(f"{t['name']}: {e}")
             say(f"   checked: {how}")
-            files = members(data, asset)
+            # an RPM is not unpacked here: it is handed to the build as it is
+            files = {asset: (data, 0o644)} if t["check"] == "rpm-signature" else members(data, asset)
             def extra(name, t=t, base=base, digests=digests, tag=tag, version=version):
                 """another file of the release (the completions of eza): it must pass the digest check, the project publishes nothing for it"""
                 name = name.format(version=version, tag=tag)
@@ -469,6 +485,10 @@ def main():
             done = install(t, files, a.out, extra)
         for d in done:
             say(f"   {d}")
+        # an RPM is recorded with the vendor packages (vendor-packages.txt): the lock file is the
+        # list of the tools that are not packages
+        if t["check"] == "rpm-signature":
+            continue
         lock.append({"name": t["name"], "repo": repo, "version": version, "tag": tag, "published": published, "file": asset, "url": base + asset,
                      "sha256": sha256(data), "checked": how, "installed": done})
     with open(os.path.join(a.out, "tools.lock.json"), "w") as fh:

@@ -1,4 +1,6 @@
-# mise's own repository: the packages are signed. The key is the file in
+# mise's own repository: the packages are signed. The build fetches one by its address
+# (build_files/tools/mise.toml); image-watch and the key below are what this file goes with.
+# The key is the file in
 # /usr/share/quarkos/rpm-keys (fingerprint 24853EC9F655CE80B48E6C3A8B81C9D17413A06D, the one that
 # mise documents for its packages in doc/installing-mise). A key that mise changes makes the build
 # fail instead of being trusted silently.

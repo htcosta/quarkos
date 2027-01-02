@@ -14,7 +14,7 @@ spec = importlib.util.spec_from_file_location("image_watch", os.path.join(ROOT, 
 watch = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(watch)
 
-FEDORA, BRAVE, MISE = (url.format(release=45) for _, url, _ in watch.SOURCES)
+FEDORA, BRAVE = (url.format(release=45) for _, url, _ in watch.SOURCES)
 
 
 def repomd(*types):
@@ -40,7 +40,7 @@ def attestation(packages):
     return json.dumps({"payload": base64.b64encode(json.dumps(statement).encode()).decode()}) + "\n"
 
 
-def run(stable, testing=None, fedora=(), brave=("1.9.0",), advisories=()):
+def run(stable, testing=None, fedora=(), brave=("1.9.0",), advisories=(), mise="2026.1.0"):
     files = {
         f"{FEDORA}/repodata/repomd.xml": repomd("primary", "updateinfo"),
         f"{FEDORA}/repodata/primary.xml.gz": primary([(n, v, "1") for n, v in fedora]),
@@ -58,7 +58,7 @@ def run(stable, testing=None, fedora=(), brave=("1.9.0",), advisories=()):
                 argv += [f"--{name}", path]
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-            watch.main(argv, get=files.__getitem__)
+            watch.main(argv, get=files.__getitem__, choose=lambda repo, name: mise)
         report = ""
         if os.path.exists(os.path.join(tmp, "report.md")):
             with open(os.path.join(tmp, "report.md")) as f:
@@ -81,6 +81,12 @@ class Order(unittest.TestCase):
 class ImageWatch(unittest.TestCase):
     def test_up_to_date_says_nothing(self):
         self.assertEqual(run({"sway": "1.12", "brave-origin": "1.9.0"}, fedora=[("sway", "1.12")]), ("", ""))
+
+    def test_mise_is_compared_with_the_release_a_build_would_take(self):
+        self.assertEqual(run({"mise": "2026.1.0"}), ("", ""))
+        out, report = run({"mise": "2026.1.0"}, mise="2026.2.0")
+        self.assertEqual(out, "BEHIND=1\n")
+        self.assertIn("| mise | mise | 2026.1.0-1 | 2026.2.0-1 |", report)
 
     def test_security_first(self):
         out, report = run({"aaa": "1", "zlib": "1", "brave-origin": "1.9.0"}, fedora=[("aaa", "2"), ("zlib", "2")],

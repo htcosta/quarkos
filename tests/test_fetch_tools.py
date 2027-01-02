@@ -332,7 +332,10 @@ class Layout(unittest.TestCase):
         self.assertEqual(ft.members(bz2.compress(b"prog"), "restic_1_linux_amd64.bz2")["restic_1_linux_amd64"][0], b"prog")
 
     def test_every_description_is_complete(self):
-        tools = ft.load_tools([])
+        every = ft.load_tools([])
+        # mise is the one RPM: its signature is checked in the image build, not here
+        self.assertEqual([t["name"] for t in every if t["check"] == "rpm-signature"], ["mise"])
+        tools = [t for t in every if t["check"] != "rpm-signature"]
         self.assertEqual(len(tools), 5)
         for t in tools:
             self.assertIn(t["check"], ("sigstore", "pgp", "checksums", "sha256-file", "github-digest"), t["name"])
@@ -414,6 +417,20 @@ class ReleaseAge(unittest.TestCase):
             self.assertEqual(ft.newest_release("a/b")[0], "v9")
         self.assertEqual(asked, ["repos/a/b/releases?per_page=30"])
         self.assertFalse(hasattr(ft, "latest_tag"))
+
+
+class AgeExceptions(unittest.TestCase):
+    NOW = ft.datetime.datetime(2027, 1, 10, tzinfo=ft.datetime.timezone.utc)
+    RELEASES = [{"tag_name": "v2027.1.2", "published_at": "2027-01-09T00:00:00Z"},
+                {"tag_name": "v2027.1.1", "published_at": "2027-01-01T00:00:00Z"}]
+
+    def test_a_young_release_is_taken_only_when_it_is_excepted(self):
+        self.assertEqual(ft.choose_release(self.RELEASES, self.NOW, 5)[0], "v2027.1.1")
+        self.assertEqual(ft.choose_release(self.RELEASES, self.NOW, 5, {"2027.1.2"})[0], "v2027.1.2")
+
+    def test_the_exception_ends_with_the_next_version(self):
+        newer = [{"tag_name": "v2027.1.3", "published_at": "2027-01-03T00:00:00Z"}, *self.RELEASES]
+        self.assertEqual(ft.choose_release(newer, self.NOW, 5, {"2027.1.1"})[0], "v2027.1.3")
 
 
 if __name__ == "__main__":

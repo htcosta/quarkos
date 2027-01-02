@@ -12,8 +12,10 @@ silence has to mean "up to date".
 import argparse
 import base64
 import gzip
+import importlib.util
 import io
 import json
+import os
 import re
 import sys
 import urllib.request
@@ -23,8 +25,10 @@ import xml.etree.ElementTree as ET
 SOURCES = (
     ("Fedora", "https://dl.fedoraproject.org/pub/fedora/linux/updates/{release}/Everything/x86_64", None),
     ("Brave", "https://brave-browser-rpm-release.s3.brave.com/x86_64", ("brave-origin", "brave-keyring")),
-    ("mise", "https://mise.jdx.dev/rpm", ("mise",)),
 )
+# packages the build takes from a GitHub release that is old enough (build_files/fetch-tools.py):
+# they are compared with that one, not with the newest
+RELEASES = (("mise", "jdx/mise"),)
 ARCHES = ("x86_64", "noarch")
 COMMON = "{http://linux.duke.edu/metadata/common}"
 REPOMD = "{http://linux.duke.edu/metadata/repo}"
@@ -175,7 +179,7 @@ def fetch(url):
 def repository(release, have, get):
     """the newest version of each package of the image, and the security advisories it lacks"""
     newest, advisories = {}, {}
-    vendors = {name for _, _, names in SOURCES if names for name in names}
+    vendors = {name for _, _, names in SOURCES if names for name in names} | {name for name, _ in RELEASES}
     for source, url, names in SOURCES:
         base = url.format(release=release)
         wanted = {key for key in have if (key[0] in names if names else key[0] not in vendors)}
@@ -191,6 +195,26 @@ def repository(release, have, get):
         if "updateinfo" in paths:
             advisories.update(security_fixes(open_metadata(paths["updateinfo"], get(f"{base}/{paths['updateinfo']}")), have))
     return newest, advisories
+
+
+def build_takes(repo, name):
+    """the version of the GitHub release that a build would take now"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    spec = importlib.util.spec_from_file_location("fetch_tools", os.path.join(here, "..", "build_files", "fetch-tools.py"))
+    tools = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tools)
+    tag, _ = tools.newest_release(repo, name)
+    return tag.removeprefix("v")
+
+
+def releases(have, choose):
+    found = {}
+    for name, repo in RELEASES:
+        for key in have:
+            if key[0] == name:
+                # "1" is the RPM release of these packages
+                found[key] = (name, evr(0, choose(repo, name), "1"))
+    return found
 
 
 def behind(have, newest, advisories, testing):
@@ -220,7 +244,7 @@ def report(rows):
     return "\n".join(out) + "\n"
 
 
-def main(argv, get=fetch):
+def main(argv, get=fetch, choose=build_takes):
     parser = argparse.ArgumentParser()
     parser.add_argument("--release", required=True, type=int)
     parser.add_argument("--stable", required=True)
@@ -236,6 +260,7 @@ def main(argv, get=fetch):
         with open(args.testing, encoding="utf-8") as f:  # nosemgrep: python-path-traversal
             testing = image_packages(f)
     newest, advisories = repository(args.release, have, get)
+    newest.update(releases(have, choose))
     rows = behind(have, newest, advisories, testing)
     print(f"{len(have)} packages in the image, {len(rows)} behind", file=sys.stderr)
     if rows:

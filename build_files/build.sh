@@ -393,19 +393,18 @@ rpm -qa --qf '%{NAME}\n' | sort > /tmp/selinux-after.txt
 dnf5 remove -y $(comm -13 /tmp/selinux-before.txt /tmp/selinux-after.txt)
 rm -f /tmp/selinux-before.txt /tmp/selinux-after.txt
 
-# mise, from its own signed RPM repo (system_files/etc/yum.repos.d/mise.repo). Only mise itself: the
-# tools stay per user (quarkos tools, see /etc/mise/config.toml). starship and restic are not mise
-# tools: they are installed below.
-# mise's package host is sometimes unreachable for a few minutes too: retry like the Brave install
-# above
-for attempt in 1 2 3 4 5 6; do
-    if dnf5 install -y --setopt=install_weak_deps=False --setopt=retries=5 mise; then
-        break
-    fi
-    [ "${attempt}" -lt 6 ] || { echo "mise install failed six times" >&2; exit 1; }
-    echo "attempt ${attempt} failed, retrying in 120 s" >&2
-    sleep 120
-done
+# mise, the RPM that the tools stage fetched (build_files/tools/mise.toml says why not from the
+# repository). It must carry a signature of mise's own key: checked in a keyring that holds only
+# that key, so that a signature of another vendor's key does not count.
+MISE_RPM=/ctx/tools_rootfs/rpms/mise.rpm
+MISE_KEY=/usr/share/quarkos/rpm-keys/mise.asc
+mkdir /tmp/mise-keyring
+rpmkeys --dbpath /tmp/mise-keyring --import "${MISE_KEY}"
+rpmkeys --dbpath /tmp/mise-keyring --define '_pkgverify_level signature' --checksig "${MISE_RPM}"
+rm -rf /tmp/mise-keyring
+[ "$(rpm -qp --qf '%{NAME}' "${MISE_RPM}")" = mise ] || { echo "${MISE_RPM} is not mise" >&2; exit 1; }
+rpmkeys --import "${MISE_KEY}"
+dnf5 install -y --setopt=install_weak_deps=False "${MISE_RPM}"
 
 # The command-line tools that are not packages: grype, betterleaks, age, starship and restic, each
 # from its developer's own GitHub release. They were fetched
