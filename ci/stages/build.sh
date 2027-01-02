@@ -28,10 +28,11 @@ if [ ! -d tools-out ]; then
 fi
 
 build() {
-  # the Fedora image this is built on: its digest goes into the image as a label, so the base-watch
-  # stage can tell when Fedora has published a newer one
-  base=$(sed -n 's/^FROM \(quay.io\/fedora\/fedora-bootc:[^ ]*\).*/\1/p' Containerfile | head -1)
-  base_digest=$(skopeo inspect --format '{{.Digest}}' "docker://$base")
+  # the base image as the Containerfile pins it: it goes into the image as labels
+  pinned=$(sed -n 's/^FROM \(quay.io\/fedora\/fedora-bootc:[0-9]*@sha256:[0-9a-f]*\)$/\1/p' Containerfile | tail -n 1)
+  [ -n "$pinned" ] || { echo "the base image in the Containerfile is not pinned by digest"; return 1; }
+  base=${pinned%@*}
+  base_digest=${pinned#*@}
   echo "base $base $base_digest"
   buildah build --isolation chroot --no-cache \
     --label "org.opencontainers.image.base.name=$base" --label "org.opencontainers.image.base.digest=$base_digest" \
