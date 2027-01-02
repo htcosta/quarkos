@@ -323,7 +323,7 @@ if [ -f "$chk_conf" ]; then
   grep -q '^cmdport 0' "$chk_conf" && ok "chrony: no command port" || fail "chrony.conf lacks cmdport 0"
   grep -q '^noclientlog' "$chk_conf" && ok "chrony: no log of the clients" || fail "chrony.conf lacks noclientlog"
 else fail "missing $chk_conf"; fi
-awk '/^xwayland-satellite \{/,/^\}/' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null | grep -qx '    off' && ok "niri: Xwayland is off" || fail "the niri config does not switch Xwayland off"
+grep -qx '    off' < <(awk '/^xwayland-satellite \{/,/^\}/' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null) && ok "niri: Xwayland is off" || fail "the niri config does not switch Xwayland off"
 if [ "$RPM_OK" = 1 ]; then
   case "$(rpmq --qf '%{RELEASE}' niri 2> /dev/null)" in
     *.quarkos) ok "niri is our own build, without D-Bus, PipeWire and X11 (build_files/niri)" ;;
@@ -758,7 +758,7 @@ grep -q 'alacritty-theme.toml' "$ALAC" 2>/dev/null && [ -s "$ROOT/usr/share/quar
 pkg_absent kitty "one terminal only: Alacritty"
 [ "$(cat "$ROOT/etc/xdg/xdg-terminals.list" 2>/dev/null)" = "Alacritty.desktop" ] && [ -r "$ROOT/usr/share/applications/Alacritty.desktop" ] && ok "xdg-terminal-exec starts Alacritty" || fail "xdg-terminals.list does not name Alacritty.desktop, or that file is missing"
 grep -q '"margin-top"' "$ROOT/usr/share/quarkos/niri/waybar-config.jsonc" 2>/dev/null && grep -q '"group/clockbox"' "$ROOT/usr/share/quarkos/niri/waybar-config.jsonc" 2>/dev/null && ok "the bar has space above it and the clock is one two-colour button" || fail "waybar: no top margin or the clock is not one button (group/clockbox)"
-awk '/^    border \{/,/^    \}/' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null | grep -qx '        width 1' && ok "thin window border (1 px)" || fail "the window border is not 1 px"
+grep -qx '        width 1' < <(awk '/^    border \{/,/^    \}/' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null) && ok "thin window border (1 px)" || fail "the window border is not 1 px"
 grep -q '^    Mod+Shift+R .*spawn "quarkos" "workspace"; }' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null && [ -x "$ROOT/usr/libexec/quarkos/cmd/workspace" ] && ok "Super+Shift+R renames the workspace, and the number keys still go by number" || fail "Super+Shift+R is not bound to quarkos workspace (or the script is missing)"
 if grep -rq 'border-radius: *[1-9]' "$ROOT"/usr/share/quarkos/themes/*/*/waybar.css 2>/dev/null || grep -q '^border-radius=[1-9]' "$ROOT"/usr/share/quarkos/themes/*/*/mako.conf 2>/dev/null; then fail "the bar or the notifications have rounded corners (the desktop is square)"; else ok "bar and notifications are square"; fi
 grep -qx '    gaps 8' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null && ok "every window has the same gap of 8 px" || fail "the gaps between the windows are not 8 px"
@@ -784,7 +784,7 @@ for t in iris signal; do
   [ -s "$ROOT/usr/share/quarkos/themes/$t/brave-search.filters" ] && ok "the Brave Search colours of $t are in the image" || fail "themes/$t/brave-search.filters is missing"
 done
 grep -q 'allow-when-locked=true.*\(quit\|screenshot\|alacritty\|brave\)' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null && fail "a key that works on the locked screen ends the session or starts a program" || ok "on the locked screen only the lock, volume and brightness keys work"
-grep -A1 '^    match is-focused=false$' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null | grep -qx '    opacity 0.6' && ok "the focus of a window is its opacity" || fail "the niri config does not fade the windows without the focus"
+grep -qx '    opacity 0.6' < <(grep -A1 '^    match is-focused=false$' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null) && ok "the focus of a window is its opacity" || fail "the niri config does not fade the windows without the focus"
 # no extension is installed by the image: a password manager's extension is a choice of the user
 # (an add-on offers it), so no policy of the image force-installs one. On an installed system the
 # image's own copy of /etc is /usr/etc: what quarkos addons or you added in /etc is your choice
@@ -840,7 +840,7 @@ if command -v lsinitrd > /dev/null 2>&1; then
 fi
 # the session menu (lock, log out, suspend, restart, shut down) is on Super+Shift+L: a small
 # floating window of quarkos-control
-grep -q '^    Mod+Shift+L .*"quarkos-session" .*"quarkos-control" "session"; }' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null && grep -A1 'match app-id="^quarkos-session\$"' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null | grep -q 'open-floating true' && ok "Super+Shift+L opens the session menu in a floating window" || fail "the session menu is not bound to Super+Shift+L (or its window is not floating)"
+grep -q '^    Mod+Shift+L .*"quarkos-session" .*"quarkos-control" "session"; }' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null && grep -q 'open-floating true' < <(grep -A1 'match app-id="^quarkos-session\$"' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null) && ok "Super+Shift+L opens the session menu in a floating window" || fail "the session menu is not bound to Super+Shift+L (or its window is not floating)"
 section "Service sandboxes (G)"
 # the services that can be sandboxed have a sandbox (drop-ins of 10-quarkos-sandbox.conf), and
 # systemd-analyze scores each below 7.0, udisks2 below 7.5 (the package versions scored 8.7 to 9.4);

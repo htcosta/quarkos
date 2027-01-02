@@ -28,7 +28,7 @@ file="${base}.png"
 n=1
 while [ -e "${file}" ]; do n=$((n + 1)); file="${base}-${n}.png"; done
 # a PNG that is there to its last part
-saved() { [ -s "$1" ] && tail -c 12 "$1" | grep -qa IEND; }
+saved() { [ -s "$1" ] && grep -qa IEND < <(tail -c 12 "$1"); }
 case "${1:-area}" in
     area)
         # Esc at slurp is a refusal, not an error: nothing is taken, nothing is said
