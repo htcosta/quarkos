@@ -41,7 +41,8 @@ def in_range(version, text):
         return True
     have = numbers(version)
     for part in text.split(","):
-        match = re.fullmatch(r"\s*(<=|>=|<|>|=)?\s*v?(\d+(?:\.\d+)*)\s*", part)
+        # the spaces belong to the operator: two optional runs of them in a row backtrack
+        match = re.fullmatch(r"(?:(<=|>=|<|>|=)\s*)?v?(\d+(?:\.\d+)*)", part.strip())
         if not match:
             return True
         want = numbers(match.group(2))
