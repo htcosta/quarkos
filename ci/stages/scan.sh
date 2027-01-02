@@ -9,7 +9,7 @@
 # Also a High or Critical one with a fix in a library that niri is compiled with.
 # What does not fail: a vulnerability with no fix, and the findings listed (with the reason) in
 # ci/policy/grype.yaml.
-# tools: github:anchore/syft github:anchore/grype github:anchore/grant go:golang.org/x/vuln/cmd/govulncheck go github:jqlang/jq
+# tools: github:google/osv-scanner github:anchore/syft github:anchore/grype github:anchore/grant go:golang.org/x/vuln/cmd/govulncheck go github:jqlang/jq
 # apk: python-3.14
 # shellcheck source=../lib.sh
 . "$(dirname "$0")/../lib.sh"
@@ -52,7 +52,7 @@ gate grype-evidence evidence
 # package. They are read from the Cargo.lock of the source that the tools stage fetched. Also those
 # that our build leaves out are in it (X11, D-Bus, PipeWire).
 niri_libraries() {
-  local tarball="${TOOLS_TAR:-tools-in/tools-out.tar}" dir
+  local tarball="${TOOLS_TAR:-tools-in/tools-out.tar}" dir name
   if [ ! -f "$tarball" ]; then
     echo "no $tarball: the libraries of niri are not checked"
     if on_github; then return 1; fi
@@ -61,9 +61,15 @@ niri_libraries() {
   dir="$(mktemp -d)"
   tar -C "$dir" -xf "$tarball" ./src/niri.tar.gz || return 1
   mkdir "$dir/lock"
-  tar -C "$dir/lock" --strip-components 1 --wildcards -xzf "$dir/src/niri.tar.gz" 'niri-*/Cargo.lock' || return 1
+  # (the tar of the container takes no patterns, so the name is looked up first)
+  name="$(tar -tzf "$dir/src/niri.tar.gz" | grep -x 'niri-[^/]*/Cargo.lock')" || return 1
+  tar -xzOf "$dir/src/niri.tar.gz" "$name" > "$dir/lock/Cargo.lock" || return 1
   echo "crates in the Cargo.lock: $(grep -c '^name = ' "$dir/lock/Cargo.lock")"
-  grype "dir:$dir/lock" -c ci/policy/grype.yaml --only-fixed --fail-on high -o table -q
+  # osv-scanner and not grype: grype's database lacks the advisories that only RustSec has. Those
+  # without a rating are listed and do not fail (ci/policy/osv-gate.py).
+  osv-scanner scan source --lockfile "$dir/lock/Cargo.lock" || true
+  osv-scanner scan source --lockfile "$dir/lock/Cargo.lock" --format json > "$CI_OUT/osv-niri.json" || true
+  python3 ci/policy/osv-gate.py "$CI_OUT/osv-niri.json"
 }
 gate niri-libraries niri_libraries
 # the list of packages with a licence the default policy denies is long: it goes to

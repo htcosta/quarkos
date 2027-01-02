@@ -28,7 +28,7 @@ niri is compiled in a stage of its own of the `Containerfile`, from upstream's s
 
 The `tools` stage fetches the source and the file with the sources of its libraries that upstream publishes for each release (`build_files/tools/niri.toml`). Both SHA-256 are in `build_files/tools.lock.toml`, and nothing but Fedora's compiler and libraries is downloaded during the build. The package is not signed, because it was compiled in the same build. Its release ends in `.quarkos` (`rpm -q niri`), and `quarkos check audit` fails when the image has another one.
 
-A new version is a change of the lock (`build_files/fetch-tools.py --update-lock --only niri`). When it no longer takes a patch the build stops: check whether upstream has the change, then drop or update the patch. The `scan` stage looks up every library of niri's `Cargo.lock` for known vulnerabilities.
+A new version is a change of the lock (`build_files/fetch-tools.py --update-lock --only niri`). When it no longer takes a patch the build stops: check whether upstream has the change, then drop or update the patch. The `scan` stage looks up every library of niri's `Cargo.lock` for known vulnerabilities. One rated 7 or more with a fixed version stops the release. The others are only listed, also those of libraries that our build leaves out.
 
 ## What `build.sh` does
 
