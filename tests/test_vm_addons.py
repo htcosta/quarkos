@@ -6,6 +6,7 @@ test-scripts)."""
 import gzip
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -91,6 +92,19 @@ class Packages(unittest.TestCase):
         files = read(self.tmp.name, "s14")[1]
         self.assertNotIn("vmtest-tool/addon.toml", files)
         self.assertIn(b'needs_quarkos = "99999999.0"', files["vmtest-future/addon.toml"])
+
+
+class Reaching(unittest.TestCase):
+    def line(self, command):
+        script = '. ci/vm/addon-lib.sh; reaching name bash -c "$1"'
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        out = subprocess.run(["bash", "-c", script, "bash", command], cwd=root, capture_output=True, text=True, check=True)
+        return out.stdout.splitlines()[0]
+
+    def test_a_limit_of_a_server_is_a_note_and_a_broken_update_a_failure(self):
+        self.assertEqual(self.line("true"), "ok: name")
+        self.assertEqual(self.line("echo 'HTTP Error 403: rate limit exceeded'; false"), "net: name")
+        self.assertEqual(self.line("echo 'no such file'; false"), "FAIL: name: exit 1")
 
 
 if __name__ == "__main__":
