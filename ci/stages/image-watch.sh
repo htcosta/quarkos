@@ -21,7 +21,7 @@ sbom() {
 
 watch() {
   # gate runs this with "set +e": every step has to stop it itself
-  release=$(sed -n 's/^FROM quay.io\/fedora\/fedora-bootc:\([0-9]*\)@.*$/\1/p' Containerfile | tail -n 1)
+  release=$(sed -n 's/^FROM quay.io\/fedora\/fedora-bootc:\([0-9]*\)$/\1/p' Containerfile | tail -n 1)
   [ -n "$release" ] || { echo "no Fedora release in the Containerfile"; return 1; }
   sbom stable quarkos-cosign.pub || return 1
   testing=()
