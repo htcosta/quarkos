@@ -23,8 +23,12 @@ Read this before changing anything. It is short on purpose.
 
 ## Commits
 
-- Commit messages are plain: a short subject line in the imperative, and a body only when the why
-  is not obvious. **No AI attribution lines** (no `Co-Authored-By`, no session links).
+- **Use Conventional Commits** for commit messages, pull request titles and the title of a merge
+  commit: `type(scope): subject`, for example `fix(addons): clear a failed state after removal`.
+  Types: `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`. The scope is optional.
+  Mark a breaking change with `!` and explain it in a `BREAKING CHANGE:` footer.
+- Keep messages plain: a short subject in the imperative, and a body only when the why is not
+  obvious. **No AI attribution lines** (no `Co-Authored-By`, no session links).
 - Never commit `ci-out/` or `tools-out/` (they are in `.gitignore`), tokens, private keys or
   signing material.
 
