@@ -598,6 +598,15 @@ check "workspace-rename: spaces around the name are cut, and a control character
 check "workspace-rename: a name is cut to 24 characters" [ "$(rn "" abcdefghijklmnopqrstuvwxyz0123)" = 'msg action set-workspace-name -- abcdefghijklmnopqrstuvwx' ]
 printf '' > "${RW}/ws.json"
 check "workspace-rename: no session is an error" bash -c '! QUARKOS_TEST_WS='"${RW}"'/ws.json PATH="'"${RW}"'/bin:${PATH}" "'"${SF}"'/usr/libexec/quarkos/cmd/workspace" x'
+# The build keeps the mode of a file. A program without the bit is found by nothing else before the
+# login screen starts it in a virtual machine.
+not_executable() {
+    local f
+    while IFS= read -r -d '' f; do
+        [ "$(head -c 2 "${f}" | tr -d '\0')" = '#!' ] && printf '%s\n' "${f#"${SF}"}"
+    done < <(find "${SF}/usr/libexec/quarkos" "${SF}/usr/bin" -type f ! -perm -u+x ! -path '*/__pycache__/*' -print0)
+}
+check "every program in libexec and bin is executable" test -z "$(not_executable)"
 NC="${SF}/usr/share/quarkos/niri/config.kdl"
 rule() { # rule TEXT: the match that has TEXT, and the three lines after it
     grep -A3 -F -- "$1" "${NC}"

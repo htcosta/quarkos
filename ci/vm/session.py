@@ -250,7 +250,24 @@ class Session:
             time.sleep(2)
         self.step("login at the greeter", ok=False, shot=self.shot("login failed"))
         self.fail("the session did not start after the name and the password were typed at the greeter")
+        self.why_no_session()
         return False
+
+    def why_no_session(self):
+        """what the machine knows about a session that did not start: in the folder of the shots and in the log"""
+        parts = []
+        for title, cmd in (
+                ("the session and the greeter", "journalctl -b --no-pager -o short-monotonic -t quarkos-session -t greetd -t niri | tail -120"),
+                ("the whole journal since the login", "journalctl -b --no-pager -o short-monotonic --since=-4min | tail -250"),
+                ("SELinux denials", "journalctl -b --no-pager _TRANSPORT=audit | grep -i avc | tail -40"),
+                ("processes", f"ps -eo user,pid,label,etimes,args | grep -E '^{self.user}|greet|niri' | tail -30"),
+                ("graphics devices", "command ls -lZ /dev/dri /dev/udmabuf; head -n 1 /sys/class/drm/*/status"),
+                ("the config, as the user", f"runuser -u {self.user} -- env HOME=/home/{self.user} niri validate")):
+            _, text = self.guest.run(f"{cmd} 2>&1", 60)
+            parts.append(f"== {title}\n{text.strip()}\n")
+        with open(os.path.join(self.shots, "login-failed.txt"), "w", encoding="utf-8") as fh:
+            fh.write("\n".join(parts))
+        print("\n".join(parts), flush=True)
 
     def basics(self):
         g = self.guest
