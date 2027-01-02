@@ -19,6 +19,8 @@ mkdir -p "$top/SOURCES" "$out"
 cp "$sources/niri.tar.gz" "$sources/niri-vendor.tar.xz" "$here/drop-x11.py" "$top/SOURCES/"
 macros=(-D "_topdir $top" -D "niri_version $version" -D "patches_dir $here/patches")
 dnf5 -y builddep --setopt=install_weak_deps=False "${macros[@]}" "$here/niri.spec"
+# /root of the base image is a link to a folder that is only there on a running system
+export CARGO_HOME="$top/cargo"
 rpmbuild -bb "${macros[@]}" "$here/niri.spec"
 find "$top/RPMS" -name 'niri-[0-9]*.rpm' -exec cp -t "$out" {} +
 [ "$(find "$out" -name '*.rpm' | wc -l)" = 1 ]
