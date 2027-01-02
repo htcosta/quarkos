@@ -952,7 +952,7 @@ if grep -q -E '(^|[ "])erofs([ "]|$)' <<< "$(grep -v '^[[:space:]]*#' "$ROOT/etc
 grep -q '^omit_drivers+=.*\blpfc\b' "$ROOT/etc/dracut.conf.d/92-quarkos-slim.conf" 2>/dev/null && ok "the initramfs leaves out server and legacy drivers (Fibre Channel, RAID cards, InfiniBand, network file systems)" || fail "etc/dracut.conf.d/92-quarkos-slim.conf is missing or does not omit the server drivers"
 for pkg in swaylock gtklock; do pkg_absent "$pkg" "quarkos-lock locks the screen"; done
 section "Desktop session: no launcher, run0 and the root shell"
-! grep -q 'wofi\|fuzzel\|rofi' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null && ok "no program launcher key" || fail "the niri config has a program launcher"
+! grep -qw 'wofi\|fuzzel\|rofi' "$ROOT/usr/share/quarkos/niri/config.kdl" 2>/dev/null && ok "no program launcher key" || fail "the niri config has a program launcher"
 grep -q 'run0 --background=' "$ROOT/etc/quarkos/zsh-aliases.zsh" 2>/dev/null && grep -q 'run0 --background=' "$ROOT/etc/profile.d/quarkos-sudo.sh" 2>/dev/null && ok "run0 does not tint the terminal red (zsh and bash)" || fail "run0 is not set to leave the background alone"
 [ -f "$ROOT/etc/profile.d/quarkos-root-shell.sh" ] && grep -q 'exec /usr/bin/zsh -l' "$ROOT/etc/profile.d/quarkos-root-shell.sh" && ok "run0 -i hands root's login to zsh" || fail "etc/profile.d/quarkos-root-shell.sh is missing"
 grep -q 'C /var/roothome/.config/helix' "$ROOT/usr/lib/tmpfiles.d/quarkos-root-home.conf" 2>/dev/null && ok "root gets the Helix config of /etc/skel" || fail "tmpfiles.d/quarkos-root-home.conf does not give root a Helix config"
